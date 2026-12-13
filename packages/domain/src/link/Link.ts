@@ -1,0 +1,73 @@
+import { DomainEntity } from "@/shared/core/es/DomainEntity";
+
+import type { AliasId, DocumentId, EntityId, LinkId } from "../id";
+import type { CharRef } from "../text/Piece";
+
+/**
+ * One end of a link. A text end refers to characters by piece and offset, so it stays valid however the text moves;
+ * its span is read in the current placement order, from `start` to `end`, both inclusive.
+ */
+export type LinkEnd
+  = | { kind: "text"; start: CharRef; end: CharRef }
+    | { kind: "entity"; id: EntityId; alias?: AliasId }
+    | { kind: "document"; id: DocumentId };
+
+/**
+ * The one structure for annotations, marks, tags and relations: a typed link from a source to a target.
+ *
+ * `kind` is free text, such as `"refersTo"`, `"tag"`, `"parent"`, `"sameAs"` or `"style"`. References to other
+ * aggregates are not checked here: a link to a missing entity is rendered as plain text.
+ * @example
+ *   // 「あの時」 in a novel points at the point in the timeline when the book was burned
+ *   { kind: "refersTo", source: { kind: "text", start, end }, target: { kind: "entity", id: bookBurnedAt } }
+ */
+export type LinkState = {
+  id: LinkId;
+  kind: string;
+  source: LinkEnd;
+  target: LinkEnd;
+  deleted: boolean;
+};
+
+export type LinkError = { kind: "deleted" } | { kind: "selfLink" };
+
+type CreatePayload = { id: LinkId; kind: string; source: LinkEnd; target: LinkEnd };
+
+const sameEnd = (a: LinkEnd, b: LinkEnd): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+const Absent = DomainEntity.on<undefined>()(({ apply }) => ({
+  created: apply<CreatePayload, LinkState>(({ event }) => ({ ...event.payload, deleted: false })),
+}))((define) => ({
+  create: define.handle<CreatePayload, ["created"]>()<LinkError>(({ command }) =>
+    sameEnd(command.payload.source, command.payload.target)
+      ? { ok: false, error: { kind: "selfLink" } }
+      : { ok: true, events: [{ kind: "created", payload: command.payload }] }),
+}));
+
+const Present = DomainEntity.on<LinkState>()(({ apply }) => ({
+  retargeted: apply<{ target: LinkEnd }>(({ state, event }) => ({ ...state, target: event.payload.target })),
+  resourced: apply<{ source: LinkEnd }>(({ state, event }) => ({ ...state, source: event.payload.source })),
+  deleted: apply<Record<string, never>>(({ state }) => ({ ...state, deleted: true })),
+}))((define) => ({
+  retarget: define.handle<{ target: LinkEnd }, ["retargeted"]>()<LinkError>(({ state, command }) => {
+    if (state.deleted) return { ok: false, error: { kind: "deleted" } };
+    if (sameEnd(state.source, command.payload.target)) return { ok: false, error: { kind: "selfLink" } };
+    return { ok: true, events: [{ kind: "retargeted", payload: command.payload }] };
+  }),
+  /** Changes the source, such as widening a mark to text typed at its boundary. */
+  resource: define.handle<{ source: LinkEnd }, ["resourced"]>()<LinkError>(({ state, command }) => {
+    if (state.deleted) return { ok: false, error: { kind: "deleted" } };
+    if (sameEnd(command.payload.source, state.target)) return { ok: false, error: { kind: "selfLink" } };
+    return { ok: true, events: [{ kind: "resourced", payload: command.payload }] };
+  }),
+  delete: define.handle<Record<string, never>, ["deleted"]>()<LinkError>(({ state }) =>
+    state.deleted
+      ? { ok: false, error: { kind: "deleted" } }
+      : { ok: true, events: [{ kind: "deleted", payload: {} }] }),
+}));
+
+/** The link aggregate. */
+export const Link = DomainEntity.combine({
+  parts: { absent: Absent, present: Present },
+  getKind: (state) => (state === undefined ? "absent" : "present"),
+});

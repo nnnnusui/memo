@@ -1,0 +1,23 @@
+{
+  "name": "memo",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "workspaceFolder": "/work",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/work,type=bind",
+  "postCreateCommand": "pnpm install",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "yoavbls.pretty-ts-errors",
+        "oxc.oxc-vscode",
+        "vitest.explorer",
+        "anthropic.claude-code"
+      ]
+    }
+  },
+  "remoteUser": "node"
+}

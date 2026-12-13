@@ -1,0 +1,89 @@
+import { describe, expect, it } from "vitest";
+
+import { PieceId, SectionId } from "../id";
+import { Piece, type CharRef } from "./Piece";
+import { Placement } from "./Placement";
+
+const texts = new Map<PieceId, string>();
+const piece = (text: string): Piece => {
+  const created = { id: PieceId.generate(), text };
+  texts.set(created.id, text);
+  return created;
+};
+const at = (p: Piece, offset: number): CharRef => ({ piece: p.id, offset });
+const render = (placement: Placement): string =>
+  Placement.visibleSpans(placement).map((span) => Piece.slice(texts.get(span.piece) ?? "", span)).join("");
+const unwrap = (result: ReturnType<typeof Placement.insertAfter>): Placement => {
+  if (!result.ok) throw new Error(JSON.stringify(result.error));
+  return result.placement;
+};
+
+describe("Placement", () => {
+  const hello = piece("Hello world");
+  const base = unwrap(Placement.insertAfter(Placement.empty, null, [Piece.span(hello)]));
+
+  it("inserts after a character, splitting its range", () => {
+    const comma = piece(",");
+    const next = unwrap(Placement.insertAfter(base, at(hello, 4), [Piece.span(comma)]));
+    expect(render(next)).toBe("Hello, world");
+    expect(next).toHaveLength(3);
+  });
+
+  it("counts offsets in code points", () => {
+    const emoji = piece("a😀b");
+    const placed = unwrap(Placement.insertAfter(Placement.empty, null, [Piece.span(emoji)]));
+    const next = unwrap(Placement.insertAfter(placed, at(emoji, 1), [Piece.span(piece("!"))]));
+    expect(render(next)).toBe("a😀!b");
+  });
+
+  it("puts a later insert after the same character before an earlier one", () => {
+    const first = unwrap(Placement.insertAfter(base, at(hello, 4), [Piece.span(piece("A"))]));
+    const second = unwrap(Placement.insertAfter(first, at(hello, 4), [Piece.span(piece("B"))]));
+    expect(render(second)).toBe("HelloBA world");
+  });
+
+  it("keeps removed characters as tombstones that inserts can still refer to", () => {
+    const removed = unwrap(Placement.remove(base, at(hello, 5), at(hello, 10)));
+    expect(render(removed)).toBe("Hello");
+    const next = unwrap(Placement.insertAfter(removed, at(hello, 7), [Piece.span(piece("!"))]));
+    expect(render(next)).toBe("Hello!");
+  });
+
+  it("merges neighboring ranges of the same piece in the same state", () => {
+    const removed = unwrap(Placement.remove(base, at(hello, 2), at(hello, 3)));
+    const again = unwrap(Placement.remove(removed, at(hello, 4), at(hello, 4)));
+    expect(again.map((entry) => entry.state.kind)).toEqual(["visible", "removed", "visible"]);
+  });
+
+  it("moves a range, keeping its characters", () => {
+    const moved = unwrap(Placement.move(base, at(hello, 0), at(hello, 4), at(hello, 10)));
+    expect(render(moved)).toBe(" worldHello");
+    const next = unwrap(Placement.insertAfter(moved, at(hello, 4), [Piece.span(piece("!"))]));
+    expect(render(next)).toBe(" worldHello!");
+  });
+
+  it("refuses a move into the moved range and a reversed range", () => {
+    expect(Placement.move(base, at(hello, 0), at(hello, 4), at(hello, 2))).toMatchObject({
+      ok: false,
+      error: { kind: "targetInsideRange" },
+    });
+    expect(Placement.remove(base, at(hello, 4), at(hello, 0))).toMatchObject({
+      ok: false,
+      error: { kind: "invalidRange" },
+    });
+  });
+
+  it("refuses to place a character twice", () => {
+    expect(Placement.insertAfter(base, null, [{ piece: hello.id, start: 3, end: 4 }])).toMatchObject({
+      ok: false,
+      error: { kind: "alreadyPlaced" },
+    });
+  });
+
+  it("forwards a reference to a moved-out character", () => {
+    const target = SectionId.generate();
+    const movedOut = Placement.setState(base, [{ piece: hello.id, start: 6, end: 11 }], { kind: "movedOut", to: target });
+    expect(render(movedOut)).toBe("Hello ");
+    expect(Placement.check(movedOut, at(hello, 7))).toEqual({ kind: "charMovedOut", char: at(hello, 7), to: target });
+  });
+});

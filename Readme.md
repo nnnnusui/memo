@@ -1,0 +1,13 @@
+# memo
+
+A text workspace where any range of text can carry extra structure as an ID link: learning notes first, then blogs and novels. See [requirements](docs/requirements.md) and [architecture](docs/ARCHITECTURE.md); the code is in `packages/*`.
+
+## Development
+
+Open the folder in the dev container (`.devcontainer`), which provides Node.js, pnpm, and the GitHub CLI (`gh`), then:
+
+```sh
+pnpm install
+pnpm lint   # tsc -b and oxlint in every package
+pnpm test   # vitest over every package
+```

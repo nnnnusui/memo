@@ -1,0 +1,17 @@
+# Shared agent docs from agent-dotfiles (see its templates/agent-config.yaml).
+# Re-run: ~/work/agent-dotfiles/install/install.sh ~/work/memo
+agents: [claude]
+instructions: [general, documentation, documentation-structure, implementation-plans, git, coding-principles, security, communication, initialization]
+skills: [plan-branch, typescript]
+project:
+  documentation_language: English
+  commit_message_language: English
+  response_language: Japanese
+  architecture_doc: docs/ARCHITECTURE.md
+  todo_doc: docs/TODO.md
+  main_code: the application's main code in `packages/*/src/`
+  formatter_command: pnpm lint (no formatter yet; oxlint and tsc only)
+  lint_command: pnpm lint
+  test_environment_doc: none yet (run `pnpm test`; there is no deployed environment)
+  package_manager: pnpm
+  typecheck_command: pnpm -r run lint:ts

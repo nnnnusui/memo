@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.dev.base.json",
+  "include": [
+    "*.ts"
+  ]
+}

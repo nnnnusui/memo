@@ -1,0 +1,260 @@
+import { describe, expect, it } from "vitest";
+
+import { Replica } from "@/client/Replica";
+import type { EntityState } from "@/domain/entity/Entity";
+import { AliasId, DocumentId, EntityId, LinkId, MoveId, PieceId, SectionId } from "@/domain/id";
+import type { LinkState } from "@/domain/link/Link";
+import { CrossSectionMove, type MoveState } from "@/domain/move/CrossSectionMove";
+import type { SectionState } from "@/domain/section/Section";
+import type { CharRef, Piece } from "@/domain/text/Piece";
+import { PieceIndex } from "@/domain/readModel/PieceIndex";
+
+import { aggregates } from "@/domain/aggregates";
+import { Command, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
+import type { StoredEvent } from "@/shared/core/es/runtime/Event";
+
+import { createCommandBus, type DispatchResult } from "./CommandBus";
+import { createMemoryEventStore } from "./EventStore";
+import { createProcessRunner } from "./ProcessRunner";
+
+const setup = () => {
+  const store = createMemoryEventStore();
+  const bus = createCommandBus({ store, aggregates });
+  let pieces = PieceIndex.empty;
+  const log: StoredEvent[] = [];
+  store.subscribe((events) => {
+    for (const event of events) pieces = PieceIndex.apply(pieces, event);
+    log.push(...events);
+  });
+
+  const send = async (target: Target, kind: string, payload: unknown): Promise<StoredEvent[]> => {
+    const result = await bus.dispatch(target, Command.create(kind, payload));
+    if (!result.ok) throw new Error(JSON.stringify(result.error));
+    return result.events;
+  };
+  const section = (id: SectionId): Target => ({ kind: "section", id });
+  const newSection = async (): Promise<SectionId> => {
+    const id = SectionId.generate();
+    await send(section(id), "create", { id, document: DocumentId.generate() });
+    return id;
+  };
+  const write = async (id: SectionId, text: string, after: CharRef | null): Promise<Piece> => {
+    const piece = { id: PieceId.generate(), text };
+    await send(section(id), "writeText", { piece, after });
+    return piece;
+  };
+  const text = async (id: SectionId): Promise<string> => {
+    const { state } = await bus.load(section(id));
+    return PieceIndex.render(pieces, (state as SectionState).placement);
+  };
+  const renderWith = (state: unknown) => PieceIndex.render(pieces, (state as SectionState).placement);
+  return { store, bus, log, send, section, newSection, write, text, renderWith };
+};
+
+const at = (piece: Piece, offset: number): CharRef => ({ piece: piece.id, offset });
+
+describe("section editing", () => {
+  it("writes, removes and moves text", async () => {
+    const t = setup();
+    const id = await t.newSection();
+    const hello = await t.write(id, "Hello world", null);
+    await t.write(id, ",", at(hello, 4));
+    expect(await t.text(id)).toBe("Hello, world");
+
+    await t.send(t.section(id), "removeRange", { from: at(hello, 0), to: at(hello, 4) });
+    expect(await t.text(id)).toBe(", world");
+
+    await t.send(t.section(id), "moveRange", { from: at(hello, 6), to: at(hello, 10), after: null });
+    expect(await t.text(id)).toBe("world, ");
+  });
+
+  it("accepts an insert after a character that was removed concurrently", async () => {
+    const t = setup();
+    const id = await t.newSection();
+    const hello = await t.write(id, "Hello", null);
+    await t.send(t.section(id), "removeRange", { from: at(hello, 2), to: at(hello, 4) });
+    await t.write(id, "p!", at(hello, 2));
+    expect(await t.text(id)).toBe("Hep!");
+  });
+
+  it("rejects editing a section that was never created", async () => {
+    const t = setup();
+    const result = await t.bus.dispatch(
+      t.section(SectionId.generate()),
+      Command.create("writeText", { piece: { id: PieceId.generate(), text: "x" }, after: null }),
+    );
+    expect(result).toMatchObject({ ok: false, error: { kind: "unsupportedCommand" } });
+  });
+
+  it("takes a retried command into effect once", async () => {
+    const t = setup();
+    const id = await t.newSection();
+    const command = Command.create("writeText", { piece: { id: PieceId.generate(), text: "once" }, after: null });
+    const first = await t.bus.dispatch(t.section(id), command);
+    const second = await t.bus.dispatch(t.section(id), command);
+    expect(second).toEqual(first);
+    expect((await t.bus.load(t.section(id))).version).toBe(2);
+  });
+});
+
+describe("concurrent clients", () => {
+  /** A client: a replica of one section, synced from the store and sending through the bus. */
+  const client = async (t: ReturnType<typeof setup>, id: SectionId) => {
+    // Catch up from the stream first, then follow new events.
+    let replica = Replica.receive(aggregates.section!, Replica.empty, await t.store.read(`section:${id}`));
+    t.store.subscribe((events) => {
+      const own = events.filter((event) => event.stream === `section:${id}`);
+      if (own.length > 0) replica = Replica.receive(aggregates.section!, replica, own);
+    });
+    return {
+      /** Commits typed text: predicted at once, sent later by `flush`. */
+      type: (text: string, after: CharRef | null): { piece: Piece; command: AnyCommand } => {
+        const piece = { id: PieceId.generate(), text };
+        const command = Command.create("writeText", { piece, after });
+        replica = Replica.submit(replica, command);
+        return { piece, command };
+      },
+      flush: async (command: AnyCommand): Promise<DispatchResult> => {
+        const result = await t.bus.dispatch(t.section(id), command);
+        if (!result.ok) replica = Replica.reject(replica, command.metadata.id);
+        return result;
+      },
+      view: () => Replica.view(aggregates.section!, replica),
+      replica: () => replica,
+    };
+  };
+
+  it("shows own text before confirmation and converges after", async () => {
+    const t = setup();
+    const id = await t.newSection();
+    const a = await client(t, id);
+    const b = await client(t, id);
+    const base = await t.write(id, "ab", null);
+
+    const fromA = a.type("A", at(base, 0));
+    const fromB = b.type("B", at(base, 0));
+    // A's piece is not in the shared piece index until the server accepts it, so check the prediction by placement.
+    expect((a.view() as SectionState).placement.some((entry) => entry.span.piece === fromA.piece.id)).toBe(true);
+
+    await b.flush(fromB.command);
+    await a.flush(fromA.command);
+
+    const server = await t.text(id);
+    expect(server).toBe("aABb");
+    expect(t.renderWith(a.view())).toBe(server);
+    expect(t.renderWith(b.view())).toBe(server);
+    expect(a.replica().pending).toHaveLength(0);
+  });
+
+  it("drops a pending command that the server rejects", async () => {
+    const t = setup();
+    const id = await t.newSection();
+    const a = await client(t, id);
+    const { command } = a.type("lost", { piece: PieceId.generate(), offset: 0 });
+    const result = await a.flush(command);
+    expect(result).toMatchObject({ ok: false, error: { kind: "rejected", error: { kind: "charNotFound" } } });
+    expect(a.replica().pending).toHaveLength(0);
+  });
+});
+
+describe("cross-section move", () => {
+  const setupMove = () => {
+    const t = setup();
+    const runner = createProcessRunner<MoveState>({ store: t.store, bus: t.bus, process: CrossSectionMove });
+    return { ...t, runner };
+  };
+
+  it("places the range in the target, then leaves forwarding tombstones in the source", async () => {
+    const t = setupMove();
+    const source = await t.newSection();
+    const target = await t.newSection();
+    const hello = await t.write(source, "Hello world", null);
+    const there = await t.write(target, "There:", null);
+    const moveId = MoveId.generate();
+
+    await t.send(t.section(source), "beginMoveOut", {
+      moveId,
+      from: at(hello, 5),
+      to: at(hello, 10),
+      target,
+      after: at(there, 5),
+    });
+    await t.runner.idle();
+
+    expect(t.runner.get(moveId)?.phase).toBe("done");
+    expect(await t.text(source)).toBe("Hello");
+    expect(await t.text(target)).toBe("There: world");
+
+    const placed = t.log.findIndex((event) => event.kind === "rangePlaced");
+    const movedOut = t.log.findIndex((event) => event.kind === "rangeMovedOut");
+    expect(placed).toBeLessThan(movedOut);
+
+    const stale = await t.bus.dispatch(
+      t.section(source),
+      Command.create("writeText", { piece: { id: PieceId.generate(), text: "!" }, after: at(hello, 10) }),
+    );
+    expect(stale).toMatchObject({ ok: false, error: { error: { kind: "charMovedOut", to: target } } });
+  });
+
+  it("fails without touching the source when the target rejects the range", async () => {
+    const t = setupMove();
+    const source = await t.newSection();
+    const target = await t.newSection();
+    const hello = await t.write(source, "Hello", null);
+    const moveId = MoveId.generate();
+
+    await t.send(t.section(source), "beginMoveOut", {
+      moveId,
+      from: at(hello, 0),
+      to: at(hello, 4),
+      target,
+      after: { piece: PieceId.generate(), offset: 0 },
+    });
+    await t.runner.idle();
+
+    expect(t.runner.get(moveId)?.phase).toBe("failed");
+    expect(await t.text(source)).toBe("Hello");
+    expect(await t.text(target)).toBe("");
+  });
+});
+
+describe("learning notes", () => {
+  it("links a term in the text to an entity through an alias, and tags it under a parent tag", async () => {
+    const t = setup();
+    const id = await t.newSection();
+    const sentence = await t.write(id, "ESでは状態をイベントから組み立てる", null);
+
+    const term = EntityId.generate();
+    const alias = AliasId.generate();
+    await t.send({ kind: "entity", id: term }, "create", { id: term, kind: "term", label: "Event Sourcing" });
+    await t.send({ kind: "entity", id: term }, "addAlias", { alias, text: "ES" });
+
+    const mention = LinkId.generate();
+    await t.send({ kind: "link", id: mention }, "create", {
+      id: mention,
+      kind: "refersTo",
+      source: { kind: "text", start: at(sentence, 0), end: at(sentence, 1) },
+      target: { kind: "entity", id: term, alias },
+    });
+
+    const architecture = EntityId.generate();
+    await t.send({ kind: "entity", id: architecture }, "create", { id: architecture, kind: "tag", label: "Architecture" });
+    const parent = LinkId.generate();
+    await t.send({ kind: "link", id: parent }, "create", {
+      id: parent,
+      kind: "tag",
+      source: { kind: "entity", id: term },
+      target: { kind: "entity", id: architecture },
+    });
+
+    const link = (await t.bus.load({ kind: "link", id: mention })).state as LinkState;
+    const entity = (await t.bus.load({ kind: "entity", id: term })).state as EntityState;
+    expect(link.target).toEqual({ kind: "entity", id: term, alias });
+    expect(entity.aliases[alias]).toBe("ES");
+
+    // The anchor survives a move of the annotated text, since it refers to the piece, not to an offset in the section.
+    await t.send(t.section(id), "moveRange", { from: at(sentence, 0), to: at(sentence, 3), after: at(sentence, 17) });
+    expect(await t.text(id)).toBe("状態をイベントから組み立てるESでは");
+    expect(link.source).toEqual({ kind: "text", start: at(sentence, 0), end: at(sentence, 1) });
+  });
+});

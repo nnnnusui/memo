@@ -1,0 +1,40 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "emitDeclarationOnly": true,
+    "paths": {
+      "@/server/*": [
+        "./src/*/index.ts",
+        "./src/*"
+      ],
+      "@/shared/*": [
+        "../shared/src/*/index.ts",
+        "../shared/src/*"
+      ],
+      "@/domain/*": [
+        "../domain/src/*/index.ts",
+        "../domain/src/*"
+      ],
+      "@/client/*": [
+        "../client/src/*/index.ts",
+        "../client/src/*"
+      ]
+    }
+  },
+  "include": [
+    "src/**/*"
+  ],
+  "references": [
+    {
+      "path": "../shared"
+    },
+    {
+      "path": "../domain"
+    },
+    {
+      "path": "../client"
+    }
+  ]
+}

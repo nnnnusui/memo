@@ -1,0 +1,94 @@
+import { DomainEvent } from "@/shared/core/es/DomainEvent";
+import type { AnyAggregate } from "@/shared/core/es/runtime/Aggregate";
+import { streamOf, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
+import type { AnyEvent, StoredEvent } from "@/shared/core/es/runtime/Event";
+import { uuidv7 } from "@/shared/fn/uuidv7";
+
+import type { EventStore } from "./EventStore";
+
+export type BusError
+  = | { kind: "unknownAggregate"; aggregate: string }
+    | { kind: "unsupportedCommand"; command: string; message: string }
+    | { kind: "revisionMismatch"; expected: number; actual: number }
+    | { kind: "rejected"; error: unknown };
+
+export type DispatchResult = { ok: true; events: StoredEvent[] } | { ok: false; error: BusError };
+
+export type CommandBus = {
+  dispatch: (target: Target, command: AnyCommand) => Promise<DispatchResult>;
+  /** The current state and version of `target`, built from its events. */
+  load: (target: Target) => Promise<{ state: unknown; version: number }>;
+};
+
+/**
+ * Accepts commands for the server: loads the aggregate, handles the command, and appends the resulting events.
+ *
+ * - A command whose events are already stored, found by the events' `causationId`, is answered with those events, so
+ *   a retried command takes effect once.
+ * - A command with `expectedRevision` is rejected unless the aggregate is at that version. Text commands leave it
+ *   out, since they refer to characters by ID and stay valid when other commands are accepted first.
+ * - When another writer appends first, the command is handled again on the new state.
+ */
+export const createCommandBus = (p: {
+  store: EventStore;
+  aggregates: Readonly<Record<string, AnyAggregate>>;
+  now?: () => number;
+}): CommandBus => {
+  const now = p.now ?? Date.now;
+
+  const load = async (target: Target) => {
+    const aggregate = p.aggregates[target.kind];
+    const events = await p.store.read(streamOf(target));
+    const state = aggregate ? events.reduce<unknown>((s, e) => aggregate.apply(s, e), undefined) : undefined;
+    return { state, version: events.length, events };
+  };
+
+  const dispatch = async (target: Target, command: AnyCommand): Promise<DispatchResult> => {
+    const aggregate = p.aggregates[target.kind];
+    if (!aggregate) return { ok: false, error: { kind: "unknownAggregate", aggregate: target.kind } };
+
+    for (;;) {
+      const { state, version, events: past } = await load(target);
+      const done = past.filter((event) => event.metadata.causationId === command.metadata.id);
+      if (done.length > 0) return { ok: true, events: done };
+
+      const expected = command.metadata.expectedRevision;
+      if (expected !== undefined && expected !== version) {
+        return { ok: false, error: { kind: "revisionMismatch", expected, actual: version } };
+      }
+
+      let result: ReturnType<AnyAggregate["handle"]>;
+      try {
+        result = aggregate.handle(state, command);
+      } catch (error) {
+        // The domain throws when no handler exists for the command in the current state, such as editing a section
+        // that was never created.
+        const message = error instanceof Error ? error.message : String(error);
+        return { ok: false, error: { kind: "unsupportedCommand", command: command.kind, message } };
+      }
+      if (!result.ok) return { ok: false, error: { kind: "rejected", error: result.error } };
+
+      const events: AnyEvent[] = result.events.map((input) => ({
+        ...input,
+        metadata: {
+          id: DomainEvent.Id.from(uuidv7()),
+          timestamp: DomainEvent.Timestamp.from(now()),
+          causationId: command.metadata.id,
+          correlationId: command.metadata.correlationId ?? command.metadata.id,
+        },
+      }));
+      const appended = await p.store.append(streamOf(target), version, events);
+      if (appended.ok) {
+        return { ok: true, events: events.map((event, index) => ({ ...event, stream: streamOf(target), version: version + index + 1 })) };
+      }
+    }
+  };
+
+  return {
+    dispatch,
+    load: async (target) => {
+      const { state, version } = await load(target);
+      return { state, version };
+    },
+  };
+};

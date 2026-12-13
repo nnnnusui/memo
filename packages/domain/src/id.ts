@@ -1,0 +1,23 @@
+import { Id } from "@/shared/type/struct/Id";
+
+/** IDs of the domain. Each kind is branded, so one kind cannot be passed where another is expected. */
+export const SectionId = Id.define("SectionId");
+export type SectionId = typeof SectionId.type;
+
+export const DocumentId = Id.define("DocumentId");
+export type DocumentId = typeof DocumentId.type;
+
+export const EntityId = Id.define("EntityId");
+export type EntityId = typeof EntityId.type;
+
+export const AliasId = Id.define("AliasId");
+export type AliasId = typeof AliasId.type;
+
+export const LinkId = Id.define("LinkId");
+export type LinkId = typeof LinkId.type;
+
+export const PieceId = Id.define("PieceId");
+export type PieceId = typeof PieceId.type;
+
+export const MoveId = Id.define("MoveId");
+export type MoveId = typeof MoveId.type;
