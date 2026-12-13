@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "pnpm --filter @/web dev",
     "lint": "pnpm lint:oxlint:root && pnpm -r --no-bail run lint",
     "lint:oxlint:root": "oxlint *.ts --deny-warnings",
     "test": "vitest run"

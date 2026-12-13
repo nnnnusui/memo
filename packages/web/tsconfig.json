@@ -1,0 +1,27 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "declarationMap": false,
+    "noEmit": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+    "jsx": "preserve",
+    "jsxImportSource": "@solidjs/web",
+    "isolatedModules": true,
+    "paths": {
+      "@/web/*": ["./src/*/index.ts", "./src/*"],
+      "@/shared/*": ["../shared/src/*/index.ts", "../shared/src/*"],
+      "@/domain/*": ["../domain/src/*/index.ts", "../domain/src/*"],
+      "@/server/*": ["../server/src/*/index.ts", "../server/src/*"],
+      "@/client/*": ["../client/src/*/index.ts", "../client/src/*"]
+    }
+  },
+  "include": ["src/**/*"],
+  "references": [
+    { "path": "../shared" },
+    { "path": "../domain" },
+    { "path": "../server" },
+    { "path": "../client" }
+  ]
+}

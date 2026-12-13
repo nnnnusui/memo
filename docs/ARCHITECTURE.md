@@ -20,6 +20,7 @@ A pnpm monorepo under `packages/*`. Packages are named `@/<name>` and imported b
 | `@/domain` | IDs; `text`: pieces and placement as pure functions; the aggregates (`section`, `document`, `entity`, `link`); `move`: the cross-section move as a pure process manager; `readModel`: the piece index; `aggregates.ts`: the registry by stream kind | `@/shared` |
 | `@/server` | The event store contract with an in-memory store, the command bus, the process runner, and the integration test | `@/shared`, `@/domain` (and `@/client` for the test) |
 | `@/client` | The replica: confirmed state plus pending commands | `@/shared` |
+| `@/web` | The prototype web frontend (below) | all of the above |
 
 ## Data
 
@@ -35,8 +36,20 @@ A pnpm monorepo under `packages/*`. Packages are named `@/<name>` and imported b
 - **Cross-section move:** `beginMoveOut` in the source records the visible spans; the process places them in the target (`placeRange`), then turns them into forwarding tombstones in the source (`completeMoveOut`). If the target rejects, the source is unchanged.
 - **Replica:** the displayed state is the confirmed state with the pending commands handled on top. Server events advance the confirmed state and drop the commands they confirm; a rejected command is dropped. A replica reads its stream before following new events, and refuses a gap in versions.
 
+## Web Prototype
+
+`@/web` is a page for trying the model before there is a network server: it runs the command bus, the in-memory store and the move runner inside the page (`LocalServer`), and connects two clients to them, side by side over the same section.
+
+| Part | Role |
+| --- | --- |
+| `LocalServer` | `dispatch` and `follow` (replay the stored events, then follow new ones): the two operations a WebSocket connection will carry |
+| `Workspace` | One client: a replica per stream, the piece text it has seen, and a connection with a latency and an offline switch. Commands are predicted at once and sent one at a time, in order; events are delivered in the order they were stored |
+| `SectionEditor` | A textarea holding the draft. The draft is committed when typing pauses or the editor loses focus, never during IME composition, as the commands of `VisibleText.diff` against the text it started from |
+
+The stack follows the NUI packages of legacity_util: Solid 2, Vite with `@solidjs/vite-plugin` in client mode (`src/App.tsx` in `src/Document.tsx`, built to a static `dist/client`), and Tailwind CSS 4 with `clsx` and `tailwind-merge`.
+
 ## Development
 
-The dev container in `.devcontainer` provides Node.js 24, pnpm, and the GitHub CLI (`gh`). At the root, `pnpm lint` runs `tsc -b` and oxlint in every package, and `pnpm test` runs every package's tests in one vitest run. Type tests (`expectTypeOf`) are checked by `tsc -b`, since the spec files belong to each package's project.
+The dev container in `.devcontainer` provides Node.js 24, pnpm, and the GitHub CLI (`gh`). At the root, `pnpm dev` serves the web prototype at http://localhost:3000, `pnpm lint` runs `tsc -b` and oxlint in every package, and `pnpm test` runs every package's tests in one vitest run. Type tests (`expectTypeOf`) are checked by `tsc -b`, since the spec files belong to each package's project.
 
 pnpm is pinned to 10.32.1: later 10.x versions reject `@/<name>` as a dependency name.

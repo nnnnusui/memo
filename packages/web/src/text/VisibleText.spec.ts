@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+
+import { PieceId } from "@/domain/id";
+import { Piece } from "@/domain/text/Piece";
+import { Placement } from "@/domain/text/Placement";
+
+import { VisibleText, type EditCommand, type VisibleChar } from "./VisibleText";
+
+/** The visible text of `placement` after `commands`, as the section would apply them. */
+const applied = (placement: Placement, pieces: Map<PieceId, string>, commands: readonly EditCommand[]): string => {
+  let next = placement;
+  for (const command of commands) {
+    const result = command.kind === "removeRange"
+      ? Placement.remove(next, command.payload.from, command.payload.to)
+      : Placement.insertAfter(next, command.payload.after, [Piece.span(command.payload.piece)]);
+    if (!result.ok) throw new Error(result.error.kind);
+    next = result.placement;
+    if (command.kind === "writeText") pieces.set(command.payload.piece.id, command.payload.piece.text);
+  }
+  return VisibleText.of(next, (id) => pieces.get(id)).map((char) => char.text).join("");
+};
+
+const setup = (text: string) => {
+  const piece = { id: PieceId.generate(), text };
+  const pieces = new Map([[piece.id, piece.text]]);
+  const inserted = Placement.insertAfter(Placement.empty, null, [Piece.span(piece)]);
+  if (!inserted.ok) throw new Error(inserted.error.kind);
+  const chars: VisibleChar[] = VisibleText.of(inserted.placement, (id) => pieces.get(id));
+  const edit = (next: string) => {
+    const commands = VisibleText.diff(chars, next, PieceId.generate);
+    return { commands, text: applied(inserted.placement, pieces, commands) };
+  };
+  return { chars, edit };
+};
+
+describe("VisibleText.diff", () => {
+  it("writes inserted text after the last unchanged character", () => {
+    const { commands, text } = setup("Hello world").edit("Hello, world");
+    expect(commands.map((command) => command.kind)).toEqual(["writeText"]);
+    expect(text).toBe("Hello, world");
+  });
+
+  it("removes deleted text", () => {
+    const { commands, text } = setup("Hello world").edit("Hello");
+    expect(commands.map((command) => command.kind)).toEqual(["removeRange"]);
+    expect(text).toBe("Hello");
+  });
+
+  it("replaces the changed middle", () => {
+    expect(setup("Hello world").edit("Help world").text).toBe("Help world");
+  });
+
+  it("writes at the start and replaces everything", () => {
+    expect(setup("world").edit("Hello world").text).toBe("Hello world");
+    expect(setup("abc").edit("xyz").text).toBe("xyz");
+  });
+
+  it("counts code points, so a surrogate pair is never split", () => {
+    expect(setup("a😀b").edit("a😀😀b").text).toBe("a😀😀b");
+  });
+
+  it("returns no commands when nothing changed", () => {
+    expect(setup("same").edit("same").commands).toEqual([]);
+  });
+
+  it("finds a character by its reference", () => {
+    const { chars } = setup("abc");
+    expect(VisibleText.indexOf(chars, chars[2]!.ref)).toBe(2);
+  });
+});

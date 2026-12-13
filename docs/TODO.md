@@ -8,7 +8,9 @@ The in-memory domain model is in place. Next comes making it durable and reachab
 - A persistent event store behind the `EventStore` contract, and snapshots.
 - Store process manager state durably, or rebuild it from the events of each correlation.
 - A server that serves commands and event subscriptions over WebSocket, on Node.js first, then on Cloudflare Workers with a Durable Object per aggregate.
-- The draft layer of the client: ephemeral sync of text being typed, and the commit rules.
+- The draft layer of the client: ephemeral sync of text being typed to other viewers. The web prototype commits a draft on idle and on blur; the final commit rules are open.
+- Connect the web prototype to the network server in place of `LocalServer`, and load only the sections in view.
+- Web UI beyond the prototype: documents with several sections, entity notes and aliases, tags, and moving text.
 
 ## Later
 

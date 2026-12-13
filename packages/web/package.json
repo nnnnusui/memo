@@ -1,0 +1,31 @@
+{
+  "name": "@/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "NODE_ENV=development vite dev",
+    "build": "NODE_ENV=production vite build",
+    "serve": "vite preview",
+    "lint": "pnpm lint:ts && pnpm lint:oxlint",
+    "lint:ts": "tsc -b && tsc -p tsconfig.dev.json",
+    "lint:oxlint": "oxlint src --deny-warnings"
+  },
+  "dependencies": {
+    "@/client": "workspace:*",
+    "@/domain": "workspace:*",
+    "@/server": "workspace:*",
+    "@/shared": "workspace:*",
+    "@solidjs/web": "2.0.3",
+    "clsx": "^2.1.1",
+    "solid-js": "2.0.3",
+    "tailwind-merge": "^3.7.3"
+  },
+  "devDependencies": {
+    "@solidjs/diagnostics": "2.0.3",
+    "@solidjs/vite-plugin": "3.0.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.2"
+  }
+}

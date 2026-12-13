@@ -1,0 +1,52 @@
+import { aggregates } from "@/domain/aggregates";
+import { CrossSectionMove } from "@/domain/move/CrossSectionMove";
+import { createCommandBus, type DispatchResult } from "@/server/CommandBus";
+import { createMemoryEventStore } from "@/server/EventStore";
+import { createProcessRunner } from "@/server/ProcessRunner";
+import type { AnyCommand, Target } from "@/shared/core/es/runtime/Command";
+import type { StoredEvent } from "@/shared/core/es/runtime/Event";
+
+/** Receives stored events in the order they were stored. */
+export type ServerListener = (events: readonly StoredEvent[]) => void;
+
+/**
+ * The server, run inside the page until there is a network server: the command bus over an in-memory store, and the
+ * cross-section move process. Clients reach it only through `dispatch` and `follow`, the two operations a WebSocket
+ * connection will carry.
+ */
+export type LocalServer = {
+  dispatch: (target: Target, command: AnyCommand) => Promise<DispatchResult>;
+  /** Calls `listener` with every event stored so far, then with each later one. Returns the function that stops it. */
+  follow: (listener: ServerListener) => () => void;
+  /** Every stored event, in the order it was stored. */
+  log: () => readonly StoredEvent[];
+  stop: () => void;
+};
+
+/** Starts a server with an empty store. */
+export const startLocalServer = (): LocalServer => {
+  const store = createMemoryEventStore();
+  const bus = createCommandBus({ store, aggregates });
+  const log: StoredEvent[] = [];
+  const listeners = new Set<ServerListener>();
+  const unsubscribe = store.subscribe((events) => {
+    log.push(...events);
+    for (const listener of listeners) listener(events);
+  });
+  const runner = createProcessRunner({ store, bus, process: CrossSectionMove });
+
+  return {
+    dispatch: (target, command) => bus.dispatch(target, command),
+    follow: (listener) => {
+      listener([...log]);
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    log: () => log,
+    stop: () => {
+      runner.stop();
+      unsubscribe();
+      listeners.clear();
+    },
+  };
+};
