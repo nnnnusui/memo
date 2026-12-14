@@ -16,3 +16,7 @@ RUN npx -y playwright@1.66.0 install --with-deps chromium \
   && apt-get install -y --no-install-recommends fonts-noto-cjk \
   && rm -rf /var/lib/apt/lists/* \
   && chmod -R a+rX /ms-playwright
+
+# Mount point of the volume that keeps Claude Code's login and settings across rebuilds (see devcontainer.json). It must
+# exist in the image owned by `node`, or Docker creates the volume owned by root.
+RUN mkdir -p /home/node/.claude && chown node:node /home/node/.claude
