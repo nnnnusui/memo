@@ -7,3 +7,12 @@ RUN apt-get update -y \
 # pnpm is pinned by `packageManager` in package.json and provided through corepack
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
+
+# Chromium for the browser tests (`pnpm test:e2e`), with the system libraries it needs, and a CJK font so that
+# screenshots of Japanese text are readable. Keep the version equal to `@playwright/test` in packages/web/package.json:
+# each Playwright release runs only its own browser build.
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN npx -y playwright@1.66.0 install --with-deps chromium \
+  && apt-get install -y --no-install-recommends fonts-noto-cjk \
+  && rm -rf /var/lib/apt/lists/* \
+  && chmod -R a+rX /ms-playwright

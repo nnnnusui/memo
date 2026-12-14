@@ -1,4 +1,8 @@
 {
   "extends": "../../tsconfig.dev.base.json",
-  "include": ["vite.config.ts"]
+  "compilerOptions": {
+    // The browser tests pass functions to `evaluate`, which run in the page.
+    "lib": ["ES2022", "DOM", "DOM.Iterable"]
+  },
+  "include": ["vite.config.ts", "playwright.config.ts", "e2e/**/*"]
 }

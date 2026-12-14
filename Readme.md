@@ -4,11 +4,12 @@ A text workspace where any range of text can carry extra structure as an ID link
 
 ## Development
 
-Open the folder in the dev container (`.devcontainer`), which provides Node.js, pnpm, and the GitHub CLI (`gh`), then:
+Open the folder in the dev container (`.devcontainer`), which provides Node.js, pnpm, and the GitHub CLI (`gh`), and Chromium for Playwright, then:
 
 ```sh
 pnpm install
 pnpm dev    # the web prototype at http://localhost:3000
 pnpm lint   # tsc -b and oxlint in every package
 pnpm test   # vitest over every package
+pnpm test:e2e  # browser tests of the web prototype (Playwright)
 ```

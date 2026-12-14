@@ -25,6 +25,8 @@ Taken from the NUI packages of legacity_util (`main-nui`, `shared-web`), leaving
 - The draft is the editor's text. It is committed as commands computed against the text it started from, not the current one, since the commands refer to characters by ID and stay valid when other edits arrive meanwhile.
 - Entities and links are predicted like sections, through a replica per stream, so a new term shows at once.
 - The latency applies to the first read too. Events in transit are delivered in the order they were stored, even when the latency is lowered meanwhile; a timer per delivery let a later one overtake.
+- The dev server listens on `0.0.0.0`: `localhost` resolved to `::1` only, which the dev container's port forwarding could not reach.
+- Browser tests use Playwright, with Chromium installed in the dev container image.
 - `@solidjs/diagnostics` is a dev dependency, as in legacity_util, since the plugin's `diagnostics` option needs it.
 
 ## Test Cases
@@ -32,12 +34,10 @@ Taken from the NUI packages of legacity_util (`main-nui`, `shared-web`), leaving
 - `pnpm lint` and `pnpm test` pass at the root.
 - `pnpm --filter @/web build` emits `dist/client`.
 - `Workspace.spec.ts`: two clients on a seeded local server read the note, see each other's edits, converge after one was offline, and drop a rejected command.
-- The dev server serves the page and every module without errors.
-
-## Pending Checks
-
-- In a browser (`pnpm dev`): typing in one pane shows in the other; the caret stays put when the other pane's edit arrives; IME input commits only after composition ends; with one pane offline, both converge once it goes online; selecting text and pressing the term button highlights it in both panes. No browser was available here, so the UI itself is unchecked.
+- The dev server serves the page and every module without errors, and the page logs no console errors.
+- `e2e/prototype.e2e.ts` in Chromium: typing in one pane shows in the other; the caret stays after the same character when the other pane's edit arrives; text being composed by an IME is committed only when the composition ends; an offline pane converges with the other once it is back online; a selection linked to a new term is highlighted in both panes.
 
 ## Results
 
 - `pnpm lint` exits 0 with no warnings, `pnpm test` passes 43 tests (11 new in `@/web`), and `pnpm --filter @/web build` emits `dist/client/index.html` with its assets.
+- `pnpm test:e2e` passes all 5 browser tests. They ran in a container without the dev container's system libraries, loaded from extracted Debian packages; the updated dev container image itself was not built here.

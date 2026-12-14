@@ -50,6 +50,6 @@ The stack follows the NUI packages of legacity_util: Solid 2, Vite with `@solidj
 
 ## Development
 
-The dev container in `.devcontainer` provides Node.js 24, pnpm, and the GitHub CLI (`gh`). At the root, `pnpm dev` serves the web prototype at http://localhost:3000, `pnpm lint` runs `tsc -b` and oxlint in every package, and `pnpm test` runs every package's tests in one vitest run. Type tests (`expectTypeOf`) are checked by `tsc -b`, since the spec files belong to each package's project.
+The dev container in `.devcontainer` provides Node.js 24, pnpm, the GitHub CLI (`gh`), and Chromium for Playwright with a CJK font. At the root, `pnpm dev` serves the web prototype at http://localhost:3000, `pnpm lint` runs `tsc -b` and oxlint in every package, `pnpm test` runs every package's tests in one vitest run, and `pnpm test:e2e` runs the browser tests of `@/web` (`packages/web/e2e`) against the dev server, starting it if it is not running. Type tests (`expectTypeOf`) are checked by `tsc -b`, since the spec files belong to each package's project.
 
 pnpm is pinned to 10.32.1: later 10.x versions reject `@/<name>` as a dependency name.

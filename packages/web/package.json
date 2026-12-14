@@ -9,7 +9,8 @@
     "serve": "vite preview",
     "lint": "pnpm lint:ts && pnpm lint:oxlint",
     "lint:ts": "tsc -b && tsc -p tsconfig.dev.json",
-    "lint:oxlint": "oxlint src --deny-warnings"
+    "lint:oxlint": "oxlint src e2e *.ts --deny-warnings",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@/client": "workspace:*",
@@ -22,6 +23,7 @@
     "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.0",
     "@solidjs/diagnostics": "2.0.3",
     "@solidjs/vite-plugin": "3.0.1",
     "@tailwindcss/vite": "^4.3.5",
