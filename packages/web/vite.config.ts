@@ -17,7 +17,8 @@ export default defineConfig({
     }),
     tailwindcss(),
   ],
-  server: { port: 3000 },
+  // `localhost` may resolve to `::1` only, which the dev container's port forwarding (to 127.0.0.1) cannot reach.
+  server: { host: "0.0.0.0", port: 3000, strictPort: true },
   build: { target: "esnext" },
   resolve: {
     dedupe: ["solid-js", "@solidjs/web"],
