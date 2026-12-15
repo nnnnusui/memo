@@ -50,9 +50,9 @@ const same = (a: BubbleSelection | undefined, b: BubbleSelection) =>
   a !== undefined && a.target === b.target && a.start === b.start && a.end === b.end;
 
 /**
- * Holds the selection the menu is open for, and renders no element of its own. The menu opens once the pointer or a
- * key is released over a selection in one of its targets, not while the selection is dragged, and closes as soon as
- * the selection is cleared or leaves the targets.
+ * Holds the selection the menu is open for, and renders no element of its own. The menu opens on a selection in one
+ * of its targets once no pointer is pressed, so not while a selection is dragged but as soon as one is made with the
+ * keyboard or by a script, and closes as soon as the selection is cleared or leaves the targets.
  */
 export const Root = (p: ParentProps) => {
   const targets = new Set<HTMLElement>();
@@ -68,15 +68,24 @@ export const Root = (p: ParentProps) => {
   };
 
   onSettled(() => {
-    const onSelectionChange = () => {
-      if (selection() && !selectionIn(targets)) setSelection(undefined);
+    let pressed = false;
+    const onPointerDown = () => {
+      pressed = true;
     };
-    document.addEventListener("pointerup", update);
-    document.addEventListener("keyup", update);
+    const onPointerUp = () => {
+      pressed = false;
+      update();
+    };
+    const onSelectionChange = () => {
+      if (!pressed) update();
+      else if (selection() && !selectionIn(targets)) setSelection(undefined);
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("pointerup", onPointerUp, true);
     document.addEventListener("selectionchange", onSelectionChange);
     return () => {
-      document.removeEventListener("pointerup", update);
-      document.removeEventListener("keyup", update);
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("pointerup", onPointerUp, true);
       document.removeEventListener("selectionchange", onSelectionChange);
     };
   });
