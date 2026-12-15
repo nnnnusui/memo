@@ -7,14 +7,13 @@ import { Concepts } from "@/web/notes/Concepts";
 import type { Workspace } from "@/web/sync/Workspace";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 
-import { AnnotatedText } from "./AnnotatedText";
 import { AnnotatePanel } from "./AnnotatePanel";
 import { ConceptTip } from "./ConceptTip";
-import { SectionEditor } from "./SectionEditor";
+import { EditableText } from "./editable/EditableText";
 
 /**
- * One section to edit and annotate: the editor, the text with tooltips on its annotated spans, and below them the
- * annotate panel for a selection of either. The main text and the details of a concept are both shown this way.
+ * One section to edit and annotate: its text, edited in place with tooltips on its annotated spans, and below it the
+ * annotate panel for a selection. The main text and the details of a concept are both shown this way.
  */
 export function SectionView(props: { workspace: Workspace; section: SectionId; onOpen: (entity: EntityId) => void }) {
   const revision = createRevision((listener) => props.workspace.subscribe(listener));
@@ -38,11 +37,11 @@ export function SectionView(props: { workspace: Workspace; section: SectionId; o
 
   return (
     <div class="flex flex-col gap-2">
-      <SectionEditor chars={chars()} onEdit={edit} onAnnotate={select} />
-      <AnnotatedText
+      <EditableText
         chars={chars()}
         marks={marks()}
         tip={(marks) => <ConceptTip workspace={props.workspace} marks={marks} onOpen={props.onOpen} />}
+        onEdit={edit}
         onAnnotate={select}
       />
       <Show when={span()}>

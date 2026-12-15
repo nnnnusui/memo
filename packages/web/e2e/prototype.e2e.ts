@@ -3,33 +3,59 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 /** The pane of client `name`, and its parts. */
 const pane = (page: Page, name: "A" | "B") => {
   const root = page.locator("section", { has: page.getByRole("heading", { name: `Client ${name}` }) });
+  // The main section comes first; the detail view adds the sections of the details below it.
+  const editor = root.getByTestId("editable-text").first();
   return {
     root,
-    // The main section's editor comes first; the annotate panel and the detail view add more below it.
-    editor: root.locator("textarea").first(),
+    editor,
     toggle: root.getByRole("button", { name: /^(online|offline)$/ }),
-    annotateButton: root.getByRole("button", { name: "注釈を付ける" }).first(),
     panel: root.getByRole("group", { name: "注釈" }),
-    view: root.getByTestId("annotated-text").first(),
-    marks: root.getByTestId("annotated-text").first().locator("span[aria-expanded]"),
+    marks: editor.locator("span[aria-expanded]"),
     detail: root.getByRole("article", { name: "概念の詳細" }),
     pending: root.getByText(/^pending \d+/),
   };
 };
 
-/** Puts the caret of `editor` at the UTF-16 index `index`, or selects `index` to `end`. */
+/** The text of an editable view, as the model has it: its text nodes, without the placeholder `<br>`. */
+const textOf = (editor: Locator) => editor.evaluate((element) => element.textContent ?? "");
+
+/** Waits until the text of `editor` matches `pattern`. */
+const expectText = (editor: Locator, pattern: RegExp) => expect.poll(() => textOf(editor)).toMatch(pattern);
+
+/** Puts the caret of `editor` at the UTF-16 index `index` of its text, or selects `index` to `end`. */
 const select = (editor: Locator, index: number, end = index) =>
-  editor.evaluate((element: HTMLTextAreaElement, [start, stop]) => {
-    element.focus();
-    element.setSelectionRange(start, stop);
+  editor.evaluate((element, [start, stop]) => {
+    const pointAt = (target: number) => {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      let total = 0;
+      for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+        if (target <= total + node.length) return { node, offset: target - total };
+        total += node.length;
+      }
+      return { node: element, offset: element.childNodes.length };
+    };
+    (element as HTMLElement).focus();
+    const from = pointAt(start);
+    const to = pointAt(stop);
+    document.getSelection()!.setBaseAndExtent(from.node, from.offset, to.node, to.offset);
   }, [index, end] as const);
+
+/** The UTF-16 index of the caret in the text of `editor`. */
+const caretOf = (editor: Locator) =>
+  editor.evaluate((element) => {
+    const selection = document.getSelection()!;
+    const before = document.createRange();
+    before.setStart(element, 0);
+    before.setEnd(selection.focusNode!, selection.focusOffset);
+    return before.toString().length;
+  });
 
 const seeded = /^Event Sourcing では/;
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
-  await expect(pane(page, "A").editor).toHaveValue(seeded);
-  await expect(pane(page, "B").editor).toHaveValue(seeded);
+  await expectText(pane(page, "A").editor, seeded);
+  await expectText(pane(page, "B").editor, seeded);
 });
 
 test("an edit in one pane shows in the other", async ({ page }) => {
@@ -39,25 +65,22 @@ test("an edit in one pane shows in the other", async ({ page }) => {
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.type("追記");
   await a.editor.blur();
-  await expect(b.editor).toHaveValue(/追記$/);
+  await expectText(b.editor, /追記$/);
   await expect(a.pending).toHaveText(/^pending 0/);
 });
 
 test("the caret stays after the same character when another pane's edit arrives", async ({ page }) => {
   const a = pane(page, "A");
   const b = pane(page, "B");
-  const text = await b.editor.inputValue();
-  const caret = text.indexOf("コマンド");
-  await select(b.editor, caret);
-
   await select(a.editor, 0);
   await page.keyboard.type("X");
   await a.editor.blur();
-  await b.editor.focus();
 
-  await expect(b.editor).toHaveValue(/^X/);
-  const moved = await b.editor.evaluate((element: HTMLTextAreaElement) => element.selectionStart);
-  expect(moved).toBe(caret + 1);
+  // A page holds one selection, so the caret is put in B once A's edit is committed and still on its way to B.
+  const caret = (await textOf(b.editor)).indexOf("コマンド");
+  await select(b.editor, caret);
+  await expectText(b.editor, /^X/);
+  expect(await caretOf(b.editor)).toBe(caret + 1);
 });
 
 test("text being composed by an IME is committed only when the composition ends", async ({ page }) => {
@@ -69,11 +92,11 @@ test("text being composed by an IME is committed only when the composition ends"
   await cdp.send("Input.imeSetComposition", { text: "へんかん", selectionStart: 4, selectionEnd: 4 });
   // Longer than the idle commit delay: the composition must not be committed meanwhile.
   await page.waitForTimeout(1500);
-  await expect(b.editor).not.toHaveValue(/へんかん/);
+  expect(await textOf(b.editor)).not.toMatch(/へんかん/);
 
   await cdp.send("Input.insertText", { text: "変換" });
-  await expect(b.editor).toHaveValue(/変換$/);
-  await expect(b.editor).not.toHaveValue(/へんかん/);
+  await expectText(b.editor, /変換$/);
+  expect(await textOf(b.editor)).not.toMatch(/へんかん/);
 });
 
 test("an offline pane converges with the other once it is back online", async ({ page }) => {
@@ -90,21 +113,47 @@ test("an offline pane converges with the other once it is back online", async ({
   await page.keyboard.type(":B");
   await b.editor.blur();
 
-  await expect(a.editor).toHaveValue(/^A:/);
+  await expectText(a.editor, /^A:/);
   await page.waitForTimeout(1000);
-  await expect(b.editor).not.toHaveValue(/^A:/);
+  expect(await textOf(b.editor)).not.toMatch(/^A:/);
   await expect(b.pending).toHaveText(/^pending 1/);
 
   await b.toggle.click();
-  await expect(b.editor).toHaveValue(/^A:.*:B$/s);
-  await expect(a.editor).toHaveValue(await b.editor.inputValue());
+  await expectText(b.editor, /^A:.*:B$/s);
+  await expect.poll(() => textOf(a.editor)).toBe(await textOf(b.editor));
   await expect(b.pending).toHaveText(/^pending 0/);
 });
 
-/** Selects the first occurrence of `text` in the editor of `editor`'s pane. */
+test("Enter inserts a line break that reaches the other pane, also at the end of the text", async ({ page }) => {
+  const a = pane(page, "A");
+  const b = pane(page, "B");
+  await a.editor.click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type("行末");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("次の行");
+  await page.keyboard.press("Enter");
+  await a.editor.blur();
+
+  await expectText(b.editor, /行末\n次の行\n$/);
+  // The empty last line shows through a placeholder, which is not part of the text.
+  await expect(b.editor.locator("br")).toHaveCount(1);
+  await expect.poll(() => textOf(a.editor)).toBe(await textOf(b.editor));
+});
+
+/** Selects the first occurrence of `text` in `editor`. */
 const selectText = async (editor: Locator, text: string) => {
-  const start = (await editor.inputValue()).indexOf(text);
+  const start = (await textOf(editor)).indexOf(text);
   await select(editor, start, start + text.length);
+};
+
+/** The toolbar shown next to a selection. */
+const menuOf = (page: Page) => page.getByRole("toolbar", { name: "選択範囲の操作" });
+
+/** Selects the first occurrence of `text` in `editor` and opens the annotate panel from the toolbar. */
+const annotate = async (page: Page, editor: Locator, text: string) => {
+  await selectText(editor, text);
+  await menuOf(page).getByRole("button", { name: "注釈を付ける" }).click();
 };
 
 /** The tooltip that shows `text`; tooltips are rendered at the end of the page, outside the panes. */
@@ -120,8 +169,7 @@ test("hovering the seeded term shows the beginning of its details", async ({ pag
 test("a span linked to an existing concept as a new alias shows in the other pane's detail view", async ({ page }) => {
   const a = pane(page, "A");
   const b = pane(page, "B");
-  await selectText(a.editor, "Sourcing");
-  await a.annotateButton.click();
+  await annotate(page, a.editor, "Sourcing");
   await expect(a.panel.getByText("Event Sourcing")).toBeVisible();
   await a.panel.getByRole("button", { name: "別名に追加して関連付ける" }).click();
   await expect(a.panel).toHaveCount(0);
@@ -137,8 +185,7 @@ test("a new concept is highlighted in both panes, and its details edited in one 
   const b = pane(page, "B");
   await expect(b.marks).toHaveCount(1);
 
-  await selectText(a.editor, "コマンド");
-  await a.annotateButton.click();
+  await annotate(page, a.editor, "コマンド");
   await a.panel.getByRole("button", { name: "「コマンド」を登録" }).click();
   await expect(a.marks).toHaveCount(2);
   await expect(b.marks).toHaveCount(2);
@@ -147,7 +194,7 @@ test("a new concept is highlighted in both panes, and its details edited in one 
   await a.marks.filter({ hasText: "コマンド" }).hover();
   await expect(tooltip(page, "詳細はまだありません")).toBeVisible();
   await tooltip(page, "コマンド").getByRole("button", { name: "詳細を開く" }).click();
-  const details = a.detail.locator("textarea").first();
+  const details = a.detail.getByTestId("editable-text").first();
   await details.click();
   await page.keyboard.type("集約に送る操作の要求");
   await details.blur();
@@ -159,8 +206,7 @@ test("a new concept is highlighted in both panes, and its details edited in one 
 test("a memo is highlighted in both panes, and its tooltip shows the memo", async ({ page }) => {
   const a = pane(page, "A");
   const b = pane(page, "B");
-  await selectText(a.editor, "ID");
-  await a.annotateButton.click();
+  await annotate(page, a.editor, "ID");
   await a.panel.getByRole("textbox", { name: "メモ" }).fill("文字ごとの ID ではなく piece と offset");
   await a.panel.getByRole("button", { name: "メモを付ける" }).click();
 
@@ -200,12 +246,13 @@ const dragSelect = async (page: Page, view: Locator, text: string) => {
 test("selecting text in the view shows a menu above its end that annotates the selection", async ({ page }) => {
   const a = pane(page, "A");
   const b = pane(page, "B");
-  const menu = page.getByRole("toolbar", { name: "選択範囲の操作" });
+  const menu = menuOf(page);
   await expect(menu).toHaveCount(0);
 
-  const selected = await dragSelect(page, a.view, "コマンド");
+  const selected = await dragSelect(page, a.editor, "コマンド");
   await expect(menu).toBeVisible();
-  // Above the end of the selection, its right edge at the selection's.
+  // Above the end of the selection, its right edge at the selection's, once it has popped in from a little lower.
+  await menu.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
   const placed = (await menu.boundingBox())!;
   expect(placed.y + placed.height).toBeLessThan(selected.y2);
   expect(Math.abs(placed.x + placed.width - (selected.x2 + 1))).toBeLessThan(2);
@@ -219,8 +266,8 @@ test("selecting text in the view shows a menu above its end that annotates the s
 
 test("the selection menu closes when the selection is cleared", async ({ page }) => {
   const a = pane(page, "A");
-  const menu = page.getByRole("toolbar", { name: "選択範囲の操作" });
-  await dragSelect(page, a.view, "イベントの列");
+  const menu = menuOf(page);
+  await dragSelect(page, a.editor, "イベントの列");
   await expect(menu).toBeVisible();
   await page.mouse.click(5, 5);
   await expect(menu).toHaveCount(0);
