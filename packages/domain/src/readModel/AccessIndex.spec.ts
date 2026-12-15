@@ -1,53 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { Actor } from "@/shared/core/es/Actor";
-import { DomainEvent } from "@/shared/core/es/DomainEvent";
-import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
+import { event, sampleIndex as setup } from "./accessFixture";
 import { AccessIndex } from "./AccessIndex";
-
-const versions = new Map<string, number>();
-
-/** A stored event of `stream`, numbered after the ones made before it for the same stream. */
-const event = (stream: string, kind: string, payload: unknown, actor: Actor = Actor.user("alice")): StoredEvent => {
-  const version = (versions.get(stream) ?? 0) + 1;
-  versions.set(stream, version);
-  return {
-    stream,
-    version,
-    kind,
-    payload,
-    metadata: { id: DomainEvent.Id.from(crypto.randomUUID()), timestamp: DomainEvent.Timestamp.from(0), actor },
-  };
-};
-
-const indexOf = (events: readonly StoredEvent[]) => events.reduce(AccessIndex.apply, AccessIndex.empty);
-
-/**
- * A workspace `w` that alice owns, where bob is a commenter, with a document `d` and its section `s`. Bob comments on
- * `d`: the comment `c`, its details `cd` with the section `cs`, and the link `l` from the text of `s` to `c`.
- */
-const setup = () => {
-  versions.clear();
-  const bob = Actor.user("bob");
-  return indexOf([
-    event("workspace:w", "created", { id: "w", name: "W" }),
-    event("access:w", "opened", { scope: "w", owner: "alice" }),
-    event("access:w", "granted", { user: "bob", role: "commenter" }),
-    event("document:d", "created", { id: "d", title: "D", parent: { kind: "workspace", id: "w" } }),
-    event("section:s", "created", { id: "s", document: "d" }),
-    event("section:s", "textWritten", { piece: { id: "p", text: "ES" }, after: null }),
-    event("referent:c", "created", { id: "c", kind: "comment", label: "ES", parent: { kind: "document", id: "d" } }, bob),
-    event("document:cd", "created", { id: "cd", title: "ES", parent: { kind: "referent", id: "c" } }, bob),
-    event("section:cs", "created", { id: "cs", document: "cd" }, bob),
-    event("link:l", "created", {
-      id: "l",
-      kind: "refersTo",
-      source: { kind: "text", section: "s", start: { piece: "p", offset: 0 }, end: { piece: "p", offset: 1 } },
-      target: { kind: "referent", id: "c" },
-    }, bob),
-  ]);
-};
 
 describe("AccessIndex", () => {
   it("gives the strongest role granted on an ID or above it", () => {
@@ -78,6 +34,13 @@ describe("AccessIndex", () => {
       source: { kind: "text", section: "cs", start: { piece: "q", offset: 0 }, end: { piece: "q", offset: 0 } },
     }));
     expect(AccessIndex.node(resourced, "l")?.parent).toBe("cs");
+  });
+
+  it("keeps the creator of a scope when its access is opened by someone else", () => {
+    const index = AccessIndex.apply(setup(), event("access:d", "opened", { scope: "d", owner: "alice" }, Actor.user("alice")));
+    expect(AccessIndex.node(index, "d")).toMatchObject({ kind: "document", creator: Actor.user("alice") });
+    const byOther = AccessIndex.apply(setup(), event("access:cd", "opened", { scope: "cd", owner: "alice" }, Actor.user("alice")));
+    expect(AccessIndex.node(byOther, "cd")?.creator).toEqual(Actor.user("bob"));
   });
 
   it("returns the same index for events that tell access control nothing", () => {

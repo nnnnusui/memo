@@ -212,6 +212,9 @@ const setState = (placement: Placement, spans: readonly Span[], state: EntryStat
 const visibleSpans = (placement: Placement): Span[] =>
   placement.filter((entry) => entry.state.kind === "visible").map((entry) => entry.span);
 
+/** Whether `char` is placed here and shown, not removed or moved out. */
+const isVisible = (placement: Placement, char: CharRef): boolean => locate(placement, char)?.entry.state.kind === "visible";
+
 /** Fails with the reason when `char` cannot be referred to by a command. */
 const check = (placement: Placement, char: CharRef | null): PlacementError | undefined => {
   if (char === null) return undefined;
@@ -227,6 +230,7 @@ export const Placement = {
   move,
   setState,
   check,
+  isVisible,
   visibleSpans,
   visibleSpansIn,
 };

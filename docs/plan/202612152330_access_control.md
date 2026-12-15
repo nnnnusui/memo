@@ -20,7 +20,7 @@ client ──command──▶ server: stamp actor ─▶ policy(actor, target, c
   - A text link end names the section in which its span was selected.
   - `Annotate` and the seed send these fields.
 - [x] Access index (`readModel/AccessIndex`), built from events: the scope tree, the grants, the creator of each ID, the kind of each referent, and the recorded scope of each link. It answers `roleOf(actor, id)`.
-- [ ] Policy (`access/Policy`): the role each command needs on its target, and the commenter's rules, with table-driven specs. To check a text end, it reads the state of the section that the end names.
+- [x] Policy (`access/Policy`): the role each command needs on its target, and the commenter's rules, with table-driven specs. To check a text end, it reads the state of the section that the end names.
 - [ ] Server wiring: `LocalServer` builds the index from the store and passes the policy to the bus. A flow spec checks that a commenter's comment is accepted and that the same commenter's text edit is rejected.
 - [ ] Web prototype:
   - Each client is an actor named after it.
@@ -42,13 +42,13 @@ client ──command──▶ server: stamp actor ─▶ policy(actor, target, c
   | `workspace.create` | any actor |
   | `access.open` with the actor as owner | the creator of the workspace, or an owner of the scope |
   | `access.grant`, `access.revoke` | owner on the scope |
-  | `document.create`, `section.create`, text commands, document commands | editor on the parent |
+  | `document.create`, `section.create`, text commands, document commands | editor on the parent; annotator for the details of a referent |
   | `referent.create` of any kind but `comment`, referent commands, link commands | annotator |
   | `referent.create` of kind `comment` | commenter on the parent |
   | `beginMoveOut` | editor on both the source and the target section |
   | commands of the process runner (system actor) | none: their cause was checked |
 
-- **A comment is its creator's to change.** An actor who created a comment and holds at least commenter on it acts as an editor on the comment and on its details. They can also change and delete the links they created to the comment. Others need annotator, as for any referent, and need editor to write in its details.
+- **A comment is its creator's to change.** An actor who created a comment and holds at least commenter on it acts as an editor on the comment and on its details. They can also change and delete the links they created to the comment. Others need annotator, as for any referent and its details.
 - **Grants live in one `Access` aggregate per scope,** for workspaces and documents alike, so any ID can become a scope later.
 - **The details of a referent belong to it:** the parent of a details document is the referent it describes. A commenter can therefore write their own comment's details, but cannot create other documents.
 - **A comment belongs to the document it annotates,** so a commenter granted on one document, not on its workspace, can comment there.

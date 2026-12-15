@@ -92,8 +92,10 @@ const apply = (index: AccessIndex, event: StoredEvent): AccessIndex => {
   const id = idOf(event.stream);
   let { nodes, grants } = index;
 
-  const change = nodeChange(event);
-  const first = event.version === 1;
+  // An access stream is named by its scope's ID: it holds grants, and is not a node of the tree.
+  const isAccess = kindOf(event.stream) === "access";
+  const change = isAccess ? undefined : nodeChange(event);
+  const first = !isAccess && event.version === 1;
   if (change || first) {
     const node: AccessNode = nodes.get(id) ?? { kind: kindOf(event.stream) };
     const creator = first && event.metadata.actor ? { creator: event.metadata.actor } : {};
