@@ -46,8 +46,8 @@ A pnpm monorepo under `packages/*`. Packages are named `@/<name>` and imported b
 | `Workspace` | One client: a replica per stream, the piece text it has seen, and a connection with a latency and an offline switch. Commands are predicted at once and sent one at a time, in order; events are delivered in the order they were stored |
 | `SectionEditor` | A textarea holding the draft. The draft is committed when typing pauses or the editor loses focus, never during IME composition, as the commands of `VisibleText.diff` against the text it started from |
 | `notes` | `Annotate`: the commands of each way to annotate a span (link to an existing entity, optionally adding the span as an alias; a new concept; a memo), sent in order from the client with IDs it generates. `Concepts`: lookups over the streams a client knows, such as an entity's details, its summary (the first 80 characters of the details), candidates for a span by label and alias, and mentions; they scan every stream, since the prototype loads them all |
-| `SectionView`, `ConceptDetail` | A section to edit and annotate, with tooltips on its annotated spans; the detail view of an entity, whose details are shown as `SectionView`s, so they can be annotated too |
-| `ui/popover`, `TextTip` | The popover of legacity_util `shared-web`, and a tooltip on a span of text made from its `InfoTip` |
+| `SectionView`, `ConceptDetail` | A section to edit and annotate, with tooltips on its annotated spans and a menu next to text selected in it (`SelectionMenu`), besides the editor's button; the detail view of an entity, whose details are shown as `SectionView`s, so they can be annotated too |
+| `ui/popover`, `TextTip` | The popover of legacity_util `shared-web`, with an anchor that may be a selected range, and a tooltip on a span of text made from its `InfoTip` |
 
 The stack follows the NUI packages of legacity_util: Solid 2, Vite with `@solidjs/vite-plugin` in client mode (`src/App.tsx` in `src/Document.tsx`, built to a static `dist/client`), and Tailwind CSS 4 with `clsx` and `tailwind-merge`.
 
