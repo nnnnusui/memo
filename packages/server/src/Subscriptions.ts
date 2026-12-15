@@ -1,0 +1,163 @@
+import { createDiscoveryIndex, type DiscoveryQuery } from "@/domain/readModel/DiscoveryIndex";
+import type { Span } from "@/domain/text/Piece";
+import type { Actor } from "@/shared/core/es/Actor";
+import type { Target } from "@/shared/core/es/runtime/Command";
+import type { StoredEvent } from "@/shared/core/es/runtime/Event";
+
+import type { EventStore } from "./EventStore";
+
+/**
+ * What the server sends a connection:
+ *
+ * - `events`: the next events of a subscribed stream, in version order and without gaps, with the text of the pieces
+ *   their `rangePlaced` places, since those were written in another stream.
+ * - `answer`: the IDs that answer a watched query, sent when they change.
+ */
+export type ServerMessage
+  = | { kind: "events"; stream: string; events: StoredEvent[]; pieces: Record<string, string> }
+    | { kind: "answer"; watch: string; ids: string[] };
+
+/** One stream to subscribe to, with the version the client already has. */
+export type StreamFrom = { stream: string; after: number };
+
+/** The requests of one connection, the ones a WebSocket will carry. */
+export type Connection = {
+  subscribe: (streams: readonly StreamFrom[]) => void;
+  unsubscribe: (streams: readonly string[]) => void;
+  /** Watches `query` under the client's own `id`, which its answers name. */
+  watch: (id: string, query: DiscoveryQuery) => void;
+  unwatch: (id: string) => void;
+  close: () => void;
+};
+
+export type SubscriptionHub = {
+  connect: (actor: Actor, deliver: (message: ServerMessage) => void) => Connection;
+  stop: () => void;
+};
+
+const kindOf = (stream: string): string => stream.slice(0, stream.indexOf(":"));
+const idOf = (stream: string): string => stream.slice(stream.indexOf(":") + 1);
+
+/** The stream kind of the IDs that answer `query`. */
+const answerKind = (query: DiscoveryQuery): string =>
+  query.kind === "referentsOf" ? "referent" : query.kind === "sectionsOfPiece" ? "section" : "link";
+
+type Subscription = { delivered: number; queue: Promise<void> };
+type Watch = { query: DiscoveryQuery; last: string | undefined };
+
+/**
+ * Sends each connection the events of the streams it subscribes to, and the answers of the queries it watches.
+ *
+ * - Whether the actor may read a stream is asked at each delivery, not only when subscribing: a stream not created yet
+ *   can be subscribed to, and a reader whose role is revoked gets no further events.
+ * - A delivery starts after the version last delivered to the subscription, so events withheld while the actor could
+ *   not read them follow once they can, and a replica never sees a gap.
+ * - Watched answers are recomputed after every stored event, filtered by `canRead`, and sent when they change.
+ *
+ * The hub follows the store from when it starts, so it starts with an empty store, after the access index it reads
+ * through `canRead`, which must have taken in an event before the hub delivers it.
+ */
+export const startSubscriptionHub = (p: {
+  store: EventStore;
+  canRead: (actor: Actor, target: Target) => boolean;
+}): SubscriptionHub => {
+  const discovery = createDiscoveryIndex();
+  const pieceTexts = new Map<string, string>();
+  const refreshes = new Set<(events: readonly StoredEvent[]) => void>();
+
+  const readable = (actor: Actor, stream: string) => p.canRead(actor, { kind: kindOf(stream), id: idOf(stream) });
+
+  const unsubscribeStore = p.store.subscribe((events) => {
+    for (const event of events) {
+      discovery.apply(event);
+      if (event.kind === "textWritten") {
+        const piece = (event.payload as { piece: { id: string; text: string } }).piece;
+        pieceTexts.set(piece.id, piece.text);
+      }
+    }
+    for (const refresh of refreshes) refresh(events);
+  });
+
+  /** The text of the pieces that the `rangePlaced` events among `events` place. */
+  const placedPieces = (events: readonly StoredEvent[]): Record<string, string> => {
+    const pieces: Record<string, string> = {};
+    for (const event of events) {
+      if (event.kind !== "rangePlaced") continue;
+      for (const span of (event.payload as { spans: Span[] }).spans) {
+        const text = pieceTexts.get(span.piece);
+        if (text !== undefined) pieces[span.piece] = text;
+      }
+    }
+    return pieces;
+  };
+
+  const connect = (actor: Actor, deliver: (message: ServerMessage) => void): Connection => {
+    const subscriptions = new Map<string, Subscription>();
+    const watches = new Map<string, Watch>();
+
+    /** Delivers what `stream` holds after the last delivered version, if the actor may read it. One at a time. */
+    const flush = (stream: string) => {
+      const subscription = subscriptions.get(stream);
+      if (!subscription) return;
+      subscription.queue = subscription.queue.then(async () => {
+        if (subscriptions.get(stream) !== subscription || !readable(actor, stream)) return;
+        const events = await p.store.read(stream, subscription.delivered);
+        if (events.length === 0 || subscriptions.get(stream) !== subscription) return;
+        subscription.delivered = events[events.length - 1]!.version;
+        deliver({ kind: "events", stream, events, pieces: placedPieces(events) });
+      });
+    };
+
+    const answer = (id: string, watch: Watch) => {
+      const kind = answerKind(watch.query);
+      const ids = discovery.answer(watch.query).filter((found) => p.canRead(actor, { kind, id: found }));
+      const key = ids.join("\n");
+      if (key === watch.last) return;
+      watch.last = key;
+      deliver({ kind: "answer", watch: id, ids });
+    };
+
+    const refresh = (events: readonly StoredEvent[]) => {
+      // A change of grants may make any subscribed stream readable; other events concern their own stream.
+      const grantsChanged = events.some((event) => kindOf(event.stream) === "access");
+      const streams = grantsChanged ? [...subscriptions.keys()] : [...new Set(events.map((event) => event.stream))];
+      for (const stream of streams) flush(stream);
+      for (const [id, watch] of watches) answer(id, watch);
+    };
+    refreshes.add(refresh);
+
+    return {
+      subscribe: (streams) => {
+        for (const { stream, after } of streams) {
+          if (subscriptions.has(stream)) continue;
+          subscriptions.set(stream, { delivered: after, queue: Promise.resolve() });
+          flush(stream);
+        }
+      },
+      unsubscribe: (streams) => {
+        for (const stream of streams) subscriptions.delete(stream);
+      },
+      watch: (id, query) => {
+        const watch: Watch = { query, last: undefined };
+        watches.set(id, watch);
+        answer(id, watch);
+      },
+      unwatch: (id) => {
+        watches.delete(id);
+      },
+      close: () => {
+        refreshes.delete(refresh);
+        subscriptions.clear();
+        watches.clear();
+      },
+    };
+  };
+
+  return {
+    connect,
+    stop: () => {
+      unsubscribeStore();
+      refreshes.clear();
+    },
+  };
+};

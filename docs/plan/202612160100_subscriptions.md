@@ -20,7 +20,7 @@ ClientSession ──subscribe / unsubscribe / watch──▶ server: deliver wha
     - `linksFrom` and `linksTo`: the links from or to a referent or document.
     - `referentsOf`: the referents whose parent is a workspace.
     - `sectionsOfPiece`: the sections that place a piece.
-- [ ] Server: a subscription hub (`Subscriptions`) over the store, with connections that subscribe to streams from a version, unsubscribe, watch queries and unwatch them.
+- [x] Server: a subscription hub (`Subscriptions`) over the store, with connections that subscribe to streams from a version, unsubscribe, watch queries and unwatch them.
   - Each delivery is checked with `canRead` and starts after the version last delivered to that subscription. Events withheld from an actor are sent once the actor may read them.
   - A watch is answered again after each stored event, filtered by `canRead`, and sent when its answer changes.
   - Events of a section carry the text of the pieces placed by `rangePlaced`, since those pieces were written in another section.
