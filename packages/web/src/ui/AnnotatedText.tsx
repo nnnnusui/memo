@@ -1,6 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { createMemo, For, Show } from "solid-js";
 
+import { cn } from "@/web/fn/cn";
 import type { TextMark } from "@/web/notes/Concepts";
 import type { VisibleChar } from "@/web/text/VisibleText";
 
@@ -68,11 +69,15 @@ export function AnnotatedText(props: {
         </For>
       </Polymorphic>
       <BubbleMenu.Content
-        class="gap-0.5 rounded-lg border border-main/15 bg-panel p-0.5 shadow-lg shadow-black/50"
+        // Inverted colors and a short pop-in, so that the menu is noticed when it appears over the text.
+        class={cn(
+          "gap-0.5 rounded-lg bg-main p-0.5 text-[var(--color-base)] shadow-lg shadow-black/50",
+          "motion-safe:animate-pop-in data-[side=bottom]:[--pop-in-from:-4px]",
+        )}
         aria-label="選択範囲の操作"
       >
         <BubbleMenu.Item
-          class="rounded-md p-1.5 text-lg leading-none text-main/80 hover:bg-main/10 hover:text-link focus-visible:bg-main/10"
+          class="rounded-md p-1.5 text-lg leading-none hover:bg-base/15 focus-visible:bg-base/15"
           aria-label="注釈を付ける"
           title="注釈を付ける"
           onApply={(selection) => {
