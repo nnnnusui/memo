@@ -13,6 +13,7 @@ const pane = (page: Page, name: "A" | "B") => {
     marks: editor.locator("span[aria-expanded]"),
     detail: root.getByRole("article", { name: "参照先の詳細" }),
     pending: root.getByText(/^pending \d+/),
+    role: root.getByTestId("role"),
   };
 };
 
@@ -217,6 +218,29 @@ test("a comment is highlighted in both panes, and its tooltip shows the comment"
   await expect(tip.getByText("コメント", { exact: true })).toBeVisible();
   // Comments are reached from their spans, not from the list of referents.
   await expect(b.root.getByRole("button", { name: "ID", exact: true })).toHaveCount(0);
+});
+
+test("a commenter can comment, and their text edit is rolled back as rejected", async ({ page }) => {
+  const a = pane(page, "A");
+  const b = pane(page, "B");
+  await expect(a.role).toHaveText("role owner");
+  await expect(b.role).toHaveText("role editor");
+  await a.root.getByLabel("role of B").selectOption("commenter");
+  await expect(b.role).toHaveText("role commenter");
+
+  await b.editor.click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type("！");
+  await b.editor.blur();
+  await expect(b.root.getByText(/rejected 1 \(needs editor\)/)).toBeVisible();
+  await expectText(b.editor, /変わらない。$/);
+  expect(await textOf(a.editor)).not.toMatch(/！/);
+
+  await annotate(page, b.editor, "ID");
+  await b.panel.getByRole("textbox", { name: "コメント" }).fill("piece と offset で指す");
+  await b.panel.getByRole("button", { name: "コメントを付ける" }).click();
+  await expect(a.marks).toHaveCount(2);
+  await expect(b.root.getByText(/rejected 1 /)).toBeVisible();
 });
 
 /** Selects the first occurrence of `text` in `view` by dragging the mouse over it, as a reader does. */

@@ -22,7 +22,7 @@ client ──command──▶ server: stamp actor ─▶ policy(actor, target, c
 - [x] Access index (`readModel/AccessIndex`), built from events: the scope tree, the grants, the creator of each ID, the kind of each referent, and the recorded scope of each link. It answers `roleOf(actor, id)`.
 - [x] Policy (`access/Policy`): the role each command needs on its target, and the commenter's rules, with table-driven specs. To check a text end, it reads the state of the section that the end names.
 - [x] Server wiring: `LocalServer` builds the index from the store and passes the policy to the bus. A flow spec checks that a commenter's comment is accepted and that the same commenter's text edit is rejected.
-- [ ] Web prototype:
+- [x] Web prototype:
   - Each client is an actor named after it.
   - The seed creates a workspace owned by A, with B as editor.
   - Each `ClientPane` shows its actor's role, and A's pane has a switch for B's role, sent as A's grant.
