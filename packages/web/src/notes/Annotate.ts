@@ -1,5 +1,5 @@
 import { AliasId, DocumentId, LinkId, PieceId, ReferentId, SectionId, type WorkspaceId } from "@/domain/id";
-import type { ReferentParent } from "@/domain/referent/Referent";
+import { commentKind, topicKind, type ReferentParent } from "@/domain/referent/Referent";
 import type { CharRef } from "@/domain/text/Piece";
 import type { Target } from "@/shared/core/es/runtime/Command";
 
@@ -16,10 +16,6 @@ export type SelectedSpan = { section: SectionId; start: CharRef; end: CharRef; t
 export const describedBy = "describedBy";
 /** The kind of a link from a span of text to the referent it is about. */
 export const refersTo = "refersTo";
-/** The kind of a referent that a span is about, such as a term or a subject, registered from the annotate panel. */
-export const topicKind = "topic";
-/** The kind of a referent that holds a comment in its details. */
-export const commentKind = "comment";
 
 /**
  * Creates a referent with its details: the referent, a document titled with its label, the document's first section, and

@@ -1,12 +1,12 @@
 import type { DocumentParent, DocumentState } from "@/domain/document/Document";
 import type { DocumentId, PieceId, ReferentId, SectionId, WorkspaceId } from "@/domain/id";
-import type { ReferentParent, ReferentState } from "@/domain/referent/Referent";
+import { commentKind, type ReferentParent, type ReferentState } from "@/domain/referent/Referent";
 import type { LinkState } from "@/domain/link/Link";
 import type { SectionState } from "@/domain/section/Section";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 
-import { describedBy, commentKind, refersTo } from "./Annotate";
+import { describedBy, refersTo } from "./Annotate";
 
 /**
  * What the lookups read: the displayed state of each stream a client knows. Lookups scan every stream, since the

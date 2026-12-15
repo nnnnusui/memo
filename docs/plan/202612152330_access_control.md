@@ -19,7 +19,7 @@ client ──command──▶ server: stamp actor ─▶ policy(actor, target, c
   - `Referent.create` names its parent: a workspace, or for a comment the document of the span it annotates.
   - A text link end names the section in which its span was selected.
   - `Annotate` and the seed send these fields.
-- [ ] Access index (`readModel/AccessIndex`), built from events: the scope tree, the grants, the creator of each ID, the kind of each referent, and the recorded scope of each link. It answers `roleOf(actor, id)`.
+- [x] Access index (`readModel/AccessIndex`), built from events: the scope tree, the grants, the creator of each ID, the kind of each referent, and the recorded scope of each link. It answers `roleOf(actor, id)`.
 - [ ] Policy (`access/Policy`): the role each command needs on its target, and the commenter's rules, with table-driven specs. To check a text end, it reads the state of the section that the end names.
 - [ ] Server wiring: `LocalServer` builds the index from the store and passes the policy to the bus. A flow spec checks that a commenter's comment is accepted and that the same commenter's text edit is rejected.
 - [ ] Web prototype:

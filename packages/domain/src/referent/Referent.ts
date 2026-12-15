@@ -18,6 +18,15 @@ export type ReferentState = {
   deleted: boolean;
 };
 
+/** The kind of a referent that a span is about, such as a term or a subject. */
+export const topicKind = "topic";
+
+/**
+ * The kind of a referent that holds a comment in its details. Access control treats it apart: a commenter may create
+ * one, and its creator may change it.
+ */
+export const commentKind = "comment";
+
 /** What a referent belongs to: a workspace, or for a comment, the document of the span it annotates. */
 export type ReferentParent = { kind: "workspace"; id: WorkspaceId } | { kind: "document"; id: DocumentId };
 

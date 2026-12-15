@@ -1,8 +1,9 @@
 import { DocumentId, PieceId, SectionId, WorkspaceId } from "@/domain/id";
+import { topicKind } from "@/domain/referent/Referent";
 import type { Piece } from "@/domain/text/Piece";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, type Target } from "@/shared/core/es/runtime/Command";
-import { Annotate, topicKind } from "@/web/notes/Annotate";
+import { Annotate } from "@/web/notes/Annotate";
 
 import type { LocalServer } from "./LocalServer";
 
