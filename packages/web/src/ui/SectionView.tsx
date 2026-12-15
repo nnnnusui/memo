@@ -13,8 +13,8 @@ import { ConceptTip } from "./ConceptTip";
 import { SectionEditor } from "./SectionEditor";
 
 /**
- * One section to edit and annotate: the editor, the annotate panel for its selection, and the text with tooltips on
- * its annotated spans. The main text and the details of a concept are both shown this way.
+ * One section to edit and annotate: the editor, the text with tooltips on its annotated spans, and below them the
+ * annotate panel for a selection of either. The main text and the details of a concept are both shown this way.
  */
 export function SectionView(props: { workspace: Workspace; section: SectionId; onOpen: (entity: EntityId) => void }) {
   const revision = createRevision((listener) => props.workspace.subscribe(listener));
@@ -39,15 +39,15 @@ export function SectionView(props: { workspace: Workspace; section: SectionId; o
   return (
     <div class="flex flex-col gap-2">
       <SectionEditor chars={chars()} onEdit={edit} onAnnotate={select} />
-      <Show when={span()}>
-        {(current) => <AnnotatePanel workspace={props.workspace} span={current()} onDone={() => setSpan(undefined)} />}
-      </Show>
       <AnnotatedText
         chars={chars()}
         marks={marks()}
         tip={(marks) => <ConceptTip workspace={props.workspace} marks={marks} onOpen={props.onOpen} />}
         onAnnotate={select}
       />
+      <Show when={span()}>
+        {(current) => <AnnotatePanel workspace={props.workspace} span={current()} onDone={() => setSpan(undefined)} />}
+      </Show>
     </div>
   );
 }
