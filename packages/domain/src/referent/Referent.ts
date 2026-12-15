@@ -1,6 +1,6 @@
 import { DomainEntity } from "@/shared/core/es/DomainEntity";
 
-import type { AliasId, ReferentId } from "../id";
+import type { AliasId, DocumentId, ReferentId, WorkspaceId } from "../id";
 
 /**
  * Anything a link can point at: a topic, a comment, a real thing, a point in time, a place, a tag, a style.
@@ -13,20 +13,26 @@ export type ReferentState = {
   id: ReferentId;
   kind: string;
   label: string;
+  parent: ReferentParent;
   aliases: Readonly<Record<AliasId, string>>;
   deleted: boolean;
 };
 
+/** What a referent belongs to: a workspace, or for a comment, the document of the span it annotates. */
+export type ReferentParent = { kind: "workspace"; id: WorkspaceId } | { kind: "document"; id: DocumentId };
+
+type CreatePayload = { id: ReferentId; kind: string; label: string; parent: ReferentParent };
+
 export type ReferentError = { kind: "deleted" } | { kind: "emptyLabel" } | { kind: "aliasNotFound"; alias: AliasId };
 
 const Absent = DomainEntity.on<undefined>()(({ apply }) => ({
-  created: apply<{ id: ReferentId; kind: string; label: string }, ReferentState>(({ event }) => ({
+  created: apply<CreatePayload, ReferentState>(({ event }) => ({
     ...event.payload,
     aliases: {},
     deleted: false,
   })),
 }))((define) => ({
-  create: define.handle<{ id: ReferentId; kind: string; label: string }, ["created"]>()<ReferentError>(({ command }) =>
+  create: define.handle<CreatePayload, ["created"]>()<ReferentError>(({ command }) =>
     command.payload.label.trim() === ""
       ? { ok: false, error: { kind: "emptyLabel" } }
       : { ok: true, events: [{ kind: "created", payload: command.payload }] }),

@@ -1,6 +1,6 @@
 import { DomainEntity } from "@/shared/core/es/DomainEntity";
 
-import type { DocumentId, SectionId } from "../id";
+import type { DocumentId, ReferentId, SectionId, WorkspaceId } from "../id";
 
 /**
  * A document: a title and the order of its sections. Section text lives in each section aggregate, so a reader loads
@@ -9,17 +9,23 @@ import type { DocumentId, SectionId } from "../id";
 export type DocumentState = {
   id: DocumentId;
   title: string;
+  parent: DocumentParent;
   sections: readonly SectionId[];
 };
+
+/** What a document belongs to: a workspace, or for the details of a referent, that referent. */
+export type DocumentParent = { kind: "workspace"; id: WorkspaceId } | { kind: "referent"; id: ReferentId };
+
+type CreatePayload = { id: DocumentId; title: string; parent: DocumentParent };
 
 export type DocumentError
   = | { kind: "sectionNotFound"; section: SectionId }
     | { kind: "sectionAlreadyAdded"; section: SectionId };
 
 const Absent = DomainEntity.on<undefined>()(({ apply }) => ({
-  created: apply<{ id: DocumentId; title: string }, DocumentState>(({ event }) => ({ ...event.payload, sections: [] })),
+  created: apply<CreatePayload, DocumentState>(({ event }) => ({ ...event.payload, sections: [] })),
 }))((define) => ({
-  create: define.handle<{ id: DocumentId; title: string }, ["created"]>()(({ command }) => ({
+  create: define.handle<CreatePayload, ["created"]>()(({ command }) => ({
     ok: true,
     events: [{ kind: "created", payload: command.payload }],
   })),

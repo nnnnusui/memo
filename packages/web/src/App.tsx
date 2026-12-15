@@ -1,7 +1,6 @@
 import { createSignal, For, onSettled, Show } from "solid-js";
 
 import type { SectionId } from "@/domain/id";
-import { Actor } from "@/shared/core/es/Actor";
 import { startLocalServer, type LocalServer } from "@/web/sync/LocalServer";
 import { seedNote } from "@/web/sync/seed";
 import { connectClient, type ClientSession } from "@/web/sync/ClientSession";
@@ -14,7 +13,7 @@ type Demo = { server: LocalServer; section: SectionId; clients: ClientSession[] 
 /** Starts the in-page server with a sample note, and connects two clients to it. */
 const startDemo = (): Demo => {
   const server = startLocalServer();
-  const { section, stored } = seedNote(server, Actor.user("A"));
+  const { section, stored } = seedNote(server, "A");
   stored.catch((error: unknown) => console.error(error));
   return { server, section, clients: [connectClient(server, "A"), connectClient(server, "B")] };
 };

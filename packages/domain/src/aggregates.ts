@@ -1,8 +1,10 @@
 import type { AnyDomainEntity } from "@/shared/core/es/DomainEntity";
+import { Access } from "./access/Access";
 import { Document } from "./document/Document";
 import { Referent } from "./referent/Referent";
 import { Link } from "./link/Link";
 import { Section } from "./section/Section";
+import { Workspace } from "./workspace/Workspace";
 
 import type { AnyAggregate } from "@/shared/core/es/runtime/Aggregate";
 
@@ -18,4 +20,6 @@ export const aggregates: Readonly<Record<string, AnyAggregate>> = {
   document: untyped(Document),
   referent: untyped(Referent),
   link: untyped(Link),
+  workspace: untyped(Workspace),
+  access: untyped(Access),
 };

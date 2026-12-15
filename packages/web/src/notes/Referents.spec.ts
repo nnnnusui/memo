@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ReferentState } from "@/domain/referent/Referent";
-import { AliasId, ReferentId, PieceId, SectionId, type DocumentId } from "@/domain/id";
+import { AliasId, DocumentId, PieceId, ReferentId, SectionId, WorkspaceId } from "@/domain/id";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, streamOf, type Target } from "@/shared/core/es/runtime/Command";
 import { startLocalServer } from "@/web/sync/LocalServer";
@@ -17,6 +17,7 @@ const referentOf = (label: string, kind = "topic", aliases: string[] = []): Refe
   kind,
   label,
   aliases: Object.fromEntries(aliases.map((alias) => [AliasId.generate(), alias])),
+  parent: { kind: "workspace", id: WorkspaceId.generate() },
   deleted: false,
 });
 
@@ -66,18 +67,25 @@ describe("Referents over a client session", () => {
       for (const step of steps) await send(step.target, step.kind, step.payload);
       await settle();
     };
-    const document = "doc" as DocumentId;
+    const workspace = WorkspaceId.generate();
+    const document = DocumentId.generate();
     const section = SectionId.generate();
     const piece = { id: PieceId.generate(), text: "ES では状態をイベントから組み立てる" };
+    await send({ kind: "workspace", id: workspace }, "create", { id: workspace, name: "W" });
+    const parent = { kind: "workspace", id: workspace };
+    await send({ kind: "document", id: document }, "create", { id: document, title: "D", parent });
     await send({ kind: "section", id: section }, "create", { id: section, document });
     await send({ kind: "section", id: section }, "writeText", { piece, after: null });
-    const span: SelectedSpan = { start: { piece: piece.id, offset: 0 }, end: { piece: piece.id, offset: 1 }, text: "ES" };
-    return { session, run, span, section };
+    const span: SelectedSpan = {
+      section, start: { piece: piece.id, offset: 0 }, end: { piece: piece.id, offset: 1 }, text: "ES",
+    };
+    await settle();
+    return { session, run, span, section, document, workspace, parent };
   };
 
   it("reads a comment's details, its mention and its mark, after every command of the flow is accepted", async () => {
-    const { session, run, span, section } = await setup();
-    const steps = Annotate.comment(span, "あとで調べる");
+    const { session, run, span, section, document } = await setup();
+    const steps = Annotate.comment(span, document, "あとで調べる");
     await run(steps);
     const comment = steps[0]!.target.id as ReferentId;
 
@@ -89,10 +97,20 @@ describe("Referents over a client session", () => {
   });
 
   it("finds no details for a referent without a describedBy link", async () => {
-    const { session, run } = await setup();
+    const { session, run, parent } = await setup();
     const id = ReferentId.generate();
-    await run([{ target: { kind: "referent", id }, kind: "create", payload: { id, kind: "topic", label: "ES" } }]);
+    await run([{ target: { kind: "referent", id }, kind: "create", payload: { id, kind: "topic", label: "ES", parent } }]);
     expect(Referents.details(session, id)).toBeUndefined();
     expect(Referents.detailsText(session, id)).toBe("");
+  });
+
+  it("finds the workspace of a section, through the comment its details describe", async () => {
+    const { session, run, span, section, document, workspace } = await setup();
+    expect(Referents.placeOf(session, section)).toEqual({ document, workspace });
+    const created = Annotate.comment(span, document, "あとで調べる");
+    await run(created);
+    const details = created[2]!.target.id as SectionId;
+    expect(Referents.placeOf(session, details)).toEqual({ document: created[1]!.target.id, workspace });
+    expect(Referents.placeOf(session, SectionId.generate())).toBeUndefined();
   });
 });

@@ -17,6 +17,7 @@ const button = "rounded border border-link/60 px-2 py-0.5 text-sm text-link hove
 export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpan; onDone: () => void }) {
   const revision = createRevision((listener) => props.session.subscribe(listener));
   const [comment, setComment] = createSignal("");
+  const place = createMemo(() => (revision(), Referents.placeOf(props.session, props.span.section)));
   const candidates = createMemo(() => (revision(), Referents.candidates(Referents.all(props.session), props.span.text)));
 
   const submit = (steps: readonly Step[]) => {
@@ -76,7 +77,15 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
       <section class="flex flex-col gap-1">
         <h4 class="text-xs text-dim">新しいトピックとして登録する</h4>
         <div>
-          <button type="button" class={button} onClick={() => submit(Annotate.toNewTopic(props.span))}>
+          <button
+            type="button"
+            class={button}
+            disabled={place() === undefined}
+            onClick={() => {
+              const current = place();
+              if (current) submit(Annotate.toNewTopic(props.span, current.workspace));
+            }}
+          >
             「{props.span.text}」を登録
           </button>
         </div>
@@ -91,8 +100,11 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
           onInput={(event) => setComment(event.currentTarget.value)}
         />
         <div>
-          <button type="button" class={button} disabled={comment().trim() === ""}
-            onClick={() => submit(Annotate.comment(props.span, comment()))}
+          <button type="button" class={button} disabled={comment().trim() === "" || place() === undefined}
+            onClick={() => {
+              const current = place();
+              if (current) submit(Annotate.comment(props.span, current.document, comment()));
+            }}
           >
             コメントを付ける
           </button>

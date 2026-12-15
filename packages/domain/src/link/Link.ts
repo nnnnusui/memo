@@ -1,14 +1,16 @@
 import { DomainEntity } from "@/shared/core/es/DomainEntity";
 
-import type { AliasId, DocumentId, ReferentId, LinkId } from "../id";
+import type { AliasId, DocumentId, LinkId, ReferentId, SectionId } from "../id";
 import type { CharRef } from "../text/Piece";
 
 /**
  * One end of a link. A text end refers to characters by piece and offset, so it stays valid however the text moves;
- * its span is read in the current placement order, from `start` to `end`, both inclusive.
+ * its span is read in the current placement order, from `start` to `end`, both inclusive. Its `section` is where the
+ * span was selected when the end was set: access control checks the actor's role there, and rendering does not read
+ * it, so it is not updated when the text moves later.
  */
 export type LinkEnd
-  = | { kind: "text"; start: CharRef; end: CharRef }
+  = | { kind: "text"; section: SectionId; start: CharRef; end: CharRef }
     | { kind: "referent"; id: ReferentId; alias?: AliasId }
     | { kind: "document"; id: DocumentId };
 
@@ -19,7 +21,7 @@ export type LinkEnd
  * aggregates are not checked here: a link to a missing referent is rendered as plain text.
  * @example
  *   // 「あの時」 in a novel points at the point in the timeline when the book was burned
- *   { kind: "refersTo", source: { kind: "text", start, end }, target: { kind: "referent", id: bookBurnedAt } }
+ *   { kind: "refersTo", source: { kind: "text", section, start, end }, target: { kind: "referent", id: bookBurnedAt } }
  */
 export type LinkState = {
   id: LinkId;

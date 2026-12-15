@@ -21,3 +21,6 @@ export type PieceId = typeof PieceId.type;
 
 export const MoveId = Id.define("MoveId");
 export type MoveId = typeof MoveId.type;
+
+export const WorkspaceId = Id.define("WorkspaceId");
+export type WorkspaceId = typeof WorkspaceId.type;

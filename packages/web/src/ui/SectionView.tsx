@@ -32,7 +32,7 @@ export function SectionView(props: { session: ClientSession; section: SectionId;
     const list = chars();
     const text = list.slice(VisibleText.indexOf(list, from.ref), VisibleText.indexOf(list, to.ref) + 1)
       .map((char) => char.text).join("");
-    setSpan({ start: from.ref, end: to.ref, text });
+    setSpan({ section: props.section, start: from.ref, end: to.ref, text });
   };
 
   return (

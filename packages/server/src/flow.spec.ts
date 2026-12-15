@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { Replica } from "@/client/Replica";
 import type { ReferentState } from "@/domain/referent/Referent";
-import { AliasId, DocumentId, ReferentId, LinkId, MoveId, PieceId, SectionId } from "@/domain/id";
+import { AliasId, DocumentId, LinkId, MoveId, PieceId, ReferentId, SectionId, WorkspaceId } from "@/domain/id";
 import type { LinkState } from "@/domain/link/Link";
 import { CrossSectionMove, type MoveState } from "@/domain/move/CrossSectionMove";
 import type { SectionState } from "@/domain/section/Section";
@@ -266,21 +266,26 @@ describe("learning notes", () => {
     const id = await t.newSection();
     const sentence = await t.write(id, "ESでは状態をイベントから組み立てる", null);
 
+    const workspace = { kind: "workspace", id: WorkspaceId.generate() };
     const topic = ReferentId.generate();
     const alias = AliasId.generate();
-    await t.send({ kind: "referent", id: topic }, "create", { id: topic, kind: "topic", label: "Event Sourcing" });
+    await t.send({ kind: "referent", id: topic }, "create", {
+      id: topic, kind: "topic", label: "Event Sourcing", parent: workspace,
+    });
     await t.send({ kind: "referent", id: topic }, "addAlias", { alias, text: "ES" });
 
     const mention = LinkId.generate();
     await t.send({ kind: "link", id: mention }, "create", {
       id: mention,
       kind: "refersTo",
-      source: { kind: "text", start: at(sentence, 0), end: at(sentence, 1) },
+      source: { kind: "text", section: id, start: at(sentence, 0), end: at(sentence, 1) },
       target: { kind: "referent", id: topic, alias },
     });
 
     const architecture = ReferentId.generate();
-    await t.send({ kind: "referent", id: architecture }, "create", { id: architecture, kind: "tag", label: "Architecture" });
+    await t.send({ kind: "referent", id: architecture }, "create", {
+      id: architecture, kind: "tag", label: "Architecture", parent: workspace,
+    });
     const parent = LinkId.generate();
     await t.send({ kind: "link", id: parent }, "create", {
       id: parent,
@@ -297,6 +302,6 @@ describe("learning notes", () => {
     // The anchor survives a move of the annotated text, since it refers to the piece, not to an offset in the section.
     await t.send(t.section(id), "moveRange", { from: at(sentence, 0), to: at(sentence, 3), after: at(sentence, 17) });
     expect(await t.text(id)).toBe("状態をイベントから組み立てるESでは");
-    expect(link.source).toEqual({ kind: "text", start: at(sentence, 0), end: at(sentence, 1) });
+    expect(link.source).toEqual({ kind: "text", section: id, start: at(sentence, 0), end: at(sentence, 1) });
   });
 });

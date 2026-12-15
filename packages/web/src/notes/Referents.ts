@@ -1,6 +1,6 @@
-import type { DocumentState } from "@/domain/document/Document";
-import type { ReferentState } from "@/domain/referent/Referent";
-import type { ReferentId, PieceId, SectionId } from "@/domain/id";
+import type { DocumentParent, DocumentState } from "@/domain/document/Document";
+import type { DocumentId, PieceId, ReferentId, SectionId, WorkspaceId } from "@/domain/id";
+import type { ReferentParent, ReferentState } from "@/domain/referent/Referent";
 import type { LinkState } from "@/domain/link/Link";
 import type { SectionState } from "@/domain/section/Section";
 import type { Target } from "@/shared/core/es/runtime/Command";
@@ -39,6 +39,28 @@ const links = (views: Views): LinkState[] =>
 const chars = (views: Views, section: SectionId): VisibleChar[] => {
   const state = views.view({ kind: "section", id: section }) as SectionState | undefined;
   return state ? VisibleText.of(state.placement, views.pieceText) : [];
+};
+
+/** Where a section is: its document, and the workspace that document belongs to, through any referents in between. */
+export type Place = { document: DocumentId; workspace: WorkspaceId };
+
+/** How many parents `placeOf` follows before it gives up, so a malformed cycle cannot hang it. */
+const maxDepth = 16;
+
+/**
+ * The place of `section`, such as the workspace of the document a comment's details belong to. `undefined` while a
+ * stream on the way is not known yet.
+ */
+const placeOf = (views: Views, section: SectionId): Place | undefined => {
+  const state = views.view({ kind: "section", id: section }) as SectionState | undefined;
+  if (!state) return undefined;
+  let parent: DocumentParent | ReferentParent | undefined = { kind: "document", id: state.document };
+  for (let depth = 0; parent && depth < maxDepth; depth++) {
+    if (parent.kind === "workspace") return { document: state.document, workspace: parent.id };
+    const target: Target = parent;
+    parent = (views.view(target) as DocumentState | ReferentState | undefined)?.parent;
+  }
+  return undefined;
 };
 
 const textOf = (list: readonly VisibleChar[]): string => list.map((char) => char.text).join("");
@@ -131,5 +153,5 @@ const marks = (views: Views, list: readonly VisibleChar[]): TextMark[] =>
 
 /** Lookups of referents, their details and the text that mentions them, over the streams a client knows. */
 export const Referents = {
-  all, get, links, chars, details, detailsText, summarize, candidates, mentions, related, marks,
+  all, get, links, chars, placeOf, details, detailsText, summarize, candidates, mentions, related, marks,
 };
