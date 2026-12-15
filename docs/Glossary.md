@@ -1,6 +1,6 @@
 # Glossary
 
-The terms of this project, in the domain, in event sourcing, in access control and in the web prototype. Each term is listed with its name in the code and, where the user interface shows it, its text on screen. Access control is designed but not implemented yet, so its terms have no code.
+The terms of this project, in the domain, in event sourcing, in access control and in the web prototype. Each term is listed with its name in the code and, where the user interface shows it, its text on screen.
 
 ## Text
 
@@ -26,7 +26,7 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Alias | | Another name of a referent, with its own ID so a link can name the alias a text uses | `AliasId`, `ReferentState.aliases` |
 | Details | 詳細 | The document that describes a referent, linked from it by `describedBy` and created with it | `describedBy`, `Referents.details` |
 | Summary | | The first characters of a referent's details, shown in a tooltip | `Referents.summarize` |
-| Link | | A typed link from a source to a target, each a text span, a referent or a document: the one structure for annotations, marks, tags and relations | `Link` aggregate, `LinkEnd` |
+| Link | | A typed link from a source to a target, each a text span, a referent or a document: the one structure for annotations, marks, tags and relations. A text span names the section it was selected in | `Link` aggregate, `LinkEnd` |
 | Link kind | | Free text that says what a link means, such as `refersTo`, `describedBy`, `tag`, `sameAs` | `LinkState.kind` |
 | Annotation | 注釈 | A link from a text span to a referent (`refersTo`) | `Annotate` |
 | Mention | 言及されている箇所 | An annotation seen from its referent: where the referent is referred to | `Referents.mentions` |
@@ -54,28 +54,30 @@ The terms of this project, in the domain, in event sourcing, in access control a
 
 ## Access Control
 
-The command bus checks each command against the actor's role before handling it. Roles are granted on scopes, and an actor's role for an ID is the strongest one granted on the ID's ancestors in the scope tree. The workspace is the root scope for now, to be revisited once referents record who created them and can be tagged.
+The command bus asks the policy about each command before handling it. The policy decides by the actor's role on the command's scope: the strongest role granted on the scope or on any scope above it in the scope tree. The workspace is the root scope for now, to be revisited once referents record who created them and can be tagged.
 
-| Term | Meaning |
-| --- | --- |
-| Actor | Who sends a command, set by the server from the authenticated connection and recorded in the metadata of its events |
-| Workspace | The root scope: the referents and documents of a group of people |
-| Scope | Something roles are granted on: a workspace or a document for now, any ID later |
-| Scope tree | Which scope an ID belongs to: a section to its document, a document or a referent to its workspace, a link to the scope of its source. A read model built from events. Pieces have no scope of their own: they belong to the sections they are placed in |
-| Role | What an actor may do in a scope, each including the ones before it: viewer, commenter, annotator, editor, owner |
-| Viewer | Reads |
-| Commenter | An annotator limited to the kind `comment`: creates comments and their annotations, and changes or removes their own |
-| Annotator | Creates and changes annotations and referents of any kind, with their details, which others see |
-| Editor | Edits the text of documents |
-| Owner | Grants and revokes roles |
-| Grant | A role given to an actor on a scope, held by the scope's access aggregate |
-| Policy | The check the command bus runs before handling a command: whether the actor's role allows it on the target |
+| Term | Meaning | In code |
+| --- | --- | --- |
+| Actor | Who sends a command: a user, set by the server from the connection, or the system, for the commands of a process manager. Recorded in the metadata of the command's events | `Actor` |
+| Workspace | The root scope: the referents and documents of a group of people | `Workspace` aggregate, `WorkspaceId` |
+| Scope | Something roles are granted on: a workspace or a document for now, any ID later | `Access` stream ID |
+| Parent | What a document or referent belongs to: a workspace; for details, the referent they describe; for a comment, the document it annotates | `DocumentParent`, `ReferentParent` |
+| Scope tree | Which scope an ID belongs to: a section to its document, a document or a referent to its parent, a link to the scope of its source. A read model built from events. Pieces have no scope of their own | `AccessIndex` |
+| Creator | The actor of an ID's first event | `AccessNode.creator` |
+| Role | What an actor may do in a scope, each including the ones before it: viewer, commenter, annotator, editor, owner | `Role` |
+| Viewer | Reads | `"viewer"` |
+| Commenter | An annotator limited to the kind `comment`: creates comments and their annotations, and changes or removes their own, with their details | `"commenter"` |
+| Annotator | Creates and changes annotations and referents of any kind, with their details | `"annotator"` |
+| Editor | Edits the text of documents | `"editor"` |
+| Owner | Grants and revokes roles | `"owner"` |
+| Grant | A role given to a user on a scope, held by the scope's access aggregate, which always keeps an owner | `Access` aggregate |
+| Policy | The check the command bus runs before handling a command: whether the actor's role allows it on the target | `createPolicy` |
 
 ## Web Prototype
 
 | Term | Meaning | In code |
 | --- | --- | --- |
-| Client session | One client of the server: a replica per stream, the piece text it has seen, and its connection | `ClientSession`, `connectClient` |
+| Client session | One client of the server, sending as the user named after it: a replica per stream, the piece text it has seen, and its connection | `ClientSession`, `connectClient` |
 | Local server | The command bus, store and process runner running in the page | `LocalServer` |
 | Editable text | A section's text, edited in place with its annotations shown | `EditableText` |
 | Run | Characters of the shown text covered by the same marks | `Run` in `EditableText` |

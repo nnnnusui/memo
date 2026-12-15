@@ -129,9 +129,11 @@ An aggregate is the unit of ordering and consistency. Smaller aggregates process
 | Aggregate | Contains |
 | --- | --- |
 | Section | The placement of one section |
-| Document | The ordered list of section IDs and document metadata |
-| Referent | One referent: kind, labels, aliases; its details are a linked document |
-| Link | One link: a source (a span of text, or a referent), a target referent, a kind, and optionally a period of validity |
+| Workspace | The root scope: a name |
+| Access | The roles granted on one scope, by user |
+| Document | The ordered list of section IDs, document metadata, and its parent: a workspace, or the referent it describes |
+| Referent | One referent: kind, labels, aliases, and its parent: a workspace, or for a comment the document it annotates; its details are a linked document |
+| Link | One link: a source (a span of text in a named section, or a referent), a target referent, a kind, and optionally a period of validity |
 
 Pieces are immutable values, not aggregates. Annotations, marks and referent-to-referent relations are all links, so there is one structure for them. A link anchored to text refers to characters by piece ID and offset, so it stays valid however the text is moved; its span is read in the current placement order.
 
@@ -167,5 +169,5 @@ Inline styles are marks: links whose target is a style referent, comparable to a
 - **Draft commit rules:** the exact commit triggers, and whether other viewers see drafts at all.
 - **Semantic conflicts:** for example, two users renaming the same referent. Decide between last-writer-wins and rejecting the command and showing the conflict.
 - **Timeline model:** story time differs from narration order, and facts hold for periods. Decide how far the generic relation model covers this before a dedicated model is needed.
-- **Permissions:** where command authorization runs, and how rendering hides referents the viewer cannot read.
+- **Read permissions:** commands are authorized by role before the command bus handles them (see the [glossary](Glossary.md)). How `follow` and rendering hide what a viewer cannot read is open, such as an annotation shown over text that a cross-section move placed in another document.
 - **Referent typing:** a fixed set of referent kinds, or user-defined kinds and fields.

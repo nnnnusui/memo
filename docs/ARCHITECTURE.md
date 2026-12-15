@@ -4,10 +4,11 @@ The domain is pure TypeScript: each aggregate is a `handle` (command to events) 
 
 ```text
 client                         server
-Replica ──command──▶ CommandBus ──▶ aggregate.handle ──▶ EventStore.append
-   ▲                                                         │
-   └────────────── stored events (subscribe) ◀───────────────┤
-                                      ProcessRunner ◀────────┘ (sends follow-up commands)
+Replica ──command──▶ CommandBus ──▶ authorize ──▶ aggregate.handle ──▶ EventStore.append
+   ▲                                     ▲                               │
+   │                       AccessIndex ◀─┼───────────────────────────────┤
+   └────────────── stored events (subscribe) ◀───────────────────────────┤
+                                                  ProcessRunner ◀────────┘ (sends follow-up commands)
 ```
 
 ## Layout
@@ -16,9 +17,9 @@ A pnpm monorepo under `packages/*`. Packages are named `@/<name>` and imported b
 
 | Package | Contents | Depends on |
 | --- | --- | --- |
-| `@/shared` | `core/es`: the event sourcing core, taken from legacity_util `packages/shared/src/core/es` with `causationId` and `correlationId` added to the metadata. `core/es/runtime`: the types both sides use to carry commands and events (`AnyCommand`, `StoredEvent`, `AnyAggregate`, process inputs). Type utilities and `uuidv7` | — |
-| `@/domain` | IDs; `text`: pieces and placement as pure functions; the aggregates (`section`, `document`, `referent`, `link`); `move`: the cross-section move as a pure process manager; `readModel`: the piece index; `aggregates.ts`: the registry by stream kind | `@/shared` |
-| `@/server` | The event store contract with an in-memory store, the command bus, the process runner, and the integration test | `@/shared`, `@/domain` (and `@/client` for the test) |
+| `@/shared` | `core/es`: the event sourcing core, taken from legacity_util `packages/shared/src/core/es` with `causationId`, `correlationId` and `actor` added to the metadata. `Actor`: a user or the system. `core/es/runtime`: the types both sides use to carry commands and events (`AnyCommand`, `StoredEvent`, `AnyAggregate`, process inputs). Type utilities and `uuidv7` | — |
+| `@/domain` | IDs; `text`: pieces and placement as pure functions; the aggregates (`section`, `document`, `referent`, `link`, `workspace`, `access`); `access`: roles and the policy; `move`: the cross-section move as a pure process manager; `readModel`: the piece index and the access index; `aggregates.ts`: the registry by stream kind | `@/shared` |
+| `@/server` | The event store contract with an in-memory store, the command bus, access control over the store, the process runner, and the integration test | `@/shared`, `@/domain` (and `@/client` for the test) |
 | `@/client` | The replica: confirmed state plus pending commands | `@/shared` |
 | `@/web` | The prototype web frontend (below) | all of the above |
 
@@ -26,26 +27,29 @@ A pnpm monorepo under `packages/*`. Packages are named `@/<name>` and imported b
 
 - **Text** is pieces plus placement. A piece is written once by `textWritten` and never changes. A section's state is only its placement: ranges of pieces, each visible, removed, or moved out to another section. Removed and moved-out ranges stay as tombstones, so every character a command can refer to is still found.
 - **Characters** are referred to as piece ID plus code point offset. Commands use these, never offsets into the section, so a command keeps its meaning when others are accepted before it; the server orders the commands of each section, so no CRDT merge is needed.
-- **Links** are the one structure for annotations, marks, tags and relations: a source and a target, each a referent, a document, or a text span, plus a free-text kind.
+- **Links** are the one structure for annotations, marks, tags and relations: a source and a target, each a referent, a document, or a text span, plus a free-text kind. A text span also names the section it was selected in, for access control; rendering reads only its characters.
 - **Referents** have a kind, a label, and aliases with their own IDs. A referent's details are a document that a `describedBy` link from the referent points at, created together with the referent, so details are text like any other. A comment is a referent of kind `comment`, labeled with the span it annotates, with its text in its details.
+- **Workspaces and access:** every document and referent names its parent, so each one reaches a workspace: a document belongs to a workspace or to the referent its details describe, a referent to a workspace or, for a comment, to the document it annotates, and a section to its document. The roles granted on a scope are kept by the `Access` aggregate of the scope's ID, which always keeps an owner.
 
 ## Flow
 
-- **Command bus:** loads the aggregate from its stream, handles the command, and appends the events with `causationId` set to the command ID. A command whose events are already stored is answered with those events, so retries take effect once. `expectedRevision` is checked only when a command carries it.
+- **Command bus:** sets the actor its caller gives, in place of any the command names, asks `authorize` whether the actor may send the command, then loads the aggregate from its stream, handles the command, and appends the events with `causationId` set to the command ID. A command whose events are already stored is answered with those events, so retries take effect once. `expectedRevision` is checked only when a command carries it.
+- **Access control:** the access index follows the stored events: the scope tree, the grants, and the creator of each ID. The policy decides by the actor's strongest role on the command's scope or above it; a commenter's own comment and its details are theirs to change, and a text link end must be visible in the section it names. Commands of a process manager are sent as the system actor, which the policy allows, since the command that started the process was checked. The roles are in the [glossary](Glossary.md).
 - **Process runner:** feeds stored events to a process manager and sends the commands it returns, with IDs derived from the process, so a resent command is recognized. Rejections are fed back as inputs.
 - **Cross-section move:** `beginMoveOut` in the source records the visible spans; the process places them in the target (`placeRange`), then turns them into forwarding tombstones in the source (`completeMoveOut`). If the target rejects, the source is unchanged.
 - **Replica:** the displayed state is the confirmed state with the pending commands handled on top. Server events advance the confirmed state and drop the commands they confirm; a rejected command is dropped. A replica reads its stream before following new events, and refuses a gap in versions.
 
 ## Web Prototype
 
-`@/web` is a page for trying the model before there is a network server: it runs the command bus, the in-memory store and the move runner inside the page (`LocalServer`), and connects two clients to them, side by side over the same section.
+`@/web` is a page for trying the model before there is a network server: it runs the command bus, the in-memory store, access control and the move runner inside the page (`LocalServer`), and connects two clients to them, side by side over the same section. The seed makes client A the owner of the workspace and B an editor.
 
 | Part | Role |
 | --- | --- |
 | `LocalServer` | `dispatch` and `follow` (replay the stored events, then follow new ones): the two operations a WebSocket connection will carry |
-| `ClientSession` | One client: a replica per stream, the piece text it has seen, and a connection with a latency and an offline switch. Commands are predicted at once and sent one at a time, in order; events are delivered in the order they were stored |
+| `ClientSession` | One client, sending as the user named after it: a replica per stream, the piece text it has seen, and a connection with a latency and an offline switch. Commands are predicted at once and sent one at a time, in order; events are delivered in the order they were stored |
 | `EditableText` | The text of a section, edited in place in one `contenteditable="plaintext-only"` element that also shows its annotations. While the draft is dirty the browser edits the element freely; the draft is committed when typing pauses, when the element loses focus, or when the caret is moved by the pointer or a navigation key, never during IME composition, as the commands of `VisibleText.diff` against the text it started from. The runs are rendered in a root of their own, rebuilt after a commit and after a change from elsewhere while the element holds the selection, which is restored; the browser's undo is off |
 | `notes` | `Annotate`: the commands of each way to annotate a span (link to an existing referent, optionally adding the span as an alias; a new topic; a comment), sent in order from the client with IDs it generates. `Referents`: lookups over the streams a client knows, such as a referent's details, its summary (the first 80 characters of the details), candidates for a span by label and alias, and mentions; they scan every stream, since the prototype loads them all |
+| `ClientPane` | One client's controls: its connection, its role in the workspace, and for an owner a switch for the others' roles, which stands in for signing in as someone else; rejected commands show the reason of the last one |
 | `SectionView`, `ReferentDetail` | A section to edit and annotate: its `EditableText`, with tooltips on its annotated spans and a bubble menu at the top right of text selected in it, and the annotate panel below it; the detail view of a referent, whose details are shown as `SectionView`s, so they can be annotated too |
 | `ui/popover`, `TextTip` | The popover of legacity_util `shared-web`, with an anchor that may be a selected range and a choice of placement function, and a tooltip on a span of text made from its `InfoTip` |
 | `ui/bubbleMenu` | `BubbleMenu`, a headless toolbar of actions on selected text: `BubbleMenu.Target` is given to any element through `as`, `BubbleMenu.Content` floats at the top right of the selection, and each `BubbleMenu.Item` gets the selection as its range, text and code point offsets in the target |

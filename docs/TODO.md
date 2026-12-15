@@ -5,7 +5,7 @@ The in-memory domain model is in place. Next comes making it durable and reachab
 ## Next
 
 - Validate command payloads at run time at the bus boundary; the bus erases the domain's command types.
-- A persistent event store behind the `EventStore` contract, and snapshots.
+- A persistent event store behind the `EventStore` contract, and snapshots. A server over a store that already holds events builds the access index from them before it accepts commands.
 - Store process manager state durably, or rebuild it from the events of each correlation.
 - A server that serves commands and event subscriptions over WebSocket, on Node.js first, then on Cloudflare Workers with a Durable Object per aggregate.
 - The draft layer of the client: ephemeral sync of text being typed to other viewers. The web prototype commits a draft on idle, on blur and when the caret is moved; the final commit rules are open.
@@ -18,5 +18,7 @@ The in-memory domain model is in place. Next comes making it durable and reachab
 
 - Read models: backlinks, the tag hierarchy, search.
 - Readable history: edit sessions and diffs.
-- Permissions on commands and on rendering links.
+- Read permissions: hide from `follow` and from rendering what a client may not read.
+- Authentication: actors from authenticated connections, in place of the names of the prototype's clients.
+- Adapt the editor to the role, such as no editing for a commenter, in place of rolling rejected commands back.
 - Index placement for long sections; lookups are linear scans now.

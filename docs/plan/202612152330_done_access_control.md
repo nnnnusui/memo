@@ -27,7 +27,7 @@ client ──command──▶ server: stamp actor ─▶ policy(actor, target, c
   - The seed creates a workspace owned by A, with B as editor.
   - Each `ClientPane` shows its actor's role, and A's pane has a switch for B's role, sent as A's grant.
   - In the e2e tests, B as a commenter can add a comment, and B's text edit is rolled back and listed as a rejection.
-- [ ] Documents: the architecture document, the requirements (the permissions question), TODO (read permissions stay there), and the glossary's access control terms with their code.
+- [x] Documents: the architecture document, the requirements (the permissions question), TODO (read permissions stay there), and the glossary's access control terms with their code.
 
 ## Decisions Made in This Plan
 
