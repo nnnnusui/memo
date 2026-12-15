@@ -1,23 +1,23 @@
 import { createMemo, For, Show } from "solid-js";
 
-import type { EntityId } from "@/domain/id";
+import type { ReferentId } from "@/domain/id";
 import { createRevision } from "@/web/fn/createRevision";
 import { memoKind } from "@/web/notes/Annotate";
-import { Concepts, type TextMark } from "@/web/notes/Concepts";
+import { Referents, type TextMark } from "@/web/notes/Referents";
 import type { Workspace } from "@/web/sync/Workspace";
 
 /**
- * The tooltip of an annotated span: for each entity its marks link to, its label (or that it is a memo) and the
+ * The tooltip of an annotated span: for each referent its marks link to, its label (or that it is a memo) and the
  * summary of its details, with a button that opens its detail view.
  */
-export function ConceptTip(props: { workspace: Workspace; marks: readonly TextMark[]; onOpen: (entity: EntityId) => void }) {
+export function ReferentTip(props: { workspace: Workspace; marks: readonly TextMark[]; onOpen: (referent: ReferentId) => void }) {
   const revision = createRevision((listener) => props.workspace.subscribe(listener));
   const items = createMemo(() => {
     revision();
     return props.marks.map((mark) => {
-      const entity = mark.entity ? Concepts.entity(props.workspace, mark.entity) : undefined;
-      const summary = entity ? Concepts.summarize(Concepts.detailsText(props.workspace, entity.id)) : "";
-      return { key: mark.link.id, entity, summary };
+      const referent = mark.referent ? Referents.get(props.workspace, mark.referent) : undefined;
+      const summary = referent ? Referents.summarize(Referents.detailsText(props.workspace, referent.id)) : "";
+      return { key: mark.link.id, referent, summary };
     });
   });
 
@@ -26,18 +26,18 @@ export function ConceptTip(props: { workspace: Workspace; marks: readonly TextMa
       <For each={items()}>
         {(item) => (
           <li class="flex flex-col gap-0.5">
-            <Show when={item.entity} fallback={<span class="text-dim">(missing)</span>}>
-              {(entity) => (
+            <Show when={item.referent} fallback={<span class="text-dim">(missing)</span>}>
+              {(referent) => (
                 <>
                   <div class="flex items-center gap-2">
-                    <span class="font-bold">{entity().kind === memoKind ? "メモ" : entity().label}</span>
+                    <span class="font-bold">{referent().kind === memoKind ? "メモ" : referent().label}</span>
                     <button type="button" class="ml-auto text-xs text-link hover:underline"
-                      onClick={() => props.onOpen(entity().id)}
+                      onClick={() => props.onOpen(referent().id)}
                     >
                       詳細を開く
                     </button>
                   </div>
-                  <p class="whitespace-pre-wrap text-main/80" data-testid="concept-summary">
+                  <p class="whitespace-pre-wrap text-main/80" data-testid="referent-summary">
                     {item.summary === "" ? "詳細はまだありません" : item.summary}
                   </p>
                 </>

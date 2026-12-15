@@ -1,6 +1,6 @@
 import { DomainEntity } from "@/shared/core/es/DomainEntity";
 
-import type { AliasId, DocumentId, EntityId, LinkId } from "../id";
+import type { AliasId, DocumentId, ReferentId, LinkId } from "../id";
 import type { CharRef } from "../text/Piece";
 
 /**
@@ -9,17 +9,17 @@ import type { CharRef } from "../text/Piece";
  */
 export type LinkEnd
   = | { kind: "text"; start: CharRef; end: CharRef }
-    | { kind: "entity"; id: EntityId; alias?: AliasId }
+    | { kind: "referent"; id: ReferentId; alias?: AliasId }
     | { kind: "document"; id: DocumentId };
 
 /**
  * The one structure for annotations, marks, tags and relations: a typed link from a source to a target.
  *
  * `kind` is free text, such as `"refersTo"`, `"tag"`, `"parent"`, `"sameAs"` or `"style"`. References to other
- * aggregates are not checked here: a link to a missing entity is rendered as plain text.
+ * aggregates are not checked here: a link to a missing referent is rendered as plain text.
  * @example
  *   // 「あの時」 in a novel points at the point in the timeline when the book was burned
- *   { kind: "refersTo", source: { kind: "text", start, end }, target: { kind: "entity", id: bookBurnedAt } }
+ *   { kind: "refersTo", source: { kind: "text", start, end }, target: { kind: "referent", id: bookBurnedAt } }
  */
 export type LinkState = {
   id: LinkId;

@@ -2,7 +2,7 @@ import { render, type JSX } from "@solidjs/web";
 import { createEffect, createSignal, For, getOwner, onSettled, runWithOwner, Show } from "solid-js";
 
 import { cn } from "@/web/fn/cn";
-import type { TextMark } from "@/web/notes/Concepts";
+import type { TextMark } from "@/web/notes/Referents";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 import { BubbleMenu } from "@/web/ui/bubbleMenu";
 import { Icon } from "@/web/ui/icon";

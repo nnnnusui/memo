@@ -1,26 +1,26 @@
 import { createMemo, createSignal, Show } from "solid-js";
 
-import { PieceId, type EntityId, type SectionId } from "@/domain/id";
+import { PieceId, type ReferentId, type SectionId } from "@/domain/id";
 import { createRevision } from "@/web/fn/createRevision";
 import type { SelectedSpan } from "@/web/notes/Annotate";
-import { Concepts } from "@/web/notes/Concepts";
+import { Referents } from "@/web/notes/Referents";
 import type { Workspace } from "@/web/sync/Workspace";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 
 import { AnnotatePanel } from "./AnnotatePanel";
-import { ConceptTip } from "./ConceptTip";
+import { ReferentTip } from "./ReferentTip";
 import { EditableText } from "./editable/EditableText";
 
 /**
  * One section to edit and annotate: its text, edited in place with tooltips on its annotated spans, and below it the
- * annotate panel for a selection. The main text and the details of a concept are both shown this way.
+ * annotate panel for a selection. The main text and the details of a referent are both shown this way.
  */
-export function SectionView(props: { workspace: Workspace; section: SectionId; onOpen: (entity: EntityId) => void }) {
+export function SectionView(props: { workspace: Workspace; section: SectionId; onOpen: (referent: ReferentId) => void }) {
   const revision = createRevision((listener) => props.workspace.subscribe(listener));
   const [span, setSpan] = createSignal<SelectedSpan>();
 
-  const chars = createMemo((): VisibleChar[] => (revision(), Concepts.chars(props.workspace, props.section)));
-  const marks = createMemo(() => (revision(), Concepts.marks(props.workspace, chars())));
+  const chars = createMemo((): VisibleChar[] => (revision(), Referents.chars(props.workspace, props.section)));
+  const marks = createMemo(() => (revision(), Referents.marks(props.workspace, chars())));
 
   const edit = (base: readonly VisibleChar[], next: string) => {
     for (const command of VisibleText.diff(base, next, PieceId.generate)) {
@@ -40,7 +40,7 @@ export function SectionView(props: { workspace: Workspace; section: SectionId; o
       <EditableText
         chars={chars()}
         marks={marks()}
-        tip={(marks) => <ConceptTip workspace={props.workspace} marks={marks} onOpen={props.onOpen} />}
+        tip={(marks) => <ReferentTip workspace={props.workspace} marks={marks} onOpen={props.onOpen} />}
         onEdit={edit}
         onAnnotate={select}
       />

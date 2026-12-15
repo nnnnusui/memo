@@ -1,26 +1,26 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 
-import type { EntityId, SectionId } from "@/domain/id";
+import type { ReferentId, SectionId } from "@/domain/id";
 import { createRevision } from "@/web/fn/createRevision";
 import { memoKind } from "@/web/notes/Annotate";
-import { Concepts } from "@/web/notes/Concepts";
+import { Referents } from "@/web/notes/Referents";
 import type { Workspace } from "@/web/sync/Workspace";
 
-import { ConceptDetail } from "./ConceptDetail";
+import { ReferentDetail } from "./ReferentDetail";
 import { SectionView } from "./SectionView";
 
 const latencies = [0, 300, 1500];
 
 /**
- * One client: its connection controls, the section to edit and annotate, its concepts, and the detail view of the
- * concept opened from the list or from a tooltip.
+ * One client: its connection controls, the section to edit and annotate, its referents, and the detail view of the
+ * referent opened from the list or from a tooltip.
  */
 export function ClientPane(props: { workspace: Workspace; section: SectionId }) {
   const revision = createRevision((listener) => props.workspace.subscribe(listener));
-  const [opened, setOpened] = createSignal<EntityId>();
+  const [opened, setOpened] = createSignal<ReferentId>();
 
-  const concepts = createMemo(() =>
-    (revision(), Concepts.entities(props.workspace).filter((entity) => entity.kind !== memoKind)));
+  const referents = createMemo(() =>
+    (revision(), Referents.all(props.workspace).filter((referent) => referent.kind !== memoKind)));
 
   const status = createMemo(() => {
     revision();
@@ -66,15 +66,15 @@ export function ClientPane(props: { workspace: Workspace; section: SectionId }) 
       <SectionView workspace={props.workspace} section={props.section} onOpen={setOpened} />
 
       <div>
-        <h3 class="mb-1 text-sm font-bold text-dim">Concepts</h3>
+        <h3 class="mb-1 text-sm font-bold text-dim">Referents</h3>
         <ul class="flex flex-wrap gap-2 text-sm">
-          <For each={concepts()} fallback={<li class="text-dim">none</li>}>
-            {(entity) => (
+          <For each={referents()} fallback={<li class="text-dim">none</li>}>
+            {(referent) => (
               <li>
                 <button type="button" class="rounded bg-link/15 px-2 py-0.5 text-link hover:bg-link/25"
-                  onClick={() => setOpened(entity.id)}
+                  onClick={() => setOpened(referent.id)}
                 >
-                  {entity.label}
+                  {referent.label}
                 </button>
               </li>
             )}
@@ -83,8 +83,8 @@ export function ClientPane(props: { workspace: Workspace; section: SectionId }) 
       </div>
 
       <Show when={opened()} keyed>
-        {(entity) => (
-          <ConceptDetail workspace={props.workspace} entity={entity} onOpen={setOpened} onClose={() => setOpened(undefined)} />
+        {(referent) => (
+          <ReferentDetail workspace={props.workspace} referent={referent} onOpen={setOpened} onClose={() => setOpened(undefined)} />
         )}
       </Show>
     </section>

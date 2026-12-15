@@ -1,59 +1,59 @@
 import { describe, expect, it } from "vitest";
 
-import type { EntityState } from "@/domain/entity/Entity";
-import { AliasId, EntityId, PieceId, SectionId, type DocumentId } from "@/domain/id";
+import type { ReferentState } from "@/domain/referent/Referent";
+import { AliasId, ReferentId, PieceId, SectionId, type DocumentId } from "@/domain/id";
 import { Command, streamOf, type Target } from "@/shared/core/es/runtime/Command";
 import { startLocalServer } from "@/web/sync/LocalServer";
 import { connectWorkspace } from "@/web/sync/Workspace";
 
 import { Annotate, type SelectedSpan, type Step } from "./Annotate";
-import { Concepts } from "./Concepts";
+import { Referents } from "./Referents";
 
 const settle = (ms = 20) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-const entityOf = (label: string, kind = "term", aliases: string[] = []): EntityState => ({
-  id: EntityId.generate(),
+const referentOf = (label: string, kind = "term", aliases: string[] = []): ReferentState => ({
+  id: ReferentId.generate(),
   kind,
   label,
   aliases: Object.fromEntries(aliases.map((alias) => [AliasId.generate(), alias])),
   deleted: false,
 });
 
-describe("Concepts.summarize", () => {
+describe("Referents.summarize", () => {
   it("keeps text up to the summary length, and cuts longer text with an ellipsis", () => {
-    expect(Concepts.summarize("  short  ")).toBe("short");
-    expect(Concepts.summarize("あ".repeat(80))).toBe("あ".repeat(80));
-    expect(Concepts.summarize("あ".repeat(81))).toBe(`${"あ".repeat(80)}…`);
+    expect(Referents.summarize("  short  ")).toBe("short");
+    expect(Referents.summarize("あ".repeat(80))).toBe("あ".repeat(80));
+    expect(Referents.summarize("あ".repeat(81))).toBe(`${"あ".repeat(80)}…`);
   });
 
   it("counts code points, so a cut never splits a surrogate pair", () => {
-    expect(Concepts.summarize("😀😀😀", 2)).toBe("😀😀…");
+    expect(Referents.summarize("😀😀😀", 2)).toBe("😀😀…");
   });
 });
 
-describe("Concepts.candidates", () => {
-  const sourcing = entityOf("Event Sourcing", "term", ["ES"]);
-  const event = entityOf("Event");
-  const memo = entityOf("Event Sourcing", "memo");
-  const unrelated = entityOf("CQRS");
+describe("Referents.candidates", () => {
+  const sourcing = referentOf("Event Sourcing", "term", ["ES"]);
+  const event = referentOf("Event");
+  const memo = referentOf("Event Sourcing", "memo");
+  const unrelated = referentOf("CQRS");
   const all = [event, memo, unrelated, sourcing];
 
   it("puts exact matches of a label or an alias first, ignoring case, and leaves out memos", () => {
-    expect(Concepts.candidates(all, "event sourcing").map((it) => it.id)).toEqual([sourcing.id, event.id]);
-    expect(Concepts.candidates(all, "es").map((it) => it.id)).toEqual([sourcing.id]);
+    expect(Referents.candidates(all, "event sourcing").map((it) => it.id)).toEqual([sourcing.id, event.id]);
+    expect(Referents.candidates(all, "es").map((it) => it.id)).toEqual([sourcing.id]);
   });
 
   it("finds labels that contain the span or are contained in it", () => {
-    expect(Concepts.candidates(all, "Event").map((it) => it.id)).toEqual([event.id, sourcing.id]);
-    expect(Concepts.candidates(all, "Event Sourcing では").map((it) => it.id)).toEqual([event.id, sourcing.id]);
+    expect(Referents.candidates(all, "Event").map((it) => it.id)).toEqual([event.id, sourcing.id]);
+    expect(Referents.candidates(all, "Event Sourcing では").map((it) => it.id)).toEqual([event.id, sourcing.id]);
   });
 
   it("finds nothing for a blank span", () => {
-    expect(Concepts.candidates(all, " ")).toEqual([]);
+    expect(Referents.candidates(all, " ")).toEqual([]);
   });
 });
 
-describe("Concepts over a workspace", () => {
+describe("Referents over a workspace", () => {
   const setup = async () => {
     const server = startLocalServer();
     const workspace = connectWorkspace(server, "A", { latency: 0 });
@@ -78,20 +78,20 @@ describe("Concepts over a workspace", () => {
     const { workspace, run, span, section } = await setup();
     const steps = Annotate.memo(span, "あとで調べる");
     await run(steps);
-    const memo = steps[0]!.target.id as EntityId;
+    const memo = steps[0]!.target.id as ReferentId;
 
-    expect(Concepts.entity(workspace, memo)).toMatchObject({ kind: "memo", label: "ES" });
-    expect(Concepts.detailsText(workspace, memo)).toBe("あとで調べる");
-    expect(Concepts.mentions(workspace, memo).map((it) => it.text)).toEqual(["ES"]);
-    const marks = Concepts.marks(workspace, Concepts.chars(workspace, section));
-    expect(marks).toMatchObject([{ start: 0, end: 1, entity: memo }]);
+    expect(Referents.get(workspace, memo)).toMatchObject({ kind: "memo", label: "ES" });
+    expect(Referents.detailsText(workspace, memo)).toBe("あとで調べる");
+    expect(Referents.mentions(workspace, memo).map((it) => it.text)).toEqual(["ES"]);
+    const marks = Referents.marks(workspace, Referents.chars(workspace, section));
+    expect(marks).toMatchObject([{ start: 0, end: 1, referent: memo }]);
   });
 
-  it("finds no details for an entity without a describedBy link", async () => {
+  it("finds no details for a referent without a describedBy link", async () => {
     const { workspace, run } = await setup();
-    const id = EntityId.generate();
-    await run([{ target: { kind: "entity", id }, kind: "create", payload: { id, kind: "term", label: "ES" } }]);
-    expect(Concepts.details(workspace, id)).toBeUndefined();
-    expect(Concepts.detailsText(workspace, id)).toBe("");
+    const id = ReferentId.generate();
+    await run([{ target: { kind: "referent", id }, kind: "create", payload: { id, kind: "term", label: "ES" } }]);
+    expect(Referents.details(workspace, id)).toBeUndefined();
+    expect(Referents.detailsText(workspace, id)).toBe("");
   });
 });

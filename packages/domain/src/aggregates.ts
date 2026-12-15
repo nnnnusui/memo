@@ -1,6 +1,6 @@
 import type { AnyDomainEntity } from "@/shared/core/es/DomainEntity";
 import { Document } from "./document/Document";
-import { Entity } from "./entity/Entity";
+import { Referent } from "./referent/Referent";
 import { Link } from "./link/Link";
 import { Section } from "./section/Section";
 
@@ -16,6 +16,6 @@ const untyped = (entity: AnyDomainEntity): AnyAggregate => entity as unknown as 
 export const aggregates: Readonly<Record<string, AnyAggregate>> = {
   section: untyped(Section),
   document: untyped(Document),
-  entity: untyped(Entity),
+  referent: untyped(Referent),
   link: untyped(Link),
 };

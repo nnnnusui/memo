@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { Replica } from "@/client/Replica";
-import type { EntityState } from "@/domain/entity/Entity";
-import { AliasId, DocumentId, EntityId, LinkId, MoveId, PieceId, SectionId } from "@/domain/id";
+import type { ReferentState } from "@/domain/referent/Referent";
+import { AliasId, DocumentId, ReferentId, LinkId, MoveId, PieceId, SectionId } from "@/domain/id";
 import type { LinkState } from "@/domain/link/Link";
 import { CrossSectionMove, type MoveState } from "@/domain/move/CrossSectionMove";
 import type { SectionState } from "@/domain/section/Section";
@@ -219,38 +219,38 @@ describe("cross-section move", () => {
 });
 
 describe("learning notes", () => {
-  it("links a term in the text to an entity through an alias, and tags it under a parent tag", async () => {
+  it("links a term in the text to a referent through an alias, and tags it under a parent tag", async () => {
     const t = setup();
     const id = await t.newSection();
     const sentence = await t.write(id, "ESでは状態をイベントから組み立てる", null);
 
-    const term = EntityId.generate();
+    const term = ReferentId.generate();
     const alias = AliasId.generate();
-    await t.send({ kind: "entity", id: term }, "create", { id: term, kind: "term", label: "Event Sourcing" });
-    await t.send({ kind: "entity", id: term }, "addAlias", { alias, text: "ES" });
+    await t.send({ kind: "referent", id: term }, "create", { id: term, kind: "term", label: "Event Sourcing" });
+    await t.send({ kind: "referent", id: term }, "addAlias", { alias, text: "ES" });
 
     const mention = LinkId.generate();
     await t.send({ kind: "link", id: mention }, "create", {
       id: mention,
       kind: "refersTo",
       source: { kind: "text", start: at(sentence, 0), end: at(sentence, 1) },
-      target: { kind: "entity", id: term, alias },
+      target: { kind: "referent", id: term, alias },
     });
 
-    const architecture = EntityId.generate();
-    await t.send({ kind: "entity", id: architecture }, "create", { id: architecture, kind: "tag", label: "Architecture" });
+    const architecture = ReferentId.generate();
+    await t.send({ kind: "referent", id: architecture }, "create", { id: architecture, kind: "tag", label: "Architecture" });
     const parent = LinkId.generate();
     await t.send({ kind: "link", id: parent }, "create", {
       id: parent,
       kind: "tag",
-      source: { kind: "entity", id: term },
-      target: { kind: "entity", id: architecture },
+      source: { kind: "referent", id: term },
+      target: { kind: "referent", id: architecture },
     });
 
     const link = (await t.bus.load({ kind: "link", id: mention })).state as LinkState;
-    const entity = (await t.bus.load({ kind: "entity", id: term })).state as EntityState;
-    expect(link.target).toEqual({ kind: "entity", id: term, alias });
-    expect(entity.aliases[alias]).toBe("ES");
+    const referent = (await t.bus.load({ kind: "referent", id: term })).state as ReferentState;
+    expect(link.target).toEqual({ kind: "referent", id: term, alias });
+    expect(referent.aliases[alias]).toBe("ES");
 
     // The anchor survives a move of the annotated text, since it refers to the piece, not to an offset in the section.
     await t.send(t.section(id), "moveRange", { from: at(sentence, 0), to: at(sentence, 3), after: at(sentence, 17) });

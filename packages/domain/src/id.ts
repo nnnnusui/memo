@@ -7,8 +7,8 @@ export type SectionId = typeof SectionId.type;
 export const DocumentId = Id.define("DocumentId");
 export type DocumentId = typeof DocumentId.type;
 
-export const EntityId = Id.define("EntityId");
-export type EntityId = typeof EntityId.type;
+export const ReferentId = Id.define("ReferentId");
+export type ReferentId = typeof ReferentId.type;
 
 export const AliasId = Id.define("AliasId");
 export type AliasId = typeof AliasId.type;

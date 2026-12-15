@@ -11,7 +11,7 @@ const pane = (page: Page, name: "A" | "B") => {
     toggle: root.getByRole("button", { name: /^(online|offline)$/ }),
     panel: root.getByRole("group", { name: "注釈" }),
     marks: editor.locator("span[aria-expanded]"),
-    detail: root.getByRole("article", { name: "概念の詳細" }),
+    detail: root.getByRole("article", { name: "参照先の詳細" }),
     pending: root.getByText(/^pending \d+/),
   };
 };
@@ -163,10 +163,10 @@ test("hovering the seeded term shows the beginning of its details", async ({ pag
   const a = pane(page, "A");
   await a.marks.first().hover();
   const tip = tooltip(page, "Event Sourcing");
-  await expect(tip.getByTestId("concept-summary")).toHaveText(/^アプリケーションの状態を.*…$/);
+  await expect(tip.getByTestId("referent-summary")).toHaveText(/^アプリケーションの状態を.*…$/);
 });
 
-test("a span linked to an existing concept as a new alias shows in the other pane's detail view", async ({ page }) => {
+test("a span linked to an existing referent as a new alias shows in the other pane's detail view", async ({ page }) => {
   const a = pane(page, "A");
   const b = pane(page, "B");
   await annotate(page, a.editor, "Sourcing");
@@ -175,7 +175,7 @@ test("a span linked to an existing concept as a new alias shows in the other pan
   await expect(a.panel).toHaveCount(0);
 
   await b.root.getByRole("button", { name: "Event Sourcing", exact: true }).click();
-  await expect(b.detail.getByTestId("concept-aliases")).toHaveText(/Sourcing/);
+  await expect(b.detail.getByTestId("referent-aliases")).toHaveText(/Sourcing/);
   await expect(b.detail.getByText("「Event Sourcing」")).toBeVisible();
   await expect(b.detail.getByText("「Sourcing」")).toBeVisible();
 });
@@ -215,7 +215,7 @@ test("a memo is highlighted in both panes, and its tooltip shows the memo", asyn
   const tip = tooltip(page, "文字ごとの ID ではなく piece と offset");
   await expect(tip).toBeVisible();
   await expect(tip.getByText("メモ", { exact: true })).toBeVisible();
-  // Memos are reached from their spans, not from the list of concepts.
+  // Memos are reached from their spans, not from the list of referents.
   await expect(b.root.getByRole("button", { name: "ID", exact: true })).toHaveCount(0);
 });
 

@@ -28,16 +28,16 @@ export const seedNote = (server: LocalServer): { document: DocumentId; section: 
     await send({ kind: "section", id: section }, "create", { id: section, document });
     await send({ kind: "document", id: document }, "addSection", { section, after: null });
     await send({ kind: "section", id: section }, "writeText", { piece, after: null });
-    const concept = Annotate.entityWithDetails("term", term);
+    const referent = Annotate.referentWithDetails("term", term);
     const span = { start: { piece: piece.id, offset: 0 }, end: { piece: piece.id, offset: term.length - 1 }, text: term };
     for (const step of [
-      ...concept.steps,
+      ...referent.steps,
       {
-        target: { kind: "section", id: concept.section },
+        target: { kind: "section", id: referent.section },
         kind: "writeText",
         payload: { piece: { id: PieceId.generate(), text: details }, after: null },
       },
-      ...Annotate.toExisting(span, concept.entity),
+      ...Annotate.toExisting(span, referent.referent),
     ]) await send(step.target, step.kind, step.payload);
   })();
 

@@ -4,20 +4,20 @@ import type { AliasId } from "@/domain/id";
 
 import { createRevision } from "@/web/fn/createRevision";
 import { Annotate, type SelectedSpan, type Step } from "@/web/notes/Annotate";
-import { Concepts } from "@/web/notes/Concepts";
+import { Referents } from "@/web/notes/Referents";
 import type { Workspace } from "@/web/sync/Workspace";
 
 const button = "rounded border border-link/60 px-2 py-0.5 text-sm text-link hover:bg-link/10";
 
 /**
- * The choices for annotating `span`: link it to a candidate concept (adding the span as an alias when it reads
+ * The choices for annotating `span`: link it to a candidate referent (adding the span as an alias when it reads
  * otherwise), register it as a new concept, or add a memo. `onDone` is called once the commands are submitted, or when
  * the panel is closed.
  */
 export function AnnotatePanel(props: { workspace: Workspace; span: SelectedSpan; onDone: () => void }) {
   const revision = createRevision((listener) => props.workspace.subscribe(listener));
   const [memo, setMemo] = createSignal("");
-  const candidates = createMemo(() => (revision(), Concepts.candidates(Concepts.entities(props.workspace), props.span.text)));
+  const candidates = createMemo(() => (revision(), Referents.candidates(Referents.all(props.workspace), props.span.text)));
 
   const submit = (steps: readonly Step[]) => {
     for (const step of steps) props.workspace.submit(step.target, step.kind, step.payload);
@@ -39,30 +39,30 @@ export function AnnotatePanel(props: { workspace: Workspace; span: SelectedSpan;
       </header>
 
       <section class="flex flex-col gap-1">
-        <h4 class="text-xs text-dim">既存の概念と関連付ける</h4>
+        <h4 class="text-xs text-dim">既存の参照先と関連付ける</h4>
         <ul class="flex flex-col gap-1">
           <For each={candidates()} fallback={<li class="text-sm text-dim">候補はありません</li>}>
-            {(entity) => (
+            {(referent) => (
               <li class="flex flex-wrap items-center gap-2 text-sm">
-                <span class="font-bold">{entity.label}</span>
-                <Show when={Object.values(entity.aliases).length > 0}>
-                  <span class="text-dim">({Object.values(entity.aliases).join(", ")})</span>
+                <span class="font-bold">{referent.label}</span>
+                <Show when={Object.values(referent.aliases).length > 0}>
+                  <span class="text-dim">({Object.values(referent.aliases).join(", ")})</span>
                 </Show>
                 <Show
-                  when={!sameText(entity.label) && aliasOf(entity.aliases) === undefined}
+                  when={!sameText(referent.label) && aliasOf(referent.aliases) === undefined}
                   fallback={(
                     <button type="button" class={button}
-                      onClick={() => submit(Annotate.toExisting(props.span, entity.id, aliasOf(entity.aliases)))}
+                      onClick={() => submit(Annotate.toExisting(props.span, referent.id, aliasOf(referent.aliases)))}
                     >
                       関連付ける
                     </button>
                   )}
                 >
-                  <button type="button" class={button} onClick={() => submit(Annotate.toExisting(props.span, entity.id))}>
+                  <button type="button" class={button} onClick={() => submit(Annotate.toExisting(props.span, referent.id))}>
                     関連付ける
                   </button>
                   <button type="button" class={button}
-                    onClick={() => submit(Annotate.toExisting(props.span, entity.id, { add: props.span.text }))}
+                    onClick={() => submit(Annotate.toExisting(props.span, referent.id, { add: props.span.text }))}
                   >
                     別名に追加して関連付ける
                   </button>
