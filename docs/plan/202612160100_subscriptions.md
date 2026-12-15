@@ -24,7 +24,7 @@ ClientSession ──subscribe / unsubscribe / watch──▶ server: deliver wha
   - Each delivery is checked with `canRead` and starts after the version last delivered to that subscription. Events withheld from an actor are sent once the actor may read them.
   - A watch is answered again after each stored event, filtered by `canRead`, and sent when its answer changes.
   - Events of a section carry the text of the pieces placed by `rangePlaced`, since those pieces were written in another section.
-- [ ] `LocalServer`: `connect(actor, deliver)` gives a connection to the hub. `dispatch` stays for the seed, and `follow` stays for the server's event log.
+- [x] `LocalServer`: `connect(actor, deliver)` gives a connection to the hub. `dispatch` stays for the seed, and `follow` stays for the server's event log.
 - [ ] `ClientSession`:
   - `retain(target)` and `watch(query)` return their release, and are counted per stream and per query.
   - A stream is subscribed while it is retained, while it has pending commands, and for a grace period after both end.
