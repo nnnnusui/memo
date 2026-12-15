@@ -14,8 +14,12 @@ const pane = (page: Page, name: "A" | "B") => {
     detail: root.getByRole("article", { name: "参照先の詳細" }),
     pending: root.getByText(/^pending \d+/),
     role: root.getByTestId("role"),
+    streams: root.getByTestId("streams"),
   };
 };
+
+/** How many streams the pane is subscribed to, as its header shows. */
+const streamsOf = async (streams: Locator) => Number((await streams.textContent())?.match(/\d+/)?.[0]);
 
 /** The text of an editable view, as the model has it: its text nodes, without the placeholder `<br>`. */
 const textOf = (editor: Locator) => editor.evaluate((element) => element.textContent ?? "");
@@ -314,4 +318,21 @@ test("a selection with the menu open can be deleted or typed over, and the chang
   await page.keyboard.type("作る");
   await a.editor.blur();
   await expectText(b.editor, /状態をから作る。/);
+});
+
+test("a pane subscribes to the streams of a detail view while it is open, and lets them go after the grace period", async ({ page }) => {
+  const a = pane(page, "A");
+  const b = pane(page, "B");
+  await expect(a.marks).toHaveCount(1);
+  const shown = await streamsOf(a.streams);
+  await expect.poll(() => streamsOf(b.streams)).toBe(shown);
+
+  await a.root.getByRole("button", { name: "Event Sourcing", exact: true }).click();
+  await expect(a.detail.getByText(/^アプリケーションの状態を/)).toBeVisible();
+  // The details document and its section, and the link to them, are read only by the pane that shows them.
+  await expect.poll(() => streamsOf(a.streams)).toBeGreaterThan(shown);
+  expect(await streamsOf(b.streams)).toBe(shown);
+
+  await a.detail.getByRole("button", { name: "閉じる" }).click();
+  await expect.poll(() => streamsOf(a.streams), { timeout: 10_000 }).toBe(shown);
 });

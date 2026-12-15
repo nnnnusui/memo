@@ -24,12 +24,12 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Topic | トピック | A referent of kind `topic`, such as a term or a subject: the kind of a new referent registered from a selected span | `topicKind` |
 | Comment | コメント | A referent of kind `comment`, labeled with the span it annotates, with its text in its details | `commentKind` |
 | Alias | | Another name of a referent, with its own ID so a link can name the alias a text uses | `AliasId`, `ReferentState.aliases` |
-| Details | 詳細 | The document that describes a referent, linked from it by `describedBy` and created with it | `describedBy`, `Referents.details` |
+| Details | 詳細 | The document that describes a referent, linked from it by `describedBy` and created with it | `describedBy`, `Referents.detailsOf` |
 | Summary | | The first characters of a referent's details, shown in a tooltip | `Referents.summarize` |
 | Link | | A typed link from a source to a target, each a text span, a referent or a document: the one structure for annotations, marks, tags and relations. A text span names the section it was selected in | `Link` aggregate, `LinkEnd` |
 | Link kind | | Free text that says what a link means, such as `refersTo`, `describedBy`, `tag`, `sameAs` | `LinkState.kind` |
 | Annotation | 注釈 | A link from a text span to a referent (`refersTo`) | `Annotate` |
-| Mention | 言及されている箇所 | An annotation seen from its referent: where the referent is referred to | `Referents.mentions` |
+| Mention | 言及されている箇所 | An annotation seen from its referent: where the referent is referred to | `Referents.isMention`, `Referents.mentionText` |
 | Relation | 関連する参照先 | A link between two referents | `Referents.related` |
 | Candidate | | A referent other than a comment that a selected span may refer to, by label and alias | `Referents.candidates` |
 
@@ -48,6 +48,8 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Process manager | A pure `react(state, event)` that returns the next commands of a process across aggregates | `ProcessManager` |
 | Process runner | Feeds stored events to a process manager and sends its commands | `ProcessRunner` |
 | Replica | A client's state of one stream: confirmed state plus pending commands | `Replica` |
+| Subscription | A connection's request for the events of a stream from a version, delivered while the actor may read it | `Connection.subscribe`, `startSubscriptionHub` |
+| Discovery query | A question whose answer is the IDs to read, such as the links on a section; watched by a connection and answered again after every stored event | `DiscoveryQuery`, `Connection.watch` |
 | Prediction | Showing a command's result at once by handling it on the client | `Replica.submit` |
 | Draft | Text being typed, not yet a command | `EditableText` |
 | Commit (a draft) | Turning a draft into commands, on idle, on blur, when the caret moves, never during IME composition | `EditableText` |
@@ -78,7 +80,9 @@ The command bus asks the policy about each command before handling it. The polic
 | Term | Meaning | In code |
 | --- | --- | --- |
 | Client session | One client of the server, sending as the user named after it: a replica per stream, the piece text it has seen, and its connection | `ClientSession`, `connectClient` |
-| Local server | The command bus, store and process runner running in the page | `LocalServer` |
+| Local server | The command bus, store, process runner and subscription hub running in the page | `LocalServer` |
+| Retain | A component's claim on a stream it shows; the session subscribes while any claim is held | `ClientSession.retain`, `useAggregates` |
+| Grace period | How long a released stream stays subscribed, so a view opened again is not read anew | `defaultGrace` |
 | Editable text | A section's text, edited in place with its annotations shown | `EditableText` |
 | Run | Characters of the shown text covered by the same marks | `Run` in `EditableText` |
 | Text mark | A link from a span of the shown text, by the indices of its ends | `TextMark` |

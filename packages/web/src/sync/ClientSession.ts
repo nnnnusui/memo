@@ -98,6 +98,20 @@ export const connectClient = (
     for (const listener of listeners) listener();
   };
 
+  /**
+   * Tells the listeners once the current task is done. Retaining and releasing run in the effects of the components
+   * that show a stream, which must not write the signals they read.
+   */
+  let noticeQueued = false;
+  const changedSoon = () => {
+    if (noticeQueued) return;
+    noticeQueued = true;
+    queueMicrotask(() => {
+      noticeQueued = false;
+      changed();
+    });
+  };
+
   const notePiece = (id: PieceId, text: string) => {
     if (!pieces.has(id)) pieces.set(id, text);
   };
@@ -123,7 +137,7 @@ export const connectClient = (
     }
   };
 
-  /** Subscribes to `stream` or unsubscribes from it, as whether it is wanted now says. */
+  /** Subscribes to `stream` or unsubscribes from it, as whether it is wanted now says, and tells the listeners. */
   const sync = (stream: string) => {
     const wanted = (retained.get(stream) ?? 0) > 0
       || (replicas.get(stream)?.pending.length ?? 0) > 0
@@ -132,9 +146,11 @@ export const connectClient = (
       subscribed.add(stream);
       // The version is read when the request leaves, so events that arrived meanwhile are not asked for again.
       request(() => connection.subscribe([{ stream, after: replicas.get(stream)?.version ?? 0 }]));
+      changedSoon();
     } else if (!wanted && subscribed.has(stream)) {
       subscribed.delete(stream);
       request(() => connection.unsubscribe([stream]));
+      changedSoon();
     }
   };
 

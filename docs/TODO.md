@@ -9,8 +9,8 @@ The in-memory domain model is in place. Next comes making it durable and reachab
 - Store process manager state durably, or rebuild it from the events of each correlation.
 - A server that serves commands and event subscriptions over WebSocket, on Node.js first, then on Cloudflare Workers with a Durable Object per aggregate.
 - The draft layer of the client: ephemeral sync of text being typed to other viewers. The web prototype commits a draft on idle, on blur and when the caret is moved; the final commit rules are open.
-- Connect the web prototype to the network server in place of `LocalServer`, and load only the sections in view.
-- Read models for annotating, in place of the scans of `Referents` in the web prototype: referents by label and alias for picking candidates, links by piece for rendering a section's annotations, and the details of a referent.
+- Connect the web prototype to the network server in place of `LocalServer`.
+- A read model of referents by label and alias for picking candidates, in place of reading every referent of the workspace while the annotate panel is open.
 - Undo and redo through the model in the editable view, whose browser undo is off.
 - Web UI beyond the prototype: documents with several sections, tags, and moving text.
 
@@ -18,7 +18,7 @@ The in-memory domain model is in place. Next comes making it durable and reachab
 
 - Read models: backlinks, the tag hierarchy, search.
 - Readable history: edit sessions and diffs.
-- Read permissions: hide from `follow` and from rendering what a client may not read.
+- When read access is revoked, tell the client to drop what it may no longer read; the hub only stops delivering it.
 - Authentication: actors from authenticated connections, in place of the names of the prototype's clients.
 - Adapt the editor to the role, such as no editing for a commenter, in place of rolling rejected commands back.
 - Index placement for long sections; lookups are linear scans now.

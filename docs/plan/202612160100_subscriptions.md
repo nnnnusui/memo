@@ -31,7 +31,7 @@ ClientSession ──subscribe / unsubscribe / watch──▶ server: deliver wha
   - A stream that is subscribed again resumes after the version of its kept replica.
   - Subscription messages wait for the latency, and while offline, as commands do.
 - [x] Web components: `SubscriptionProvider`, `useAggregate(s)` and `useWatch`. `ClientPane`, `SectionView`, `ReferentTip`, `ReferentDetail` and `AnnotatePanel` ask for what they show. The lookups of `Referents` read the IDs they are given, in place of scanning every stream the client knows.
-- [ ] Tests and documents: specs of the index, the hub and the session. An e2e test checks that a pane does not receive the streams it does not show. Then the architecture document, TODO and the glossary.
+- [x] Tests and documents: specs of the index, the hub and the session. An e2e test checks that a pane does not receive the streams it does not show. Then the architecture document, TODO and the glossary.
 
 ## Decisions Made in This Plan
 

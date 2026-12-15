@@ -43,6 +43,7 @@ export function ClientPane(props: { session: ClientSession; workspace: Workspace
       online: props.session.online(),
       latency: props.session.latency(),
       pending: props.session.pendingCount(),
+      streams: props.session.subscribed(),
       rejections: rejections.length,
       lastRejection: rejections.length > 0 ? describeRejection(rejections[rejections.length - 1]!.error) : "",
     };
@@ -82,7 +83,10 @@ export function ClientPane(props: { session: ClientSession; workspace: Workspace
             </For>
           </select>
         </label>
-        <span class="ml-auto text-sm text-dim">
+        <span class="ml-auto text-sm text-dim" data-testid="streams" title={status().streams.join("\n")}>
+          streams {status().streams.length}
+        </span>
+        <span class="text-sm text-dim">
           pending {status().pending}
           <Show when={status().rejections > 0}> / rejected {status().rejections} ({status().lastRejection})</Show>
         </span>
