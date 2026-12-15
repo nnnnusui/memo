@@ -12,8 +12,6 @@ const leaveDelayMs = 150;
  * A span of text showing `tip` in a tooltip next to it, outside any scrolled or clipped container: while the text or
  * the tooltip is hovered, or until a press outside or Escape once the text is clicked (or Enter or Space on it). A
  * click that ends selecting text does not pin it. The tooltip can hold buttons and selectable text.
- *
- * Made from `InfoTip` of legacity_util `shared-web`, with the text in place of its icon.
  * @example
  * ```tsx
  * <TextTip tip={<p>Building state from a sequence of events.</p>}>Event Sourcing</TextTip>
