@@ -11,7 +11,7 @@ import { Referents } from "./Referents";
 
 const settle = (ms = 20) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-const referentOf = (label: string, kind = "term", aliases: string[] = []): ReferentState => ({
+const referentOf = (label: string, kind = "topic", aliases: string[] = []): ReferentState => ({
   id: ReferentId.generate(),
   kind,
   label,
@@ -32,13 +32,13 @@ describe("Referents.summarize", () => {
 });
 
 describe("Referents.candidates", () => {
-  const sourcing = referentOf("Event Sourcing", "term", ["ES"]);
+  const sourcing = referentOf("Event Sourcing", "topic", ["ES"]);
   const event = referentOf("Event");
-  const memo = referentOf("Event Sourcing", "memo");
+  const comment = referentOf("Event Sourcing", "comment");
   const unrelated = referentOf("CQRS");
-  const all = [event, memo, unrelated, sourcing];
+  const all = [event, comment, unrelated, sourcing];
 
-  it("puts exact matches of a label or an alias first, ignoring case, and leaves out memos", () => {
+  it("puts exact matches of a label or an alias first, ignoring case, and leaves out comments", () => {
     expect(Referents.candidates(all, "event sourcing").map((it) => it.id)).toEqual([sourcing.id, event.id]);
     expect(Referents.candidates(all, "es").map((it) => it.id)).toEqual([sourcing.id]);
   });
@@ -74,23 +74,23 @@ describe("Referents over a workspace", () => {
     return { workspace, run, span, section };
   };
 
-  it("reads a memo's details, its mention and its mark, after every command of the flow is accepted", async () => {
+  it("reads a comment's details, its mention and its mark, after every command of the flow is accepted", async () => {
     const { workspace, run, span, section } = await setup();
-    const steps = Annotate.memo(span, "あとで調べる");
+    const steps = Annotate.comment(span, "あとで調べる");
     await run(steps);
-    const memo = steps[0]!.target.id as ReferentId;
+    const comment = steps[0]!.target.id as ReferentId;
 
-    expect(Referents.get(workspace, memo)).toMatchObject({ kind: "memo", label: "ES" });
-    expect(Referents.detailsText(workspace, memo)).toBe("あとで調べる");
-    expect(Referents.mentions(workspace, memo).map((it) => it.text)).toEqual(["ES"]);
+    expect(Referents.get(workspace, comment)).toMatchObject({ kind: "comment", label: "ES" });
+    expect(Referents.detailsText(workspace, comment)).toBe("あとで調べる");
+    expect(Referents.mentions(workspace, comment).map((it) => it.text)).toEqual(["ES"]);
     const marks = Referents.marks(workspace, Referents.chars(workspace, section));
-    expect(marks).toMatchObject([{ start: 0, end: 1, referent: memo }]);
+    expect(marks).toMatchObject([{ start: 0, end: 1, referent: comment }]);
   });
 
   it("finds no details for a referent without a describedBy link", async () => {
     const { workspace, run } = await setup();
     const id = ReferentId.generate();
-    await run([{ target: { kind: "referent", id }, kind: "create", payload: { id, kind: "term", label: "ES" } }]);
+    await run([{ target: { kind: "referent", id }, kind: "create", payload: { id, kind: "topic", label: "ES" } }]);
     expect(Referents.details(workspace, id)).toBeUndefined();
     expect(Referents.detailsText(workspace, id)).toBe("");
   });

@@ -6,7 +6,7 @@ import type { SectionState } from "@/domain/section/Section";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 
-import { describedBy, memoKind, refersTo } from "./Annotate";
+import { describedBy, commentKind, refersTo } from "./Annotate";
 
 /**
  * What the lookups read: the displayed state of each stream a client knows. Lookups scan every stream, since the
@@ -71,14 +71,14 @@ const summarize = (text: string, length = summaryLength): string => {
 const normalize = (text: string): string => text.trim().toLowerCase();
 
 /**
- * The referents a span may refer to, other than memos: those whose label or an alias equals the span, ignoring case,
+ * The referents a span may refer to, other than comments: those whose label or an alias equals the span, ignoring case,
  * then those whose label or an alias contains it or is contained in it.
  */
 const candidates = (all: readonly ReferentState[], span: string): ReferentState[] => {
   const text = normalize(span);
   if (text === "") return [];
   const names = (it: ReferentState) => [it.label, ...Object.values(it.aliases)].map(normalize).filter((n) => n !== "");
-  const referents = all.filter((it) => it.kind !== memoKind);
+  const referents = all.filter((it) => it.kind !== commentKind);
   const exact = referents.filter((it) => names(it).includes(text));
   const partial = referents.filter((it) =>
     !exact.includes(it) && names(it).some((name) => name.includes(text) || text.includes(name)));

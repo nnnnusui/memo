@@ -3,9 +3,9 @@ import { DomainEntity } from "@/shared/core/es/DomainEntity";
 import type { AliasId, ReferentId } from "../id";
 
 /**
- * Anything a link can point at: a term, a concept, a memo, a real thing, a point in time, a place, a tag, a style.
+ * Anything a link can point at: a topic, a comment, a real thing, a point in time, a place, a tag, a style.
  *
- * `kind` is free text for now, such as `"term"`, `"memo"` or `"tag"`; whether kinds become user-defined types with
+ * `kind` is free text for now, such as `"topic"`, `"comment"` or `"tag"`; whether kinds become user-defined types with
  * fields is open. Aliases have their own IDs so that a link can name the alias a text uses. Details are not part of the
  * referent: they are a document that a `describedBy` link from the referent points at, so they are text like any other.
  */

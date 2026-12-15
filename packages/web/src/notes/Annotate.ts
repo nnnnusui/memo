@@ -12,8 +12,10 @@ export type SelectedSpan = { start: CharRef; end: CharRef; text: string };
 export const describedBy = "describedBy";
 /** The kind of a link from a span of text to the referent it is about. */
 export const refersTo = "refersTo";
-/** The kind of a referent that holds a memo in its details. */
-export const memoKind = "memo";
+/** The kind of a referent that a span is about, such as a term or a subject, registered from the annotate panel. */
+export const topicKind = "topic";
+/** The kind of a referent that holds a comment in its details. */
+export const commentKind = "comment";
 
 /**
  * Creates a referent with its details: the referent, a document titled with its label, the document's first section, and
@@ -54,8 +56,8 @@ const mention = (span: SelectedSpan, referent: ReferentId, alias?: AliasId): Ste
  * Links `span` to an existing referent. `alias` names the alias the span reads as: an existing one by its ID, or
  * `{ add: text }` to add the span as a new alias first.
  * @example
- *   // 「ES」 linked to the term "Event Sourcing", adding 「ES」 as its alias
- *   Annotate.toExisting(span, term, { add: "ES" });
+ *   // 「ES」 linked to the topic "Event Sourcing", adding 「ES」 as its alias
+ *   Annotate.toExisting(span, topic, { add: "ES" });
  */
 const toExisting = (span: SelectedSpan, referent: ReferentId, alias?: AliasId | { add: string }): Step[] => {
   if (alias === undefined) return [mention(span, referent)];
@@ -67,15 +69,15 @@ const toExisting = (span: SelectedSpan, referent: ReferentId, alias?: AliasId | 
   ];
 };
 
-/** Registers the span as a new concept, labeled with its text, and links the span to it. */
-const toNewConcept = (span: SelectedSpan, kind = "term"): Step[] => {
+/** Registers the span as a new topic, labeled with its text, and links the span to it. */
+const toNewTopic = (span: SelectedSpan, kind = topicKind): Step[] => {
   const created = referentWithDetails(kind, span.text);
   return [...created.steps, mention(span, created.referent)];
 };
 
-/** Adds a memo on `span`: a referent of kind `memo` labeled with the span, with `text` written into its details. */
-const memo = (span: SelectedSpan, text: string): Step[] => {
-  const created = referentWithDetails(memoKind, span.text);
+/** Adds a comment on `span`: a referent of kind `comment` labeled with the span, with `text` written into its details. */
+const comment = (span: SelectedSpan, text: string): Step[] => {
+  const created = referentWithDetails(commentKind, span.text);
   const write: Step = {
     target: { kind: "section", id: created.section },
     kind: "writeText",
@@ -85,4 +87,4 @@ const memo = (span: SelectedSpan, text: string): Step[] => {
 };
 
 /** The commands of each way to annotate a span, in the order they are sent. */
-export const Annotate = { toExisting, toNewConcept, memo, referentWithDetails };
+export const Annotate = { toExisting, toNewTopic, comment, referentWithDetails };

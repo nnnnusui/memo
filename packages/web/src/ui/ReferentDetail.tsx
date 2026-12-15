@@ -2,7 +2,7 @@ import { createMemo, For, Show } from "solid-js";
 
 import type { ReferentId } from "@/domain/id";
 import { createRevision } from "@/web/fn/createRevision";
-import { memoKind } from "@/web/notes/Annotate";
+import { commentKind } from "@/web/notes/Annotate";
 import { Referents } from "@/web/notes/Referents";
 import type { Workspace } from "@/web/sync/Workspace";
 
@@ -37,7 +37,7 @@ export function ReferentDetail(props: {
           <>
             <header class="flex items-baseline gap-2">
               <h3 class="font-bold">{current().label}</h3>
-              <span class="text-xs text-dim">{current().kind === memoKind ? "メモ" : current().kind}</span>
+              <span class="text-xs text-dim">{current().kind === commentKind ? "コメント" : current().kind}</span>
               <button type="button" class="ml-auto text-sm text-dim hover:text-main" onClick={() => props.onClose()}>
                 閉じる
               </button>

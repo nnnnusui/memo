@@ -11,12 +11,12 @@ const button = "rounded border border-link/60 px-2 py-0.5 text-sm text-link hove
 
 /**
  * The choices for annotating `span`: link it to a candidate referent (adding the span as an alias when it reads
- * otherwise), register it as a new concept, or add a memo. `onDone` is called once the commands are submitted, or when
+ * otherwise), register it as a new topic, or add a comment. `onDone` is called once the commands are submitted, or when
  * the panel is closed.
  */
 export function AnnotatePanel(props: { workspace: Workspace; span: SelectedSpan; onDone: () => void }) {
   const revision = createRevision((listener) => props.workspace.subscribe(listener));
-  const [memo, setMemo] = createSignal("");
+  const [comment, setComment] = createSignal("");
   const candidates = createMemo(() => (revision(), Referents.candidates(Referents.all(props.workspace), props.span.text)));
 
   const submit = (steps: readonly Step[]) => {
@@ -74,27 +74,27 @@ export function AnnotatePanel(props: { workspace: Workspace; span: SelectedSpan;
       </section>
 
       <section class="flex flex-col gap-1">
-        <h4 class="text-xs text-dim">新しい概念として登録する</h4>
+        <h4 class="text-xs text-dim">新しいトピックとして登録する</h4>
         <div>
-          <button type="button" class={button} onClick={() => submit(Annotate.toNewConcept(props.span))}>
+          <button type="button" class={button} onClick={() => submit(Annotate.toNewTopic(props.span))}>
             「{props.span.text}」を登録
           </button>
         </div>
       </section>
 
       <section class="flex flex-col gap-1">
-        <h4 class="text-xs text-dim">メモを付ける</h4>
+        <h4 class="text-xs text-dim">コメントを付ける</h4>
         <textarea
           class="min-h-16 w-full resize-y rounded border border-dim/40 bg-panel p-2 text-sm outline-none focus:border-link"
-          aria-label="メモ"
-          value={memo()}
-          onInput={(event) => setMemo(event.currentTarget.value)}
+          aria-label="コメント"
+          value={comment()}
+          onInput={(event) => setComment(event.currentTarget.value)}
         />
         <div>
-          <button type="button" class={button} disabled={memo().trim() === ""}
-            onClick={() => submit(Annotate.memo(props.span, memo()))}
+          <button type="button" class={button} disabled={comment().trim() === ""}
+            onClick={() => submit(Annotate.comment(props.span, comment()))}
           >
-            メモを付ける
+            コメントを付ける
           </button>
         </div>
       </section>

@@ -1,16 +1,16 @@
 import { DocumentId, PieceId, SectionId } from "@/domain/id";
 import type { Piece } from "@/domain/text/Piece";
 import { Command, type Target } from "@/shared/core/es/runtime/Command";
-import { Annotate } from "@/web/notes/Annotate";
+import { Annotate, topicKind } from "@/web/notes/Annotate";
 
 import type { LocalServer } from "./LocalServer";
 
-const term = "Event Sourcing";
-const sentence = `${term} では、状態をイベントの列から組み立てる。コマンドは文字を ID で指すので、他の編集が先に受理されても意味が変わらない。`;
+const label = "Event Sourcing";
+const sentence = `${label} では、状態をイベントの列から組み立てる。コマンドは文字を ID で指すので、他の編集が先に受理されても意味が変わらない。`;
 const details = "アプリケーションの状態を、状態そのものではなく、状態を変えたイベントの列として保存する設計。現在の状態はイベントを順に適用して組み立てる。履歴がそのまま残るので、過去の任意の時点の状態も再現できる。";
 
 /**
- * Stores a sample learning note: a document with one section, its text, and a term with details linked from the
+ * Stores a sample learning note: a document with one section, its text, and a topic with details linked from the
  * text. The IDs are returned at once; the commands are sent in order and are stored by the time the promise resolves.
  */
 export const seedNote = (server: LocalServer): { document: DocumentId; section: SectionId; stored: Promise<void> } => {
@@ -28,16 +28,16 @@ export const seedNote = (server: LocalServer): { document: DocumentId; section: 
     await send({ kind: "section", id: section }, "create", { id: section, document });
     await send({ kind: "document", id: document }, "addSection", { section, after: null });
     await send({ kind: "section", id: section }, "writeText", { piece, after: null });
-    const referent = Annotate.referentWithDetails("term", term);
-    const span = { start: { piece: piece.id, offset: 0 }, end: { piece: piece.id, offset: term.length - 1 }, text: term };
+    const topic = Annotate.referentWithDetails(topicKind, label);
+    const span = { start: { piece: piece.id, offset: 0 }, end: { piece: piece.id, offset: label.length - 1 }, text: label };
     for (const step of [
-      ...referent.steps,
+      ...topic.steps,
       {
-        target: { kind: "section", id: referent.section },
+        target: { kind: "section", id: topic.section },
         kind: "writeText",
         payload: { piece: { id: PieceId.generate(), text: details }, after: null },
       },
-      ...Annotate.toExisting(span, referent.referent),
+      ...Annotate.toExisting(span, topic.referent),
     ]) await send(step.target, step.kind, step.payload);
   })();
 

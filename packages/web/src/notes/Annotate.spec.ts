@@ -33,12 +33,12 @@ describe("Annotate", () => {
     expect(linkOf(steps[1]).target).toEqual({ kind: "referent", id: referent, alias: added.alias });
   });
 
-  it("creates a new concept with its details before linking the span to it", () => {
-    const steps = Annotate.toNewConcept(span);
+  it("creates a new topic with its details before linking the span to it", () => {
+    const steps = Annotate.toNewTopic(span);
     expect(summaryOf(steps)).toEqual([
       "referent.create", "document.create", "section.create", "document.addSection", "link.create", "link.create",
     ]);
-    expect(steps[0]?.payload).toMatchObject({ kind: "term", label: "ES" });
+    expect(steps[0]?.payload).toMatchObject({ kind: "topic", label: "ES" });
     const referent = steps[0]!.target.id;
     const document = steps[1]!.target.id;
     expect(steps[2]?.payload).toEqual({ id: steps[2]!.target.id, document });
@@ -50,13 +50,13 @@ describe("Annotate", () => {
     expect(linkOf(steps[5]).target).toEqual({ kind: "referent", id: referent });
   });
 
-  it("adds a memo labeled with the span, its text written into its details", () => {
-    const steps = Annotate.memo(span, "あとで調べる");
+  it("adds a comment labeled with the span, its text written into its details", () => {
+    const steps = Annotate.comment(span, "あとで調べる");
     expect(summaryOf(steps)).toEqual([
       "referent.create", "document.create", "section.create", "document.addSection", "link.create",
       "section.writeText", "link.create",
     ]);
-    expect(steps[0]?.payload).toMatchObject({ kind: "memo", label: "ES" });
+    expect(steps[0]?.payload).toMatchObject({ kind: "comment", label: "ES" });
     expect(steps[5]?.target).toEqual(steps[2]?.target);
     expect(steps[5]?.payload).toMatchObject({ piece: { text: "あとで調べる" }, after: null });
   });

@@ -2,12 +2,12 @@ import { createMemo, For, Show } from "solid-js";
 
 import type { ReferentId } from "@/domain/id";
 import { createRevision } from "@/web/fn/createRevision";
-import { memoKind } from "@/web/notes/Annotate";
+import { commentKind } from "@/web/notes/Annotate";
 import { Referents, type TextMark } from "@/web/notes/Referents";
 import type { Workspace } from "@/web/sync/Workspace";
 
 /**
- * The tooltip of an annotated span: for each referent its marks link to, its label (or that it is a memo) and the
+ * The tooltip of an annotated span: for each referent its marks link to, its label (or that it is a comment) and the
  * summary of its details, with a button that opens its detail view.
  */
 export function ReferentTip(props: { workspace: Workspace; marks: readonly TextMark[]; onOpen: (referent: ReferentId) => void }) {
@@ -30,7 +30,7 @@ export function ReferentTip(props: { workspace: Workspace; marks: readonly TextM
               {(referent) => (
                 <>
                   <div class="flex items-center gap-2">
-                    <span class="font-bold">{referent().kind === memoKind ? "メモ" : referent().label}</span>
+                    <span class="font-bold">{referent().kind === commentKind ? "コメント" : referent().label}</span>
                     <button type="button" class="ml-auto text-xs text-link hover:underline"
                       onClick={() => props.onOpen(referent().id)}
                     >

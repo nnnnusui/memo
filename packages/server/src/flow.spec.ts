@@ -219,22 +219,22 @@ describe("cross-section move", () => {
 });
 
 describe("learning notes", () => {
-  it("links a term in the text to a referent through an alias, and tags it under a parent tag", async () => {
+  it("links a topic in the text to a referent through an alias, and tags it under a parent tag", async () => {
     const t = setup();
     const id = await t.newSection();
     const sentence = await t.write(id, "ESでは状態をイベントから組み立てる", null);
 
-    const term = ReferentId.generate();
+    const topic = ReferentId.generate();
     const alias = AliasId.generate();
-    await t.send({ kind: "referent", id: term }, "create", { id: term, kind: "term", label: "Event Sourcing" });
-    await t.send({ kind: "referent", id: term }, "addAlias", { alias, text: "ES" });
+    await t.send({ kind: "referent", id: topic }, "create", { id: topic, kind: "topic", label: "Event Sourcing" });
+    await t.send({ kind: "referent", id: topic }, "addAlias", { alias, text: "ES" });
 
     const mention = LinkId.generate();
     await t.send({ kind: "link", id: mention }, "create", {
       id: mention,
       kind: "refersTo",
       source: { kind: "text", start: at(sentence, 0), end: at(sentence, 1) },
-      target: { kind: "referent", id: term, alias },
+      target: { kind: "referent", id: topic, alias },
     });
 
     const architecture = ReferentId.generate();
@@ -243,13 +243,13 @@ describe("learning notes", () => {
     await t.send({ kind: "link", id: parent }, "create", {
       id: parent,
       kind: "tag",
-      source: { kind: "referent", id: term },
+      source: { kind: "referent", id: topic },
       target: { kind: "referent", id: architecture },
     });
 
     const link = (await t.bus.load({ kind: "link", id: mention })).state as LinkState;
-    const referent = (await t.bus.load({ kind: "referent", id: term })).state as ReferentState;
-    expect(link.target).toEqual({ kind: "referent", id: term, alias });
+    const referent = (await t.bus.load({ kind: "referent", id: topic })).state as ReferentState;
+    expect(link.target).toEqual({ kind: "referent", id: topic, alias });
     expect(referent.aliases[alias]).toBe("ES");
 
     // The anchor survives a move of the annotated text, since it refers to the piece, not to an offset in the section.

@@ -2,7 +2,7 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 
 import type { ReferentId, SectionId } from "@/domain/id";
 import { createRevision } from "@/web/fn/createRevision";
-import { memoKind } from "@/web/notes/Annotate";
+import { commentKind } from "@/web/notes/Annotate";
 import { Referents } from "@/web/notes/Referents";
 import type { Workspace } from "@/web/sync/Workspace";
 
@@ -20,7 +20,7 @@ export function ClientPane(props: { workspace: Workspace; section: SectionId }) 
   const [opened, setOpened] = createSignal<ReferentId>();
 
   const referents = createMemo(() =>
-    (revision(), Referents.all(props.workspace).filter((referent) => referent.kind !== memoKind)));
+    (revision(), Referents.all(props.workspace).filter((referent) => referent.kind !== commentKind)));
 
   const status = createMemo(() => {
     revision();

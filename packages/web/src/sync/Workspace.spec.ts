@@ -39,7 +39,7 @@ describe("workspaces on a local server", () => {
     const { section, a, b } = await setup();
     expect(textOf(a, section)).toMatch(/^Event Sourcing では/);
     expect(textOf(b, section)).toBe(textOf(a, section));
-    // The term mentioned in the text, and the link to its details.
+    // The topic mentioned in the text, and the link to its details.
     expect(a.ids("link")).toHaveLength(2);
   });
 

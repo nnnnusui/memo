@@ -159,7 +159,7 @@ const annotate = async (page: Page, editor: Locator, text: string) => {
 /** The tooltip that shows `text`; tooltips are rendered at the end of the page, outside the panes. */
 const tooltip = (page: Page, text: string | RegExp) => page.getByRole("tooltip").filter({ hasText: text });
 
-test("hovering the seeded term shows the beginning of its details", async ({ page }) => {
+test("hovering the seeded topic shows the beginning of its details", async ({ page }) => {
   const a = pane(page, "A");
   await a.marks.first().hover();
   const tip = tooltip(page, "Event Sourcing");
@@ -180,7 +180,7 @@ test("a span linked to an existing referent as a new alias shows in the other pa
   await expect(b.detail.getByText("「Sourcing」")).toBeVisible();
 });
 
-test("a new concept is highlighted in both panes, and its details edited in one show in the other's tooltip", async ({ page }) => {
+test("a new topic is highlighted in both panes, and its details edited in one show in the other's tooltip", async ({ page }) => {
   const a = pane(page, "A");
   const b = pane(page, "B");
   await expect(b.marks).toHaveCount(1);
@@ -203,19 +203,19 @@ test("a new concept is highlighted in both panes, and its details edited in one 
   await expect(tooltip(page, "集約に送る操作の要求")).toBeVisible();
 });
 
-test("a memo is highlighted in both panes, and its tooltip shows the memo", async ({ page }) => {
+test("a comment is highlighted in both panes, and its tooltip shows the comment", async ({ page }) => {
   const a = pane(page, "A");
   const b = pane(page, "B");
   await annotate(page, a.editor, "ID");
-  await a.panel.getByRole("textbox", { name: "メモ" }).fill("文字ごとの ID ではなく piece と offset");
-  await a.panel.getByRole("button", { name: "メモを付ける" }).click();
+  await a.panel.getByRole("textbox", { name: "コメント" }).fill("文字ごとの ID ではなく piece と offset");
+  await a.panel.getByRole("button", { name: "コメントを付ける" }).click();
 
   await expect(b.marks).toHaveCount(2);
   await b.marks.filter({ hasText: "ID" }).hover();
   const tip = tooltip(page, "文字ごとの ID ではなく piece と offset");
   await expect(tip).toBeVisible();
-  await expect(tip.getByText("メモ", { exact: true })).toBeVisible();
-  // Memos are reached from their spans, not from the list of referents.
+  await expect(tip.getByText("コメント", { exact: true })).toBeVisible();
+  // Comments are reached from their spans, not from the list of referents.
   await expect(b.root.getByRole("button", { name: "ID", exact: true })).toHaveCount(0);
 });
 

@@ -14,13 +14,13 @@ This document separates what is decided, what is proposed, and what is still ope
 
 ### Learning Notes: Annotating Text
 
-A reader selects a span, such as 「Event Sourcing」, and links it to a referent; the referent's details are then shown as a tooltip or as a page, read by the referent's ID. A memo is the same flow with a new referent of kind `memo`.
+A reader selects a span, such as 「Event Sourcing」, and links it to a referent; the referent's details are then shown as a tooltip or as a page, read by the referent's ID. A comment is the same flow with a new referent of kind `comment`.
 
 | Use case | Flow | Commands |
 | --- | --- | --- |
 | Annotate with an existing referent | Select a span, choose 「注釈を付ける」, pick a candidate whose label or alias matches the span. When the span reads differently from the label, such as 「ES」, optionally add it as an alias | `Link.create` (`refersTo`, span → referent), optionally `Referent.addAlias` |
-| Annotate with a new concept | Same start, then choose to register a new concept, labeled with the span | `Referent.create`, `Link.create` |
-| Add a memo | Same start, then choose to write a memo | `Referent.create` (kind `memo`), `Link.create`, then the memo text in its details |
+| Annotate with a new topic | Same start, then choose to register a new topic, labeled with the span | `Referent.create` (kind `topic`), `Link.create` |
+| Add a comment | Same start, then choose to write a comment | `Referent.create` (kind `comment`), `Link.create`, then the comment text in its details |
 | Glance at a referent | Hover an annotated span: a tooltip shows the label and a summary | none |
 | Read and edit a referent | Open the referent by its ID: label, aliases, details, where it is mentioned (backlinks), and related referents (links between referents). The details are edited in place like any text | Referent commands; text commands on the details |
 
@@ -35,7 +35,7 @@ Text ──(span: start id .. end id)──▶ Referent ──(relation)──�
 ```
 
 - **Text**: the body of a document, split into sections. Every character has a stable ID, so positions survive edits.
-- **Referent**: anything with an ID: a term, an alias, a concept, a real thing, a point in time, a place, a tag, a style.
+- **Referent**: anything a link can point at: a topic such as a term, a comment, a real thing, a point in time, a place, a tag, a style.
 - **Link**: a span of text pointing at a referent (an annotation), or a referent pointing at another referent (a relation). Links have their own IDs, so they can be annotated and can have a period of validity.
 
 Examples:
@@ -63,7 +63,7 @@ Examples:
 - **Text has globally unique IDs**, so text keeps its identity when it moves to another section.
 - **A referent's details are a document:** a `describedBy` link goes from the referent to a document, so details are edited, synced and annotated like any other text.
 - **Duplicate referents are allowed:** creating a referent checks no names, so two referents with the same label can exist. They are reconciled later, such as by a `sameAs` link between them.
-- **A memo is a referent:** a memo annotation is a referent of kind `memo` with the memo text in its details, linked from the span like any other referent, so annotations need no second structure. Its label is the annotated span.
+- **A comment is a referent:** a comment is a referent of kind `comment` with its text in its details, linked from the span like any other referent, so annotations need no second structure. Its label is the annotated span.
 - **Details are created with the referent:** the client that creates a referent creates its details document in the same batch, so no two clients race to create them.
 - **A referent's summary is the beginning of its details,** for now: a tooltip shows their first characters.
 
