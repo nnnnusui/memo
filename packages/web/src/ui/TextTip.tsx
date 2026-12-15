@@ -10,8 +10,8 @@ const leaveDelayMs = 150;
 
 /**
  * A span of text showing `tip` in a tooltip next to it, outside any scrolled or clipped container: while the text or
- * the tooltip is hovered, or until a press outside or Escape once the text is pressed (or Enter or Space on it). The
- * tooltip can hold buttons and selectable text.
+ * the tooltip is hovered, or until a press outside or Escape once the text is clicked (or Enter or Space on it). A
+ * click that ends selecting text does not pin it. The tooltip can hold buttons and selectable text.
  *
  * Made from `InfoTip` of legacity_util `shared-web`, with the text in place of its icon.
  * @example
@@ -57,8 +57,9 @@ export const TextTip = (p: ParentProps<{ tip: JSX.Element; class?: string }>) =>
         data-pinned={pinned() || undefined}
         onPointerEnter={enter}
         onPointerLeave={leave}
-        onPointerDown={(event) => {
-          if (event.button === 0) toggle();
+        // On click rather than on press, so that a drag that selects text from here does not pin the tooltip.
+        onClick={() => {
+          if (document.getSelection()?.isCollapsed ?? true) toggle();
         }}
         onKeyDown={(event) => {
           if (event.key !== "Enter" && event.key !== " ") return;

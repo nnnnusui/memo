@@ -10,6 +10,7 @@ const pane = (page: Page, name: "A" | "B") => {
     toggle: root.getByRole("button", { name: /^(online|offline)$/ }),
     annotateButton: root.getByRole("button", { name: "注釈を付ける" }).first(),
     panel: root.getByRole("group", { name: "注釈" }),
+    view: root.getByTestId("annotated-text").first(),
     marks: root.getByTestId("annotated-text").first().locator("span[aria-expanded]"),
     detail: root.getByRole("article", { name: "概念の詳細" }),
     pending: root.getByText(/^pending \d+/),
@@ -170,4 +171,52 @@ test("a memo is highlighted in both panes, and its tooltip shows the memo", asyn
   await expect(tip.getByText("メモ", { exact: true })).toBeVisible();
   // Memos are reached from their spans, not from the list of concepts.
   await expect(b.root.getByRole("button", { name: "ID", exact: true })).toHaveCount(0);
+});
+
+/** Selects the first occurrence of `text` in `view` by dragging the mouse over it, as a reader does. */
+const dragSelect = async (page: Page, view: Locator, text: string) => {
+  const box = await view.evaluate((element, target) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const index = node.textContent?.indexOf(target) ?? -1;
+      if (index === -1) continue;
+      const range = document.createRange();
+      range.setStart(node, index);
+      range.setEnd(node, index + target.length);
+      const rects = range.getClientRects();
+      const first = rects[0]!;
+      const last = rects[rects.length - 1]!;
+      return { x1: first.left + 1, y1: first.top + first.height / 2, x2: last.right - 1, y2: last.top + last.height / 2 };
+    }
+    throw new Error(`${target} is not in the view`);
+  }, text);
+  await page.mouse.move(box.x1, box.y1);
+  await page.mouse.down();
+  await page.mouse.move(box.x2, box.y2, { steps: 5 });
+  await page.mouse.up();
+};
+
+test("selecting text in the view shows a menu next to it that annotates the selection", async ({ page }) => {
+  const a = pane(page, "A");
+  const b = pane(page, "B");
+  const menu = page.getByRole("toolbar", { name: "選択範囲の操作" });
+  await expect(menu).toHaveCount(0);
+
+  await dragSelect(page, a.view, "コマンド");
+  await expect(menu).toBeVisible();
+  await menu.getByRole("button", { name: "注釈を付ける" }).click();
+  await expect(menu).toHaveCount(0);
+
+  await expect(a.panel.getByRole("heading", { name: "「コマンド」に注釈を付ける" })).toBeVisible();
+  await a.panel.getByRole("button", { name: "「コマンド」を登録" }).click();
+  await expect(b.marks.filter({ hasText: "コマンド" })).toHaveCount(1);
+});
+
+test("the selection menu closes when the selection is cleared", async ({ page }) => {
+  const a = pane(page, "A");
+  const menu = page.getByRole("toolbar", { name: "選択範囲の操作" });
+  await dragSelect(page, a.view, "イベントの列");
+  await expect(menu).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(menu).toHaveCount(0);
 });

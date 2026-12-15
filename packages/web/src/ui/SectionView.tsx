@@ -46,6 +46,7 @@ export function SectionView(props: { workspace: Workspace; section: SectionId; o
         chars={chars()}
         marks={marks()}
         tip={(marks) => <ConceptTip workspace={props.workspace} marks={marks} onOpen={props.onOpen} />}
+        onAnnotate={select}
       />
     </div>
   );
