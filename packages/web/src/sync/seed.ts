@@ -1,3 +1,4 @@
+import type { Role } from "@/domain/access/Role";
 import { DocumentId, PieceId, SectionId, WorkspaceId } from "@/domain/id";
 import { topicKind } from "@/domain/referent/Referent";
 import type { Piece } from "@/domain/text/Piece";
@@ -15,11 +16,11 @@ const details = "アプリケーションの状態を、状態そのものでは
 export type Seeded = { workspace: WorkspaceId; document: DocumentId; section: SectionId; stored: Promise<void> };
 
 /**
- * Stores a sample learning note, written by the user `owner`: a workspace that `owner` owns, a document in it with one
- * section, its text, and a topic with details linked from the text. The IDs are returned at once; the commands are sent
+ * Stores a sample learning note, written by the user `owner`: a workspace that `owner` owns, where each of `members`
+ * holds its role, a document in it with one section, its text, and a topic with details linked from the text. The IDs are returned at once; the commands are sent
  * in order and are stored by the time the promise resolves.
  */
-export const seedNote = (server: LocalServer, owner: string): Seeded => {
+export const seedNote = (server: LocalServer, owner: string, members: Readonly<Record<string, Role>> = {}): Seeded => {
   const author = Actor.user(owner);
   const workspace = WorkspaceId.generate();
   const document = DocumentId.generate();
@@ -34,6 +35,9 @@ export const seedNote = (server: LocalServer, owner: string): Seeded => {
   const stored = (async () => {
     await send({ kind: "workspace", id: workspace }, "create", { id: workspace, name: "Learning" });
     await send({ kind: "access", id: workspace }, "open", { scope: workspace, owner });
+    for (const [user, role] of Object.entries(members)) {
+      await send({ kind: "access", id: workspace }, "grant", { user, role });
+    }
     const parent = { kind: "workspace", id: workspace } as const;
     await send({ kind: "document", id: document }, "create", { id: document, title: "Learning notes", parent });
     await send({ kind: "section", id: section }, "create", { id: section, document });

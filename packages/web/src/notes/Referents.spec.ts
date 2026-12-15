@@ -72,6 +72,7 @@ describe("Referents over a client session", () => {
     const section = SectionId.generate();
     const piece = { id: PieceId.generate(), text: "ES では状態をイベントから組み立てる" };
     await send({ kind: "workspace", id: workspace }, "create", { id: workspace, name: "W" });
+    await send({ kind: "access", id: workspace }, "open", { scope: workspace, owner: "A" });
     const parent = { kind: "workspace", id: workspace };
     await send({ kind: "document", id: document }, "create", { id: document, title: "D", parent });
     await send({ kind: "section", id: section }, "create", { id: section, document });

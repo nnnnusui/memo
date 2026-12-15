@@ -13,7 +13,7 @@ type Demo = { server: LocalServer; section: SectionId; clients: ClientSession[] 
 /** Starts the in-page server with a sample note, and connects two clients to it. */
 const startDemo = (): Demo => {
   const server = startLocalServer();
-  const { section, stored } = seedNote(server, "A");
+  const { section, stored } = seedNote(server, "A", { B: "editor" });
   stored.catch((error: unknown) => console.error(error));
   return { server, section, clients: [connectClient(server, "A"), connectClient(server, "B")] };
 };

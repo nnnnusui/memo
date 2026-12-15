@@ -14,6 +14,7 @@ import { Actor } from "@/shared/core/es/Actor";
 import { Command, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
+import { startAccessControl } from "./AccessControl";
 import { createCommandBus, type DispatchResult } from "./CommandBus";
 import { createMemoryEventStore } from "./EventStore";
 import { createProcessRunner } from "./ProcessRunner";
@@ -303,5 +304,55 @@ describe("learning notes", () => {
     await t.send(t.section(id), "moveRange", { from: at(sentence, 0), to: at(sentence, 3), after: at(sentence, 17) });
     expect(await t.text(id)).toBe("状態をイベントから組み立てるESでは");
     expect(link.source).toEqual({ kind: "text", section: id, start: at(sentence, 0), end: at(sentence, 1) });
+  });
+});
+
+describe("access control", () => {
+  it("accepts a commenter's comment with its details, and rejects the same commenter's text edit", async () => {
+    const store = createMemoryEventStore();
+    const access = startAccessControl({ store, load: async (target) => (await bus.load(target)).state });
+    const bus = createCommandBus({ store, aggregates, authorize: access.authorize });
+    const alice = Actor.user("alice");
+    const bob = Actor.user("bob");
+    const send = (actor: typeof alice) => async (target: Target, kind: string, payload: unknown) =>
+      bus.dispatch(target, Command.create(kind, payload), actor);
+    const asAlice = send(alice);
+    const asBob = send(bob);
+
+    const workspace = WorkspaceId.generate();
+    const document = DocumentId.generate();
+    const section = SectionId.generate();
+    const piece = { id: PieceId.generate(), text: "ESでは状態をイベントから組み立てる" };
+    for (const [target, kind, payload] of [
+      [{ kind: "workspace", id: workspace }, "create", { id: workspace, name: "Learning" }],
+      [{ kind: "access", id: workspace }, "open", { scope: workspace, owner: "alice" }],
+      [{ kind: "access", id: workspace }, "grant", { user: "bob", role: "commenter" }],
+      [{ kind: "document", id: document }, "create", { id: document, title: "Notes", parent: { kind: "workspace", id: workspace } }],
+      [{ kind: "section", id: section }, "create", { id: section, document }],
+      [{ kind: "section", id: section }, "writeText", { piece, after: null }],
+    ] as const) expect(await asAlice(target, kind, payload)).toMatchObject({ ok: true });
+
+    const comment = ReferentId.generate();
+    const details = DocumentId.generate();
+    const detailsSection = SectionId.generate();
+    const mention = LinkId.generate();
+    for (const [target, kind, payload] of [
+      [{ kind: "referent", id: comment }, "create", { id: comment, kind: "comment", label: "ES", parent: { kind: "document", id: document } }],
+      [{ kind: "document", id: details }, "create", { id: details, title: "ES", parent: { kind: "referent", id: comment } }],
+      [{ kind: "section", id: detailsSection }, "create", { id: detailsSection, document: details }],
+      [{ kind: "document", id: details }, "addSection", { section: detailsSection, after: null }],
+      [{ kind: "section", id: detailsSection }, "writeText", { piece: { id: PieceId.generate(), text: "あとで" }, after: null }],
+      [{ kind: "link", id: mention }, "create", {
+        id: mention,
+        kind: "refersTo",
+        source: { kind: "text", section, start: { piece: piece.id, offset: 0 }, end: { piece: piece.id, offset: 1 } },
+        target: { kind: "referent", id: comment },
+      }],
+    ] as const) expect(await asBob(target, kind, payload)).toMatchObject({ ok: true });
+
+    const edit = await asBob({ kind: "section", id: section }, "writeText", { piece: { id: PieceId.generate(), text: "!" }, after: null });
+    expect(edit).toMatchObject({ ok: false, error: { kind: "forbidden", reason: { kind: "needsRole", role: "editor" } } });
+    expect(await store.read(`section:${section}`)).toHaveLength(2);
+    access.stop();
   });
 });

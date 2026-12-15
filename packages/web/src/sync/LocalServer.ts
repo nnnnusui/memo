@@ -1,5 +1,6 @@
 import { aggregates } from "@/domain/aggregates";
 import { CrossSectionMove } from "@/domain/move/CrossSectionMove";
+import { startAccessControl } from "@/server/AccessControl";
 import { createCommandBus, type DispatchResult } from "@/server/CommandBus";
 import { createMemoryEventStore } from "@/server/EventStore";
 import { createProcessRunner } from "@/server/ProcessRunner";
@@ -11,8 +12,8 @@ import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 export type ServerListener = (events: readonly StoredEvent[]) => void;
 
 /**
- * The server, run inside the page until there is a network server: the command bus over an in-memory store, and the
- * cross-section move process. Clients reach it only through `dispatch` and `follow`, the two operations a WebSocket
+ * The server, run inside the page until there is a network server: the command bus over an in-memory store, checked
+ * by access control, and the cross-section move process. Clients reach it only through `dispatch` and `follow`, the two operations a WebSocket
  * connection will carry.
  */
 export type LocalServer = {
@@ -28,7 +29,9 @@ export type LocalServer = {
 /** Starts a server with an empty store. */
 export const startLocalServer = (): LocalServer => {
   const store = createMemoryEventStore();
-  const bus = createCommandBus({ store, aggregates });
+  // The policy reads aggregates through the bus that asks it; `bus` is read only once a command arrives.
+  const access = startAccessControl({ store, load: async (target) => (await bus.load(target)).state });
+  const bus = createCommandBus({ store, aggregates, authorize: access.authorize });
   const log: StoredEvent[] = [];
   const listeners = new Set<ServerListener>();
   const unsubscribe = store.subscribe((events) => {
@@ -47,6 +50,7 @@ export const startLocalServer = (): LocalServer => {
     log: () => log,
     stop: () => {
       runner.stop();
+      access.stop();
       unsubscribe();
       listeners.clear();
     },

@@ -26,7 +26,7 @@ const edit = (session: ClientSession, section: SectionId, next: string) => {
 
 const setup = async () => {
   const server = startLocalServer();
-  const { section, stored } = seedNote(server, "A");
+  const { section, stored } = seedNote(server, "A", { B: "editor" });
   await stored;
   const a = connectClient(server, "A", { latency: 0 });
   const b = connectClient(server, "B", { latency: 0 });
