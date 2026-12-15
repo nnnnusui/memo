@@ -6,10 +6,18 @@ import { placeBeside, placeNear, type Placement } from "@/web/fn/place";
 
 import { usePopoverContext } from "./Root";
 
+/**
+ * What the content is placed next to: an element, or anything with a box, such as the range of a text selection. A
+ * press inside it does not close the popover.
+ * @example
+ *   const anchor: PopoverAnchor = { getBoundingClientRect: () => range.getBoundingClientRect(), contains: () => false };
+ */
+export type PopoverAnchor = Pick<Element, "getBoundingClientRect"> & { contains: (node: Node) => boolean };
+
 type ContentProps = Omit<JSX.IntrinsicElements["dialog"], "children" | "class"> & ParentProps<{
   class?: string;
-  /** The element to place the content next to. */
-  anchor?: HTMLElement | undefined;
+  /** What to place the content next to. */
+  anchor?: PopoverAnchor | undefined;
   /** The space between the anchor and the content, in pixels. */
   gap?: number;
   /** Whether the content goes below or above the anchor (`vertical`, by default), or to its right or left. */
@@ -29,7 +37,7 @@ export const usePlacement = () => {
  * A non-modal dialog placed next to `anchor`, following resizes and scrolls; Escape and a press outside it and the
  * anchor close the popover. Hidden until placed, as the placement needs its size.
  */
-const Dialog = (p: ContentProps & { anchor: HTMLElement }) => {
+const Dialog = (p: ContentProps & { anchor: PopoverAnchor }) => {
   const wrappedProps = omit(p, "class", "anchor", "children", "gap", "axis");
   const popover = usePopoverContext();
   const [placement, setPlacement] = createSignal<Placement>();
@@ -64,7 +72,8 @@ const Dialog = (p: ContentProps & { anchor: HTMLElement }) => {
     if (!element.open) element.show();
     place();
     observer.observe(element);
-    observer.observe(anchor);
+    // Anything else than an element, such as a selected range, cannot be observed; scrolls and resizes still move it.
+    if (anchor instanceof Element) observer.observe(anchor);
     window.addEventListener("resize", schedule);
     document.addEventListener("scroll", schedule, true);
     document.addEventListener("keydown", onKeyDown, true);
