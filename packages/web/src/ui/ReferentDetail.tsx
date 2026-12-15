@@ -1,16 +1,32 @@
 import { createMemo, For, Show } from "solid-js";
 
-import type { ReferentId } from "@/domain/id";
+import type { ReferentId, SectionId } from "@/domain/id";
+import type { LinkState } from "@/domain/link/Link";
 import { commentKind } from "@/domain/referent/Referent";
+import type { Target } from "@/shared/core/es/runtime/Command";
 import { createRevision } from "@/web/fn/createRevision";
 import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
 import { SectionView } from "./SectionView";
+import { useAggregate, useAggregates, useDetails, useWatch } from "./subscription";
+
+/** One mention, read in the sections that place the piece its span starts in. */
+const Mention = (props: { session: ClientSession; link: LinkState }) => {
+  const revision = createRevision((listener) => props.session.subscribe(listener));
+  const sectionIds = useWatch(() =>
+    (props.link.source.kind === "text" ? { kind: "sectionsOfPiece", piece: props.link.source.start.piece } : undefined));
+  useAggregates(() => (sectionIds() ?? []).map((id): Target => ({ kind: "section", id })));
+  const text = createMemo(() => {
+    revision();
+    return Referents.mentionText(props.session, props.link, (sectionIds() ?? []) as readonly SectionId[]);
+  });
+  return <li>「{text() ?? "(表示されていない範囲)"}」</li>;
+};
 
 /**
  * The detail view of a referent: its label, kind and aliases, its details as editable sections, the spans that mention
- * it, and the referents it is linked with.
+ * it, and the referents it is linked with. It reads all of these while it is open.
  */
 export function ReferentDetail(props: {
   session: ClientSession;
@@ -19,12 +35,18 @@ export function ReferentDetail(props: {
   onClose: () => void;
 }) {
   const revision = createRevision((listener) => props.session.subscribe(listener));
+  useAggregate(() => ({ kind: "referent", id: props.referent }));
   const referent = createMemo(() => (revision(), Referents.get(props.session, props.referent)));
-  const sections = createMemo(() => (revision(), Referents.details(props.session, props.referent)?.sections ?? []));
-  const mentions = createMemo(() => (revision(), Referents.mentions(props.session, props.referent)));
+  const details = useDetails(() => props.referent);
+  const incomingIds = useWatch(() => ({ kind: "linksTo", id: props.referent }));
+  useAggregates(() => (incomingIds() ?? []).map((id): Target => ({ kind: "link", id })));
+  const incoming = createMemo(() => (revision(), Referents.linksOf(props.session, incomingIds() ?? [])));
+  const mentions = createMemo(() => incoming().filter(Referents.isMention));
+  const relations = createMemo(() => Referents.related(props.referent, [...details.links(), ...incoming()]));
+  useAggregates(() => relations().map((relation): Target => ({ kind: "referent", id: relation.other })));
   const related = createMemo(() => {
     revision();
-    return Referents.related(props.session, props.referent).map((relation) => ({
+    return relations().map((relation) => ({
       ...relation,
       label: Referents.get(props.session, relation.other)?.label ?? "(missing)",
     }));
@@ -55,7 +77,7 @@ export function ReferentDetail(props: {
 
       <section class="flex flex-col gap-2">
         <h4 class="text-sm font-bold text-dim">詳細</h4>
-        <For each={sections()} fallback={<p class="text-sm text-dim">詳細の Document がありません</p>}>
+        <For each={details.sections()} fallback={<p class="text-sm text-dim">詳細の Document がありません</p>}>
           {(section) => <SectionView session={props.session} section={section} onOpen={props.onOpen} />}
         </For>
       </section>
@@ -64,7 +86,7 @@ export function ReferentDetail(props: {
         <h4 class="mb-1 text-sm font-bold text-dim">言及されている箇所</h4>
         <ul class="flex flex-col gap-0.5 text-sm">
           <For each={mentions()} fallback={<li class="text-dim">なし</li>}>
-            {(mention) => <li>「{mention.text ?? "(表示されていない範囲)"}」</li>}
+            {(mention) => <Mention session={props.session} link={mention} />}
           </For>
         </ul>
       </section>

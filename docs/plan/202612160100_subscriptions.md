@@ -25,12 +25,12 @@ ClientSession ──subscribe / unsubscribe / watch──▶ server: deliver wha
   - A watch is answered again after each stored event, filtered by `canRead`, and sent when its answer changes.
   - Events of a section carry the text of the pieces placed by `rangePlaced`, since those pieces were written in another section.
 - [x] `LocalServer`: `connect(actor, deliver)` gives a connection to the hub. `dispatch` stays for the seed, and `follow` stays for the server's event log.
-- [ ] `ClientSession`:
+- [x] `ClientSession`:
   - `retain(target)` and `watch(query)` return their release, and are counted per stream and per query.
   - A stream is subscribed while it is retained, while it has pending commands, and for a grace period after both end.
   - A stream that is subscribed again resumes after the version of its kept replica.
   - Subscription messages wait for the latency, and while offline, as commands do.
-- [ ] Web components: `SubscriptionProvider`, `useAggregate(s)` and `useWatch`. `ClientPane`, `SectionView`, `ReferentTip`, `ReferentDetail` and `AnnotatePanel` ask for what they show. The lookups of `Referents` read the IDs they are given, in place of scanning every stream the client knows.
+- [x] Web components: `SubscriptionProvider`, `useAggregate(s)` and `useWatch`. `ClientPane`, `SectionView`, `ReferentTip`, `ReferentDetail` and `AnnotatePanel` ask for what they show. The lookups of `Referents` read the IDs they are given, in place of scanning every stream the client knows.
 - [ ] Tests and documents: specs of the index, the hub and the session. An e2e test checks that a pane does not receive the streams it does not show. Then the architecture document, TODO and the glossary.
 
 ## Decisions Made in This Plan

@@ -1,10 +1,12 @@
 import { Replica } from "@/client/Replica";
 import { aggregates } from "@/domain/aggregates";
 import type { PieceId } from "@/domain/id";
+import type { DiscoveryQuery } from "@/domain/readModel/DiscoveryIndex";
 import type { Piece } from "@/domain/text/Piece";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, streamOf, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
-import type { StoredEvent } from "@/shared/core/es/runtime/Event";
+
+import type { ServerMessage } from "@/server/Subscriptions";
 
 import type { LocalServer } from "./LocalServer";
 
@@ -14,17 +16,28 @@ export type Rejection = { command: AnyCommand; error: unknown };
 /**
  * One client of the server: a replica per stream, the piece text it knows, and the connection.
  *
+ * - The client reads only the streams it retains: a stream is subscribed while something retains it, while it has
+ *   pending commands, and for `grace` milliseconds after both end. The replica is kept after unsubscribing, so
+ *   subscribing again resumes after its version.
+ * - IDs that no stream leads to come from watched queries, retained the same way.
  * - Every command is predicted at once and queued; the queue is sent one command at a time, in order.
- * - Offline, the queue only grows and server events wait; both flow again when the client goes online.
- * - `latency` delays each command and each delivery of events, one way, to imitate the network.
+ * - Offline, commands and subscription requests wait, and so do server messages; all flow again when the client goes
+ *   online.
+ * - `latency` delays each request and each delivery, one way, to imitate the network.
  */
 export type ClientSession = {
   name: string;
-  /** The displayed state of `target`: confirmed plus predicted. `undefined` until the aggregate exists. */
+  /** The displayed state of `target`: confirmed plus predicted. `undefined` until its events arrive. */
   view: (target: Target) => unknown;
-  /** The IDs of the aggregates of `kind` this client knows of, confirmed or pending. */
-  ids: (kind: string) => string[];
   pieceText: (id: PieceId) => string | undefined;
+  /** Reads `target` until the returned function is called. Each call counts once. */
+  retain: (target: Target) => () => void;
+  /** Watches `query` until the returned function is called. Each call counts once. */
+  watch: (query: DiscoveryQuery) => () => void;
+  /** The IDs that answer a watched `query`. `undefined` until its first answer arrives. */
+  answer: (query: DiscoveryQuery) => readonly string[] | undefined;
+  /** The streams this client is subscribed to now. */
+  subscribed: () => readonly string[];
   /** Predicts and queues a command; `payload` follows the command `kind` of the aggregate of `target`. */
   submit: (target: Target, kind: string, payload: unknown) => void;
   pendingCount: () => number;
@@ -39,7 +52,6 @@ export type ClientSession = {
 };
 
 const kindOf = (stream: string): string => stream.slice(0, stream.indexOf(":"));
-const idOf = (stream: string): string => stream.slice(stream.indexOf(":") + 1);
 
 const aggregateOf = (stream: string) => {
   const aggregate = aggregates[kindOf(stream)];
@@ -49,35 +61,120 @@ const aggregateOf = (stream: string) => {
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** How long a released stream or query stays subscribed, by default. */
+export const defaultGrace = 3000;
+
+type WatchEntry = { id: string; query: DiscoveryQuery; count: number; answer: readonly string[] | undefined };
+
 /**
- * Connects a new client to `server`, as the user `name`; it reads every stored event first, then follows new ones.
+ * Connects a new client to `server`, as the user `name`. It reads nothing until something retains a stream or watches
+ * a query.
  */
-export const connectClient = (server: LocalServer, name: string, options: { latency?: number } = {}): ClientSession => {
+export const connectClient = (
+  server: LocalServer,
+  name: string,
+  options: { latency?: number; grace?: number } = {},
+): ClientSession => {
   const actor = Actor.user(name);
+  const grace = options.grace ?? defaultGrace;
   const replicas = new Map<string, Replica>();
   const pieces = new Map<PieceId, string>();
   const outbox: { target: Target; command: AnyCommand }[] = [];
-  const inbox: StoredEvent[] = [];
+  const inbox: ServerMessage[] = [];
   const rejections: Rejection[] = [];
   const listeners = new Set<() => void>();
   let online = true;
   let latency = options.latency ?? 300;
   let sending = false;
 
+  const retained = new Map<string, number>();
+  const subscribed = new Set<string>();
+  const lingering = new Map<string, ReturnType<typeof setTimeout>>();
+  const watches = new Map<string, WatchEntry>();
+  const watchesById = new Map<string, WatchEntry>();
+  let nextWatch = 0;
+
   const changed = () => {
     for (const listener of listeners) listener();
   };
 
-  const notePiece = (piece: Piece) => {
-    if (!pieces.has(piece.id)) pieces.set(piece.id, piece.text);
+  const notePiece = (id: PieceId, text: string) => {
+    if (!pieces.has(id)) pieces.set(id, text);
   };
 
-  const receive = (events: readonly StoredEvent[]) => {
-    const byStream = new Map<string, StoredEvent[]>();
-    for (const event of events) byStream.set(event.stream, [...(byStream.get(event.stream) ?? []), event]);
-    for (const [stream, own] of byStream) {
-      for (const event of own) if (event.kind === "textWritten") notePiece((event.payload as { piece: Piece }).piece);
-      replicas.set(stream, Replica.receive(aggregateOf(stream), replicas.get(stream) ?? Replica.empty, own));
+  // Requests other than commands, sent in order, each after the latency, and held while offline.
+  const requests: (() => void)[] = [];
+  let requesting = false;
+  const request = (send: () => void) => {
+    requests.push(send);
+    void pumpRequests();
+  };
+  const pumpRequests = async () => {
+    if (requesting) return;
+    requesting = true;
+    try {
+      while (online && requests.length > 0) {
+        await wait(latency);
+        if (!online) break;
+        requests.shift()!();
+      }
+    } finally {
+      requesting = false;
+    }
+  };
+
+  /** Subscribes to `stream` or unsubscribes from it, as whether it is wanted now says. */
+  const sync = (stream: string) => {
+    const wanted = (retained.get(stream) ?? 0) > 0
+      || (replicas.get(stream)?.pending.length ?? 0) > 0
+      || lingering.has(stream);
+    if (wanted && !subscribed.has(stream)) {
+      subscribed.add(stream);
+      // The version is read when the request leaves, so events that arrived meanwhile are not asked for again.
+      request(() => connection.subscribe([{ stream, after: replicas.get(stream)?.version ?? 0 }]));
+    } else if (!wanted && subscribed.has(stream)) {
+      subscribed.delete(stream);
+      request(() => connection.unsubscribe([stream]));
+    }
+  };
+
+  /** Keeps `stream` subscribed for the grace period, once nothing else wants it. */
+  const linger = (stream: string) => {
+    clearTimeout(lingering.get(stream));
+    if (grace === 0) {
+      lingering.delete(stream);
+      sync(stream);
+      return;
+    }
+    lingering.set(stream, setTimeout(() => {
+      lingering.delete(stream);
+      sync(stream);
+    }, grace));
+  };
+
+  /** After the pending commands of `stream` change: lets it go once nothing retains it and nothing is pending. */
+  const settledPending = (stream: string) => {
+    if ((retained.get(stream) ?? 0) === 0 && (replicas.get(stream)?.pending.length ?? 0) === 0 && subscribed.has(stream)) {
+      linger(stream);
+    }
+  };
+
+  const receive = (messages: readonly ServerMessage[]) => {
+    for (const message of messages) {
+      if (message.kind === "answer") {
+        const entry = watchesById.get(message.watch);
+        if (entry) entry.answer = message.ids;
+        continue;
+      }
+      for (const [id, text] of Object.entries(message.pieces)) notePiece(id as PieceId, text);
+      for (const event of message.events) {
+        if (event.kind !== "textWritten") continue;
+        const { piece } = event.payload as { piece: Piece };
+        notePiece(piece.id, piece.text);
+      }
+      const { stream } = message;
+      replicas.set(stream, Replica.receive(aggregateOf(stream), replicas.get(stream) ?? Replica.empty, message.events));
+      settledPending(stream);
     }
     changed();
   };
@@ -102,6 +199,7 @@ export const connectClient = (server: LocalServer, name: string, options: { late
           const stream = streamOf(next.target);
           replicas.set(stream, Replica.reject(replicas.get(stream) ?? Replica.empty, next.command.metadata.id));
           rejections.push({ command: next.command, error: result.error });
+          settledPending(stream);
           changed();
         }
       }
@@ -110,22 +208,23 @@ export const connectClient = (server: LocalServer, name: string, options: { late
     }
   };
 
-  // Events in transit, in the order the server stored them. Each waits until its due time, and never overtakes an
+  // Messages in transit, in the order the server sent them. Each waits until its due time, and never overtakes an
   // earlier one, even when the latency is lowered meanwhile.
-  const transit: { due: number; events: readonly StoredEvent[] }[] = [];
+  const transit: { due: number; message: ServerMessage }[] = [];
   let transitTimer: ReturnType<typeof setTimeout> | undefined;
   const arrive = () => {
     transitTimer = undefined;
-    while (transit.length > 0 && transit[0]!.due <= Date.now()) inbox.push(...transit.shift()!.events);
+    while (transit.length > 0 && transit[0]!.due <= Date.now()) inbox.push(transit.shift()!.message);
     deliverInbox();
     if (transit.length > 0) transitTimer = setTimeout(arrive, transit[0]!.due - Date.now());
   };
 
-  const stopFollowing = server.follow((events) => {
-    if (events.length === 0) return;
-    transit.push({ due: Date.now() + latency, events });
+  const connection = server.connect(actor, (message) => {
+    transit.push({ due: Date.now() + latency, message });
     transitTimer ??= setTimeout(arrive, latency);
   });
+
+  const keyOf = (query: DiscoveryQuery) => JSON.stringify(query);
 
   return {
     name,
@@ -134,13 +233,69 @@ export const connectClient = (server: LocalServer, name: string, options: { late
       const replica = replicas.get(stream);
       return replica ? Replica.view(aggregateOf(stream), replica) : undefined;
     },
-    ids: (kind) => [...replicas.keys()].filter((stream) => kindOf(stream) === kind).map(idOf),
     pieceText: (id) => pieces.get(id),
+    retain: (target) => {
+      const stream = streamOf(target);
+      retained.set(stream, (retained.get(stream) ?? 0) + 1);
+      clearTimeout(lingering.get(stream));
+      lingering.delete(stream);
+      sync(stream);
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        const count = (retained.get(stream) ?? 1) - 1;
+        if (count > 0) {
+          retained.set(stream, count);
+          return;
+        }
+        retained.delete(stream);
+        if ((replicas.get(stream)?.pending.length ?? 0) === 0) linger(stream);
+      };
+    },
+    watch: (query) => {
+      const key = keyOf(query);
+      let entry = watches.get(key);
+      if (entry) {
+        entry.count += 1;
+        clearTimeout(lingering.get(`watch:${entry.id}`));
+        lingering.delete(`watch:${entry.id}`);
+      } else {
+        const created: WatchEntry = { id: `w${nextWatch++}`, query, count: 1, answer: undefined };
+        entry = created;
+        watches.set(key, created);
+        watchesById.set(created.id, created);
+        request(() => connection.watch(created.id, query));
+      }
+      const watched = entry;
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        watched.count -= 1;
+        if (watched.count > 0) return;
+        const stop = () => {
+          lingering.delete(`watch:${watched.id}`);
+          if (watched.count > 0) return;
+          watches.delete(key);
+          watchesById.delete(watched.id);
+          request(() => connection.unwatch(watched.id));
+        };
+        if (grace === 0) stop();
+        else lingering.set(`watch:${watched.id}`, setTimeout(stop, grace));
+      };
+    },
+    answer: (query) => watches.get(keyOf(query))?.answer,
+    subscribed: () => [...subscribed],
     submit: (target, kind, payload) => {
       const command = Command.create(kind, payload);
-      if (kind === "writeText") notePiece((payload as { piece: Piece }).piece);
+      if (kind === "writeText") {
+        const { piece } = payload as { piece: Piece };
+        notePiece(piece.id, piece.text);
+      }
       const stream = streamOf(target);
       replicas.set(stream, Replica.submit(replicas.get(stream) ?? Replica.empty, command));
+      sync(stream);
       outbox.push({ target, command });
       changed();
       void pump();
@@ -153,6 +308,7 @@ export const connectClient = (server: LocalServer, name: string, options: { late
       changed();
       deliverInbox();
       void pump();
+      void pumpRequests();
     },
     latency: () => latency,
     setLatency: (ms) => {
@@ -164,8 +320,9 @@ export const connectClient = (server: LocalServer, name: string, options: { late
       return () => listeners.delete(listener);
     },
     disconnect: () => {
-      stopFollowing();
+      connection.close();
       clearTimeout(transitTimer);
+      for (const timer of lingering.values()) clearTimeout(timer);
       listeners.clear();
     },
   };

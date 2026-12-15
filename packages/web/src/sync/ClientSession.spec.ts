@@ -28,19 +28,65 @@ const setup = async () => {
   const server = startLocalServer();
   const { section, stored } = seedNote(server, "A", { B: "editor" });
   await stored;
-  const a = connectClient(server, "A", { latency: 0 });
-  const b = connectClient(server, "B", { latency: 0 });
+  const a = connectClient(server, "A", { latency: 0, grace: 0 });
+  const b = connectClient(server, "B", { latency: 0, grace: 0 });
+  const target = { kind: "section", id: section };
+  a.retain(target);
+  b.retain(target);
   await settle();
   return { server, section, a, b };
 };
 
 describe("client sessions on a local server", () => {
-  it("read the stored note when they connect", async () => {
+  it("read the stored note when they retain it, and the links on it when they watch them", async () => {
     const { section, a, b } = await setup();
     expect(textOf(a, section)).toMatch(/^Event Sourcing では/);
     expect(textOf(b, section)).toBe(textOf(a, section));
-    // The topic mentioned in the text, and the link to its details.
-    expect(a.ids("link")).toHaveLength(2);
+    const query = { kind: "linksOfSection", section } as const;
+    expect(a.answer(query)).toBeUndefined();
+    a.watch(query);
+    await settle();
+    // The link from the topic mentioned in the text.
+    expect(a.answer(query)).toHaveLength(1);
+  });
+
+  it("read only what they retain, and resume a stream retained again after the version they kept", async () => {
+    const { server, section, a } = await setup();
+    const target = { kind: "section", id: section };
+    expect(a.subscribed()).toEqual([`section:${section}`]);
+
+    const c = connectClient(server, "A", { latency: 0, grace: 0 });
+    const release = c.retain(target);
+    await settle();
+    const before = textOf(c, section);
+    release();
+    await settle();
+    expect(c.subscribed()).toEqual([]);
+
+    edit(a, section, `${before}!`);
+    await settle();
+    expect(textOf(c, section)).toBe(before);
+    c.retain(target);
+    await settle();
+    expect(textOf(c, section)).toBe(`${before}!`);
+  });
+
+  it("keep a stream with pending commands subscribed until they are confirmed, and a released one for the grace period", async () => {
+    const { server, section } = await setup();
+    const c = connectClient(server, "A", { latency: 10, grace: 30 });
+    const release = c.retain({ kind: "section", id: section });
+    await settle(40);
+    release();
+    expect(c.subscribed()).toEqual([`section:${section}`]);
+    await settle(60);
+    expect(c.subscribed()).toEqual([]);
+
+    c.submit({ kind: "section", id: section }, "writeText", { piece: { id: PieceId.generate(), text: "!" }, after: null });
+    expect(c.subscribed()).toEqual([`section:${section}`]);
+    await settle(100);
+    expect(c.pendingCount()).toBe(0);
+    await settle(60);
+    expect(c.subscribed()).toEqual([]);
   });
 
   it("show an edit at once and on the other client after the server stores it", async () => {

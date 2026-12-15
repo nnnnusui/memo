@@ -6,6 +6,7 @@ import { seedNote } from "@/web/sync/seed";
 import { connectClient, type ClientSession } from "@/web/sync/ClientSession";
 import { ClientPane } from "@/web/ui/ClientPane";
 import { ServerPane } from "@/web/ui/ServerPane";
+import { SubscriptionProvider } from "@/web/ui/subscription";
 import "./App.css";
 
 type Demo = { server: LocalServer; workspace: WorkspaceId; section: SectionId; clients: ClientSession[] };
@@ -46,7 +47,11 @@ export default function App() {
           <>
             <div class="flex flex-col gap-4 md:flex-row">
               <For each={current().clients}>
-                {(client) => <ClientPane session={client} workspace={current().workspace} section={current().section} />}
+                {(client) => (
+                  <SubscriptionProvider session={client}>
+                    <ClientPane session={client} workspace={current().workspace} section={current().section} />
+                  </SubscriptionProvider>
+                )}
               </For>
             </div>
             <ServerPane server={current().server} />

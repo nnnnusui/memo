@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { DiscoveryQuery } from "@/domain/readModel/DiscoveryIndex";
 import type { ReferentState } from "@/domain/referent/Referent";
 import { AliasId, DocumentId, PieceId, ReferentId, SectionId, WorkspaceId } from "@/domain/id";
 import { Actor } from "@/shared/core/es/Actor";
@@ -58,7 +59,7 @@ describe("Referents.candidates", () => {
 describe("Referents over a client session", () => {
   const setup = async () => {
     const server = startLocalServer();
-    const session = connectClient(server, "A", { latency: 0 });
+    const session = connectClient(server, "A", { latency: 0, grace: 0 });
     const send = async (target: Target, kind: string, payload: unknown) => {
       const result = await server.dispatch(target, Command.create(kind, payload), Actor.user("A"));
       if (!result.ok) throw new Error(`${streamOf(target)} ${kind}: ${JSON.stringify(result.error)}`);
@@ -66,6 +67,17 @@ describe("Referents over a client session", () => {
     const run = async (steps: readonly Step[]) => {
       for (const step of steps) await send(step.target, step.kind, step.payload);
       await settle();
+    };
+    /** Retains `targets`, as the components showing them do, and waits for their events. */
+    const retain = async (...targets: Target[]) => {
+      for (const target of targets) session.retain(target);
+      await settle();
+    };
+    /** Watches `query` and returns its answer once it arrives. */
+    const ask = async (query: DiscoveryQuery) => {
+      session.watch(query);
+      await settle();
+      return session.answer(query) ?? [];
     };
     const workspace = WorkspaceId.generate();
     const document = DocumentId.generate();
@@ -81,37 +93,61 @@ describe("Referents over a client session", () => {
       section, start: { piece: piece.id, offset: 0 }, end: { piece: piece.id, offset: 1 }, text: "ES",
     };
     await settle();
-    return { session, run, span, section, document, workspace, parent };
+    return { session, run, retain, ask, span, section, document, workspace, parent };
   };
 
-  it("reads a comment's details, its mention and its mark, after every command of the flow is accepted", async () => {
-    const { session, run, span, section, document } = await setup();
+  it("reads a comment's details, its mention and its mark, once the streams that show them are retained", async () => {
+    const { session, run, retain, ask, span, section, document } = await setup();
     const steps = Annotate.comment(span, document, "あとで調べる");
     await run(steps);
     const comment = steps[0]!.target.id as ReferentId;
+    expect(Referents.get(session, comment)).toBeUndefined();
 
+    await retain({ kind: "referent", id: comment }, { kind: "section", id: section });
     expect(Referents.get(session, comment)).toMatchObject({ kind: "comment", label: "ES" });
-    expect(Referents.detailsText(session, comment)).toBe("あとで調べる");
-    expect(Referents.mentions(session, comment).map((it) => it.text)).toEqual(["ES"]);
-    const marks = Referents.marks(session, Referents.chars(session, section));
+
+    const from = await ask({ kind: "linksFrom", id: comment });
+    await retain(...from.map((id) => ({ kind: "link", id })));
+    const details = Referents.detailsOf(Referents.linksOf(session, from))!;
+    await retain({ kind: "document", id: details });
+    const detailSections = (session.view({ kind: "document", id: details }) as { sections: SectionId[] }).sections;
+    await retain(...detailSections.map((id) => ({ kind: "section", id })));
+    expect(Referents.textOfSections(session, detailSections)).toBe("あとで調べる");
+
+    const to = await ask({ kind: "linksTo", id: comment });
+    await retain(...to.map((id) => ({ kind: "link", id })));
+    const mention = Referents.linksOf(session, to).find(Referents.isMention)!;
+    expect(Referents.mentionText(session, mention, [section])).toBe("ES");
+
+    const onSection = await ask({ kind: "linksOfSection", section });
+    await retain(...onSection.map((id) => ({ kind: "link", id })));
+    const marks = Referents.marks(Referents.linksOf(session, onSection), Referents.chars(session, section));
     expect(marks).toMatchObject([{ start: 0, end: 1, referent: comment }]);
   });
 
   it("finds no details for a referent without a describedBy link", async () => {
-    const { session, run, parent } = await setup();
+    const { run, ask, parent } = await setup();
     const id = ReferentId.generate();
     await run([{ target: { kind: "referent", id }, kind: "create", payload: { id, kind: "topic", label: "ES", parent } }]);
-    expect(Referents.details(session, id)).toBeUndefined();
-    expect(Referents.detailsText(session, id)).toBe("");
+    expect(await ask({ kind: "linksFrom", id })).toEqual([]);
+    expect(Referents.detailsOf([])).toBeUndefined();
   });
 
   it("finds the workspace of a section, through the comment its details describe", async () => {
-    const { session, run, span, section, document, workspace } = await setup();
-    expect(Referents.placeOf(session, section)).toEqual({ document, workspace });
+    const { session, run, retain, span, section, document, workspace } = await setup();
+    /** Retains the chain until it stops growing, as the annotate panel does on each render. */
+    const place = async (of: SectionId) => {
+      for (let size = -1; size !== Referents.placeChain(session, of).length;) {
+        size = Referents.placeChain(session, of).length;
+        await retain(...Referents.placeChain(session, of));
+      }
+      return Referents.placeOf(session, of);
+    };
+    expect(await place(section)).toEqual({ document, workspace });
     const created = Annotate.comment(span, document, "あとで調べる");
     await run(created);
     const details = created[2]!.target.id as SectionId;
-    expect(Referents.placeOf(session, details)).toEqual({ document: created[1]!.target.id, workspace });
-    expect(Referents.placeOf(session, SectionId.generate())).toBeUndefined();
+    expect(await place(details)).toEqual({ document: created[1]!.target.id, workspace });
+    expect(await place(SectionId.generate())).toBeUndefined();
   });
 });

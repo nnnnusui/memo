@@ -1,0 +1,114 @@
+import { createContext, createEffect, createMemo, onCleanup, useContext, type ParentProps } from "solid-js";
+
+import type { DocumentState } from "@/domain/document/Document";
+import type { DocumentId, ReferentId, SectionId } from "@/domain/id";
+import type { DiscoveryQuery } from "@/domain/readModel/DiscoveryIndex";
+import { streamOf, type Target } from "@/shared/core/es/runtime/Command";
+import { createRevision } from "@/web/fn/createRevision";
+import { Referents } from "@/web/notes/Referents";
+import type { ClientSession } from "@/web/sync/ClientSession";
+
+const SubscriptionContext = createContext<ClientSession>();
+
+/** The client session whose streams the components below read; throws outside `SubscriptionProvider`. */
+export const useSubscriptions = (): ClientSession => {
+  const session = useContext(SubscriptionContext);
+  if (!session) throw new Error("<SubscriptionProvider /> is not available");
+  return session;
+};
+
+/**
+ * Lets the components below ask `session` for the streams they show, with `useAggregates` and `useWatch`. A stream is
+ * read while at least one component asks for it.
+ * @example
+ * ```tsx
+ * <SubscriptionProvider session={session}>
+ *   <SectionView session={session} section={section} />
+ * </SubscriptionProvider>
+ * ```
+ */
+export const SubscriptionProvider = (p: ParentProps<{ session: ClientSession }>) => (
+  <SubscriptionContext value={p.session}>{p.children}</SubscriptionContext>
+);
+
+/**
+ * Retains the streams of `targets` while the calling component lives. When `targets` changes, the new streams are
+ * retained before the dropped ones are released, so a stream in both is never let go.
+ */
+export const useAggregates = (targets: () => readonly (Target | undefined)[]): void => {
+  const session = useSubscriptions();
+  const held = new Map<string, () => void>();
+  createEffect(
+    () => targets().filter((target) => target !== undefined),
+    (list) => {
+      const next = new Map(list.map((target) => [streamOf(target), target]));
+      for (const [stream, target] of next) if (!held.has(stream)) held.set(stream, session.retain(target));
+      for (const [stream, release] of held) {
+        if (next.has(stream)) continue;
+        release();
+        held.delete(stream);
+      }
+    },
+  );
+  onCleanup(() => {
+    for (const release of held.values()) release();
+    held.clear();
+  });
+};
+
+/** Retains the stream of `target`, when it is given, while the calling component lives. */
+export const useAggregate = (target: () => Target | undefined): void => useAggregates(() => [target()]);
+
+/**
+ * Watches `query`, when it is given, while the calling component lives, and gives its answer: `undefined` until the
+ * first answer arrives.
+ */
+export const useWatch = (query: () => DiscoveryQuery | undefined): (() => readonly string[] | undefined) => {
+  const session = useSubscriptions();
+  const revision = createRevision((listener) => session.subscribe(listener));
+  const key = createMemo(() => {
+    const current = query();
+    return current ? JSON.stringify(current) : undefined;
+  });
+  createEffect(key, (current) => (current ? session.watch(JSON.parse(current) as DiscoveryQuery) : undefined));
+  return createMemo(() => {
+    revision();
+    const current = key();
+    return current ? session.answer(JSON.parse(current) as DiscoveryQuery) : undefined;
+  });
+};
+
+/**
+ * Reads the details of `referent` while the calling component lives: the links from it, the document they describe it
+ * by, and that document's sections. `document` is `undefined` while the details are not known yet, or when there are
+ * none; `known` tells the two apart.
+ */
+export const useDetails = (referent: () => ReferentId | undefined) => {
+  const session = useSubscriptions();
+  const revision = createRevision((listener) => session.subscribe(listener));
+  const linkIds = useWatch(() => {
+    const id = referent();
+    return id ? { kind: "linksFrom", id } : undefined;
+  });
+  useAggregates(() => (linkIds() ?? []).map((id): Target => ({ kind: "link", id })));
+  const links = createMemo(() => (revision(), Referents.linksOf(session, linkIds() ?? [])));
+  const document = createMemo((): DocumentId | undefined => Referents.detailsOf(links()));
+  useAggregate(() => {
+    const id = document();
+    return id ? { kind: "document", id } : undefined;
+  });
+  const sections = createMemo((): readonly SectionId[] => {
+    revision();
+    const id = document();
+    return id ? (session.view({ kind: "document", id }) as DocumentState | undefined)?.sections ?? [] : [];
+  });
+  useAggregates(() => sections().map((id): Target => ({ kind: "section", id })));
+  const known = createMemo(() => {
+    revision();
+    const ids = linkIds();
+    if (ids === undefined || links().length < ids.length) return false;
+    const id = document();
+    return id === undefined || session.view({ kind: "document", id }) !== undefined;
+  });
+  return { links, document, sections, known };
+};

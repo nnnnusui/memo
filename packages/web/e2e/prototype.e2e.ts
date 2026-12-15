@@ -239,7 +239,8 @@ test("a commenter can comment, and their text edit is rolled back as rejected", 
   await annotate(page, b.editor, "ID");
   await b.panel.getByRole("textbox", { name: "コメント" }).fill("piece と offset で指す");
   await b.panel.getByRole("button", { name: "コメントを付ける" }).click();
-  await expect(a.marks).toHaveCount(2);
+  // Six commands at 300 ms each way, then the answer of A's watch, its subscription to the link, and the link's events.
+  await expect(a.marks).toHaveCount(2, { timeout: 10_000 });
   await expect(b.root.getByText(/rejected 1 /)).toBeVisible();
 });
 

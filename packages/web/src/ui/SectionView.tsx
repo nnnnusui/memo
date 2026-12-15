@@ -1,6 +1,7 @@
 import { createMemo, createSignal, Show } from "solid-js";
 
 import { PieceId, type ReferentId, type SectionId } from "@/domain/id";
+import type { Target } from "@/shared/core/es/runtime/Command";
 import { createRevision } from "@/web/fn/createRevision";
 import type { SelectedSpan } from "@/web/notes/Annotate";
 import { Referents } from "@/web/notes/Referents";
@@ -10,17 +11,25 @@ import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 import { AnnotatePanel } from "./AnnotatePanel";
 import { ReferentTip } from "./ReferentTip";
 import { EditableText } from "./editable/EditableText";
+import { useAggregate, useAggregates, useWatch } from "./subscription";
 
 /**
  * One section to edit and annotate: its text, edited in place with tooltips on its annotated spans, and below it the
- * annotate panel for a selection. The main text and the details of a referent are both shown this way.
+ * annotate panel for a selection. The main text and the details of a referent are both shown this way. It reads the
+ * section, the links on it, and the referents of its marks, while it is shown.
  */
 export function SectionView(props: { session: ClientSession; section: SectionId; onOpen: (referent: ReferentId) => void }) {
   const revision = createRevision((listener) => props.session.subscribe(listener));
   const [span, setSpan] = createSignal<SelectedSpan>();
 
+  useAggregate(() => ({ kind: "section", id: props.section }));
+  const linkIds = useWatch(() => ({ kind: "linksOfSection", section: props.section }));
+  useAggregates(() => (linkIds() ?? []).map((id): Target => ({ kind: "link", id })));
   const chars = createMemo((): VisibleChar[] => (revision(), Referents.chars(props.session, props.section)));
-  const marks = createMemo(() => (revision(), Referents.marks(props.session, chars())));
+  const links = createMemo(() => (revision(), Referents.linksOf(props.session, linkIds() ?? [])));
+  const marks = createMemo(() => Referents.marks(links(), chars()));
+  // The referents of the marks are read as the marks show, so that a tooltip opens with its label.
+  useAggregates(() => marks().map((mark) => (mark.referent ? { kind: "referent", id: mark.referent } : undefined)));
 
   const edit = (base: readonly VisibleChar[], next: string) => {
     for (const command of VisibleText.diff(base, next, PieceId.generate)) {

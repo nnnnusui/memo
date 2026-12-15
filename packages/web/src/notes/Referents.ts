@@ -1,7 +1,7 @@
 import type { DocumentParent, DocumentState } from "@/domain/document/Document";
 import type { DocumentId, PieceId, ReferentId, SectionId, WorkspaceId } from "@/domain/id";
-import { commentKind, type ReferentParent, type ReferentState } from "@/domain/referent/Referent";
 import type { LinkState } from "@/domain/link/Link";
+import { commentKind, type ReferentParent, type ReferentState } from "@/domain/referent/Referent";
 import type { SectionState } from "@/domain/section/Section";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
@@ -9,31 +9,29 @@ import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 import { describedBy, refersTo } from "./Annotate";
 
 /**
- * What the lookups read: the displayed state of each stream a client knows. Lookups scan every stream, since the
- * prototype loads them all; read models replace them once only the parts in view are loaded.
+ * What the lookups read: the displayed state of the streams a client holds. A lookup reads only the IDs it is given,
+ * such as the answer of a watched query, so it reads what the screen retains and nothing else.
  */
 export type Views = {
   view: (target: Target) => unknown;
-  ids: (kind: string) => string[];
   pieceText: (id: PieceId) => string | undefined;
 };
 
 /** How many characters of the details a summary shows. */
 export const summaryLength = 80;
 
-const all = (views: Views): ReferentState[] =>
-  views.ids("referent")
-    .map((id) => views.view({ kind: "referent", id }) as ReferentState | undefined)
-    .filter((referent): referent is ReferentState => referent !== undefined && !referent.deleted);
-
 const get = (views: Views, id: ReferentId): ReferentState | undefined => {
   const state = views.view({ kind: "referent", id }) as ReferentState | undefined;
   return state && !state.deleted ? state : undefined;
 };
 
-const links = (views: Views): LinkState[] =>
-  views.ids("link")
-    .map((id) => views.view({ kind: "link", id }) as LinkState | undefined)
+/** The referents of `ids` that are known and not deleted, in the order of `ids`. */
+const referentsOf = (views: Views, ids: readonly string[]): ReferentState[] =>
+  ids.map((id) => get(views, id as ReferentId)).filter((referent) => referent !== undefined);
+
+/** The links of `ids` that are known and not deleted, in the order of `ids`. */
+const linksOf = (views: Views, ids: readonly string[]): LinkState[] =>
+  ids.map((id) => views.view({ kind: "link", id }) as LinkState | undefined)
     .filter((link): link is LinkState => link !== undefined && !link.deleted);
 
 const chars = (views: Views, section: SectionId): VisibleChar[] => {
@@ -46,6 +44,22 @@ export type Place = { document: DocumentId; workspace: WorkspaceId };
 
 /** How many parents `placeOf` follows before it gives up, so a malformed cycle cannot hang it. */
 const maxDepth = 16;
+
+/**
+ * The streams from `section` up to its workspace, as far as they are known: the section, its document, and each parent
+ * after it. Retaining them, until the chain stops growing, lets `placeOf` find the place.
+ */
+const placeChain = (views: Views, section: SectionId): Target[] => {
+  const chain: Target[] = [{ kind: "section", id: section }];
+  const state = views.view(chain[0]!) as SectionState | undefined;
+  let parent: DocumentParent | ReferentParent | undefined = state ? { kind: "document", id: state.document } : undefined;
+  while (parent && parent.kind !== "workspace" && chain.length < maxDepth) {
+    const target: Target = parent;
+    chain.push(target);
+    parent = (views.view(target) as DocumentState | ReferentState | undefined)?.parent;
+  }
+  return chain;
+};
 
 /**
  * The place of `section`, such as the workspace of the document a comment's details belong to. `undefined` while a
@@ -66,19 +80,17 @@ const placeOf = (views: Views, section: SectionId): Place | undefined => {
 const textOf = (list: readonly VisibleChar[]): string => list.map((char) => char.text).join("");
 
 /**
- * The document of a referent's details: the target of its first `describedBy` link. `undefined` when it has none, such
- * as a referent created before details were documents, or while the document is not known yet.
+ * The document of a referent's details, among `links`, the links from it: the target of its first `describedBy`
+ * link. `undefined` when it has none, or while its links are not known yet.
  */
-const details = (views: Views, id: ReferentId): DocumentState | undefined => {
-  const link = links(views).find((it) =>
-    it.kind === describedBy && it.source.kind === "referent" && it.source.id === id && it.target.kind === "document");
-  if (!link || link.target.kind !== "document") return undefined;
-  return views.view({ kind: "document", id: link.target.id }) as DocumentState | undefined;
+const detailsOf = (links: readonly LinkState[]): DocumentId | undefined => {
+  const link = links.find((it) => it.kind === describedBy && it.target.kind === "document");
+  return link?.target.kind === "document" ? link.target.id : undefined;
 };
 
-/** The visible text of a referent's details, its sections joined by line breaks. */
-const detailsText = (views: Views, id: ReferentId): string =>
-  (details(views, id)?.sections ?? []).map((section) => textOf(chars(views, section))).join("\n");
+/** The visible text of `sections`, joined by line breaks, such as the sections of a referent's details. */
+const textOfSections = (views: Views, sections: readonly SectionId[]): string =>
+  sections.map((section) => textOf(chars(views, section))).join("\n");
 
 /**
  * The first `length` characters (code points) of `text`, with an ellipsis when it is cut.
@@ -107,31 +119,31 @@ const candidates = (all: readonly ReferentState[], span: string): ReferentState[
   return [...exact, ...partial];
 };
 
-/** A `refersTo` link to a referent, with the text of its span where both ends are visible. */
-export type Mention = { link: LinkState; text: string | undefined };
+/** Whether `link` is a mention: a `refersTo` link from text. */
+const isMention = (link: LinkState): boolean => link.kind === refersTo && link.source.kind === "text";
 
-/** The spans that refer to a referent, read in whichever section shows them. */
-const mentions = (views: Views, id: ReferentId): Mention[] => {
-  const sections = views.ids("section").map((section) => chars(views, section as SectionId));
-  return links(views)
-    .filter((link) => link.kind === refersTo && link.target.kind === "referent" && link.target.id === id)
-    .map((link) => {
-      if (link.source.kind !== "text") return { link, text: undefined };
-      const { start, end } = link.source;
-      for (const list of sections) {
-        const from = VisibleText.indexOf(list, start);
-        const to = VisibleText.indexOf(list, end);
-        if (from !== -1 && to >= from) return { link, text: textOf(list.slice(from, to + 1)) };
-      }
-      return { link, text: undefined };
-    });
+/**
+ * The text of a mention's span, read in whichever of `sections` shows both its ends, such as the sections that place
+ * its piece. `undefined` when none of them shows it.
+ */
+const mentionText = (views: Views, link: LinkState, sections: readonly SectionId[]): string | undefined => {
+  if (link.source.kind !== "text") return undefined;
+  const { start, end } = link.source;
+  for (const section of sections) {
+    const list = chars(views, section);
+    const from = VisibleText.indexOf(list, start);
+    const to = VisibleText.indexOf(list, end);
+    if (from !== -1 && to >= from) return textOf(list.slice(from, to + 1));
+  }
+  return undefined;
 };
 
 /** A link between a referent and another one, other than to its details, from either end. */
 export type Relation = { link: LinkState; other: ReferentId; outgoing: boolean };
 
-const related = (views: Views, id: ReferentId): Relation[] =>
-  links(views).flatMap((link): Relation[] => {
+/** The relations of `id` among `links`, such as the links from it and to it. */
+const related = (id: ReferentId, links: readonly LinkState[]): Relation[] =>
+  links.flatMap((link): Relation[] => {
     if (link.source.kind !== "referent" || link.target.kind !== "referent") return [];
     if (link.source.id === id) return [{ link, other: link.target.id, outgoing: true }];
     if (link.target.id === id) return [{ link, other: link.source.id, outgoing: false }];
@@ -141,9 +153,9 @@ const related = (views: Views, id: ReferentId): Relation[] =>
 /** A link from a span of the visible text, by the indices of its first and last characters. */
 export type TextMark = { link: LinkState; start: number; end: number; referent: ReferentId | undefined };
 
-/** The links from spans of `list`, the visible characters of one section. */
-const marks = (views: Views, list: readonly VisibleChar[]): TextMark[] =>
-  links(views).flatMap((link) => {
+/** The links among `links` from spans of `list`, the visible characters of one section. */
+const marks = (links: readonly LinkState[], list: readonly VisibleChar[]): TextMark[] =>
+  links.flatMap((link) => {
     if (link.source.kind !== "text") return [];
     const start = VisibleText.indexOf(list, link.source.start);
     const end = VisibleText.indexOf(list, link.source.end);
@@ -151,7 +163,8 @@ const marks = (views: Views, list: readonly VisibleChar[]): TextMark[] =>
     return [{ link, start, end, referent: link.target.kind === "referent" ? link.target.id : undefined }];
   });
 
-/** Lookups of referents, their details and the text that mentions them, over the streams a client knows. */
+/** Lookups of referents, their details and the text that mentions them, over the streams a client holds. */
 export const Referents = {
-  all, get, links, chars, placeOf, details, detailsText, summarize, candidates, mentions, related, marks,
+  get, referentsOf, linksOf, chars, placeChain, placeOf, detailsOf, textOfSections, summarize, candidates,
+  isMention, mentionText, related, marks,
 };

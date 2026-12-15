@@ -3,13 +3,14 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import type { AccessState } from "@/domain/access/Access";
 import { Role } from "@/domain/access/Role";
 import type { ReferentId, SectionId, WorkspaceId } from "@/domain/id";
-import { commentKind } from "@/domain/referent/Referent";
+import type { Target } from "@/shared/core/es/runtime/Command";
 import { createRevision } from "@/web/fn/createRevision";
 import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
 import { ReferentDetail } from "./ReferentDetail";
 import { SectionView } from "./SectionView";
+import { useAggregate, useAggregates, useWatch } from "./subscription";
 
 const latencies = [0, 300, 1500];
 
@@ -23,14 +24,17 @@ const describeRejection = (error: unknown): string => {
 /**
  * One client: its connection controls, its role in `workspace`, the section to edit and annotate, its referents, and
  * the detail view of the referent opened from the list or from a tooltip. An owner also sets the roles of the others,
- * as switching who is signed in would.
+ * as switching who is signed in would. It reads what it shows, inside a `SubscriptionProvider` of its session.
  */
 export function ClientPane(props: { session: ClientSession; workspace: WorkspaceId; section: SectionId }) {
   const revision = createRevision((listener) => props.session.subscribe(listener));
   const [opened, setOpened] = createSignal<ReferentId>();
 
-  const referents = createMemo(() =>
-    (revision(), Referents.all(props.session).filter((referent) => referent.kind !== commentKind)));
+  useAggregate(() => ({ kind: "access", id: props.workspace }));
+  // The referents of the workspace leave out comments, which belong to the documents they annotate.
+  const referentIds = useWatch(() => ({ kind: "referentsOf", workspace: props.workspace }));
+  useAggregates(() => (referentIds() ?? []).map((id): Target => ({ kind: "referent", id })));
+  const referents = createMemo(() => (revision(), Referents.referentsOf(props.session, referentIds() ?? [])));
 
   const status = createMemo(() => {
     revision();

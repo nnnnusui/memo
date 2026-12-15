@@ -1,11 +1,13 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 
 import type { AliasId } from "@/domain/id";
-
+import type { Target } from "@/shared/core/es/runtime/Command";
 import { createRevision } from "@/web/fn/createRevision";
 import { Annotate, type SelectedSpan, type Step } from "@/web/notes/Annotate";
 import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
+
+import { useAggregates, useWatch } from "./subscription";
 
 const button = "rounded border border-link/60 px-2 py-0.5 text-sm text-link hover:bg-link/10";
 
@@ -17,8 +19,18 @@ const button = "rounded border border-link/60 px-2 py-0.5 text-sm text-link hove
 export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpan; onDone: () => void }) {
   const revision = createRevision((listener) => props.session.subscribe(listener));
   const [comment, setComment] = createSignal("");
+  // The streams up to the workspace are read while the panel is open, so that it knows where new referents belong.
+  useAggregates(() => (revision(), Referents.placeChain(props.session, props.span.section)));
   const place = createMemo(() => (revision(), Referents.placeOf(props.session, props.span.section)));
-  const candidates = createMemo(() => (revision(), Referents.candidates(Referents.all(props.session), props.span.text)));
+  const referentIds = useWatch(() => {
+    const current = place();
+    return current ? { kind: "referentsOf", workspace: current.workspace } : undefined;
+  });
+  useAggregates(() => (referentIds() ?? []).map((id): Target => ({ kind: "referent", id })));
+  const candidates = createMemo(() => {
+    revision();
+    return Referents.candidates(Referents.referentsOf(props.session, referentIds() ?? []), props.span.text);
+  });
 
   const submit = (steps: readonly Step[]) => {
     for (const step of steps) props.session.submit(step.target, step.kind, step.payload);
