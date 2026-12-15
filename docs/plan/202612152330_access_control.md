@@ -10,7 +10,7 @@ client ──command──▶ server: stamp actor ─▶ policy(actor, target, c
 
 ## Steps
 
-- [ ] Actor in metadata: the bus takes the actor with each command, overwrites `actor` in the command's metadata and writes it into the metadata of its events. The process runner sends its commands as the system actor.
+- [x] Actor in metadata: the bus takes the actor with each command, overwrites `actor` in the command's metadata and writes it into the metadata of its events. The process runner sends its commands as the system actor.
 - [ ] Policy hook in the bus: an `authorize` function, run before the idempotency check, that can answer `forbidden`. The bus works as now when it is not given.
 - [ ] Domain:
   - A `Workspace` aggregate, with an ID and a name.

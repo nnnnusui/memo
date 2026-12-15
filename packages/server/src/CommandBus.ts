@@ -1,3 +1,4 @@
+import type { Actor } from "@/shared/core/es/Actor";
 import { DomainEvent } from "@/shared/core/es/DomainEvent";
 import type { AnyAggregate } from "@/shared/core/es/runtime/Aggregate";
 import { streamOf, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
@@ -15,7 +16,8 @@ export type BusError
 export type DispatchResult = { ok: true; events: StoredEvent[] } | { ok: false; error: BusError };
 
 export type CommandBus = {
-  dispatch: (target: Target, command: AnyCommand) => Promise<DispatchResult>;
+  /** Handles `command` on `target` as sent by `actor`, which the caller takes from the connection. */
+  dispatch: (target: Target, command: AnyCommand, actor: Actor) => Promise<DispatchResult>;
   /** The current state and version of `target`, built from its events. */
   load: (target: Target) => Promise<{ state: unknown; version: number }>;
 };
@@ -28,6 +30,7 @@ export type CommandBus = {
  * - A command with `expectedRevision` is rejected unless the aggregate is at that version. Text commands leave it
  *   out, since they refer to characters by ID and stay valid when other commands are accepted first.
  * - When another writer appends first, the command is handled again on the new state.
+ * - `actor` replaces whatever actor the command's metadata names, and is written into the metadata of its events.
  */
 export const createCommandBus = (p: {
   store: EventStore;
@@ -43,7 +46,8 @@ export const createCommandBus = (p: {
     return { state, version: events.length, events };
   };
 
-  const dispatch = async (target: Target, command: AnyCommand): Promise<DispatchResult> => {
+  const dispatch = async (target: Target, sent: AnyCommand, actor: Actor): Promise<DispatchResult> => {
+    const command: AnyCommand = { ...sent, metadata: { ...sent.metadata, actor } };
     const aggregate = p.aggregates[target.kind];
     if (!aggregate) return { ok: false, error: { kind: "unknownAggregate", aggregate: target.kind } };
 
@@ -75,6 +79,7 @@ export const createCommandBus = (p: {
           timestamp: DomainEvent.Timestamp.from(now()),
           causationId: command.metadata.id,
           correlationId: command.metadata.correlationId ?? command.metadata.id,
+          actor,
         },
       }));
       const appended = await p.store.append(streamOf(target), version, events);

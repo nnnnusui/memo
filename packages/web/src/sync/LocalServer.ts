@@ -3,6 +3,7 @@ import { CrossSectionMove } from "@/domain/move/CrossSectionMove";
 import { createCommandBus, type DispatchResult } from "@/server/CommandBus";
 import { createMemoryEventStore } from "@/server/EventStore";
 import { createProcessRunner } from "@/server/ProcessRunner";
+import type { Actor } from "@/shared/core/es/Actor";
 import type { AnyCommand, Target } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
@@ -15,7 +16,8 @@ export type ServerListener = (events: readonly StoredEvent[]) => void;
  * connection will carry.
  */
 export type LocalServer = {
-  dispatch: (target: Target, command: AnyCommand) => Promise<DispatchResult>;
+  /** Handles `command` as sent by `actor`, the one the connection would have authenticated. */
+  dispatch: (target: Target, command: AnyCommand, actor: Actor) => Promise<DispatchResult>;
   /** Calls `listener` with every event stored so far, then with each later one. Returns the function that stops it. */
   follow: (listener: ServerListener) => () => void;
   /** Every stored event, in the order it was stored. */
@@ -36,7 +38,7 @@ export const startLocalServer = (): LocalServer => {
   const runner = createProcessRunner({ store, bus, process: CrossSectionMove });
 
   return {
-    dispatch: (target, command) => bus.dispatch(target, command),
+    dispatch: (target, command, actor) => bus.dispatch(target, command, actor),
     follow: (listener) => {
       listener([...log]);
       listeners.add(listener);

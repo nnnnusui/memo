@@ -1,5 +1,6 @@
 import { DocumentId, PieceId, SectionId } from "@/domain/id";
 import type { Piece } from "@/domain/text/Piece";
+import type { Actor } from "@/shared/core/es/Actor";
 import { Command, type Target } from "@/shared/core/es/runtime/Command";
 import { Annotate, topicKind } from "@/web/notes/Annotate";
 
@@ -10,16 +11,16 @@ const sentence = `${label} では、状態をイベントの列から組み立�
 const details = "アプリケーションの状態を、状態そのものではなく、状態を変えたイベントの列として保存する設計。現在の状態はイベントを順に適用して組み立てる。履歴がそのまま残るので、過去の任意の時点の状態も再現できる。";
 
 /**
- * Stores a sample learning note: a document with one section, its text, and a topic with details linked from the
+ * Stores a sample learning note, written by `author`: a document with one section, its text, and a topic with details linked from the
  * text. The IDs are returned at once; the commands are sent in order and are stored by the time the promise resolves.
  */
-export const seedNote = (server: LocalServer): { document: DocumentId; section: SectionId; stored: Promise<void> } => {
+export const seedNote = (server: LocalServer, author: Actor): { document: DocumentId; section: SectionId; stored: Promise<void> } => {
   const document = DocumentId.generate();
   const section = SectionId.generate();
   const piece: Piece = { id: PieceId.generate(), text: sentence };
 
   const send = async (target: Target, kind: string, payload: unknown) => {
-    const result = await server.dispatch(target, Command.create(kind, payload));
+    const result = await server.dispatch(target, Command.create(kind, payload), author);
     if (!result.ok) throw new Error(`Seeding failed at ${kind}: ${JSON.stringify(result.error)}`);
   };
 

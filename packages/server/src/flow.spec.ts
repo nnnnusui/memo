@@ -10,12 +10,15 @@ import type { CharRef, Piece } from "@/domain/text/Piece";
 import { PieceIndex } from "@/domain/readModel/PieceIndex";
 
 import { aggregates } from "@/domain/aggregates";
+import { Actor } from "@/shared/core/es/Actor";
 import { Command, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
 import { createCommandBus, type DispatchResult } from "./CommandBus";
 import { createMemoryEventStore } from "./EventStore";
 import { createProcessRunner } from "./ProcessRunner";
+
+const user = Actor.user("alice");
 
 const setup = () => {
   const store = createMemoryEventStore();
@@ -28,7 +31,7 @@ const setup = () => {
   });
 
   const send = async (target: Target, kind: string, payload: unknown): Promise<StoredEvent[]> => {
-    const result = await bus.dispatch(target, Command.create(kind, payload));
+    const result = await bus.dispatch(target, Command.create(kind, payload), user);
     if (!result.ok) throw new Error(JSON.stringify(result.error));
     return result.events;
   };
@@ -82,16 +85,27 @@ describe("section editing", () => {
     const result = await t.bus.dispatch(
       t.section(SectionId.generate()),
       Command.create("writeText", { piece: { id: PieceId.generate(), text: "x" }, after: null }),
+      user,
     );
     expect(result).toMatchObject({ ok: false, error: { kind: "unsupportedCommand" } });
+  });
+
+  it("records the actor the bus is given, in place of the one the command names", async () => {
+    const t = setup();
+    const id = await t.newSection();
+    const command = Command.create("writeText", { piece: { id: PieceId.generate(), text: "x" }, after: null });
+    const claimed = { ...command, metadata: { ...command.metadata, actor: Actor.user("mallory") } };
+    const result = await t.bus.dispatch(t.section(id), claimed, user);
+    expect(result).toMatchObject({ ok: true, events: [{ metadata: { actor: user } }] });
+    expect(t.log.map((event) => event.metadata.actor)).toEqual([user, user]);
   });
 
   it("takes a retried command into effect once", async () => {
     const t = setup();
     const id = await t.newSection();
     const command = Command.create("writeText", { piece: { id: PieceId.generate(), text: "once" }, after: null });
-    const first = await t.bus.dispatch(t.section(id), command);
-    const second = await t.bus.dispatch(t.section(id), command);
+    const first = await t.bus.dispatch(t.section(id), command, user);
+    const second = await t.bus.dispatch(t.section(id), command, user);
     expect(second).toEqual(first);
     expect((await t.bus.load(t.section(id))).version).toBe(2);
   });
@@ -115,7 +129,7 @@ describe("concurrent clients", () => {
         return { piece, command };
       },
       flush: async (command: AnyCommand): Promise<DispatchResult> => {
-        const result = await t.bus.dispatch(t.section(id), command);
+        const result = await t.bus.dispatch(t.section(id), command, user);
         if (!result.ok) replica = Replica.reject(replica, command.metadata.id);
         return result;
       },
@@ -188,10 +202,13 @@ describe("cross-section move", () => {
     const placed = t.log.findIndex((event) => event.kind === "rangePlaced");
     const movedOut = t.log.findIndex((event) => event.kind === "rangeMovedOut");
     expect(placed).toBeLessThan(movedOut);
+    expect(t.log[placed]?.metadata.actor).toEqual(Actor.system);
+    expect(t.log.find((event) => event.kind === "moveOutBegun")?.metadata.actor).toEqual(user);
 
     const stale = await t.bus.dispatch(
       t.section(source),
       Command.create("writeText", { piece: { id: PieceId.generate(), text: "!" }, after: at(hello, 10) }),
+      user,
     );
     expect(stale).toMatchObject({ ok: false, error: { error: { kind: "charMovedOut", to: target } } });
   });

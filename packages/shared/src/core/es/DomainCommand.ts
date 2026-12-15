@@ -1,3 +1,4 @@
+import type { Actor } from "@/shared/core/es/Actor";
 import { Id } from "@/shared/type/struct/Id";
 import { Branded } from "@/shared/type/utility/Branded";
 
@@ -27,4 +28,6 @@ export type DomainCommandMetadata = {
   causationId?: string;
   /** Shared by every command and event of one flow, such as one cross-section move. */
   correlationId?: string;
+  /** Who sent the command, set by the server; a client's own value is replaced. */
+  actor?: Actor;
 };

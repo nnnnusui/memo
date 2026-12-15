@@ -2,6 +2,7 @@ import { Replica } from "@/client/Replica";
 import { aggregates } from "@/domain/aggregates";
 import type { PieceId } from "@/domain/id";
 import type { Piece } from "@/domain/text/Piece";
+import { Actor } from "@/shared/core/es/Actor";
 import { Command, streamOf, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
@@ -48,8 +49,11 @@ const aggregateOf = (stream: string) => {
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** Connects a new client to `server`; it reads every stored event first, then follows new ones. */
+/**
+ * Connects a new client to `server`, as the user `name`; it reads every stored event first, then follows new ones.
+ */
 export const connectClient = (server: LocalServer, name: string, options: { latency?: number } = {}): ClientSession => {
+  const actor = Actor.user(name);
   const replicas = new Map<string, Replica>();
   const pieces = new Map<PieceId, string>();
   const outbox: { target: Target; command: AnyCommand }[] = [];
@@ -90,7 +94,7 @@ export const connectClient = (server: LocalServer, name: string, options: { late
       while (online && outbox.length > 0) {
         const next = outbox[0]!;
         await wait(latency);
-        const result = await server.dispatch(next.target, next.command);
+        const result = await server.dispatch(next.target, next.command, actor);
         // The answer travels back as well, so a rejection is known one more latency later.
         await wait(latency);
         outbox.shift();

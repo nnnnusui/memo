@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ReferentState } from "@/domain/referent/Referent";
 import { AliasId, ReferentId, PieceId, SectionId, type DocumentId } from "@/domain/id";
+import { Actor } from "@/shared/core/es/Actor";
 import { Command, streamOf, type Target } from "@/shared/core/es/runtime/Command";
 import { startLocalServer } from "@/web/sync/LocalServer";
 import { connectClient } from "@/web/sync/ClientSession";
@@ -58,7 +59,7 @@ describe("Referents over a client session", () => {
     const server = startLocalServer();
     const session = connectClient(server, "A", { latency: 0 });
     const send = async (target: Target, kind: string, payload: unknown) => {
-      const result = await server.dispatch(target, Command.create(kind, payload));
+      const result = await server.dispatch(target, Command.create(kind, payload), Actor.user("A"));
       if (!result.ok) throw new Error(`${streamOf(target)} ${kind}: ${JSON.stringify(result.error)}`);
     };
     const run = async (steps: readonly Step[]) => {

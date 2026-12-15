@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { PieceId, type SectionId } from "@/domain/id";
 import type { SectionState } from "@/domain/section/Section";
+import { Actor } from "@/shared/core/es/Actor";
 import { VisibleText } from "@/web/text/VisibleText";
 
 import { startLocalServer } from "./LocalServer";
@@ -26,7 +27,7 @@ const edit = (session: ClientSession, section: SectionId, next: string) => {
 
 const setup = async () => {
   const server = startLocalServer();
-  const { section, stored } = seedNote(server);
+  const { section, stored } = seedNote(server, Actor.user("A"));
   await stored;
   const a = connectClient(server, "A", { latency: 0 });
   const b = connectClient(server, "B", { latency: 0 });

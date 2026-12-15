@@ -1,3 +1,4 @@
+import { Actor } from "@/shared/core/es/Actor";
 import { Command } from "@/shared/core/es/runtime/Command";
 import type { ProcessCommand, ProcessInput, ProcessManager } from "@/shared/core/es/runtime/Process";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
@@ -18,6 +19,8 @@ export type ProcessRunner<State> = {
 /**
  * Runs a process manager: feeds it every stored event, sends the commands it returns, and feeds back rejections. The
  * side effects of a process are all here, so the process itself stays a pure function.
+ *
+ * The commands are sent as the system actor: the command that started the process was checked when it was sent.
  *
  * Inputs are handled one at a time, in the order they arrive. Process states are kept in memory for now; a durable
  * runner would store them, or rebuild them from the events of each correlation.
@@ -40,7 +43,7 @@ export const createProcessRunner = <State>(p: {
     });
     for (let attempt = 1; ; attempt++) {
       try {
-        const result = await p.bus.dispatch(command.target, created);
+        const result = await p.bus.dispatch(command.target, created, Actor.system);
         if (!result.ok) await handle({ kind: "rejected", commandId: command.id, error: result.error });
         return;
       } catch (error) {

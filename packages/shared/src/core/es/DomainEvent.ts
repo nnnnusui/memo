@@ -1,3 +1,4 @@
+import type { Actor } from "@/shared/core/es/Actor";
 import { Id } from "@/shared/type/struct/Id";
 import { AnyObject } from "@/shared/type/utility/AnyObject";
 import { Branded } from "@/shared/type/utility/Branded";
@@ -29,4 +30,6 @@ export type DomainEventMetadata = {
   causationId?: string;
   /** Shared by every command and event of one flow, such as one cross-section move. */
   correlationId?: string;
+  /** Who sent the command that caused this event. */
+  actor?: Actor;
 };
