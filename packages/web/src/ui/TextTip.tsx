@@ -35,7 +35,6 @@ export const TextTip = (p: ParentProps<{ tip: JSX.Element; class?: string; pinna
     leaveTimer = setTimeout(() => setHovered(false), leaveDelayMs);
   };
   onCleanup(() => clearTimeout(leaveTimer));
-  // Showing the dialog may take the focus, so focus alone does not open it.
   const toggle = () => setPinned(!pinned());
 
   return (
@@ -75,6 +74,7 @@ export const TextTip = (p: ParentProps<{ tip: JSX.Element; class?: string; pinna
       <Popover.Content class="max-w-80 cursor-text select-text rounded border border-main/30 bg-base px-2 py-1 text-sm text-main shadow-xl"
         anchor={anchor()}
         gap={6}
+        takeFocus={false}
         role="tooltip"
         onPointerEnter={enter}
         onPointerLeave={leave}

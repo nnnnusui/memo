@@ -32,6 +32,8 @@ export const Content = (p: ParentProps<{ class?: string; "aria-label": string; g
         class={cn("flex items-center", p.class)}
         anchor={anchor()}
         place={placeAboveEnd}
+        // Keys keep reaching the target, so the selection can still be deleted or typed over.
+        takeFocus={false}
         gap={p.gap ?? 6}
         role="toolbar"
         // Pressing an item would clear the selection before its click.

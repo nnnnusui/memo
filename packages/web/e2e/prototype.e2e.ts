@@ -272,3 +272,21 @@ test("the selection menu closes when the selection is cleared", async ({ page })
   await page.mouse.click(5, 5);
   await expect(menu).toHaveCount(0);
 });
+
+test("a selection with the menu open can be deleted or typed over, and the change reaches the other pane", async ({ page }) => {
+  const a = pane(page, "A");
+  const b = pane(page, "B");
+  await dragSelect(page, a.editor, "イベントの列");
+  await expect(menuOf(page)).toBeVisible();
+  // The menu takes no focus, so the keys still reach the text.
+  await page.keyboard.press("Backspace");
+  await expect(menuOf(page)).toHaveCount(0);
+  await a.editor.blur();
+  await expectText(b.editor, /状態をから組み立てる/);
+
+  await dragSelect(page, a.editor, "組み立てる");
+  await expect(menuOf(page)).toBeVisible();
+  await page.keyboard.type("作る");
+  await a.editor.blur();
+  await expectText(b.editor, /状態をから作る。/);
+});

@@ -25,6 +25,12 @@ type ContentProps = Omit<JSX.IntrinsicElements["dialog"], "children" | "class"> 
   axis?: "vertical" | "horizontal";
   /** How the content is placed, in place of the placement `axis` chooses, such as `placeAboveEnd`. */
   place?: Placer | undefined;
+  /**
+   * Whether opening moves the focus into the content, as `<dialog>`'s `show()` does (`true`, by default). `false` for
+   * content shown beside where the user is typing or selecting, such as a tooltip or a toolbar on a selection, so
+   * that keys keep reaching the element that has the focus.
+   */
+  takeFocus?: boolean | undefined;
 }>;
 
 /** A placement of a box of `size` next to `anchor` in `viewport`, as the functions of `place` give it. */
@@ -44,7 +50,7 @@ export const usePlacement = () => {
  * anchor close the popover. Hidden until placed, as the placement needs its size.
  */
 const Dialog = (p: ContentProps & { anchor: PopoverAnchor }) => {
-  const wrappedProps = omit(p, "class", "anchor", "children", "gap", "axis", "place");
+  const wrappedProps = omit(p, "class", "anchor", "children", "gap", "axis", "place", "takeFocus");
   const popover = usePopoverContext();
   const [placement, setPlacement] = createSignal<Placement>();
   let dialog: HTMLDialogElement | undefined;
@@ -76,7 +82,11 @@ const Dialog = (p: ContentProps & { anchor: PopoverAnchor }) => {
       if (event.target instanceof Node && (element.contains(event.target) || anchor.contains(event.target))) return;
       popover.close();
     };
-    if (!element.open) element.show();
+    // The `open` attribute shows the dialog as `show()` does, without its focusing steps.
+    if (!element.open) {
+      if (p.takeFocus ?? true) element.show();
+      else element.setAttribute("open", "");
+    }
     place();
     observer.observe(element);
     // Anything else than an element, such as a selected range, cannot be observed; scrolls and resizes still move it.
