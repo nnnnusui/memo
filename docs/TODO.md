@@ -10,7 +10,8 @@ The in-memory domain model is in place. Next comes making it durable and reachab
 - A server that serves commands and event subscriptions over WebSocket, on Node.js first, then on Cloudflare Workers with a Durable Object per aggregate.
 - The draft layer of the client: ephemeral sync of text being typed to other viewers. The web prototype commits a draft on idle and on blur; the final commit rules are open.
 - Connect the web prototype to the network server in place of `LocalServer`, and load only the sections in view.
-- Web UI beyond the prototype: documents with several sections, entity notes and aliases, tags, and moving text.
+- Read models for annotating, in place of the scans of `Concepts` in the web prototype: entities by label and alias for picking candidates, links by piece for rendering a section's annotations, and the details of an entity.
+- Web UI beyond the prototype: documents with several sections, tags, and moving text.
 
 ## Later
 

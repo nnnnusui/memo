@@ -4,12 +4,12 @@ Implement the learning notes use cases of `docs/requirements.md` in the web prot
 
 ## Steps
 
-- [ ] Domain: remove `note` and `setNote` from the entity aggregate.
-- [ ] Take the popover from legacity_util `shared-web` (`components/ui/Popover`, `fn/place.ts` with its spec, `type/struct/Size.ts`), and make a tooltip for a span of text from its `InfoTip`.
-- [ ] Concept lookups and commands (`@/web/notes`): the details of an entity, its summary as the first characters of the details, candidates for a span by label and alias, the mentions of an entity, and the commands of each annotating flow.
-- [ ] UI: an annotate panel for the selection (link to a candidate, optionally adding the span as an alias; a new concept; a memo), tooltips on annotated spans, a detail view with label, aliases, editable details, mentions and related entities, and a list of concepts that opens it. The details are edited and annotated like the main section.
-- [ ] Seed: give the sample term details.
-- [ ] Tests and documents: unit tests of the lookups and commands, e2e tests of the flows, and the architecture document, the TODO and the requirements.
+- [x] Domain: remove `note` and `setNote` from the entity aggregate.
+- [x] Take the popover from legacity_util `shared-web` (`components/ui/Popover`, `fn/place.ts` with its spec, `type/struct/Size.ts`), and make a tooltip for a span of text from its `InfoTip`.
+- [x] Concept lookups and commands (`@/web/notes`): the details of an entity, its summary as the first characters of the details, candidates for a span by label and alias, the mentions of an entity, and the commands of each annotating flow.
+- [x] UI: an annotate panel for the selection (link to a candidate, optionally adding the span as an alias; a new concept; a memo), tooltips on annotated spans, a detail view with label, aliases, editable details, mentions and related entities, and a list of concepts that opens it. The details are edited and annotated like the main section.
+- [x] Seed: give the sample term details.
+- [x] Tests and documents: unit tests of the lookups and commands, e2e tests of the flows, and the architecture document, the TODO and the requirements.
 
 ## Decisions Made in This Plan
 
@@ -27,3 +27,7 @@ Implement the learning notes use cases of `docs/requirements.md` in the web prot
 - `e2e/prototype.e2e.ts` in Chromium: hovering the seeded term shows its summary; a span linked to the existing term with a new alias shows the alias in the detail view of the other pane; a new concept and a memo are highlighted in both panes and their tooltips show their details; editing the details in one pane changes the tooltip in the other.
 
 ## Results
+
+- `pnpm lint` and `pnpm test` (63 tests) pass; `e2e/prototype.e2e.ts` passes all 8 tests in Chromium, and the page logs no console errors.
+- `text-base` is not used for font size in `@/web`: the theme's `--color-base` makes it a text color.
+- A tooltip that covers other controls stays open while the pointer is over it, as in `InfoTip`.
