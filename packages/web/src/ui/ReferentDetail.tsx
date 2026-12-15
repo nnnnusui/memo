@@ -4,7 +4,7 @@ import type { ReferentId } from "@/domain/id";
 import { createRevision } from "@/web/fn/createRevision";
 import { commentKind } from "@/web/notes/Annotate";
 import { Referents } from "@/web/notes/Referents";
-import type { Workspace } from "@/web/sync/Workspace";
+import type { ClientSession } from "@/web/sync/ClientSession";
 
 import { SectionView } from "./SectionView";
 
@@ -13,20 +13,20 @@ import { SectionView } from "./SectionView";
  * it, and the referents it is linked with.
  */
 export function ReferentDetail(props: {
-  workspace: Workspace;
+  session: ClientSession;
   referent: ReferentId;
   onOpen: (referent: ReferentId) => void;
   onClose: () => void;
 }) {
-  const revision = createRevision((listener) => props.workspace.subscribe(listener));
-  const referent = createMemo(() => (revision(), Referents.get(props.workspace, props.referent)));
-  const sections = createMemo(() => (revision(), Referents.details(props.workspace, props.referent)?.sections ?? []));
-  const mentions = createMemo(() => (revision(), Referents.mentions(props.workspace, props.referent)));
+  const revision = createRevision((listener) => props.session.subscribe(listener));
+  const referent = createMemo(() => (revision(), Referents.get(props.session, props.referent)));
+  const sections = createMemo(() => (revision(), Referents.details(props.session, props.referent)?.sections ?? []));
+  const mentions = createMemo(() => (revision(), Referents.mentions(props.session, props.referent)));
   const related = createMemo(() => {
     revision();
-    return Referents.related(props.workspace, props.referent).map((relation) => ({
+    return Referents.related(props.session, props.referent).map((relation) => ({
       ...relation,
-      label: Referents.get(props.workspace, relation.other)?.label ?? "(missing)",
+      label: Referents.get(props.session, relation.other)?.label ?? "(missing)",
     }));
   });
 
@@ -56,7 +56,7 @@ export function ReferentDetail(props: {
       <section class="flex flex-col gap-2">
         <h4 class="text-sm font-bold text-dim">詳細</h4>
         <For each={sections()} fallback={<p class="text-sm text-dim">詳細の Document がありません</p>}>
-          {(section) => <SectionView workspace={props.workspace} section={section} onOpen={props.onOpen} />}
+          {(section) => <SectionView session={props.session} section={section} onOpen={props.onOpen} />}
         </For>
       </section>
 

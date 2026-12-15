@@ -17,7 +17,7 @@ export type Rejection = { command: AnyCommand; error: unknown };
  * - Offline, the queue only grows and server events wait; both flow again when the client goes online.
  * - `latency` delays each command and each delivery of events, one way, to imitate the network.
  */
-export type Workspace = {
+export type ClientSession = {
   name: string;
   /** The displayed state of `target`: confirmed plus predicted. `undefined` until the aggregate exists. */
   view: (target: Target) => unknown;
@@ -49,7 +49,7 @@ const aggregateOf = (stream: string) => {
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** Connects a new client to `server`; it reads every stored event first, then follows new ones. */
-export const connectWorkspace = (server: LocalServer, name: string, options: { latency?: number } = {}): Workspace => {
+export const connectClient = (server: LocalServer, name: string, options: { latency?: number } = {}): ClientSession => {
   const replicas = new Map<string, Replica>();
   const pieces = new Map<PieceId, string>();
   const outbox: { target: Target; command: AnyCommand }[] = [];

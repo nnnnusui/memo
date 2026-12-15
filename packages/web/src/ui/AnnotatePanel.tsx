@@ -5,7 +5,7 @@ import type { AliasId } from "@/domain/id";
 import { createRevision } from "@/web/fn/createRevision";
 import { Annotate, type SelectedSpan, type Step } from "@/web/notes/Annotate";
 import { Referents } from "@/web/notes/Referents";
-import type { Workspace } from "@/web/sync/Workspace";
+import type { ClientSession } from "@/web/sync/ClientSession";
 
 const button = "rounded border border-link/60 px-2 py-0.5 text-sm text-link hover:bg-link/10";
 
@@ -14,13 +14,13 @@ const button = "rounded border border-link/60 px-2 py-0.5 text-sm text-link hove
  * otherwise), register it as a new topic, or add a comment. `onDone` is called once the commands are submitted, or when
  * the panel is closed.
  */
-export function AnnotatePanel(props: { workspace: Workspace; span: SelectedSpan; onDone: () => void }) {
-  const revision = createRevision((listener) => props.workspace.subscribe(listener));
+export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpan; onDone: () => void }) {
+  const revision = createRevision((listener) => props.session.subscribe(listener));
   const [comment, setComment] = createSignal("");
-  const candidates = createMemo(() => (revision(), Referents.candidates(Referents.all(props.workspace), props.span.text)));
+  const candidates = createMemo(() => (revision(), Referents.candidates(Referents.all(props.session), props.span.text)));
 
   const submit = (steps: readonly Step[]) => {
-    for (const step of steps) props.workspace.submit(step.target, step.kind, step.payload);
+    for (const step of steps) props.session.submit(step.target, step.kind, step.payload);
     props.onDone();
   };
 

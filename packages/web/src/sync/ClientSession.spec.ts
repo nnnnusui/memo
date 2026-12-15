@@ -6,21 +6,21 @@ import { VisibleText } from "@/web/text/VisibleText";
 
 import { startLocalServer } from "./LocalServer";
 import { seedNote } from "./seed";
-import { connectWorkspace, type Workspace } from "./Workspace";
+import { connectClient, type ClientSession } from "./ClientSession";
 
 /** Resolves once timers of `ms` and the promises they start have run. */
 const settle = (ms = 20) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-const charsOf = (workspace: Workspace, section: SectionId) => {
-  const state = workspace.view({ kind: "section", id: section }) as SectionState | undefined;
-  return state ? VisibleText.of(state.placement, workspace.pieceText) : [];
+const charsOf = (session: ClientSession, section: SectionId) => {
+  const state = session.view({ kind: "section", id: section }) as SectionState | undefined;
+  return state ? VisibleText.of(state.placement, session.pieceText) : [];
 };
-const textOf = (workspace: Workspace, section: SectionId) => charsOf(workspace, section).map((c) => c.text).join("");
+const textOf = (session: ClientSession, section: SectionId) => charsOf(session, section).map((c) => c.text).join("");
 
-/** Sends the edit from the current text of `workspace` to `next`, as the editor commits a draft. */
-const edit = (workspace: Workspace, section: SectionId, next: string) => {
-  for (const command of VisibleText.diff(charsOf(workspace, section), next, PieceId.generate)) {
-    workspace.submit({ kind: "section", id: section }, command.kind, command.payload);
+/** Sends the edit from the current text of `session` to `next`, as the editor commits a draft. */
+const edit = (session: ClientSession, section: SectionId, next: string) => {
+  for (const command of VisibleText.diff(charsOf(session, section), next, PieceId.generate)) {
+    session.submit({ kind: "section", id: section }, command.kind, command.payload);
   }
 };
 
@@ -28,13 +28,13 @@ const setup = async () => {
   const server = startLocalServer();
   const { section, stored } = seedNote(server);
   await stored;
-  const a = connectWorkspace(server, "A", { latency: 0 });
-  const b = connectWorkspace(server, "B", { latency: 0 });
+  const a = connectClient(server, "A", { latency: 0 });
+  const b = connectClient(server, "B", { latency: 0 });
   await settle();
   return { server, section, a, b };
 };
 
-describe("workspaces on a local server", () => {
+describe("client sessions on a local server", () => {
   it("read the stored note when they connect", async () => {
     const { section, a, b } = await setup();
     expect(textOf(a, section)).toMatch(/^Event Sourcing では/);

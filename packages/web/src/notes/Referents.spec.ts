@@ -4,7 +4,7 @@ import type { ReferentState } from "@/domain/referent/Referent";
 import { AliasId, ReferentId, PieceId, SectionId, type DocumentId } from "@/domain/id";
 import { Command, streamOf, type Target } from "@/shared/core/es/runtime/Command";
 import { startLocalServer } from "@/web/sync/LocalServer";
-import { connectWorkspace } from "@/web/sync/Workspace";
+import { connectClient } from "@/web/sync/ClientSession";
 
 import { Annotate, type SelectedSpan, type Step } from "./Annotate";
 import { Referents } from "./Referents";
@@ -53,10 +53,10 @@ describe("Referents.candidates", () => {
   });
 });
 
-describe("Referents over a workspace", () => {
+describe("Referents over a client session", () => {
   const setup = async () => {
     const server = startLocalServer();
-    const workspace = connectWorkspace(server, "A", { latency: 0 });
+    const session = connectClient(server, "A", { latency: 0 });
     const send = async (target: Target, kind: string, payload: unknown) => {
       const result = await server.dispatch(target, Command.create(kind, payload));
       if (!result.ok) throw new Error(`${streamOf(target)} ${kind}: ${JSON.stringify(result.error)}`);
@@ -71,27 +71,27 @@ describe("Referents over a workspace", () => {
     await send({ kind: "section", id: section }, "create", { id: section, document });
     await send({ kind: "section", id: section }, "writeText", { piece, after: null });
     const span: SelectedSpan = { start: { piece: piece.id, offset: 0 }, end: { piece: piece.id, offset: 1 }, text: "ES" };
-    return { workspace, run, span, section };
+    return { session, run, span, section };
   };
 
   it("reads a comment's details, its mention and its mark, after every command of the flow is accepted", async () => {
-    const { workspace, run, span, section } = await setup();
+    const { session, run, span, section } = await setup();
     const steps = Annotate.comment(span, "あとで調べる");
     await run(steps);
     const comment = steps[0]!.target.id as ReferentId;
 
-    expect(Referents.get(workspace, comment)).toMatchObject({ kind: "comment", label: "ES" });
-    expect(Referents.detailsText(workspace, comment)).toBe("あとで調べる");
-    expect(Referents.mentions(workspace, comment).map((it) => it.text)).toEqual(["ES"]);
-    const marks = Referents.marks(workspace, Referents.chars(workspace, section));
+    expect(Referents.get(session, comment)).toMatchObject({ kind: "comment", label: "ES" });
+    expect(Referents.detailsText(session, comment)).toBe("あとで調べる");
+    expect(Referents.mentions(session, comment).map((it) => it.text)).toEqual(["ES"]);
+    const marks = Referents.marks(session, Referents.chars(session, section));
     expect(marks).toMatchObject([{ start: 0, end: 1, referent: comment }]);
   });
 
   it("finds no details for a referent without a describedBy link", async () => {
-    const { workspace, run } = await setup();
+    const { session, run } = await setup();
     const id = ReferentId.generate();
     await run([{ target: { kind: "referent", id }, kind: "create", payload: { id, kind: "topic", label: "ES" } }]);
-    expect(Referents.details(workspace, id)).toBeUndefined();
-    expect(Referents.detailsText(workspace, id)).toBe("");
+    expect(Referents.details(session, id)).toBeUndefined();
+    expect(Referents.detailsText(session, id)).toBe("");
   });
 });

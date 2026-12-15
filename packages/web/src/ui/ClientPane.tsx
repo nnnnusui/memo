@@ -4,7 +4,7 @@ import type { ReferentId, SectionId } from "@/domain/id";
 import { createRevision } from "@/web/fn/createRevision";
 import { commentKind } from "@/web/notes/Annotate";
 import { Referents } from "@/web/notes/Referents";
-import type { Workspace } from "@/web/sync/Workspace";
+import type { ClientSession } from "@/web/sync/ClientSession";
 
 import { ReferentDetail } from "./ReferentDetail";
 import { SectionView } from "./SectionView";
@@ -15,34 +15,34 @@ const latencies = [0, 300, 1500];
  * One client: its connection controls, the section to edit and annotate, its referents, and the detail view of the
  * referent opened from the list or from a tooltip.
  */
-export function ClientPane(props: { workspace: Workspace; section: SectionId }) {
-  const revision = createRevision((listener) => props.workspace.subscribe(listener));
+export function ClientPane(props: { session: ClientSession; section: SectionId }) {
+  const revision = createRevision((listener) => props.session.subscribe(listener));
   const [opened, setOpened] = createSignal<ReferentId>();
 
   const referents = createMemo(() =>
-    (revision(), Referents.all(props.workspace).filter((referent) => referent.kind !== commentKind)));
+    (revision(), Referents.all(props.session).filter((referent) => referent.kind !== commentKind)));
 
   const status = createMemo(() => {
     revision();
     return {
-      online: props.workspace.online(),
-      latency: props.workspace.latency(),
-      pending: props.workspace.pendingCount(),
-      rejections: props.workspace.rejections().length,
+      online: props.session.online(),
+      latency: props.session.latency(),
+      pending: props.session.pendingCount(),
+      rejections: props.session.rejections().length,
     };
   });
 
   return (
     <section class="flex min-w-0 flex-1 flex-col gap-3 rounded-lg bg-panel p-4">
       <header class="flex flex-wrap items-center gap-3">
-        <h2 class="text-lg font-bold">Client {props.workspace.name}</h2>
+        <h2 class="text-lg font-bold">Client {props.session.name}</h2>
         <button
           type="button"
           class={[
             "rounded px-2 py-0.5 text-sm",
             status().online ? "bg-link/20 text-link" : "bg-accent/20 text-accent",
           ]}
-          onClick={() => props.workspace.setOnline(!props.workspace.online())}
+          onClick={() => props.session.setOnline(!props.session.online())}
         >
           {status().online ? "online" : "offline"}
         </button>
@@ -50,7 +50,7 @@ export function ClientPane(props: { workspace: Workspace; section: SectionId }) 
           latency
           <select
             class="rounded border border-dim/40 bg-base px-1"
-            onChange={(event) => props.workspace.setLatency(Number(event.currentTarget.value))}
+            onChange={(event) => props.session.setLatency(Number(event.currentTarget.value))}
           >
             <For each={latencies}>
               {(ms) => <option value={ms} selected={ms === status().latency}>{ms} ms</option>}
@@ -63,7 +63,7 @@ export function ClientPane(props: { workspace: Workspace; section: SectionId }) 
         </span>
       </header>
 
-      <SectionView workspace={props.workspace} section={props.section} onOpen={setOpened} />
+      <SectionView session={props.session} section={props.section} onOpen={setOpened} />
 
       <div>
         <h3 class="mb-1 text-sm font-bold text-dim">Referents</h3>
@@ -84,7 +84,7 @@ export function ClientPane(props: { workspace: Workspace; section: SectionId }) 
 
       <Show when={opened()} keyed>
         {(referent) => (
-          <ReferentDetail workspace={props.workspace} referent={referent} onOpen={setOpened} onClose={() => setOpened(undefined)} />
+          <ReferentDetail session={props.session} referent={referent} onOpen={setOpened} onClose={() => setOpened(undefined)} />
         )}
       </Show>
     </section>
