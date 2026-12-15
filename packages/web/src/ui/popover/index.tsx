@@ -3,7 +3,7 @@ import { Content } from "./Content";
 import { Root } from "./Root";
 
 export { usePopoverContext } from "./Root";
-export type { PopoverAnchor } from "./Content";
+export type { Placer, PopoverAnchor } from "./Content";
 
 /**
  * A panel next to an anchor element: Popover.Content renders while it is open, as a non-modal dialog placed below the

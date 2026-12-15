@@ -2,7 +2,8 @@ import { Portal, type JSX } from "@solidjs/web";
 import { createContext, createEffect, createSignal, omit, Show, useContext, type Accessor, type ParentProps } from "solid-js";
 
 import { cn } from "@/web/fn/cn";
-import { placeBeside, placeNear, type Placement } from "@/web/fn/place";
+import { placeBeside, placeNear, type PlaceRect, type Placement } from "@/web/fn/place";
+import type { Size } from "@/web/type/Size";
 
 import { usePopoverContext } from "./Root";
 
@@ -22,7 +23,12 @@ type ContentProps = Omit<JSX.IntrinsicElements["dialog"], "children" | "class"> 
   gap?: number;
   /** Whether the content goes below or above the anchor (`vertical`, by default), or to its right or left. */
   axis?: "vertical" | "horizontal";
+  /** How the content is placed, in place of the placement `axis` chooses, such as `placeAboveEnd`. */
+  place?: Placer | undefined;
 }>;
+
+/** A placement of a box of `size` next to `anchor` in `viewport`, as the functions of `place` give it. */
+export type Placer = (anchor: PlaceRect, size: Size, viewport: Size, options: { gap?: number }) => Placement;
 
 const PlacementContext = createContext<Accessor<Placement | undefined>>();
 
@@ -38,7 +44,7 @@ export const usePlacement = () => {
  * anchor close the popover. Hidden until placed, as the placement needs its size.
  */
 const Dialog = (p: ContentProps & { anchor: PopoverAnchor }) => {
-  const wrappedProps = omit(p, "class", "anchor", "children", "gap", "axis");
+  const wrappedProps = omit(p, "class", "anchor", "children", "gap", "axis", "place");
   const popover = usePopoverContext();
   const [placement, setPlacement] = createSignal<Placement>();
   let dialog: HTMLDialogElement | undefined;
@@ -46,7 +52,8 @@ const Dialog = (p: ContentProps & { anchor: PopoverAnchor }) => {
   createEffect(() => p.anchor, (anchor) => {
     if (!dialog) return;
     const element = dialog;
-    const place = () => setPlacement((p.axis === "horizontal" ? placeBeside : placeNear)(
+    const placer = p.place ?? (p.axis === "horizontal" ? placeBeside : placeNear);
+    const place = () => setPlacement(placer(
       anchor.getBoundingClientRect(),
       { width: element.offsetWidth, height: element.offsetHeight },
       { width: window.innerWidth, height: window.innerHeight },

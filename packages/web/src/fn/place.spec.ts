@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { placeBeside, placeNear, spotlightClipPath } from "./place";
+import { placeAboveEnd, placeBeside, placeNear, spotlightClipPath } from "./place";
 
 const viewport = { width: 800, height: 600 };
 const size = { width: 200, height: 100 };
@@ -56,5 +56,19 @@ describe("spotlightClipPath", () => {
     expect(spotlightClipPath(rect(100, 50), 4)).toBe(
       "polygon(0 0, 0 100%, 100% 100%, 100% 0, 0 0, 96px 46px, 204px 46px, 204px 74px, 96px 74px, 96px 46px, 0 0)",
     );
+  });
+});
+
+describe("placeAboveEnd", () => {
+  it("places above the anchor, its right edge at the anchor's", () => {
+    expect(placeAboveEnd(rect(300, 300), size, viewport)).toEqual({ x: 200, y: 192, side: "top", arrowX: 150 });
+  });
+
+  it("places below the anchor when only that fits", () => {
+    expect(placeAboveEnd(rect(300, 50), size, viewport)).toMatchObject({ x: 200, y: 78, side: "bottom" });
+  });
+
+  it("stays in the viewport when the anchor is near its left edge", () => {
+    expect(placeAboveEnd(rect(10, 300, 40), size, viewport)).toMatchObject({ x: 8, side: "top", arrowX: 22 });
   });
 });
