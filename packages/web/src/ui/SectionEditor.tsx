@@ -2,6 +2,9 @@ import { createEffect, createSignal } from "solid-js";
 
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 
+import { Icon } from "./icon";
+import { annotateIcon } from "./icon/names";
+
 /** How long typing must pause before the draft is committed. */
 const idleCommitMs = 700;
 
@@ -109,10 +112,12 @@ export function SectionEditor(props: {
       <div class="flex justify-end">
         <button
           type="button"
-          class="rounded border border-link/60 px-2 py-1 text-sm text-link hover:bg-link/10"
+          class="rounded border border-link/60 p-1 text-lg text-link hover:bg-link/10"
+          aria-label="注釈を付ける"
+          title="注釈を付ける"
           onClick={annotate}
         >
-          注釈を付ける
+          <Icon icon={annotateIcon} />
         </button>
       </div>
     </div>

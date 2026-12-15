@@ -4,6 +4,8 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import type { TextMark } from "@/web/notes/Concepts";
 import type { VisibleChar } from "@/web/text/VisibleText";
 
+import { Icon } from "./icon";
+import { annotateIcon } from "./icon/names";
 import { SelectionMenu } from "./SelectionMenu";
 import { TextTip } from "./TextTip";
 
@@ -69,7 +71,9 @@ export function AnnotatedText(props: {
       </p>
       <SelectionMenu root={paragraph()} label="選択範囲の操作">
         {(selection, close) => (
-          <button type="button" class="rounded px-2 py-0.5 text-link hover:bg-link/10"
+          <button type="button" class="rounded p-1 text-lg text-link hover:bg-link/10"
+            aria-label="注釈を付ける"
+            title="注釈を付ける"
             onClick={() => {
               const from = props.chars[selection.start];
               const to = props.chars[selection.end - 1];
@@ -77,7 +81,7 @@ export function AnnotatedText(props: {
               if (from && to) props.onAnnotate(from, to);
             }}
           >
-            注釈を付ける
+            <Icon icon={annotateIcon} />
           </button>
         )}
       </SelectionMenu>
