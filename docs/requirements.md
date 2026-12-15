@@ -12,6 +12,20 @@ This document separates what is decided, what is proposed, and what is still ope
 | Blog | Public viewing and editing on the web; permissions; opening a long text in the middle and fetching the parts before and after it while scrolling |
 | Novel | Notes on vocabulary and setting; viewing history and diffs; timeline, places and relations as states and transitions |
 
+### Learning Notes: Annotating Text
+
+A reader selects a span, such as 「Event Sourcing」, and links it to a concept; the concept's details are then shown as a tooltip or as a page, read by the concept's ID. A memo is the same flow with a new entity of kind `memo`.
+
+| Use case | Flow | Commands |
+| --- | --- | --- |
+| Annotate with an existing concept | Select a span, choose 「注釈を付ける」, pick a candidate whose label or alias matches the span. When the span reads differently from the label, such as 「ES」, optionally add it as an alias | `Link.create` (`refersTo`, span → entity), optionally `Entity.addAlias` |
+| Annotate with a new concept | Same start, then choose to register a new concept, labeled with the span | `Entity.create`, `Link.create` |
+| Add a memo | Same start, then choose to write a memo | `Entity.create` (kind `memo`), `Link.create`, then the memo text in its details |
+| Glance at a concept | Hover an annotated span: a tooltip shows the label and a summary | none |
+| Read and edit a concept | Open the concept by its ID: label, aliases, details, where it is mentioned (backlinks), and related concepts (links between entities). The details are edited in place like any text | Entity commands; text commands on the details |
+
+The client generates the IDs of new entities and links inside the commands, so the commands of one flow can be sent at once. If one of them fails, the link to a missing entity is rendered as plain text.
+
 ## Core Idea: Text, Entities and Links
 
 Every piece of structure is a link from a position in the text, or from an entity, to something with an ID.
@@ -47,6 +61,11 @@ Examples:
 - **First use case:** learning notes.
 - **Text is ordered per section:** the section, not the document, is the aggregate that orders text edits.
 - **Text has globally unique IDs**, so text keeps its identity when it moves to another section.
+- **An entity's details are a document:** a `describedBy` link goes from the entity to a document, so details are edited, synced and annotated like any other text.
+- **Duplicate entities are allowed:** creating an entity checks no names, so two concepts with the same label can exist. They are reconciled later, such as by a `sameAs` link between them.
+- **A memo is an entity:** a memo annotation is an entity of kind `memo` with the memo text in its details, linked from the span like a concept, so annotations need no second structure. Its label is the annotated span.
+- **Details are created with the entity:** the client that creates an entity creates its details document in the same batch, so no two clients race to create them.
+- **A concept's summary is the beginning of its details,** for now: a tooltip shows their first characters.
 
 ## Proposed Design Directions
 
@@ -111,7 +130,7 @@ An aggregate is the unit of ordering and consistency. Smaller aggregates process
 | --- | --- |
 | Section | The placement of one section |
 | Document | The ordered list of section IDs and document metadata |
-| Entity | One entity: kind, labels, aliases, notes |
+| Entity | One entity: kind, labels, aliases; its details are a linked document |
 | Link | One link: a source (a span of text, or an entity), a target entity, a kind, and optionally a period of validity |
 
 Pieces are immutable values, not aggregates. Annotations, marks and entity-to-entity relations are all links, so there is one structure for them. A link anchored to text refers to characters by piece ID and offset, so it stays valid however the text is moved; its span is read in the current placement order.
