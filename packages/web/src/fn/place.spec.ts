@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+
+import { placeBeside, placeNear, spotlightClipPath } from "./place";
+
+const viewport = { width: 800, height: 600 };
+const size = { width: 200, height: 100 };
+const rect = (left: number, top: number, width = 100, height = 20) =>
+  ({ left, top, right: left + width, bottom: top + height });
+
+describe("placeNear", () => {
+  it("places below the anchor, aligned to its left edge", () => {
+    expect(placeNear(rect(100, 100), size, viewport)).toEqual({ x: 100, y: 128, side: "bottom", arrowX: 50 });
+  });
+
+  it("places above the anchor when only that fits", () => {
+    expect(placeNear(rect(100, 540), size, viewport)).toEqual({ x: 100, y: 432, side: "top", arrowX: 50 });
+  });
+
+  it("takes the roomier side when neither fits, clamped into the viewport", () => {
+    expect(placeNear(rect(100, 60, 100, 20), { width: 200, height: 580 }, viewport))
+      .toMatchObject({ x: 100, y: 12, side: "bottom" });
+    expect(placeNear(rect(100, 500, 100, 20), { width: 200, height: 580 }, viewport))
+      .toMatchObject({ x: 100, y: 8, side: "top" });
+  });
+
+  it("points the arrow at the span shared with the anchor, kept off the box's ends", () => {
+    expect(placeNear(rect(100, 100, 600), size, viewport).arrowX).toBe(100);
+    expect(placeNear(rect(750, 100, 40), size, viewport).arrowX).toBe(178);
+    expect(placeNear(rect(0, 100, 10), size, viewport).arrowX).toBe(12);
+  });
+
+  it("clamps horizontally into the viewport", () => {
+    expect(placeNear(rect(750, 100), size, viewport).x).toBe(592);
+    expect(placeNear(rect(-50, 100), size, viewport).x).toBe(8);
+  });
+});
+
+describe("placeBeside", () => {
+  it("places to the right of the anchor, centered on it, the arrow at its middle", () => {
+    expect(placeBeside(rect(100, 100), size, viewport)).toEqual({ x: 208, y: 60, side: "right", arrowY: 50 });
+  });
+
+  it("places to the left when only that fits, else on the roomier side, clamped into the viewport", () => {
+    expect(placeBeside(rect(600, 100), size, viewport)).toMatchObject({ x: 392, side: "left" });
+    expect(placeBeside(rect(400, 100, 200), { width: 700, height: 100 }, viewport)).toMatchObject({ x: 8, side: "left" });
+  });
+
+  it("clamps vertically into the viewport, the arrow kept at the anchor", () => {
+    expect(placeBeside(rect(100, 0, 100, 20), size, viewport)).toMatchObject({ y: 8, arrowY: 12 });
+    expect(placeBeside(rect(100, 580, 100, 20), size, viewport)).toMatchObject({ y: 492, arrowY: 88 });
+  });
+});
+
+describe("spotlightClipPath", () => {
+  it("cuts the padded rect out of the viewport", () => {
+    expect(spotlightClipPath(rect(100, 50), 4)).toBe(
+      "polygon(0 0, 0 100%, 100% 100%, 100% 0, 0 0, 96px 46px, 204px 46px, 204px 74px, 96px 74px, 96px 46px, 0 0)",
+    );
+  });
+});
