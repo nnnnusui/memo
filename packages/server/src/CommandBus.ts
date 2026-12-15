@@ -11,7 +11,14 @@ export type BusError
   = | { kind: "unknownAggregate"; aggregate: string }
     | { kind: "unsupportedCommand"; command: string; message: string }
     | { kind: "revisionMismatch"; expected: number; actual: number }
-    | { kind: "rejected"; error: unknown };
+    | { kind: "rejected"; error: unknown }
+    | { kind: "forbidden"; reason: unknown };
+
+/** What `authorize` is asked: whether `actor` may send `command` to `target`. */
+export type AuthorizeRequest = { actor: Actor; target: Target; command: AnyCommand };
+
+/** The answer of `authorize`: allowed, or forbidden with a reason to show. */
+export type Authorization = { ok: true } | { ok: false; reason: unknown };
 
 export type DispatchResult = { ok: true; events: StoredEvent[] } | { ok: false; error: BusError };
 
@@ -25,6 +32,8 @@ export type CommandBus = {
 /**
  * Accepts commands for the server: loads the aggregate, handles the command, and appends the resulting events.
  *
+ * - `authorize`, when given, is asked first, before anything else is read: a command it forbids is answered with
+ *   `forbidden`, even when it was accepted before, so retrying reveals nothing to an actor who may not send it.
  * - A command whose events are already stored, found by the events' `causationId`, is answered with those events, so
  *   a retried command takes effect once.
  * - A command with `expectedRevision` is rejected unless the aggregate is at that version. Text commands leave it
@@ -35,6 +44,7 @@ export type CommandBus = {
 export const createCommandBus = (p: {
   store: EventStore;
   aggregates: Readonly<Record<string, AnyAggregate>>;
+  authorize?: (request: AuthorizeRequest) => Promise<Authorization>;
   now?: () => number;
 }): CommandBus => {
   const now = p.now ?? Date.now;
@@ -50,6 +60,10 @@ export const createCommandBus = (p: {
     const command: AnyCommand = { ...sent, metadata: { ...sent.metadata, actor } };
     const aggregate = p.aggregates[target.kind];
     if (!aggregate) return { ok: false, error: { kind: "unknownAggregate", aggregate: target.kind } };
+    if (p.authorize) {
+      const authorization = await p.authorize({ actor, target, command });
+      if (!authorization.ok) return { ok: false, error: { kind: "forbidden", reason: authorization.reason } };
+    }
 
     for (;;) {
       const { state, version, events: past } = await load(target);

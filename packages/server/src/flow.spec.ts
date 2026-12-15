@@ -111,6 +111,31 @@ describe("section editing", () => {
   });
 });
 
+describe("authorization", () => {
+  it("asks authorize before anything else, and answers forbidden even for a command accepted before", async () => {
+    const store = createMemoryEventStore();
+    let allowed = true;
+    const asked: unknown[] = [];
+    const bus = createCommandBus({
+      store,
+      aggregates,
+      authorize: async (request) => {
+        asked.push(request.actor);
+        return allowed ? { ok: true } : { ok: false, reason: "not yours" };
+      },
+    });
+    const id = SectionId.generate();
+    const command = Command.create("create", { id, document: DocumentId.generate() });
+    expect(await bus.dispatch({ kind: "section", id }, command, user)).toMatchObject({ ok: true });
+
+    allowed = false;
+    const retried = await bus.dispatch({ kind: "section", id }, command, Actor.user("mallory"));
+    expect(retried).toEqual({ ok: false, error: { kind: "forbidden", reason: "not yours" } });
+    expect(asked).toEqual([user, Actor.user("mallory")]);
+    expect(await store.read(`section:${id}`)).toHaveLength(1);
+  });
+});
+
 describe("concurrent clients", () => {
   /** A client: a replica of one section, synced from the store and sending through the bus. */
   const client = async (t: ReturnType<typeof setup>, id: SectionId) => {
