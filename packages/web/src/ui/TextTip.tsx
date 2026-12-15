@@ -12,12 +12,16 @@ const leaveDelayMs = 150;
  * A span of text showing `tip` in a tooltip next to it, outside any scrolled or clipped container: while the text or
  * the tooltip is hovered, or until a press outside or Escape once the text is clicked (or Enter or Space on it). A
  * click that ends selecting text does not pin it. The tooltip can hold buttons and selectable text.
+ *
+ * With `pinnable={false}`, as in text being edited where a click places the caret and keys edit, the text shows the
+ * tooltip only while hovered, and takes no focus, clicks or keys of its own.
  * @example
  * ```tsx
  * <TextTip tip={<p>Building state from a sequence of events.</p>}>Event Sourcing</TextTip>
  * ```
  */
-export const TextTip = (p: ParentProps<{ tip: JSX.Element; class?: string }>) => {
+export const TextTip = (p: ParentProps<{ tip: JSX.Element; class?: string; pinnable?: boolean }>) => {
+  const pinnable = () => p.pinnable ?? true;
   const [pinned, setPinned] = createSignal(false, { ownedWrite: true });
   const [hovered, setHovered] = createSignal(false, { ownedWrite: true });
   const [anchor, setAnchor] = createSignal<HTMLElement | undefined>(undefined, { ownedWrite: true });
@@ -49,18 +53,18 @@ export const TextTip = (p: ParentProps<{ tip: JSX.Element; class?: string }>) =>
         ref={(element: HTMLElement) => {
           setAnchor(() => element);
         }}
-        class={cn("cursor-help", p.class)}
-        tabindex={0}
+        class={cn(pinnable() && "cursor-help", p.class)}
+        tabindex={pinnable() ? 0 : undefined}
         aria-expanded={pinned() || hovered() ? "true" : "false"}
         data-pinned={pinned() || undefined}
         onPointerEnter={enter}
         onPointerLeave={leave}
         // On click rather than on press, so that a drag that selects text from here does not pin the tooltip.
         onClick={() => {
-          if (document.getSelection()?.isCollapsed ?? true) toggle();
+          if (pinnable() && (document.getSelection()?.isCollapsed ?? true)) toggle();
         }}
         onKeyDown={(event) => {
-          if (event.key !== "Enter" && event.key !== " ") return;
+          if (!pinnable() || (event.key !== "Enter" && event.key !== " ")) return;
           event.preventDefault();
           event.stopPropagation();
           toggle();
