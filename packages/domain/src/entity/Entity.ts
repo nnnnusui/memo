@@ -3,16 +3,16 @@ import { DomainEntity } from "@/shared/core/es/DomainEntity";
 import type { AliasId, EntityId } from "../id";
 
 /**
- * Anything a link can point at: a term, a concept, a real thing, a point in time, a place, a tag, a style.
+ * Anything a link can point at: a term, a concept, a memo, a real thing, a point in time, a place, a tag, a style.
  *
- * `kind` is free text for now, such as `"term"` or `"tag"`; whether kinds become user-defined types with fields is
- * open. Aliases have their own IDs so that a link can name the alias a text uses.
+ * `kind` is free text for now, such as `"term"`, `"memo"` or `"tag"`; whether kinds become user-defined types with
+ * fields is open. Aliases have their own IDs so that a link can name the alias a text uses. Details are not part of the
+ * entity: they are a document that a `describedBy` link from the entity points at, so they are text like any other.
  */
 export type EntityState = {
   id: EntityId;
   kind: string;
   label: string;
-  note: string;
   aliases: Readonly<Record<AliasId, string>>;
   deleted: boolean;
 };
@@ -22,7 +22,6 @@ export type EntityError = { kind: "deleted" } | { kind: "emptyLabel" } | { kind:
 const Absent = DomainEntity.on<undefined>()(({ apply }) => ({
   created: apply<{ id: EntityId; kind: string; label: string }, EntityState>(({ event }) => ({
     ...event.payload,
-    note: "",
     aliases: {},
     deleted: false,
   })),
@@ -35,7 +34,6 @@ const Absent = DomainEntity.on<undefined>()(({ apply }) => ({
 
 const Present = DomainEntity.on<EntityState>()(({ apply }) => ({
   renamed: apply<{ label: string }>(({ state, event }) => ({ ...state, label: event.payload.label })),
-  noteSet: apply<{ note: string }>(({ state, event }) => ({ ...state, note: event.payload.note })),
   aliasAdded: apply<{ alias: AliasId; text: string }>(({ state, event }) => ({
     ...state,
     aliases: { ...state.aliases, [event.payload.alias]: event.payload.text },
@@ -50,10 +48,6 @@ const Present = DomainEntity.on<EntityState>()(({ apply }) => ({
     if (state.deleted) return { ok: false, error: { kind: "deleted" } };
     if (command.payload.label.trim() === "") return { ok: false, error: { kind: "emptyLabel" } };
     return { ok: true, events: [{ kind: "renamed", payload: command.payload }] };
-  }),
-  setNote: define.handle<{ note: string }, ["noteSet"]>()<EntityError>(({ state, command }) => {
-    if (state.deleted) return { ok: false, error: { kind: "deleted" } };
-    return { ok: true, events: [{ kind: "noteSet", payload: command.payload }] };
   }),
   addAlias: define.handle<{ alias: AliasId; text: string }, ["aliasAdded"]>()<EntityError>(({ state, command }) => {
     if (state.deleted) return { ok: false, error: { kind: "deleted" } };
