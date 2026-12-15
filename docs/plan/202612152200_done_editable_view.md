@@ -10,11 +10,11 @@ clean ──input──▶ dirty (the browser owns the DOM) ──commit──�
 
 ## Steps
 
-- [ ] `BubbleMenu`: also open on a selection change while no pointer is pressed, so that a selection made with the keyboard or restored after a rebuild opens the menu.
-- [ ] `TextTip`: an option not to pin on click, for text being edited, where a click places the caret.
-- [ ] DOM text of an editable element (`ui/editable`): reading its text, and converting between code point offsets and DOM points, with `<br>` read as a line break and the trailing line break the browser adds to show an empty last line left out.
-- [ ] `EditableText` in place of `SectionEditor` and `AnnotatedText`, which are removed: the annotated runs rendered in the editable element, the draft and its commit, the rebuild after a commit or a change from elsewhere with the selection restored, and the bubble menu.
-- [ ] Tests and documents: the e2e tests drive the editable view instead of the textarea; the architecture document and the TODO.
+- [x] `BubbleMenu`: also open on a selection change while no pointer is pressed, so that a selection made with the keyboard or restored after a rebuild opens the menu.
+- [x] `TextTip`: an option not to pin on click, for text being edited, where a click places the caret.
+- [x] DOM text of an editable element (`ui/editable`): reading its text, and converting between code point offsets and DOM points, with `<br>` read as a line break and the trailing line break the browser adds to show an empty last line left out.
+- [x] `EditableText` in place of `SectionEditor` and `AnnotatedText`, which are removed: the annotated runs rendered in the editable element, the draft and its commit, the rebuild after a commit or a change from elsewhere with the selection restored, and the bubble menu.
+- [x] Tests and documents: the e2e tests drive the editable view instead of the textarea; the architecture document and the TODO.
 
 ## Decisions Made in This Plan
 
@@ -31,3 +31,9 @@ clean ──input──▶ dirty (the browser owns the DOM) ──commit──�
 - `e2e/prototype.e2e.ts` in Chromium, on the editable view: an edit in one pane shows in the other; the caret stays after the same character when another pane's edit arrives; IME composition is committed only when it ends; an offline pane converges; Enter inserts a line break that reaches the other pane, also at the end of the text; annotating from the bubble menu, the tooltips and the detail view work as before, the details being editable the same way.
 
 ## Results
+
+- `pnpm lint` and `pnpm test` (71 tests) pass; `e2e/prototype.e2e.ts` passes all 11 tests in Chromium, repeated runs included, and the page logs no console errors.
+- In Chromium, Enter in a plaintext-only element puts `\n` into the text node, and the browser keeps one line break more at the end, a `\n` or a `<br>`, to show an empty last line.
+- The runs' root is made under the component's owner with `runWithOwner`, since an effect has no owner in Solid 2, and the selection is restored once the runs are drawn, as `render` inserts them later than it returns.
+- A page holds one selection, so the browser test of the caret puts it in the other pane while the edit is on its way there.
+- The test of the bubble menu's position waits for its pop-in, which starts a little lower.
