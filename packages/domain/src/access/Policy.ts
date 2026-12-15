@@ -187,3 +187,11 @@ export const createPolicy = (context: PolicyContext) => {
   };
   return authorize;
 };
+
+/**
+ * Whether `actor` may read the stream of `target`: the system always, and a user who holds viewer or above on its ID.
+ * The ID of an access stream is its scope's, so the grants of a scope are read by its viewers. A stream that the index
+ * does not know yet is not readable.
+ */
+export const canRead = (index: AccessIndex, actor: Actor, target: Target): boolean =>
+  actor.kind === "system" || Role.includes(AccessIndex.roleOf(index, actor.id, target.id), "viewer");

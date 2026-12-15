@@ -1,0 +1,122 @@
+import type { StoredEvent } from "@/shared/core/es/runtime/Event";
+
+import type { LinkEnd } from "../link/Link";
+import type { ReferentParent } from "../referent/Referent";
+import type { Span } from "../text/Piece";
+
+/**
+ * A question whose answer is IDs that no stream leads to, so a client can subscribe to their streams:
+ *
+ * - `linksOfSection`: the links whose text source starts in a piece that `section` places.
+ * - `linksFrom`, `linksTo`: the links from or to the referent or document `id`.
+ * - `referentsOf`: the referents whose parent is `workspace`, which leaves out comments.
+ * - `sectionsOfPiece`: the sections that place `piece`.
+ */
+export type DiscoveryQuery
+  = | { kind: "linksOfSection"; section: string }
+    | { kind: "linksFrom"; id: string }
+    | { kind: "linksTo"; id: string }
+    | { kind: "referentsOf"; workspace: string }
+    | { kind: "sectionsOfPiece"; piece: string };
+
+export type DiscoveryIndex = {
+  /** Takes in a stored event; events that answer nothing are ignored. */
+  apply: (event: StoredEvent) => void;
+  /** The IDs that answer `query`, in the order they were first indexed. */
+  answer: (query: DiscoveryQuery) => string[];
+};
+
+type LinkEntry = { source: LinkEnd; target: LinkEnd; deleted: boolean };
+
+const kindOf = (stream: string): string => stream.slice(0, stream.indexOf(":"));
+const idOf = (stream: string): string => stream.slice(stream.indexOf(":") + 1);
+
+/** Adds `value` to the set of `key`. */
+const add = (map: Map<string, Set<string>>, key: string, value: string) => {
+  const set = map.get(key) ?? new Set<string>();
+  set.add(value);
+  map.set(key, set);
+};
+
+/**
+ * Creates an empty discovery index. It is a server-side read model, owned by the one hub that feeds it, so it keeps
+ * its maps in place instead of copying them for each event. A placed piece stays indexed under its section after the
+ * text is removed or moved out: a reader renders only what is visible, so a link that no longer shows is harmless.
+ * @example
+ *   const index = createDiscoveryIndex();
+ *   for (const event of events) index.apply(event);
+ *   index.answer({ kind: "linksOfSection", section }); // the IDs of the links to render on `section`
+ */
+export const createDiscoveryIndex = (): DiscoveryIndex => {
+  const piecesOfSection = new Map<string, Set<string>>();
+  const sectionsOfPiece = new Map<string, Set<string>>();
+  const links = new Map<string, LinkEntry>();
+  const referentsOf = new Map<string, Set<string>>();
+  const referentParents = new Map<string, string>();
+
+  const place = (section: string, piece: string) => {
+    add(piecesOfSection, section, piece);
+    add(sectionsOfPiece, piece, section);
+  };
+
+  const apply = (event: StoredEvent) => {
+    const id = idOf(event.stream);
+    const payload = event.payload as Record<string, unknown>;
+    switch (`${kindOf(event.stream)}.${event.kind}`) {
+      case "section.textWritten":
+        place(id, (payload.piece as { id: string }).id);
+        break;
+      case "section.rangePlaced":
+        for (const span of payload.spans as Span[]) place(id, span.piece);
+        break;
+      case "link.created":
+        links.set(id, { source: payload.source as LinkEnd, target: payload.target as LinkEnd, deleted: false });
+        break;
+      case "link.resourced":
+      case "link.retargeted":
+      case "link.deleted": {
+        const link = links.get(id);
+        if (!link) break;
+        if (event.kind === "resourced") link.source = payload.source as LinkEnd;
+        if (event.kind === "retargeted") link.target = payload.target as LinkEnd;
+        if (event.kind === "deleted") link.deleted = true;
+        break;
+      }
+      case "referent.created": {
+        const parent = payload.parent as ReferentParent;
+        if (parent.kind !== "workspace") break;
+        add(referentsOf, parent.id, id);
+        referentParents.set(id, parent.id);
+        break;
+      }
+      case "referent.deleted": {
+        const workspace = referentParents.get(id);
+        if (workspace) referentsOf.get(workspace)?.delete(id);
+        break;
+      }
+    }
+  };
+
+  const linksWhere = (test: (link: LinkEntry) => boolean): string[] =>
+    [...links].filter(([, link]) => !link.deleted && test(link)).map(([id]) => id);
+
+  const answer = (query: DiscoveryQuery): string[] => {
+    switch (query.kind) {
+      case "linksOfSection": {
+        const pieces = piecesOfSection.get(query.section);
+        if (!pieces) return [];
+        return linksWhere((link) => link.source.kind === "text" && pieces.has(link.source.start.piece));
+      }
+      case "linksFrom":
+        return linksWhere((link) => link.source.kind !== "text" && link.source.id === query.id);
+      case "linksTo":
+        return linksWhere((link) => link.target.kind !== "text" && link.target.id === query.id);
+      case "referentsOf":
+        return [...(referentsOf.get(query.workspace) ?? [])];
+      case "sectionsOfPiece":
+        return [...(sectionsOfPiece.get(query.piece) ?? [])];
+    }
+  };
+
+  return { apply, answer };
+};

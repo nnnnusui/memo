@@ -6,7 +6,7 @@ import { Command, type Target } from "@/shared/core/es/runtime/Command";
 import { AccessIndex } from "../readModel/AccessIndex";
 import { event, sampleIndex } from "../readModel/accessFixture";
 import type { SectionState } from "../section/Section";
-import { createPolicy } from "./Policy";
+import { canRead, createPolicy } from "./Policy";
 
 /**
  * The sample tree of `sampleIndex`, where alice owns `w` and bob is a commenter who commented on `d` (comment `c`, its
@@ -94,5 +94,14 @@ describe("Policy", () => {
   it("allows any command of the system actor", async () => {
     const command = Command.create("writeText", write);
     expect(await authorize({ actor: Actor.system, target: { kind: "section", id: "x" }, command })).toEqual({ ok: true });
+  });
+
+  it("lets a user read what they hold viewer or above on, and the system everything", () => {
+    expect(canRead(index, Actor.user("bob"), { kind: "section", id: "s" })).toBe(true);
+    expect(canRead(index, Actor.user("bob"), { kind: "access", id: "w" })).toBe(true);
+    expect(canRead(index, Actor.user("bob"), { kind: "section", id: "x" })).toBe(false);
+    expect(canRead(index, Actor.user("eve"), { kind: "section", id: "s" })).toBe(false);
+    expect(canRead(index, Actor.user("alice"), { kind: "section", id: "unknown" })).toBe(false);
+    expect(canRead(index, Actor.system, { kind: "section", id: "x" })).toBe(true);
   });
 });

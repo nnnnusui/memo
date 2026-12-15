@@ -13,7 +13,7 @@ ClientSession ──subscribe / unsubscribe / watch──▶ server: deliver wha
 
 ## Steps
 
-- [ ] Domain:
+- [x] Domain:
   - `canRead` in the policy: a user reads a stream when they hold viewer or above on its ID.
   - A discovery index (`readModel/DiscoveryIndex`) that answers queries by ID:
     - `linksOfSection`: the links whose text source starts in a piece the section places.
