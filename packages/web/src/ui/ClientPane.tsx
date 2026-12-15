@@ -1,60 +1,26 @@
-import { createMemo, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 
-import type { EntityState } from "@/domain/entity/Entity";
-import { EntityId, LinkId, PieceId, type SectionId } from "@/domain/id";
-import type { LinkState } from "@/domain/link/Link";
-import type { SectionState } from "@/domain/section/Section";
+import type { EntityId, SectionId } from "@/domain/id";
 import { createRevision } from "@/web/fn/createRevision";
+import { memoKind } from "@/web/notes/Annotate";
+import { Concepts } from "@/web/notes/Concepts";
 import type { Workspace } from "@/web/sync/Workspace";
-import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 
-import { AnnotatedText, type TextMark } from "./AnnotatedText";
-import { SectionEditor } from "./SectionEditor";
+import { ConceptDetail } from "./ConceptDetail";
+import { SectionView } from "./SectionView";
 
 const latencies = [0, 300, 1500];
 
-/** One client: its connection controls, the editor and the annotated text of one section, and its terms. */
+/**
+ * One client: its connection controls, the section to edit and annotate, its concepts, and the detail view of the
+ * concept opened from the list or from a tooltip.
+ */
 export function ClientPane(props: { workspace: Workspace; section: SectionId }) {
   const revision = createRevision((listener) => props.workspace.subscribe(listener));
-  const sectionTarget = () => ({ kind: "section", id: props.section });
+  const [opened, setOpened] = createSignal<EntityId>();
 
-  const chars = createMemo((): VisibleChar[] => {
-    revision();
-    const state = props.workspace.view(sectionTarget()) as SectionState | undefined;
-    return state ? VisibleText.of(state.placement, (id) => props.workspace.pieceText(id)) : [];
-  });
-
-  const links = createMemo(() => {
-    revision();
-    return props.workspace.ids("link")
-      .map((id) => props.workspace.view({ kind: "link", id }) as LinkState | undefined)
-      .filter((link): link is LinkState => link !== undefined && !link.deleted);
-  });
-
-  const entityLabel = (id: string): string => {
-    const entity = props.workspace.view({ kind: "entity", id }) as EntityState | undefined;
-    return entity && !entity.deleted ? entity.label : "(missing)";
-  };
-
-  const marks = createMemo((): TextMark[] => {
-    revision();
-    return links().flatMap((link) => {
-      if (link.source.kind !== "text" || link.target.kind !== "entity") return [];
-      return [{
-        id: link.id,
-        start: VisibleText.indexOf(chars(), link.source.start),
-        end: VisibleText.indexOf(chars(), link.source.end),
-        label: entityLabel(link.target.id),
-      }];
-    });
-  });
-
-  const terms = createMemo(() => {
-    revision();
-    return props.workspace.ids("entity")
-      .map((id) => props.workspace.view({ kind: "entity", id }) as EntityState | undefined)
-      .filter((entity): entity is EntityState => entity !== undefined && !entity.deleted);
-  });
+  const concepts = createMemo(() =>
+    (revision(), Concepts.entities(props.workspace).filter((entity) => entity.kind !== memoKind)));
 
   const status = createMemo(() => {
     revision();
@@ -65,26 +31,6 @@ export function ClientPane(props: { workspace: Workspace; section: SectionId }) 
       rejections: props.workspace.rejections().length,
     };
   });
-
-  const edit = (base: readonly VisibleChar[], next: string) => {
-    for (const command of VisibleText.diff(base, next, PieceId.generate)) {
-      props.workspace.submit(sectionTarget(), command.kind, command.payload);
-    }
-  };
-
-  const link = (from: VisibleChar, to: VisibleChar) => {
-    const label = chars().slice(VisibleText.indexOf(chars(), from.ref), VisibleText.indexOf(chars(), to.ref) + 1)
-      .map((char) => char.text).join("");
-    const entity = EntityId.generate();
-    const id = LinkId.generate();
-    props.workspace.submit({ kind: "entity", id: entity }, "create", { id: entity, kind: "term", label });
-    props.workspace.submit({ kind: "link", id }, "create", {
-      id,
-      kind: "refersTo",
-      source: { kind: "text", start: from.ref, end: to.ref },
-      target: { kind: "entity", id: entity },
-    });
-  };
 
   return (
     <section class="flex min-w-0 flex-1 flex-col gap-3 rounded-lg bg-panel p-4">
@@ -117,17 +63,30 @@ export function ClientPane(props: { workspace: Workspace; section: SectionId }) 
         </span>
       </header>
 
-      <SectionEditor chars={chars()} onEdit={edit} onLink={link} />
-      <AnnotatedText chars={chars()} marks={marks()} />
+      <SectionView workspace={props.workspace} section={props.section} onOpen={setOpened} />
 
       <div>
-        <h3 class="mb-1 text-sm font-bold text-dim">Terms</h3>
+        <h3 class="mb-1 text-sm font-bold text-dim">Concepts</h3>
         <ul class="flex flex-wrap gap-2 text-sm">
-          <For each={terms()} fallback={<li class="text-dim">none</li>}>
-            {(entity) => <li class="rounded bg-link/15 px-2 py-0.5 text-link">{entity.label}</li>}
+          <For each={concepts()} fallback={<li class="text-dim">none</li>}>
+            {(entity) => (
+              <li>
+                <button type="button" class="rounded bg-link/15 px-2 py-0.5 text-link hover:bg-link/25"
+                  onClick={() => setOpened(entity.id)}
+                >
+                  {entity.label}
+                </button>
+              </li>
+            )}
           </For>
         </ul>
       </div>
+
+      <Show when={opened()} keyed>
+        {(entity) => (
+          <ConceptDetail workspace={props.workspace} entity={entity} onOpen={setOpened} onClose={() => setOpened(undefined)} />
+        )}
+      </Show>
     </section>
   );
 }

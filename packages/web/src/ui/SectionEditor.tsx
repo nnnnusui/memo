@@ -30,12 +30,13 @@ const carry = (before: readonly VisibleChar[], after: readonly VisibleChar[], in
  * pause. On commit, `onEdit` gets the characters the draft started from and the new text.
  *
  * While the draft is clean, the textarea follows `chars`, keeping the caret after the same character. While it is
- * dirty, changes from elsewhere wait, and are shown after the commit.
+ * dirty, changes from elsewhere wait, and are shown after the commit. `onAnnotate` gets the first and last characters
+ * of the selection, both inclusive.
  */
 export function SectionEditor(props: {
   chars: readonly VisibleChar[];
   onEdit: (base: readonly VisibleChar[], next: string) => void;
-  onLink: (from: VisibleChar, to: VisibleChar) => void;
+  onAnnotate: (from: VisibleChar, to: VisibleChar) => void;
 }) {
   let textarea: HTMLTextAreaElement | undefined;
   /** The characters the textarea shows, as of the last sync. */
@@ -77,13 +78,13 @@ export function SectionEditor(props: {
     timer = setTimeout(commit, idleCommitMs);
   };
 
-  const link = () => {
+  const annotate = () => {
     if (!textarea || base !== null) return;
     const start = codePointIndex(textarea.value, textarea.selectionStart);
     const end = codePointIndex(textarea.value, textarea.selectionEnd);
     const from = shown[start];
     const to = shown[end - 1];
-    if (from && to && start < end) props.onLink(from, to);
+    if (from && to && start < end) props.onAnnotate(from, to);
   };
 
   return (
@@ -109,9 +110,9 @@ export function SectionEditor(props: {
         <button
           type="button"
           class="rounded border border-link/60 px-2 py-1 text-sm text-link hover:bg-link/10"
-          onClick={link}
+          onClick={annotate}
         >
-          選択範囲を用語にする
+          注釈を付ける
         </button>
       </div>
     </div>

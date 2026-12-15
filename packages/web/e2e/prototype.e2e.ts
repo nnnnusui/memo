@@ -5,10 +5,13 @@ const pane = (page: Page, name: "A" | "B") => {
   const root = page.locator("section", { has: page.getByRole("heading", { name: `Client ${name}` }) });
   return {
     root,
-    editor: root.locator("textarea"),
+    // The main section's editor comes first; the annotate panel and the detail view add more below it.
+    editor: root.locator("textarea").first(),
     toggle: root.getByRole("button", { name: /^(online|offline)$/ }),
-    linkButton: root.getByRole("button", { name: "選択範囲を用語にする" }),
-    marks: root.locator("p span[title]:not([title=''])"),
+    annotateButton: root.getByRole("button", { name: "注釈を付ける" }).first(),
+    panel: root.getByRole("group", { name: "注釈" }),
+    marks: root.getByTestId("annotated-text").first().locator("span[aria-expanded]"),
+    detail: root.getByRole("article", { name: "概念の詳細" }),
     pending: root.getByText(/^pending \d+/),
   };
 };
@@ -97,19 +100,74 @@ test("an offline pane converges with the other once it is back online", async ({
   await expect(b.pending).toHaveText(/^pending 0/);
 });
 
-test("a selection linked to a new term is highlighted in both panes", async ({ page }) => {
+/** Selects the first occurrence of `text` in the editor of `editor`'s pane. */
+const selectText = async (editor: Locator, text: string) => {
+  const start = (await editor.inputValue()).indexOf(text);
+  await select(editor, start, start + text.length);
+};
+
+/** The tooltip that shows `text`; tooltips are rendered at the end of the page, outside the panes. */
+const tooltip = (page: Page, text: string | RegExp) => page.getByRole("tooltip").filter({ hasText: text });
+
+test("hovering the seeded term shows the beginning of its details", async ({ page }) => {
+  const a = pane(page, "A");
+  await a.marks.first().hover();
+  const tip = tooltip(page, "Event Sourcing");
+  await expect(tip.getByTestId("concept-summary")).toHaveText(/^アプリケーションの状態を.*…$/);
+});
+
+test("a span linked to an existing concept as a new alias shows in the other pane's detail view", async ({ page }) => {
+  const a = pane(page, "A");
+  const b = pane(page, "B");
+  await selectText(a.editor, "Sourcing");
+  await a.annotateButton.click();
+  await expect(a.panel.getByText("Event Sourcing")).toBeVisible();
+  await a.panel.getByRole("button", { name: "別名に追加して関連付ける" }).click();
+  await expect(a.panel).toHaveCount(0);
+
+  await b.root.getByRole("button", { name: "Event Sourcing", exact: true }).click();
+  await expect(b.detail.getByTestId("concept-aliases")).toHaveText(/Sourcing/);
+  await expect(b.detail.getByText("「Event Sourcing」")).toBeVisible();
+  await expect(b.detail.getByText("「Sourcing」")).toBeVisible();
+});
+
+test("a new concept is highlighted in both panes, and its details edited in one show in the other's tooltip", async ({ page }) => {
   const a = pane(page, "A");
   const b = pane(page, "B");
   await expect(b.marks).toHaveCount(1);
 
-  const text = await a.editor.inputValue();
-  const start = text.indexOf("コマンド");
-  await select(a.editor, start, start + "コマンド".length);
-  await a.linkButton.click();
-
+  await selectText(a.editor, "コマンド");
+  await a.annotateButton.click();
+  await a.panel.getByRole("button", { name: "「コマンド」を登録" }).click();
   await expect(a.marks).toHaveCount(2);
   await expect(b.marks).toHaveCount(2);
-  await expect(b.marks.nth(1)).toHaveText("コマンド");
-  await expect(b.marks.nth(1)).toHaveAttribute("title", "コマンド");
-  await expect(b.root.getByRole("listitem").filter({ hasText: "コマンド" })).toBeVisible();
+  await expect(b.root.getByRole("button", { name: "コマンド", exact: true })).toBeVisible();
+
+  await a.marks.filter({ hasText: "コマンド" }).hover();
+  await expect(tooltip(page, "詳細はまだありません")).toBeVisible();
+  await tooltip(page, "コマンド").getByRole("button", { name: "詳細を開く" }).click();
+  const details = a.detail.locator("textarea").first();
+  await details.click();
+  await page.keyboard.type("集約に送る操作の要求");
+  await details.blur();
+
+  await b.marks.filter({ hasText: "コマンド" }).hover();
+  await expect(tooltip(page, "集約に送る操作の要求")).toBeVisible();
+});
+
+test("a memo is highlighted in both panes, and its tooltip shows the memo", async ({ page }) => {
+  const a = pane(page, "A");
+  const b = pane(page, "B");
+  await selectText(a.editor, "ID");
+  await a.annotateButton.click();
+  await a.panel.getByRole("textbox", { name: "メモ" }).fill("文字ごとの ID ではなく piece と offset");
+  await a.panel.getByRole("button", { name: "メモを付ける" }).click();
+
+  await expect(b.marks).toHaveCount(2);
+  await b.marks.filter({ hasText: "ID" }).hover();
+  const tip = tooltip(page, "文字ごとの ID ではなく piece と offset");
+  await expect(tip).toBeVisible();
+  await expect(tip.getByText("メモ", { exact: true })).toBeVisible();
+  // Memos are reached from their spans, not from the list of concepts.
+  await expect(b.root.getByRole("button", { name: "ID", exact: true })).toHaveCount(0);
 });
