@@ -6,16 +6,11 @@ import { Popover, type PopoverAnchor } from "@/web/ui/popover";
 
 import { useBubbleMenu } from "./Root";
 
-/** The last line of `range`, which a menu at the end of a selection is placed against. */
-const lastLineOf = (range: Range): DOMRect => {
-  const rects = range.getClientRects();
-  return rects[rects.length - 1] ?? range.getBoundingClientRect();
-};
-
 /**
- * The menu: a toolbar rendered in a portal while there is a selection, above the end of its last line (below that line
- * when there is no room above), and kept in the viewport. Pressing in it keeps the selection. Escape and a press
- * outside it close it. Styled by `class`; `data-side` is its side of the line.
+ * The menu: a toolbar rendered in a portal while there is a selection, at the top right of the box of the selection
+ * (below it when there is no room above), and kept in the viewport. Placed against the whole selection rather than its
+ * last line, so that it never covers selected text when the selection spans lines. Pressing in it keeps the selection.
+ * Escape and a press outside it close it. Styled by `class`; `data-side` is its side of the selection.
  */
 export const Content = (p: ParentProps<{ class?: string; "aria-label": string; gap?: number }>) => {
   const wrappedProps = omit(p, "class", "children", "gap");
@@ -23,7 +18,7 @@ export const Content = (p: ParentProps<{ class?: string; "aria-label": string; g
   const anchor = createMemo((): PopoverAnchor | undefined => {
     const range = menu.selection?.range;
     if (!range) return undefined;
-    return { getBoundingClientRect: () => lastLineOf(range), contains: (node) => range.intersectsNode(node) };
+    return { getBoundingClientRect: () => range.getBoundingClientRect(), contains: (node) => range.intersectsNode(node) };
   });
 
   return (

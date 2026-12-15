@@ -194,16 +194,21 @@ const dragSelect = async (page: Page, view: Locator, text: string) => {
   await page.mouse.down();
   await page.mouse.move(box.x2, box.y2, { steps: 5 });
   await page.mouse.up();
+  return box;
 };
 
-test("selecting text in the view shows a menu next to it that annotates the selection", async ({ page }) => {
+test("selecting text in the view shows a menu above its end that annotates the selection", async ({ page }) => {
   const a = pane(page, "A");
   const b = pane(page, "B");
   const menu = page.getByRole("toolbar", { name: "選択範囲の操作" });
   await expect(menu).toHaveCount(0);
 
-  await dragSelect(page, a.view, "コマンド");
+  const selected = await dragSelect(page, a.view, "コマンド");
   await expect(menu).toBeVisible();
+  // Above the end of the selection, its right edge at the selection's.
+  const placed = (await menu.boundingBox())!;
+  expect(placed.y + placed.height).toBeLessThan(selected.y2);
+  expect(Math.abs(placed.x + placed.width - (selected.x2 + 1))).toBeLessThan(2);
   await menu.getByRole("button", { name: "注釈を付ける" }).click();
   await expect(menu).toHaveCount(0);
 

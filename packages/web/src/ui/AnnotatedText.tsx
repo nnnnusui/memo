@@ -1,12 +1,13 @@
 import type { JSX } from "@solidjs/web";
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 
 import type { TextMark } from "@/web/notes/Concepts";
 import type { VisibleChar } from "@/web/text/VisibleText";
 
+import { BubbleMenu } from "./bubbleMenu";
 import { Icon } from "./icon";
 import { annotateIcon } from "./icon/names";
-import { SelectionMenu } from "./SelectionMenu";
+import { Polymorphic } from "./render/Polymorphic";
 import { TextTip } from "./TextTip";
 
 /** A run of characters covered by the same marks, keyed by its first character and its marks. */
@@ -36,7 +37,7 @@ const runsOf = (chars: readonly VisibleChar[], marks: readonly TextMark[]): Run[
 
 /**
  * The visible text with its linked spans highlighted; hovering or pressing a span shows `tip` of its marks. Selecting
- * text shows a menu next to the selection, whose button passes its first and last characters to `onAnnotate`.
+ * text shows a toolbar at the end of the selection, whose button passes its first and last characters to `onAnnotate`.
  */
 export function AnnotatedText(props: {
   chars: readonly VisibleChar[];
@@ -45,13 +46,10 @@ export function AnnotatedText(props: {
   onAnnotate: (from: VisibleChar, to: VisibleChar) => void;
 }) {
   const runs = createMemo(() => runsOf(props.chars, props.marks));
-  const [paragraph, setParagraph] = createSignal<HTMLElement>();
   return (
-    <>
-      <p
-        ref={(element: HTMLElement) => {
-          setParagraph(() => element);
-        }}
+    <BubbleMenu>
+      <Polymorphic
+        as={[BubbleMenu.Target, "p"]}
         class="min-h-12 whitespace-pre-wrap rounded bg-base/60 p-2 leading-relaxed"
         data-testid="annotated-text"
       >
@@ -68,23 +66,24 @@ export function AnnotatedText(props: {
             </Show>
           )}
         </For>
-      </p>
-      <SelectionMenu root={paragraph()} label="選択範囲の操作">
-        {(selection, close) => (
-          <button type="button" class="rounded p-1 text-lg text-link hover:bg-link/10"
-            aria-label="注釈を付ける"
-            title="注釈を付ける"
-            onClick={() => {
-              const from = props.chars[selection.start];
-              const to = props.chars[selection.end - 1];
-              close();
-              if (from && to) props.onAnnotate(from, to);
-            }}
-          >
-            <Icon icon={annotateIcon} />
-          </button>
-        )}
-      </SelectionMenu>
-    </>
+      </Polymorphic>
+      <BubbleMenu.Content
+        class="gap-0.5 rounded-lg border border-main/15 bg-panel p-0.5 shadow-lg shadow-black/50"
+        aria-label="選択範囲の操作"
+      >
+        <BubbleMenu.Item
+          class="rounded-md p-1.5 text-lg leading-none text-main/80 hover:bg-main/10 hover:text-link focus-visible:bg-main/10"
+          aria-label="注釈を付ける"
+          title="注釈を付ける"
+          onApply={(selection) => {
+            const from = props.chars[selection.start];
+            const to = props.chars[selection.end - 1];
+            if (from && to) props.onAnnotate(from, to);
+          }}
+        >
+          <Icon icon={annotateIcon} />
+        </BubbleMenu.Item>
+      </BubbleMenu.Content>
+    </BubbleMenu>
   );
 }
