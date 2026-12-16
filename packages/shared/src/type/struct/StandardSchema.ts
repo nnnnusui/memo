@@ -42,5 +42,25 @@ const issuesOf = async (schema: StandardSchemaV1, value: unknown): Promise<strin
   return result.issues ? result.issues.map(describe) : [];
 };
 
+/**
+ * A validator that runs `schemas` in order and refuses with the issues of the first that refuses, so that a check
+ * whose issue reads better, such as of a command's kind, can go before the whole value's.
+ * @example
+ *   const command = StandardSchema.first(createValidate<Command["kind"]>(), createValidateEquals<Command>());
+ */
+const first = (...schemas: readonly StandardSchemaV1[]): StandardSchemaV1 => ({
+  "~standard": {
+    version: 1,
+    vendor: "first",
+    validate: async (value) => {
+      for (const schema of schemas) {
+        const result = await schema["~standard"].validate(value);
+        if (result.issues) return result;
+      }
+      return { value };
+    },
+  },
+});
+
 /** @scope * */
-export const StandardSchema = { describe, issuesOf };
+export const StandardSchema = { describe, issuesOf, first };

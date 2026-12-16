@@ -12,9 +12,10 @@ legacity_util (`docs/plan/202611101054_done_core_rpc_typia.md`, `packages/shared
   (`>=6.0.0`). legacity_util stays on 15.1.0 only because of its TypeScript 6 tooling.
 - **`@/shared` depends on no validation library.** It holds the types of the Standard Schema (v1), which Typia's
   validators implement. Typia is a dependency of `@/core` only, where the command types are.
-- **The validator of an aggregate checks its whole command union.** `createValidate` is given the union of
-  `{ kind; payload }` derived from the entity's handlers, unbranded with `UnbrandDeep`, since Typia cannot validate a
-  branded primitive. The metadata is checked by one shared validator.
+- **The validator of an aggregate checks its whole command union.** `createValidateEquals` is given the union of
+  commands derived from the entity's handlers, metadata included, unbranded with `UnbrandDeep`, since Typia cannot
+  validate a branded primitive. It refuses a property the type does not name, as a payload is stored in its events as
+  it is. The kind is checked first on its own, as Typia's issue for an unknown kind spells out the whole union.
 - **Validation comes first.** The bus validates before `authorize`, because authorization reads the payload, such as
   the creator of a comment. An invalid command is answered with `{ kind: "invalid"; issues }`.
 - **The transform runs only on modules that mention typia.** As in legacity_util, each transform waits for the
@@ -27,7 +28,7 @@ legacity_util (`docs/plan/202611101054_done_core_rpc_typia.md`, `packages/shared
       Vite configs.
 - [x] The Standard Schema types in `@/shared`, and an optional validator on `AnyAggregate`.
 - [x] The bus validates commands and answers `invalid`. Specs for it with a stub validator.
-- [ ] The Typia validators of every aggregate in `@/core`, including access. Specs that refuse a wrong payload, a
+- [x] The Typia validators of every aggregate in `@/core`, including access. Specs that refuse a wrong payload, a
       wrong kind and wrong metadata, and accept every command the domain's specs send.
 - [ ] Update `docs/ARCHITECTURE.md` and `docs/TODO.md`.
 - [ ] Verify: `pnpm lint`, `pnpm test`, `pnpm --filter @/web build`, and the e2e tests.
