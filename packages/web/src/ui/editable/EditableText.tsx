@@ -3,6 +3,7 @@ import { createEffect, createSignal, For, getOwner, onSettled, runWithOwner, Sho
 
 import { cn } from "@/web/fn/cn";
 import type { TextMark } from "@/web/notes/Referents";
+import type { CharStatus, EditStatus, StatusOnly } from "@/web/text/EditStatus";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 import { BubbleMenu } from "@/web/ui/bubbleMenu";
 import { Icon } from "@/web/ui/icon";
@@ -10,7 +11,7 @@ import { annotateIcon } from "@/web/ui/icon/names";
 import { Polymorphic } from "@/web/ui/render/Polymorphic";
 import { TextTip } from "@/web/ui/TextTip";
 
-import { DomText, type TextSelectionOffsets } from "./domText";
+import { DomText, statusOnlyAttribute, type TextSelectionOffsets } from "./domText";
 
 /** How long typing must pause before the draft is committed. */
 const idleCommitMs = 700;
@@ -18,29 +19,97 @@ const idleCommitMs = 700;
 /** Keys that move the caret, which commits the draft as the pointer does. */
 const navigationKeys = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"]);
 
-/** A run of characters covered by the same marks, keyed by its first character and its marks. */
-type Run = { key: string; text: string; marks: TextMark[] };
+/**
+ * A run of characters covered by the same marks and of the same status, keyed by its first character, its marks and
+ * its status; or what is shown only for a status, keyed by its own key.
+ */
+type Item
+  = | { kind: "run"; key: string; text: string; marks: TextMark[]; status: CharStatus | undefined }
+    | { kind: "statusOnly"; key: string; item: StatusOnly };
 
-const keyOf = (marks: readonly TextMark[]): string => marks.map((mark) => mark.link.id).join("\n");
+const keyOf = (marks: readonly TextMark[], status: CharStatus | undefined): string =>
+  `${marks.map((mark) => mark.link.id).join("\n")}|${status ?? ""}`;
 
 /**
- * Splits `chars` into runs covered by the same marks. A mark whose ends are not both visible, or are out of order
- * after a move, is left out: how to render such spans is still open.
+ * Splits `chars` into runs covered by the same marks and of the same status, with what is shown only for a status
+ * between them, after the character it follows. A mark whose ends are not both visible, or are out of order after a
+ * move, is left out: how to render such spans is still open.
  */
-const runsOf = (chars: readonly VisibleChar[], marks: readonly TextMark[]): Run[] => {
+const itemsOf = (chars: readonly VisibleChar[], marks: readonly TextMark[], status: EditStatus): Item[] => {
   const covering = chars.map(() => [] as TextMark[]);
   for (const mark of marks) {
     if (mark.start < 0 || mark.end < mark.start) continue;
     for (let index = mark.start; index <= mark.end; index++) covering[index]?.push(mark);
   }
-  const runs: Run[] = [];
+  const after = new Map<number, StatusOnly[]>();
+  for (const item of status.statusOnly) after.set(item.after, [...(after.get(item.after) ?? []), item]);
+  const items: Item[] = [];
+  const addStatusOnly = (index: number) => {
+    for (const item of after.get(index) ?? []) items.push({ kind: "statusOnly", key: item.key, item });
+  };
+  addStatusOnly(-1);
   chars.forEach((char, index) => {
     const own = covering[index] ?? [];
-    const last = runs.at(-1);
-    if (last && keyOf(last.marks) === keyOf(own)) last.text += char.text;
-    else runs.push({ key: `${char.ref.piece}:${char.ref.offset}|${keyOf(own)}`, text: char.text, marks: own });
+    const charStatus = status.chars[index];
+    const last = items.at(-1);
+    if (last?.kind === "run" && keyOf(last.marks, last.status) === keyOf(own, charStatus)) last.text += char.text;
+    else {
+      const key = `${char.ref.piece}:${char.ref.offset}|${keyOf(own, charStatus)}`;
+      items.push({ kind: "run", key, text: char.text, marks: own, status: charStatus });
+    }
+    addStatusOnly(index);
   });
-  return runs;
+  return items;
+};
+
+/** How a character of each status is shown. */
+const statusClass: Record<CharStatus, string> = {
+  pending: "opacity-60 underline decoration-dotted decoration-dim underline-offset-4",
+  rejected: "rounded-sm outline outline-1 outline-accent",
+};
+
+/** What a status-only item does: send its rejected edit again, or discard it; and the reason a rejection was for. */
+export type StatusActions = {
+  resend: (rejection: string) => void;
+  discard: (rejection: string) => void;
+  describe: (error: unknown) => string;
+};
+
+/**
+ * What is shown only for a status: removed text not yet accepted, struck through; a rejected write's text, struck
+ * through in the warning color, and the buttons to send it again or discard it, which a rejected removal shows alone.
+ * It cannot be edited or selected, and is not part of the text.
+ */
+const StatusOnlyView = (p: { item: StatusOnly; actions: StatusActions }) => {
+  const attributes = { [statusOnlyAttribute]: "", contenteditable: "false" } as const;
+  const item = () => p.item;
+  return (
+    <Show
+      when={item().kind !== "removing" ? item() as Exclude<StatusOnly, { kind: "removing" }> : undefined}
+      fallback={<s {...attributes} class="select-none text-dim" title="削除を送信中">{(item() as { text: string }).text}</s>}
+    >
+      {(rejected) => (
+        <span {...attributes} role="group" aria-label="却下された編集"
+          class="mx-0.5 inline-flex select-none items-baseline gap-0.5 whitespace-nowrap"
+          title={`却下: ${p.actions.describe(rejected().rejection.error)}`}
+        >
+          <Show when={rejected().kind === "rejectedWrite" ? (rejected() as { text: string }).text : undefined}>
+            {(text) => <s class="text-accent">{text()}</s>}
+          </Show>
+          <button type="button" class="rounded border border-accent/60 px-1 text-xs leading-tight text-accent hover:bg-accent/20"
+            onClick={() => p.actions.resend(rejected().rejection.id)}
+          >
+            再送
+          </button>
+          <button type="button" class="rounded border border-dim/40 px-1 text-xs leading-tight text-dim hover:text-main"
+            onClick={() => p.actions.discard(rejected().rejection.id)}
+          >
+            取り消し
+          </button>
+        </span>
+      )}
+    </Show>
+  );
 };
 
 /**
@@ -61,28 +130,44 @@ const carry = (
   return { anchor: one(selection.anchor), focus: one(selection.focus) };
 };
 
-type Shown = { chars: readonly VisibleChar[]; marks: readonly TextMark[] };
+type Shown = { chars: readonly VisibleChar[]; marks: readonly TextMark[]; status: EditStatus };
+
+const noStatus: EditStatus = { chars: [], statusOnly: [] };
+
+const noActions: StatusActions = { resend: () => {}, discard: () => {}, describe: () => "" };
 
 /**
  * The annotated runs of the shown text, with the placeholder that shows an empty last line. `onDrawn` is called once
  * they are in the DOM, which is later than rendering them.
  */
-const Runs = (p: { shown: Shown; tip: (marks: readonly TextMark[]) => JSX.Element; onDrawn: () => void }) => {
-  const runs = () => runsOf(p.shown.chars, p.shown.marks);
+const Runs = (p: {
+  shown: Shown;
+  tip: (marks: readonly TextMark[]) => JSX.Element;
+  actions: StatusActions;
+  onDrawn: () => void;
+}) => {
+  const items = () => itemsOf(p.shown.chars, p.shown.marks, p.shown.status);
   onSettled(() => p.onDrawn());
   return (
     <>
       {/* Keyed by content rather than by object, so that an open tooltip stays open when other text changes. */}
-      <For each={runs()} keyed={(run) => run.key}>
-        {(run) => (
-          <Show when={run().marks.length > 0} fallback={<span>{run().text}</span>}>
-            <TextTip
-              class="rounded-sm bg-link/20 underline decoration-link underline-offset-4"
-              tip={p.tip(run().marks)}
-              pinnable={false}
-            >
-              {run().text}
-            </TextTip>
+      <For each={items()} keyed={(item) => item.key}>
+        {(item) => (
+          <Show
+            when={item().kind === "run" ? item() as Extract<Item, { kind: "run" }> : undefined}
+            fallback={<StatusOnlyView item={(item() as Extract<Item, { kind: "statusOnly" }>).item} actions={p.actions} />}
+          >
+            {(run) => (
+              <Show when={run().marks.length > 0} fallback={<span class={cn(run().status && statusClass[run().status!])} data-status={run().status}>{run().text}</span>}>
+                <TextTip
+                  class={cn("rounded-sm bg-link/20 underline decoration-link underline-offset-4", run().status && statusClass[run().status!])}
+                  tip={p.tip(run().marks)}
+                  pinnable={false}
+                >
+                  {run().text}
+                </TextTip>
+              </Show>
+            )}
           </Show>
         )}
       </For>
@@ -102,6 +187,8 @@ const Runs = (p: { shown: Shown; tip: (marks: readonly TextMark[]) => JSX.Elemen
  *
  * Changes from elsewhere wait while the draft is dirty. While the element holds the selection they rebuild it with
  * the selection after the same characters; otherwise they update the runs in place, so an open tooltip stays open.
+ * The status of the client's own edits is shown in the text: pending text faded, removals not yet accepted struck
+ * through, and rejected edits with buttons to send them again or discard them; none of it is part of the text.
  * Hovering an annotated span shows `tip` of its marks, and selecting text shows a toolbar whose button passes the
  * first and last characters of the selection to `onAnnotate`. The browser's own undo is off, as it would replay edits
  * on rebuilt nodes.
@@ -109,6 +196,10 @@ const Runs = (p: { shown: Shown; tip: (marks: readonly TextMark[]) => JSX.Elemen
 export function EditableText(props: {
   chars: readonly VisibleChar[];
   marks: readonly TextMark[];
+  /** The status of the client's own edits, shown in the text; none by default. */
+  status?: EditStatus | undefined;
+  /** What the buttons of a rejected edit do. */
+  actions?: StatusActions;
   tip: (marks: readonly TextMark[]) => JSX.Element;
   onEdit: (base: readonly VisibleChar[], next: string) => void;
   onAnnotate: (from: VisibleChar, to: VisibleChar) => void;
@@ -123,7 +214,7 @@ export function EditableText(props: {
   let pendingAnnotation: { start: number; end: number } | undefined;
   let composing = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const [shown, setShown] = createSignal<Shown>({ chars: [], marks: [] });
+  const [shown, setShown] = createSignal<Shown>({ chars: [], marks: [], status: noStatus });
   const [resync, setResync] = createSignal(0);
 
   const owner = getOwner();
@@ -136,7 +227,7 @@ export function EditableText(props: {
     if (!target) return;
     dispose?.();
     dispose = runWithOwner(owner, () =>
-      render(() => <Runs shown={shown()} tip={props.tip} onDrawn={onDrawn} />, target));
+      render(() => <Runs shown={shown()} tip={props.tip} actions={props.actions ?? noActions} onDrawn={onDrawn} />, target));
   };
 
   const annotate = (chars: readonly VisibleChar[], start: number, end: number) => {
@@ -146,10 +237,10 @@ export function EditableText(props: {
   };
 
   createEffect(
-    () => ({ chars: props.chars, marks: props.marks, resync: resync() }),
-    ({ chars, marks }) => {
+    () => ({ chars: props.chars, marks: props.marks, status: props.status ?? noStatus, resync: resync() }),
+    ({ chars, marks, status }) => {
       if (!element || base !== null) return;
-      const next = { chars, marks };
+      const next = { chars, marks, status };
       const selection = DomText.selectionOf(element);
       if (!committed && !selection && dispose) {
         setShown(next);

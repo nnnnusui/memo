@@ -2,13 +2,24 @@
  * The text of an editable element as the user sees it, and positions in it as code point offsets. Text nodes count as
  * their data and `<br>` as a line break, in document order. To show an empty last line the browser keeps one line
  * break more at the end than the text has, a `\n` or a `<br>`, so one trailing line break is left out of the text;
- * text rendered into the element must add one when it ends with a line break.
+ * text rendered into the element must add one when it ends with a line break. What is shown only for a status is
+ * skipped.
  */
+
+/**
+ * The attribute of an element shown in the text only for a status, such as a rejected edit: it and what it holds are
+ * not part of the text.
+ */
+export const statusOnlyAttribute = "data-status-only";
+
+/** Skips what is shown only for a status, with everything inside it. */
+const skipStatusOnly = (node: Node): number =>
+  node instanceof Element && node.hasAttribute(statusOnlyAttribute) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
 
 /** The nodes that make up the text of `element`, in document order. */
 const unitsOf = (element: HTMLElement): (Text | HTMLBRElement)[] => {
   const units: (Text | HTMLBRElement)[] = [];
-  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, skipStatusOnly);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (node instanceof Text || node instanceof HTMLBRElement) units.push(node);
   }

@@ -37,8 +37,16 @@ const streamsOf = async (streams: Locator) => Number((await streams.textContent(
  */
 const annotationArrives = { timeout: 10_000 };
 
-/** The text of an editable view, as the model has it: its text nodes, without the placeholder `<br>`. */
-const textOf = (editor: Locator) => editor.evaluate((element) => element.textContent ?? "");
+/**
+ * The text of an editable view, as the model has it: its text nodes, without the placeholder `<br>` and without what
+ * is shown only for the status of an edit.
+ */
+const textOf = (editor: Locator) =>
+  editor.evaluate((element) => {
+    const copy = element.cloneNode(true) as HTMLElement;
+    for (const statusOnly of copy.querySelectorAll("[data-status-only]")) statusOnly.remove();
+    return copy.textContent ?? "";
+  });
 
 /** Waits until the text of `editor` matches `pattern`. */
 const expectText = (editor: Locator, pattern: RegExp) => expect.poll(() => textOf(editor)).toMatch(pattern);
@@ -470,4 +478,75 @@ test("a guest comments when everyone may, and stays the same guest after signing
   await guest.root.getByRole("button", { name: "ログイン" }).click();
   await pane(page, "C").root.getByRole("button", { name: "ログアウト" }).click();
   await expect(pane(page, "(anonymous)").root.getByText(/^ゲスト guest-/)).toHaveText(id!);
+});
+
+test("a pending write shows faded and a pending removal struck through, until the server accepts them", async ({ page }) => {
+  const a = pane(page, "A");
+  await a.root.getByLabel("latency").selectOption("1500");
+  await a.editor.click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type("！");
+  await a.editor.blur();
+  await expect(a.editor.locator('[data-status="pending"]')).toHaveText("！");
+  await expect(a.editor.locator('[data-status="pending"]')).toHaveCount(0, annotationArrives);
+
+  await a.editor.click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("Backspace");
+  await a.editor.blur();
+  await expect(a.editor.locator("s[data-status-only]")).toHaveText("！");
+  await expectText(a.editor, /変わらない。$/);
+  await expect(a.editor.locator("s[data-status-only]")).toHaveCount(0, annotationArrives);
+});
+
+/** Types `text` at the end of `editor` and commits it. */
+const typeAtEnd = async (page: Page, editor: Locator, text: string) => {
+  await editor.click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type(text);
+  await editor.blur();
+};
+
+test("a rejected write stays in the text, to be discarded or sent again once it is allowed", async ({ page }) => {
+  const a = pane(page, "A");
+  const b = pane(page, "B");
+  await a.settings.click();
+  await a.workspaceAccess.getByLabel("role of B").selectOption("commenter");
+  await expect(b.role).toHaveText("role commenter");
+
+  const rejected = b.editor.getByRole("group", { name: "却下された編集" });
+  await typeAtEnd(page, b.editor, "！");
+  await expect(rejected).toHaveText(/^！/);
+  await expect(rejected).toHaveAttribute("title", "却下: needs editor");
+  await expectText(b.editor, /変わらない。$/);
+  await rejected.getByRole("button", { name: "取り消し" }).click();
+  await expect(rejected).toHaveCount(0);
+
+  await typeAtEnd(page, b.editor, "？");
+  await expect(rejected).toHaveText(/^？/);
+  await a.workspaceAccess.getByLabel("role of B").selectOption("editor");
+  await expect(b.role).toHaveText("role editor");
+  await rejected.getByRole("button", { name: "再送" }).click();
+  await expect(rejected).toHaveCount(0);
+  await expectText(a.editor, /変わらない。？$/);
+  await expectText(b.editor, /変わらない。？$/);
+});
+
+test("the text of a rejected removal is outlined, with the means to send it again or discard it", async ({ page }) => {
+  const a = pane(page, "A");
+  const b = pane(page, "B");
+  await a.settings.click();
+  await a.workspaceAccess.getByLabel("role of B").selectOption("commenter");
+  await expect(b.role).toHaveText("role commenter");
+
+  await b.editor.click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("Backspace");
+  await b.editor.blur();
+  const rejected = b.editor.getByRole("group", { name: "却下された編集" });
+  await expect(rejected.getByRole("button", { name: "再送" })).toBeVisible();
+  await expect(b.editor.locator('[data-status="rejected"]')).toHaveText("。");
+  await expectText(b.editor, /変わらない。$/);
+  await rejected.getByRole("button", { name: "取り消し" }).click();
+  await expect(b.editor.locator('[data-status="rejected"]')).toHaveCount(0);
 });

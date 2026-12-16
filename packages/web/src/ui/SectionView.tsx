@@ -6,16 +6,19 @@ import { createRevision } from "@/web/fn/createRevision";
 import type { SelectedSpan } from "@/web/notes/Annotate";
 import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
+import type { SectionState } from "@/core/domain/section/Section";
+import { EditStatus } from "@/web/text/EditStatus";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 
 import { AnnotatePanel } from "./AnnotatePanel";
 import { ReferentTip } from "./ReferentTip";
-import { EditableText } from "./editable/EditableText";
+import { describeRejection } from "./describeRejection";
+import { EditableText, type StatusActions } from "./editable/EditableText";
 import { useAggregate, useAggregates, useWatch } from "./subscription";
 
 /**
  * One section to edit and annotate: its text, edited in place with tooltips on its annotated spans, and below it the
- * annotate panel for a selection. The main text and the details of a referent are both shown this way. It reads the
+ * annotate panel for a selection. The client's own pending and rejected edits are shown in the text. The main text and the details of a referent are both shown this way. It reads the
  * section, the links on it, and the referents of its marks, while it is shown.
  */
 export function SectionView(props: { session: ClientSession; section: SectionId; onOpen: (referent: ReferentId) => void }) {
@@ -28,6 +31,27 @@ export function SectionView(props: { session: ClientSession; section: SectionId;
   const chars = createMemo((): VisibleChar[] => (revision(), Referents.chars(props.session, props.section)));
   const links = createMemo(() => (revision(), Referents.linksOf(props.session, linkIds() ?? [])));
   const marks = createMemo(() => Referents.marks(links(), chars()));
+  const status = createMemo((): EditStatus | undefined => {
+    revision();
+    const target = { kind: "section", id: props.section };
+    const predicted = props.session.view(target) as SectionState | undefined;
+    if (!predicted) return undefined;
+    const confirmed = props.session.confirmed(target) as SectionState | undefined;
+    const rejected = props.session.rejections()
+      .filter((rejection) => rejection.target.kind === "section" && rejection.target.id === props.section);
+    return EditStatus.of({
+      predicted: predicted.placement,
+      confirmed: confirmed?.placement,
+      chars: chars(),
+      pieceText: props.session.pieceText,
+      rejected,
+    });
+  });
+  const actions: StatusActions = {
+    resend: (id) => props.session.resend(id),
+    discard: (id) => props.session.discard(id),
+    describe: describeRejection,
+  };
   // The referents of the marks are read as the marks show, so that a tooltip opens with its label.
   useAggregates(() => marks().map((mark) => (mark.referent ? { kind: "referent", id: mark.referent } : undefined)));
 
@@ -49,6 +73,8 @@ export function SectionView(props: { session: ClientSession; section: SectionId;
       <EditableText
         chars={chars()}
         marks={marks()}
+        status={status()}
+        actions={actions}
         tip={(marks) => <ReferentTip session={props.session} marks={marks} onOpen={props.onOpen} />}
         onEdit={edit}
         onAnnotate={select}
