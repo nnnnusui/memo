@@ -4,6 +4,8 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 
+import { typia } from "../../develop/typia.ts";
+
 const root = dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
@@ -16,6 +18,8 @@ export default defineConfig({
       diagnostics: true,
     }),
     tailwindcss(),
+    // The bus of `LocalServer` validates commands with the validators Typia writes.
+    typia(),
   ],
   // `localhost` may resolve to `::1` only, which the dev container's port forwarding (to 127.0.0.1) cannot reach.
   server: { host: "0.0.0.0", port: 3000, strictPort: true },

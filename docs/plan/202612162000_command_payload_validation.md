@@ -23,7 +23,7 @@ legacity_util (`docs/plan/202611101054_done_core_rpc_typia.md`, `packages/shared
 
 ## Steps
 
-- [ ] Typia in `@/core`, ttsc and @ttsc/unplugin at the root, `develop/typia.ts`, and the plugin in the Vitest and
+- [x] Typia in `@/core`, ttsc and @ttsc/unplugin at the root, `develop/typia.ts`, and the plugin in the Vitest and
       Vite configs.
 - [ ] The Standard Schema types in `@/shared`, and an optional validator on `AnyAggregate`.
 - [ ] The bus validates commands and answers `invalid`. Specs for it with a stub validator.

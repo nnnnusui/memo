@@ -1,6 +1,9 @@
 import { defineConfig } from "vitest/config";
 
+import { typia } from "./develop/typia.ts";
+
 export default defineConfig({
+  plugins: [typia()],
   resolve: {
     // Resolves `@/<package>/*` through the `paths` of the tsconfig nearest to each file.
     tsconfigPaths: true,

@@ -9,6 +9,7 @@
     "lint:oxlint": "oxlint src --deny-warnings"
   },
   "dependencies": {
-    "@/shared": "workspace:*"
+    "@/shared": "workspace:*",
+    "typia": "15.5.0"
   }
 }
