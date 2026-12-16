@@ -198,6 +198,25 @@ test("hovering the seeded topic shows the beginning of its details", async ({ pa
   await expect(tip.getByTestId("referent-summary")).toHaveText(/^アプリケーションの状態を.*…$/);
 });
 
+test("the summary of a tooltip shows that it is loading until the details arrive, and never that there are none", async ({ page }) => {
+  // Every text the summary shows, recorded as the page changes it.
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { summaries: string[] }).summaries = seen;
+    new MutationObserver(() => {
+      for (const summary of document.querySelectorAll("[data-testid=referent-summary]")) {
+        const text = summary.textContent ?? "";
+        if (seen.at(-1) !== text) seen.push(text);
+      }
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  await pane(page, "A").marks.first().hover();
+  await expect(tooltip(page, "Event Sourcing").getByTestId("referent-summary")).toHaveText(/^アプリケーションの状態を/);
+  const seen = await page.evaluate(() => (window as unknown as { summaries: string[] }).summaries);
+  expect(seen[0]).toBe("読み込み中…");
+  expect(seen).not.toContain("詳細はまだありません");
+});
+
 test("a span linked to an existing referent as a new alias shows in the other pane's detail view", async ({ page }) => {
   const a = pane(page, "A");
   const b = pane(page, "B");

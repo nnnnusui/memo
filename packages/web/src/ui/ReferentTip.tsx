@@ -1,4 +1,4 @@
-import { createMemo, For, Show } from "solid-js";
+import { createMemo, For, Loading, Show } from "solid-js";
 
 import type { ReferentId } from "@/core/domain/id";
 import { commentKind } from "@/core/domain/referent/Referent";
@@ -18,8 +18,10 @@ const Item = (props: ItemProps) => {
     return props.mark.referent ? Referents.get(props.session, props.mark.referent) : undefined;
   });
   const details = useDetails(() => props.mark.referent);
-  const summary = createMemo(() => {
+  // Pending until the details are known, so `<Loading>` shows that they are loading rather than that they are empty.
+  const summary = createMemo<string>(() => {
     revision();
+    if (!details.known()) return new Promise<string>(() => {});
     return Referents.summarize(Referents.textOfSections(props.session, details.sections()));
   });
 
@@ -40,7 +42,7 @@ const Item = (props: ItemProps) => {
             <p class="whitespace-pre-wrap text-main/80"
               data-testid="referent-summary"
             >
-              {!details.known() ? "読み込み中…" : summary() === "" ? "詳細はまだありません" : summary()}
+              <Loading fallback="読み込み中…">{summary() === "" ? "詳細はまだありません" : summary()}</Loading>
             </p>
           </>
         )}

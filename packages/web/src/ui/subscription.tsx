@@ -81,7 +81,7 @@ export const useWatch = (query: () => DiscoveryQuery | undefined): (() => readon
 /**
  * Reads the details of `referent` while the calling component lives: the links from it, the document they describe it
  * by, and that document's sections. `document` is `undefined` while the details are not known yet, or when there are
- * none; `known` tells the two apart.
+ * none; `known` tells the two apart, and holds once the document and every section of it have arrived.
  */
 export const useDetails = (referent: () => ReferentId | undefined) => {
   const session = useSubscriptions();
@@ -108,7 +108,9 @@ export const useDetails = (referent: () => ReferentId | undefined) => {
     const ids = linkIds();
     if (ids === undefined || links().length < ids.length) return false;
     const id = document();
-    return id === undefined || session.view({ kind: "document", id }) !== undefined;
+    if (id === undefined) return true;
+    if (session.view({ kind: "document", id }) === undefined) return false;
+    return sections().every((section) => session.view({ kind: "section", id: section }) !== undefined);
   });
   return { links, document, sections, known };
 };
