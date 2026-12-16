@@ -43,19 +43,41 @@ const answers = (query: DiscoveryQuery, held: Held, stateOf: (target: Target) =>
   }
 };
 
+/** The ID of the stream `query` asks about, when it asks about one. */
+const subjectOf = (query: DiscoveryQuery): string | undefined => {
+  switch (query.kind) {
+    case "linksOfSection":
+      return query.section;
+    case "linksFrom":
+    case "linksTo":
+      return query.id;
+    case "referentsOf":
+      return query.workspace;
+    case "sectionsOfPiece":
+      return undefined;
+  }
+};
+
 /**
  * The IDs the client's own commands add to the server's answer of `query`: those of the held streams that the server
  * has confirmed nothing of, such as a link whose creation is pending or rejected, and that answer it. They follow the
  * server's answer, in the order the streams are given.
+ *
+ * Without the server's answer yet, it is `undefined`, unless `query` asks about one of those streams: the server
+ * stores nothing that names a stream it has not stored, so the client's own streams are the whole answer, such as
+ * the links from a comment whose creation is rejected.
  * @example
  *   LocalAnswers.of({ kind: "linksOfSection", section }, serverAnswer, ownStreams, (target) => session.read(target)?.value);
  */
 const of = (
   query: DiscoveryQuery,
-  answer: readonly string[],
+  server: readonly string[] | undefined,
   own: readonly Held[],
   stateOf: (target: Target) => unknown,
-): string[] => {
+): string[] | undefined => {
+  const subject = subjectOf(query);
+  const answer = server ?? (own.some((held) => held.target.id === subject) ? [] : undefined);
+  if (answer === undefined) return undefined;
   const known = new Set(answer);
   const added = own.filter((held) => !known.has(held.target.id) && answers(query, held, stateOf)).map((held) => held.target.id);
   return [...answer, ...added];

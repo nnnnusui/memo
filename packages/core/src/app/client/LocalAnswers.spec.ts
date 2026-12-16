@@ -34,4 +34,17 @@ describe("LocalAnswers", () => {
     expect(LocalAnswers.of({ kind: "sectionsOfPiece", piece: "p" }, [], [{ target: { kind: "section", id: "s" }, state: section }], stateOf))
       .toEqual(["s"]);
   });
+
+  it("answers before the server about a stream only the client's own commands bring", () => {
+    const details: Held = {
+      target: { kind: "link", id: "d" },
+      state: { id: "d", kind: "describedBy", source: { kind: "referent", id: "r" }, target: { kind: "document", id: "x" }, deleted: false },
+    };
+    const referent: Held = {
+      target: { kind: "referent", id: "r" },
+      state: { id: "r", kind: "comment", label: "R", parent: { kind: "workspace", id: "w" }, aliases: {}, deleted: false },
+    };
+    expect(LocalAnswers.of({ kind: "linksFrom", id: "r" }, undefined, [details, referent], stateOf)).toEqual(["d"]);
+    expect(LocalAnswers.of({ kind: "linksFrom", id: "r" }, undefined, [details], stateOf)).toBeUndefined();
+  });
 });

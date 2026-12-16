@@ -73,7 +73,8 @@ export type ClientSession = {
   watch: (query: DiscoveryQuery) => () => void;
   /**
    * The IDs that answer a watched `query`: the server's answer, then the IDs of the streams only the client's own
-   * commands bring, pending or rejected, that answer it. `undefined` until the server's first answer arrives.
+   * commands bring, pending or rejected, that answer it. `undefined` until the server's first answer arrives, unless
+   * `query` asks about a stream only those commands bring (see `LocalAnswers.of`).
    */
   answer: (query: DiscoveryQuery) => readonly string[] | undefined;
   /** The streams this client is subscribed to now. */
@@ -451,7 +452,7 @@ export const connectClient = (
     },
     answer: (query) => {
       const answer = watches.get(keyOf(query))?.answer;
-      return answer && LocalAnswers.of(query, answer, own(), (target) => readOf(target)?.value);
+      return LocalAnswers.of(query, answer, own(), (target) => readOf(target)?.value);
     },
     subscribed: () => [...subscribed],
     submit: (target, kind, payload) => submit(target, kind, payload),
