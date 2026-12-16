@@ -182,4 +182,42 @@ describe("client sessions on a local server", () => {
     expect(a.confirmed(target)).toEqual(a.view(target));
     c.disconnect();
   });
+
+  it("send the rejected commands of a flow again together, in the order they were sent", async () => {
+    const { server, workspace, section, a } = await setup();
+    const c = connectClient(server, "C", { latency: 0, grace: 0 });
+    const target = { kind: "section", id: section };
+    const first = { id: PieceId.generate(), text: "1" };
+    const flow = c.submitFlow([
+      { target, kind: "writeText", payload: { piece: first, after: null } },
+      { target, kind: "writeText", payload: { piece: { id: PieceId.generate(), text: "2" }, after: { piece: first.id, offset: 0 } } },
+    ]);
+    expect(c.pendingCommands().map((pending) => pending.command.metadata.correlationId)).toEqual([flow, flow]);
+    await settle();
+    expect(c.pendingCommands()).toEqual([]);
+    expect(c.rejections().map((rejection) => rejection.flow)).toEqual([flow, flow]);
+
+    a.submit({ kind: "access", id: workspace }, "grant", { user: "C", role: "editor" });
+    await settle();
+    c.resend(c.rejections()[1]!.id);
+    expect(c.rejections()).toEqual([]);
+    await settle();
+    expect(c.rejections()).toEqual([]);
+    expect(textOf(a, section)).toMatch(/^12Event Sourcing/);
+    c.disconnect();
+  });
+
+  it("discard the rejected commands of a flow together", async () => {
+    const { server, section } = await setup();
+    const c = connectClient(server, "C", { latency: 0, grace: 0 });
+    const target = { kind: "section", id: section };
+    const step = () => ({ target, kind: "writeText", payload: { piece: { id: PieceId.generate(), text: "!" }, after: null } });
+    c.submitFlow([step(), step()]);
+    c.submit(target, "writeText", step().payload);
+    await settle();
+    expect(c.rejections()).toHaveLength(3);
+    c.discard(c.rejections()[0]!.id);
+    expect(c.rejections().map((rejection) => rejection.flow)).toEqual([undefined]);
+    c.disconnect();
+  });
 });

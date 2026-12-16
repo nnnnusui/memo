@@ -11,8 +11,14 @@ import type { ServerMessage } from "@/core/app/server/Subscriptions";
 import { memoryGuestToken, type GuestTokenStore } from "./GuestToken";
 import type { LocalServer } from "./LocalServer";
 
-/** A command the server rejected, kept to show why and to be sent again or discarded. `id` is the command's ID. */
-export type Rejection = { id: string; target: Target; command: AnyCommand; error: unknown };
+/**
+ * A command the server rejected, kept to show why and to be sent again or discarded. `id` is the command's ID, and
+ * `flow` the flow it was sent in, if any.
+ */
+export type Rejection = { id: string; target: Target; command: AnyCommand; error: unknown; flow?: string };
+
+/** One command of a flow: its target, its kind and its payload. */
+export type FlowStep = { target: Target; kind: string; payload: unknown };
 
 /**
  * One client of the server: a replica per stream, the piece text it knows, and the connection.
@@ -48,11 +54,21 @@ export type ClientSession = {
   subscribed: () => readonly string[];
   /** Predicts and queues a command; `payload` follows the command `kind` of the aggregate of `target`. */
   submit: (target: Target, kind: string, payload: unknown) => void;
+  /**
+   * Submits `steps` in order as one flow, such as the commands of one annotation: they share a correlation ID, and a
+   * rejection of one of them is sent again or discarded with the other rejected commands of the flow. Returns the flow.
+   */
+  submitFlow: (steps: readonly FlowStep[]) => string;
+  /** The commands sent and not yet answered, in the order they were sent. */
+  pendingCommands: () => readonly { target: Target; command: AnyCommand }[];
   pendingCount: () => number;
   rejections: () => readonly Rejection[];
-  /** Submits the rejected command `id` again, as a new command with the same kind and payload, and drops the rejection. */
+  /**
+   * Submits the rejected command `id` again, as a new command with the same kind and payload, and drops the rejection;
+   * with it, every other rejected command of its flow, in the order they were sent.
+   */
   resend: (id: string) => void;
-  /** Drops the rejection of command `id`. */
+  /** Drops the rejection of command `id`, and those of the other rejected commands of its flow. */
   discard: (id: string) => void;
   online: () => boolean;
   setOnline: (online: boolean) => void;
@@ -253,7 +269,9 @@ export const connectClient = (
         if (!result.ok) {
           const stream = streamOf(next.target);
           replicas.set(stream, Replica.reject(replicas.get(stream) ?? Replica.empty, next.command.metadata.id));
-          rejections = [...rejections, { id: next.command.metadata.id, target: next.target, command: next.command, error: result.error }];
+          const flow = next.command.metadata.correlationId;
+          const rejection = { id: next.command.metadata.id, target: next.target, command: next.command, error: result.error };
+          rejections = [...rejections, flow === undefined ? rejection : { ...rejection, flow }];
           settledPending(stream);
           changed();
         }
@@ -281,8 +299,15 @@ export const connectClient = (
 
   const keyOf = (query: DiscoveryQuery) => JSON.stringify(query);
 
-  const submit = (target: Target, kind: string, payload: unknown) => {
-    const command = Command.create(kind, payload);
+  /** The rejection `id` with the other rejections of its flow, in the order they were sent. */
+  const flowOf = (id: string): Rejection[] => {
+    const found = rejections.find((rejection) => rejection.id === id);
+    if (!found) return [];
+    return found.flow === undefined ? [found] : rejections.filter((rejection) => rejection.flow === found.flow);
+  };
+
+  const submit = (target: Target, kind: string, payload: unknown, flow?: string) => {
+    const command = Command.create(kind, payload, flow === undefined ? {} : { correlationId: flow });
     const stream = streamOf(target);
     if (kind === "writeText") {
       const { piece } = payload as { piece: Piece };
@@ -359,16 +384,23 @@ export const connectClient = (
     answer: (query) => watches.get(keyOf(query))?.answer,
     subscribed: () => [...subscribed],
     submit: (target, kind, payload) => submit(target, kind, payload),
+    submitFlow: (steps) => {
+      const flow = crypto.randomUUID();
+      for (const step of steps) submit(step.target, step.kind, step.payload, flow);
+      return flow;
+    },
+    pendingCommands: () => [...outbox],
     resend: (id) => {
-      const found = rejections.find((rejection) => rejection.id === id);
-      if (!found) return;
-      rejections = rejections.filter((rejection) => rejection !== found);
-      submit(found.target, found.command.kind, found.command.payload);
+      const group = flowOf(id);
+      if (group.length === 0) return;
+      rejections = rejections.filter((rejection) => !group.includes(rejection));
+      for (const rejection of group) submit(rejection.target, rejection.command.kind, rejection.command.payload, rejection.flow);
     },
     discard: (id) => {
-      const before = rejections.length;
-      rejections = rejections.filter((rejection) => rejection.id !== id);
-      if (rejections.length !== before) changed();
+      const group = flowOf(id);
+      if (group.length === 0) return;
+      rejections = rejections.filter((rejection) => !group.includes(rejection));
+      changed();
     },
     pendingCount: () => [...replicas.values()].reduce((count, replica) => count + replica.pending.length, 0),
     rejections: () => rejections,
