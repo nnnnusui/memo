@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Actor } from "../../es/Actor";
 import type { AnyAggregate } from "../../es/runtime/Aggregate";
 import { Command } from "../../es/runtime/Command";
+import type { StandardSchemaV1 } from "../../../type/struct/StandardSchema";
 import { createMemoryEventStore } from "../../infra/EventStore";
 import { createCommandBus } from "./CommandBus";
 
@@ -80,5 +81,42 @@ describe("createCommandBus with an authorization version", () => {
     const result = await bus.dispatch({ kind: "counter", id: "c" }, Command.create("add", {}), Actor.user("bob"));
     expect(result).toEqual({ ok: false, error: { kind: "contended", attempts: 8 } });
     expect(await store.read("counter:c")).toEqual([]);
+  });
+});
+
+describe("createCommandBus with a validating aggregate", () => {
+  /** A validator that accepts `add` only, refusing anything else at `kind`. */
+  const validate: StandardSchemaV1 = {
+    "~standard": {
+      version: 1,
+      vendor: "test",
+      validate: (value) =>
+        (value as { kind?: unknown }).kind === "add"
+          ? { value }
+          : { issues: [{ message: "expected \"add\"", path: ["kind"] }] },
+    },
+  };
+
+  it("refuses an invalid command with its issues before asking authorize, and appends nothing", async () => {
+    const store = createMemoryEventStore();
+    let asked = 0;
+    const bus = createCommandBus({
+      store,
+      aggregates: { counter: { ...counter, validate } },
+      authorize: async () => {
+        asked += 1;
+        return { ok: true };
+      },
+    });
+    const result = await bus.dispatch({ kind: "counter", id: "c" }, Command.create("remove", {}), Actor.user("bob"));
+    expect(result).toEqual({ ok: false, error: { kind: "invalid", issues: ["kind: expected \"add\""] } });
+    expect(asked).toBe(0);
+    expect(await store.read("counter:c")).toEqual([]);
+  });
+
+  it("handles a valid command", async () => {
+    const bus = createCommandBus({ store: createMemoryEventStore(), aggregates: { counter: { ...counter, validate } } });
+    const result = await bus.dispatch({ kind: "counter", id: "c" }, Command.create("add", {}), Actor.user("bob"));
+    expect(result).toMatchObject({ ok: true });
   });
 });

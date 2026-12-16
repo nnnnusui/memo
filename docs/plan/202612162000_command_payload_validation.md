@@ -25,8 +25,8 @@ legacity_util (`docs/plan/202611101054_done_core_rpc_typia.md`, `packages/shared
 
 - [x] Typia in `@/core`, ttsc and @ttsc/unplugin at the root, `develop/typia.ts`, and the plugin in the Vitest and
       Vite configs.
-- [ ] The Standard Schema types in `@/shared`, and an optional validator on `AnyAggregate`.
-- [ ] The bus validates commands and answers `invalid`. Specs for it with a stub validator.
+- [x] The Standard Schema types in `@/shared`, and an optional validator on `AnyAggregate`.
+- [x] The bus validates commands and answers `invalid`. Specs for it with a stub validator.
 - [ ] The Typia validators of every aggregate in `@/core`, including access. Specs that refuse a wrong payload, a
       wrong kind and wrong metadata, and accept every command the domain's specs send.
 - [ ] Update `docs/ARCHITECTURE.md` and `docs/TODO.md`.

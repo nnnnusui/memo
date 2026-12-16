@@ -4,11 +4,13 @@ import type { AnyAggregate } from "@/shared/core/es/runtime/Aggregate";
 import { streamOf, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
 import type { AnyEvent, StoredEvent } from "@/shared/core/es/runtime/Event";
 import { uuidv7 } from "@/shared/fn/uuidv7";
+import { StandardSchema } from "@/shared/type/struct/StandardSchema";
 
 import type { EventStore } from "../../infra/EventStore";
 
 export type BusError
   = | { kind: "unknownAggregate"; aggregate: string }
+    | { kind: "invalid"; issues: string[] }
     | { kind: "unsupportedCommand"; command: string; message: string }
     | { kind: "revisionMismatch"; expected: number; actual: number }
     | { kind: "rejected"; error: unknown }
@@ -33,7 +35,9 @@ export type CommandBus = {
 /**
  * Accepts commands for the server: loads the aggregate, handles the command, and appends the resulting events.
  *
- * - `authorize`, when given, is asked first, before anything else is read: a command it forbids is answered with
+ * - The aggregate's `validate`, when it has one, checks the command first, and an invalid command is answered with
+ *   `invalid` and the issues as lines. Nothing else reads a command before, as `authorize` reads its payload.
+ * - `authorize`, when given, is asked next, before anything else is read: a command it forbids is answered with
  *   `forbidden`, even when it was accepted before, so retrying reveals nothing to an actor who may not send it.
  * - `authorizationVersion`, when given, changes whenever what `authorize` reads changes, such as the access index.
  *   Just before appending, the bus compares it with the version the decision was made on, and decides again when
@@ -71,6 +75,10 @@ export const createCommandBus = (p: {
     const command: AnyCommand = { ...sent, metadata: { ...sent.metadata, actor } };
     const aggregate = p.aggregates[target.kind];
     if (!aggregate) return { ok: false, error: { kind: "unknownAggregate", aggregate: target.kind } };
+    if (aggregate.validate) {
+      const issues = await StandardSchema.issuesOf(aggregate.validate, command);
+      if (issues.length > 0) return { ok: false, error: { kind: "invalid", issues } };
+    }
     const authorize = p.authorize;
     /** Decides the command, and returns the version decided on, or the error that forbids it. */
     const decide = async (): Promise<{ ok: true; on: unknown } | { ok: false; error: BusError }> => {
