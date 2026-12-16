@@ -3,6 +3,7 @@ import { Replica, type Layer, type LayerSource } from "@/shared/core/app/client/
 import { aggregates } from "@/core/app/common/aggregates";
 import type { PieceId } from "@/core/domain/id";
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
+import { LocalAnswers, type Held } from "@/core/app/client/LocalAnswers";
 import type { Piece } from "@/core/domain/text/Piece";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, streamOf, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
@@ -61,7 +62,10 @@ export type ClientSession = {
   retain: (target: Target) => () => void;
   /** Watches `query` until the returned function is called. Each call counts once. */
   watch: (query: DiscoveryQuery) => () => void;
-  /** The IDs that answer a watched `query`. `undefined` until its first answer arrives. */
+  /**
+   * The IDs that answer a watched `query`: the server's answer, then the IDs of the streams only the client's own
+   * commands bring, pending or rejected, that answer it. `undefined` until the server's first answer arrives.
+   */
   answer: (query: DiscoveryQuery) => readonly string[] | undefined;
   /** The streams this client is subscribed to now. */
   subscribed: () => readonly string[];
@@ -320,6 +324,22 @@ export const connectClient = (
     return replica ? Replica.layers(aggregateOf(stream), replica) : [];
   };
 
+  const readOf = (target: Target): Read | undefined => {
+    const layers = layersOf(target);
+    const found = Layers.originOf(layers);
+    if (!found) return undefined;
+    return { value: layers.at(-1)!.state, origin: Layers.originFrom(found.source, subscribed.has(streamOf(target))) };
+  };
+
+  /** The streams the server has confirmed nothing of, which only the client's own commands bring, as it reads them. */
+  const own = (): Held[] =>
+    [...replicas].flatMap(([stream, replica]) => {
+      if (replica.confirmed !== undefined) return [];
+      const target = { kind: kindOf(stream), id: stream.slice(stream.indexOf(":") + 1) };
+      const read = readOf(target);
+      return read ? [{ target, state: read.value }] : [];
+    });
+
   /** Drops the rejection `id` and the other rejections of its flow, from the list and from their replicas. */
   const drop = (id: string): Rejection[] => {
     const group = flowOf(id);
@@ -362,11 +382,7 @@ export const connectClient = (
       return replica ? Replica.view(aggregateOf(stream), replica) : undefined;
     },
     confirmed: (target) => replicas.get(streamOf(target))?.confirmed,
-    read: (target) => {
-      const layers = layersOf(target);
-      const found = Layers.originOf(layers);
-      return found ? { value: layers.at(-1)!.state, origin: Layers.originFrom(found.source, subscribed.has(streamOf(target))) } : undefined;
-    },
+    read: (target) => readOf(target),
     layers: (target) => layersOf(target),
     originOf: (target, source) => Layers.originFrom(source, subscribed.has(streamOf(target))),
     pieceText: (id) => pieces.get(id),
@@ -421,7 +437,10 @@ export const connectClient = (
         else lingering.set(`watch:${watched.id}`, setTimeout(stop, grace));
       };
     },
-    answer: (query) => watches.get(keyOf(query))?.answer,
+    answer: (query) => {
+      const answer = watches.get(keyOf(query))?.answer;
+      return answer && LocalAnswers.of(query, answer, own(), (target) => readOf(target)?.value);
+    },
     subscribed: () => [...subscribed],
     submit: (target, kind, payload) => submit(target, kind, payload),
     submitFlow: (steps) => {

@@ -234,6 +234,26 @@ describe("client sessions on a local server", () => {
     c.disconnect();
   });
 
+  it("answer a query with the client's own pending link before the server lists it", async () => {
+    const { section, a } = await setup();
+    const query = { kind: "linksOfSection", section } as const;
+    a.watch(query);
+    await settle();
+    const listed = a.answer(query)!;
+    const [first] = VisibleText.of((a.view({ kind: "section", id: section }) as SectionState).placement, a.pieceText);
+    a.setOnline(false);
+    const id = "l-own";
+    a.submit({ kind: "link", id }, "create", {
+      id,
+      kind: "refersTo",
+      source: { kind: "text", section, start: first!.ref, end: first!.ref },
+      target: { kind: "document", id: "d" },
+    });
+    expect(a.answer(query)).toEqual([...listed, id]);
+    expect(a.read({ kind: "link", id })?.origin.kind).toBe("pending");
+    a.setOnline(true);
+  });
+
   it("tell a stream it is subscribed to from one it only holds", async () => {
     const { server, section } = await setup();
     const c = connectClient(server, "A", { latency: 0, grace: 0 });
