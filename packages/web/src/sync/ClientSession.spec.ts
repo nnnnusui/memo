@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import { Actor } from "@/shared/core/es/Actor";
 import { PieceId, type SectionId } from "@/core/domain/id";
 import type { SectionState } from "@/core/domain/section/Section";
 import { VisibleText } from "@/web/text/VisibleText";
 
+import { memoryGuestToken } from "./GuestToken";
 import { startLocalServer } from "./LocalServer";
 import { seedNote } from "./seed";
 import { connectClient, type ClientSession } from "./ClientSession";
@@ -38,6 +40,19 @@ const setup = async () => {
 };
 
 describe("client sessions on a local server", () => {
+  it("come back as the same guest with the token they kept, and as a new one without it", () => {
+    const server = startLocalServer();
+    const kept = memoryGuestToken();
+    const first = connectClient(server, undefined, { guestToken: kept });
+    const again = connectClient(server, undefined, { guestToken: kept });
+    const other = connectClient(server, undefined);
+    expect(first.actor.kind).toBe("anonymous");
+    expect(Actor.same(again.actor, first.actor)).toBe(true);
+    expect(Actor.same(other.actor, first.actor)).toBe(false);
+    for (const session of [first, again, other]) session.disconnect();
+    server.stop();
+  });
+
   it("read the stored note when they retain it, and the links on it when they watch them", async () => {
     const { section, a, b } = await setup();
     expect(textOf(a, section)).toMatch(/^Event Sourcing では/);

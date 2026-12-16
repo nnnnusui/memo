@@ -446,3 +446,28 @@ test("a group is never offered the owner role", async ({ page }) => {
   await expect(options).toHaveText(["—", "viewer", "commenter", "annotator", "editor"]);
   await expect(a.workspaceAccess.getByLabel("role of A").locator("option")).toContainText(["owner"]);
 });
+
+test("a guest comments when everyone may, and stays the same guest after signing in and out", async ({ page }) => {
+  const a = pane(page, "A");
+  await page.getByRole("button", { name: "クライアントを追加" }).click();
+  const guest = pane(page, "(anonymous)");
+  const guestId = guest.root.getByText(/^ゲスト guest-/);
+  const id = await guestId.textContent();
+
+  await a.settings.click();
+  await a.workspaceAccess.getByLabel("role of everyone").selectOption("commenter");
+  await expect(guest.role).toHaveText("role commenter");
+  await expectText(guest.editor, seeded);
+
+  await annotate(page, guest.editor, "ID");
+  await guest.panel.getByRole("textbox", { name: "コメント" }).fill("ゲストのコメント");
+  await guest.panel.getByRole("button", { name: "コメントを付ける" }).click();
+  await expect(a.marks).toHaveCount(2, annotationArrives);
+  await expect(guest.pending).toHaveText(/^pending 0/, annotationArrives);
+  await expect(guest.root.getByText(/rejected/)).toHaveCount(0);
+
+  await guest.root.getByLabel("ログインする名前").fill("C");
+  await guest.root.getByRole("button", { name: "ログイン" }).click();
+  await pane(page, "C").root.getByRole("button", { name: "ログアウト" }).click();
+  await expect(pane(page, "(anonymous)").root.getByText(/^ゲスト guest-/)).toHaveText(id!);
+});

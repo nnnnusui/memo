@@ -4,12 +4,24 @@ import type { SectionId, WorkspaceId } from "@/core/domain/id";
 import { startLocalServer, type LocalServer } from "@/web/sync/LocalServer";
 import { seedNote } from "@/web/sync/seed";
 import { connectClient, type ClientSession } from "@/web/sync/ClientSession";
+import { localGuestToken } from "@/web/sync/GuestToken";
 import { ClientPane } from "@/web/ui/ClientPane";
 import { ServerPane } from "@/web/ui/ServerPane";
 import { SubscriptionProvider } from "@/web/ui/subscription";
 import "./App.css";
 
 type Demo = { server: LocalServer; workspace: WorkspaceId; section: SectionId };
+
+/**
+ * One client pane. Each pane stands for its own browser, so it keeps its guest token under its own key, by its slot:
+ * the pane comes back as the same guest when it signs out again.
+ */
+type Pane = { slot: number; session: ClientSession };
+
+const connectPane = (server: LocalServer, slot: number, name: string | undefined): Pane => ({
+  slot,
+  session: connectClient(server, name, { guestToken: localGuestToken(`memo.guestToken.${slot}`) }),
+});
 
 /** Starts the in-page server with a sample note. */
 const startDemo = (): Demo => {
@@ -22,27 +34,27 @@ const startDemo = (): Demo => {
 /**
  * The prototype: clients editing the same section through a server that runs in the page, A and B to start with.
  * A pane signs in or out by replacing its session with a new one, since what it may read changes; another pane can
- * be added, signed out. Starting the demo waits until the app runs in the browser, so prerendering the shell starts
+ * be added, signed out as a guest. Starting the demo waits until the app runs in the browser, so prerendering the shell starts
  * nothing.
  */
 export default function App() {
   const [demo, setDemo] = createSignal<Demo>();
-  const [clients, setClients] = createSignal<readonly ClientSession[]>([]);
+  const [panes, setPanes] = createSignal<readonly Pane[]>([]);
   onSettled(() => {
     const started = startDemo();
     setDemo(started);
-    setClients([connectClient(started.server, "A"), connectClient(started.server, "B")]);
+    setPanes([connectPane(started.server, 0, "A"), connectPane(started.server, 1, "B")]);
     return () => {
-      for (const client of clients()) client.disconnect();
+      for (const pane of panes()) pane.session.disconnect();
       started.server.stop();
     };
   });
 
-  /** Replaces `client` with a new session as `name`, or signed out when `name` is `undefined`. */
-  const signAs = (server: LocalServer, client: ClientSession, name: string | undefined) => {
-    client.disconnect();
-    const next = connectClient(server, name);
-    setClients(clients().map((it) => (it === client ? next : it)));
+  /** Replaces the session of `pane` with a new one as `name`, or as its guest when `name` is `undefined`. */
+  const signAs = (server: LocalServer, pane: Pane, name: string | undefined) => {
+    pane.session.disconnect();
+    const next = connectPane(server, pane.slot, name);
+    setPanes(panes().map((it) => (it === pane ? next : it)));
   };
 
   return (
@@ -57,18 +69,18 @@ export default function App() {
         {(current) => (
           <>
             <div class="flex flex-col gap-4 md:flex-row md:flex-wrap">
-              <For each={clients()}>
-                {(client) => (
-                  <SubscriptionProvider session={client}>
-                    <ClientPane session={client} workspace={current().workspace} section={current().section}
-                      onSignAs={(name) => signAs(current().server, client, name)}
+              <For each={panes()}>
+                {(pane) => (
+                  <SubscriptionProvider session={pane.session}>
+                    <ClientPane session={pane.session} workspace={current().workspace} section={current().section}
+                      onSignAs={(name) => signAs(current().server, pane, name)}
                     />
                   </SubscriptionProvider>
                 )}
               </For>
             </div>
             <button type="button" class="self-start rounded border border-dim/40 px-2 py-0.5 text-sm text-dim hover:text-main"
-              onClick={() => setClients([...clients(), connectClient(current().server, undefined)])}
+              onClick={() => setPanes([...panes(), connectPane(current().server, panes().length, undefined)])}
             >
               クライアントを追加
             </button>

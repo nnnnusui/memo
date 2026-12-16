@@ -83,6 +83,9 @@ export function ClientPane(props: {
     <section class="flex min-w-0 flex-1 flex-col gap-3 rounded-lg bg-panel p-4 md:min-w-96">
       <header class="flex flex-wrap items-center gap-3">
         <h2 class="text-lg font-bold">Client {props.session.name ?? "(anonymous)"}</h2>
+        <Show when={props.session.actor.kind === "anonymous" ? props.session.actor.id : undefined}>
+          {(guest) => <span class="text-sm text-dim">ゲスト {guest()}</span>}
+        </Show>
         <Show
           when={props.session.name !== undefined}
           fallback={(

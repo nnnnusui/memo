@@ -8,6 +8,7 @@ import { Command, streamOf, type AnyCommand, type Target } from "@/shared/core/e
 
 import type { ServerMessage } from "@/core/app/server/Subscriptions";
 
+import { memoryGuestToken, type GuestTokenStore } from "./GuestToken";
 import type { LocalServer } from "./LocalServer";
 
 /** A command the server rejected, kept to show why. */
@@ -30,6 +31,8 @@ export type Rejection = { command: AnyCommand; error: unknown };
 export type ClientSession = {
   /** The signed-in user's name, or `undefined` when the client is not signed in. */
   name: string | undefined;
+  /** Who the server takes this client for: the signed-in user, or the guest it issued. */
+  actor: Actor;
   /** The displayed state of `target`: confirmed plus predicted. `undefined` until its events arrive. */
   view: (target: Target) => unknown;
   pieceText: (id: PieceId) => string | undefined;
@@ -67,18 +70,26 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 /** How long a released stream or query stays subscribed, by default. */
 export const defaultGrace = 3000;
 
+/** The guest `store`'s token names, saving the token the server answers with. */
+const signInAsGuest = (server: LocalServer, store: GuestTokenStore): Actor => {
+  const { token, actor } = server.signInAsGuest(store.load());
+  store.save(token);
+  return actor;
+};
+
 type WatchEntry = { id: string; query: DiscoveryQuery; count: number; answer: readonly string[] | undefined };
 
 /**
- * Connects a new client to `server`, as the user `name`, or as an anonymous reader when `name` is `undefined`. It reads nothing until something retains a stream or watches
- * a query.
+ * Connects a new client to `server`, as the user `name`, or as a guest when `name` is `undefined`. A guest presents the
+ * token in `guestToken` and keeps the one the server answers with, so it comes back as the same guest; without a store
+ * it is a new guest. It reads nothing until something retains a stream or watches a query.
  */
 export const connectClient = (
   server: LocalServer,
   name: string | undefined,
-  options: { latency?: number; grace?: number } = {},
+  options: { latency?: number; grace?: number; guestToken?: GuestTokenStore } = {},
 ): ClientSession => {
-  const actor = name === undefined ? Actor.anonymous(crypto.randomUUID()) : Actor.user(name);
+  const actor = name === undefined ? signInAsGuest(server, options.guestToken ?? memoryGuestToken()) : Actor.user(name);
   const grace = options.grace ?? defaultGrace;
   const replicas = new Map<string, Replica>();
   const pieces = new Map<PieceId, string>();
@@ -266,6 +277,7 @@ export const connectClient = (
 
   return {
     name,
+    actor,
     view: (target) => {
       const stream = streamOf(target);
       const replica = replicas.get(stream);

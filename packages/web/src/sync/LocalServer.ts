@@ -4,6 +4,7 @@ import { CrossSectionMove } from "@/core/domain/move/CrossSectionMove";
 import { startAccessControl } from "@/core/app/server/AccessControl";
 import { createCommandBus, type DispatchResult } from "@/shared/core/app/server/CommandBus";
 import { createMemoryEventStore } from "@/shared/core/infra/EventStore";
+import { createGuestRegistry, type GuestSession } from "@/shared/core/app/server/Guests";
 import { createProcessRunner } from "@/shared/core/app/server/ProcessRunner";
 import { startSubscriptionHub, type Connection, type ServerMessage } from "@/core/app/server/Subscriptions";
 import type { Actor } from "@/shared/core/es/Actor";
@@ -15,12 +16,17 @@ export type ServerListener = (events: readonly StoredEvent[]) => void;
 
 /**
  * The server, run inside the page until there is a network server: the command bus over an in-memory store, checked
- * by access control, the subscription hub, and the cross-section move process. Clients reach it through `dispatch` and
+ * by access control, the subscription hub, the cross-section move process, and the guests it issued. Clients reach it through `dispatch` and
  * `connect`, the operations a WebSocket connection will carry.
  */
 export type LocalServer = {
   /** Handles `command` as sent by `actor`, the one the connection would have authenticated. */
   dispatch: (target: Target, command: AnyCommand, actor: Actor) => Promise<DispatchResult>;
+  /**
+   * Signs a client in as the guest its secret `token` names, or as a new guest when the token is missing or unknown.
+   * The client keeps the token it is given to come back as the same guest.
+   */
+  signInAsGuest: (token: string | undefined) => GuestSession;
   /**
    * Opens a connection of `actor`, as a WebSocket would: `deliver` receives the events of the streams it subscribes to
    * and the answers of the queries it watches.
@@ -50,9 +56,11 @@ export const startLocalServer = (): LocalServer => {
     for (const listener of listeners) listener(events);
   });
   const runner = createProcessRunner({ store, bus, process: CrossSectionMove });
+  const guests = createGuestRegistry();
 
   return {
     dispatch: (target, command, actor) => bus.dispatch(target, command, actor),
+    signInAsGuest: (token) => guests.resume(token),
     connect: (actor, deliver) => hub.connect(actor, deliver),
     follow: (listener) => {
       listener([...log]);
