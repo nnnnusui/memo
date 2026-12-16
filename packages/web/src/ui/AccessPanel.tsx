@@ -22,6 +22,15 @@ const groupLabels: Readonly<Record<Group, string>> = { everyone: "全員（ロ�
 /** The roles a group may hold: any but owner. */
 const groupRoles = Role.all.filter((role) => role !== "owner");
 
+/**
+ * Puts `select` back to the role the session holds, after a change was submitted: the session predicts the command at
+ * once, so this is the new role, or the old one when the command is refused, such as for the last owner, which would
+ * otherwise leave the refused choice showing.
+ */
+const showHeld = (select: HTMLSelectElement, role: string | undefined) => {
+  select.value = role ?? "";
+};
+
 /** One scope of the panel: its ID, its name, and the scopes above it, from the top. */
 type Scope = { id: string; label: string; above: readonly string[] };
 
@@ -73,8 +82,9 @@ export function AccessPanel(props: {
           閉じる
         </button>
       </header>
-      <For each={scopes()}>
-        {(scope) => <ScopeAccess session={props.session} scope={scope} me={me} revision={revision} />}
+      {/* Keyed by ID, since the list is built anew on each change: a scope's half-filled grant must survive it. */}
+      <For each={scopes()} keyed={(scope) => scope.id}>
+        {(scope) => <ScopeAccess session={props.session} scope={scope()} me={me} revision={revision} />}
       </For>
     </section>
   );
@@ -149,7 +159,10 @@ function ScopeAccess(props: { session: ClientSession; scope: Scope; me: string |
                       </Show>
                       <td class="pr-3">
                         <select class={select} aria-label={`role of ${group}`} disabled={!owner()}
-                          onChange={(event) => grantGroup(group, event.currentTarget.value)}
+                          onChange={(event) => {
+                            grantGroup(group, event.currentTarget.value);
+                            showHeld(event.currentTarget, Grants.groupsOn(props.session, props.scope.id)?.[group]);
+                          }}
                         >
                           <option value="" selected={groupGrants()[group] === undefined}>—</option>
                           <For each={groupRoles}>
@@ -170,7 +183,10 @@ function ScopeAccess(props: { session: ClientSession; scope: Scope; me: string |
                       </Show>
                       <td class="pr-3">
                         <select class={select} aria-label={`role of ${name}`} disabled={!owner()}
-                          onChange={(event) => grant(name, event.currentTarget.value as Role)}
+                          onChange={(event) => {
+                            grant(name, event.currentTarget.value as Role);
+                            showHeld(event.currentTarget, Grants.on(props.session, props.scope.id)?.[name]);
+                          }}
                         >
                           <Show when={current()[name] === undefined}>
                             <option value="" selected>—</option>
