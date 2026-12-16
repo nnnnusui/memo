@@ -2,7 +2,7 @@
 export const annotateIcon = "mdi:comment-plus-outline";
 
 /** The icon of sending a rejected command again. */
-export const resendIcon = "mdi:send-variant-outline";
+export const resendIcon = "pajamas:retry";
 
 /** The icon of discarding a rejected command. */
-export const discardIcon = "mdi:close";
+export const discardIcon = "fa6-solid:delete-left";

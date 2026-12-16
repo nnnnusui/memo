@@ -515,16 +515,14 @@ test("a rejected write stays in the text, to be discarded or sent again once it 
   await expect(b.role).toHaveText("role commenter");
 
   const rejected = b.editor.locator('[data-status="rejectedWrite"]');
-  const toolbar = b.editor.getByRole("toolbar", { name: "却下された編集" });
+  const toolbar = page.getByRole("toolbar", { name: "却下された編集" });
   await typeAtEnd(page, b.editor, "！");
   await expect(rejected).toHaveText("！");
-  await expect(rejected).toHaveAttribute("title", "却下: needs editor");
   await expectText(b.editor, /変わらない。$/);
-  // The toolbar hangs below the right end of the rejected text.
-  const text = (await rejected.boundingBox())!;
-  const bar = (await toolbar.boundingBox())!;
-  expect(Math.abs(bar.x + bar.width - (text.x + text.width))).toBeLessThan(2);
-  expect(bar.y).toBeGreaterThanOrEqual(text.y + text.height - 1);
+  // The buttons show in a popover while the rejected text is hovered.
+  await expect(toolbar).toHaveCount(0);
+  await rejected.hover();
+  await expect(toolbar).toHaveAttribute("title", "却下: needs editor");
   await toolbar.getByRole("button", { name: "取り消し" }).click();
   await expect(rejected).toHaveCount(0);
 
@@ -532,6 +530,7 @@ test("a rejected write stays in the text, to be discarded or sent again once it 
   await expect(rejected).toHaveText("？");
   await a.workspaceAccess.getByLabel("role of B").selectOption("editor");
   await expect(b.role).toHaveText("role editor");
+  await rejected.hover();
   await toolbar.getByRole("button", { name: "再送" }).click();
   await expect(rejected).toHaveCount(0);
   await expectText(a.editor, /変わらない。？$/);
@@ -549,10 +548,12 @@ test("the text of a rejected removal is struck through, with the means to send i
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.press("Backspace");
   await b.editor.blur();
-  const toolbar = b.editor.getByRole("toolbar", { name: "却下された編集" });
-  await expect(toolbar.getByRole("button", { name: "再送" })).toBeVisible();
-  await expect(b.editor.locator('[data-status="rejected"]')).toHaveText("。");
+  const rejected = b.editor.locator('[data-status="rejected"]');
+  const toolbar = page.getByRole("toolbar", { name: "却下された編集" });
+  await expect(rejected).toHaveText("。");
   await expectText(b.editor, /変わらない。$/);
+  await rejected.hover();
+  await expect(toolbar.getByRole("button", { name: "再送" })).toBeVisible();
   await toolbar.getByRole("button", { name: "取り消し" }).click();
   await expect(b.editor.locator('[data-status="rejected"]')).toHaveCount(0);
 });

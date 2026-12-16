@@ -40,7 +40,7 @@ describe("EditStatus", () => {
     const predicted = unwrap(Placement.remove(written, at(p, 1), at(p, 1)));
     // a X Y (b) c
     const status = statusOf(predicted);
-    expect(status.chars).toEqual([undefined, "pending", "pending", undefined]);
+    expect(status.chars).toEqual([undefined, { kind: "pending" }, { kind: "pending" }, undefined]);
     expect(status.statusOnly).toEqual([{ kind: "removing", key: "removing:p:1", after: 2, text: "b" }]);
   });
 
@@ -58,10 +58,11 @@ describe("EditStatus", () => {
     ]);
   });
 
-  it("marks the text a rejected removal named, with its means after it", () => {
+  it("marks the text a rejected removal named with the rejection", () => {
     const removal = rejection("removeRange", { from: at(p, 0), to: at(p, 1) });
     const status = statusOf(confirmed, [removal]);
-    expect(status.chars).toEqual(["rejected", "rejected", undefined]);
-    expect(status.statusOnly).toEqual([{ kind: "rejectedRemoval", key: `rejected:${removal.id}`, after: 1, rejection: removal }]);
+    const rejected = { kind: "rejected", rejection: removal };
+    expect(status.chars).toEqual([rejected, rejected, undefined]);
+    expect(status.statusOnly).toEqual([]);
   });
 });

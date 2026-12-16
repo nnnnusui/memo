@@ -5,8 +5,8 @@ import type { AnyCommand } from "@/shared/core/es/runtime/Command";
 
 import type { VisibleChar } from "./VisibleText";
 
-/** The status of one visible character: written and not yet accepted, or named by a rejected removal. */
-export type CharStatus = "pending" | "rejected";
+/** The status of one visible character: written and not yet accepted, or named by the rejected removal `rejection`. */
+export type CharStatus = { kind: "pending" } | { kind: "rejected"; rejection: RejectedEdit };
 
 /** A rejected edit of a section, as the client session keeps it. */
 export type RejectedEdit = { id: string; command: AnyCommand; error: unknown };
@@ -15,13 +15,11 @@ export type RejectedEdit = { id: string; command: AnyCommand; error: unknown };
  * What is shown in the text only for its status, after the visible character at index `after` (`-1` before the first):
  *
  * - `removing`: removed text that the server has not accepted the removal of yet.
- * - `rejectedWrite`: the text of a rejected write, with the means to send it again or discard it.
- * - `rejectedRemoval`: the means to send a rejected removal again or discard it, after the text it named.
+ * - `rejectedWrite`: the text of a rejected write.
  */
 export type StatusOnly
   = | { kind: "removing"; key: string; after: number; text: string }
-    | { kind: "rejectedWrite"; key: string; after: number; text: string; rejection: RejectedEdit }
-    | { kind: "rejectedRemoval"; key: string; after: number; rejection: RejectedEdit };
+    | { kind: "rejectedWrite"; key: string; after: number; text: string; rejection: RejectedEdit };
 
 /** The status of the client's own edits of a section's text, as `EditStatus.of` finds it. */
 export type EditStatus = {
@@ -32,6 +30,8 @@ export type EditStatus = {
 };
 
 const keyOf = (ref: CharRef): string => `${ref.piece}:${ref.offset}`;
+
+const pending: CharStatus = { kind: "pending" };
 
 /** The characters of `placement` in order, with whether each is visible, skipping pieces whose text is unknown. */
 const charsOf = (placement: Placement, pieceText: (id: PieceId) => string | undefined) =>
@@ -52,11 +52,11 @@ const charsOf = (placement: Placement, pieceText: (id: PieceId) => string | unde
  *
  * - A rejected write goes after the character it was written after, or after the last visible one before it when that
  *   one is not visible; a write of a character that is not placed here goes at the end.
- * - A rejected removal marks the visible characters it named, and its means go after the last of them.
+ * - A rejected removal marks the visible characters it named.
  * @example
  *   // "ab" confirmed, "b" removed and "c" written after "a", both pending
  *   EditStatus.of({ predicted, confirmed, chars, pieceText, rejected: [] });
- *   // chars: [undefined, "pending"] for "a" and "c"; statusOnly: a `removing` "b" after "c"
+ *   // chars: [undefined, { kind: "pending" }] for "a" and "c"; statusOnly: a `removing` "b" after "c"
  */
 const of = (p: {
   predicted: Placement;
@@ -82,7 +82,7 @@ const of = (p: {
     const index = indexOf.get(key);
     if (char.visible && index !== undefined) {
       last = index;
-      if (p.confirmed !== undefined && !confirmedVisible.has(key)) status[index] = "pending";
+      if (p.confirmed !== undefined && !confirmedVisible.has(key)) status[index] = pending;
     } else if (!char.visible && confirmedVisible.has(key)) {
       const previous = statusOnly.at(-1);
       if (previous?.kind === "removing" && previous.after === last) previous.text += char.text;
@@ -104,9 +104,8 @@ const of = (p: {
       if (start === undefined || end === undefined) continue;
       for (const [key, position] of order) {
         const index = indexOf.get(key);
-        if (position >= start && position <= end && index !== undefined) status[index] = "rejected";
+        if (position >= start && position <= end && index !== undefined) status[index] = { kind: "rejected", rejection };
       }
-      statusOnly.push({ kind: "rejectedRemoval", key: `rejected:${rejection.id}`, after: anchorOf.get(keyOf(to)) ?? -1, rejection });
     }
   }
   return { chars: status, statusOnly };
