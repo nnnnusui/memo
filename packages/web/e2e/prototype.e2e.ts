@@ -600,7 +600,10 @@ test("an annotation shows as pending from when it is sent until the server accep
   const pending = a.editor.locator('[data-state="pending"]');
   await expect(pending).toHaveText("ID");
   await pending.hover();
-  await expect(tooltip(page, "送信中…")).toBeVisible();
+  const tip = tooltip(page, "送信中");
+  await expect(tip.getByTestId("annotation-status")).toHaveText("送信中");
+  // The comment's text shows from what the pane sent, before the server has stored it.
+  await expect(tip.getByTestId("referent-summary")).toHaveText("送信中のコメント");
   await expect(pending).toHaveCount(0, annotationArrives);
   await expect(a.marks).toHaveCount(2);
 });
@@ -617,7 +620,12 @@ test("a rejected annotation shows in the text, to be sent again with its whole f
   await expect(rejected).toHaveText("ID", annotationArrives);
   await rejected.hover();
   const toolbar = page.getByRole("toolbar", { name: "却下された注釈" });
-  await expect(tooltip(page, "却下された注釈")).toContainText("needs commenter");
+  const tip = tooltip(page, "却下された注釈");
+  await expect(tip.getByTestId("annotation-status")).toContainText("needs commenter");
+  // The label and the text of the rejected comment show from its rejected commands.
+  await expect(tip.getByText("コメント", { exact: true })).toBeVisible();
+  await expect(tip.getByTestId("referent-summary")).toHaveText("却下されるコメント");
+  await expect(tip.getByRole("button", { name: "詳細を開く" })).toHaveCount(0);
   await toolbar.getByRole("button", { name: "取り消し" }).click();
   await expect(rejected).toHaveCount(0);
   await expect(b.root.getByText(/rejected/)).toHaveCount(0);

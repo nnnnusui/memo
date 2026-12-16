@@ -4,9 +4,9 @@ import { PieceId, type ReferentId, type SectionId } from "@/core/domain/id";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { createRevision } from "@/web/fn/createRevision";
 import type { SelectedSpan } from "@/web/notes/Annotate";
-import { AnnotationStatus, type MarkStatus } from "@/web/notes/AnnotationStatus";
-import { Referents } from "@/web/notes/Referents";
-import type { ClientSession } from "@/web/sync/ClientSession";
+import { Referents, type MarkStatus } from "@/web/notes/Referents";
+import { shownThrough, type ClientSession } from "@/web/sync/ClientSession";
+import type { LinkState } from "@/core/domain/link/Link";
 import type { SectionState } from "@/core/domain/section/Section";
 import { EditStatus } from "@/web/text/EditStatus";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
@@ -18,6 +18,17 @@ import { EditableText } from "./editable/EditableText";
 import type { StatusActions } from "./RejectionActions";
 import { useAggregate, useAggregates, useWatch } from "./subscription";
 
+const pendingMark: MarkStatus = { kind: "pending" };
+
+/** The status of `link` on its mark, from where it comes from: its own pending or rejected creation. */
+const markStatusOf = (session: ClientSession, link: LinkState): MarkStatus | undefined => {
+  const origin = session.read({ kind: "link", id: link.id })?.origin;
+  if (origin?.kind === "pending") return pendingMark;
+  if (origin?.kind !== "rejected") return undefined;
+  const rejection = session.rejectionOf(origin.command);
+  return rejection ? { kind: "rejected", rejection } : undefined;
+};
+
 /**
  * One section to edit and annotate: its text, edited in place with tooltips on its annotated spans, and below it the
  * annotate panel for a selection. The client's own pending and rejected edits are shown in the text. The main text and the details of a referent are both shown this way. It reads the
@@ -28,38 +39,25 @@ export function SectionView(props: { session: ClientSession; section: SectionId;
   const [span, setSpan] = createSignal<SelectedSpan>();
 
   useAggregate(() => ({ kind: "section", id: props.section }));
-  const listed = useWatch(() => ({ kind: "linksOfSection", section: props.section }));
-  // The client's own links that the server has not accepted: pending ones show before the server lists them.
-  const annotations = createMemo(() => {
-    revision();
-    return AnnotationStatus.ofSection(props.section, props.session.pendingCommands(), props.session.rejections());
-  });
-  const linkIds = createMemo(() => [...new Set([...(listed() ?? []), ...annotations().pending])]);
-  useAggregates(() => linkIds().map((id): Target => ({ kind: "link", id })));
+  // The answer has the client's own links too, pending or rejected, read through every layer.
+  const linkIds = useWatch(() => ({ kind: "linksOfSection", section: props.section }));
+  useAggregates(() => (linkIds() ?? []).map((id): Target => ({ kind: "link", id })));
   const chars = createMemo((): VisibleChar[] => (revision(), Referents.chars(props.session, props.section)));
-  const links = createMemo(() => (revision(), Referents.linksOf(props.session, linkIds())));
+  const links = createMemo(() => (revision(), Referents.linksOf(shownThrough(props.session), linkIds() ?? [])));
   const marks = createMemo(() => {
-    const { pending, rejected } = annotations();
-    const pendingStatus: MarkStatus = { kind: "pending" };
-    const accepted = Referents.marks(links(), chars(), (link) => (pending.has(link.id) ? pendingStatus : undefined));
-    const refused = rejected.flatMap(({ link, rejection }) =>
-      Referents.marks([link], chars(), () => ({ kind: "rejected", rejection })));
-    return [...accepted, ...refused];
+    revision();
+    return Referents.marks(links(), chars(), (link) => markStatusOf(props.session, link));
   });
   const status = createMemo((): EditStatus | undefined => {
     revision();
     const target = { kind: "section", id: props.section };
     const predicted = props.session.view(target) as SectionState | undefined;
     if (!predicted) return undefined;
-    const confirmed = props.session.confirmed(target) as SectionState | undefined;
-    const rejected = props.session.rejections()
-      .filter((rejection) => rejection.target.kind === "section" && rejection.target.id === props.section);
     return EditStatus.of({
-      predicted: predicted.placement,
-      confirmed: confirmed?.placement,
+      layers: props.session.layers(target),
       chars: chars(),
       pieceText: props.session.pieceText,
-      rejected,
+      rejectionOf: (id) => props.session.rejectionOf(id),
     });
   });
   const actions: StatusActions = {

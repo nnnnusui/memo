@@ -7,7 +7,10 @@ import type { Target } from "@/shared/core/es/runtime/Command";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 
 import { describedBy, refersTo } from "./Annotate";
-import type { MarkStatus } from "./AnnotationStatus";
+import type { RejectedEdit } from "@/web/text/EditStatus";
+
+/** The status of the client's own annotation: its link sent and not yet accepted, or rejected as `rejection`. */
+export type MarkStatus = { kind: "pending" } | { kind: "rejected"; rejection: RejectedEdit };
 
 /**
  * What the lookups read: the displayed state of the streams a client holds. A lookup reads only the IDs it is given,

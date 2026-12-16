@@ -192,9 +192,7 @@ describe("client sessions on a local server", () => {
       { target, kind: "writeText", payload: { piece: first, after: null } },
       { target, kind: "writeText", payload: { piece: { id: PieceId.generate(), text: "2" }, after: { piece: first.id, offset: 0 } } },
     ]);
-    expect(c.pendingCommands().map((pending) => pending.command.metadata.correlationId)).toEqual([flow, flow]);
     await settle();
-    expect(c.pendingCommands()).toEqual([]);
     expect(c.rejections().map((rejection) => rejection.flow)).toEqual([flow, flow]);
 
     a.submit({ kind: "access", id: workspace }, "grant", { user: "C", role: "editor" });

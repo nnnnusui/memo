@@ -1,6 +1,9 @@
 import type { PieceId } from "@/core/domain/id";
-import type { CharRef, Piece } from "@/core/domain/text/Piece";
+import type { SectionState } from "@/core/domain/section/Section";
+import type { CharRef } from "@/core/domain/text/Piece";
 import type { Placement } from "@/core/domain/text/Placement";
+import { Layers } from "@/shared/core/app/client/Layers";
+import type { Layer } from "@/shared/core/app/client/Replica";
 import type { AnyCommand } from "@/shared/core/es/runtime/Command";
 
 import type { VisibleChar } from "./VisibleText";
@@ -45,67 +48,60 @@ const charsOf = (placement: Placement, pieceText: (id: PieceId) => string | unde
     });
   });
 
+/** The keys of the visible characters of a section's state, one per character, as `keyOf` gives them. */
+const visibleKeys = (state: unknown): string[] =>
+  (state as SectionState).placement.flatMap((entry) =>
+    entry.state.kind !== "visible"
+      ? []
+      : Array.from({ length: entry.span.end - entry.span.start }, (_, index) => keyOf({ piece: entry.span.piece, offset: entry.span.start + index })));
+
 /**
- * The status of the edits of a section: the characters the predicted placement shows and the confirmed one does not
- * are pending writing; those the confirmed placement shows and the predicted one does not are shown in place as
- * pending removal; and each rejected edit goes where the characters its command names are.
- *
- * - A rejected write goes after the character it was written after, or after the last visible one before it when that
- *   one is not visible; a write of a character that is not placed here goes at the end.
- * - A rejected removal marks the visible characters it named.
+ * The status of the client's own edits of a section, from the layers of its replica: a character that a pending
+ * command brought is pending writing, and one it removed is shown in place as pending removal; one that only a
+ * rejected command brings is shown as a rejected write, and a visible one that a rejected command removed is marked
+ * with that rejection. Each goes where the placement with every layer has it, after the last visible character before
+ * it. `rejectionOf` gives the rejection of a rejected command, by its ID; a rejected command it does not know is left
+ * out.
  * @example
  *   // "ab" confirmed, "b" removed and "c" written after "a", both pending
- *   EditStatus.of({ predicted, confirmed, chars, pieceText, rejected: [] });
+ *   EditStatus.of({ layers, chars, pieceText, rejectionOf });
  *   // chars: [undefined, { kind: "pending" }] for "a" and "c"; statusOnly: a `removing` "b" after "c"
  */
 const of = (p: {
-  predicted: Placement;
-  confirmed: Placement | undefined;
+  layers: readonly Layer[];
   chars: readonly VisibleChar[];
   pieceText: (id: PieceId) => string | undefined;
-  rejected: readonly RejectedEdit[];
+  rejectionOf: (command: string) => RejectedEdit | undefined;
 }): EditStatus => {
+  const top = p.layers.at(-1)?.state as SectionState | undefined;
+  if (!top) return { chars: p.chars.map(() => undefined), statusOnly: [] };
+  const parts = Layers.partsOf(p.layers, visibleKeys);
   const indexOf = new Map(p.chars.map((char, index) => [keyOf(char.ref), index]));
-  const confirmedVisible = new Set(
-    charsOf(p.confirmed ?? [], p.pieceText).filter((char) => char.visible).map((char) => keyOf(char.ref)),
-  );
   const status: (CharStatus | undefined)[] = p.chars.map(() => undefined);
   const statusOnly: StatusOnly[] = [];
-  // Where text after each placed character goes: after the last visible character up to it.
-  const anchorOf = new Map<string, number>();
-  const order = new Map<string, number>();
 
   let last = -1;
-  for (const [position, char] of charsOf(p.predicted, p.pieceText).entries()) {
+  for (const char of charsOf(top.placement, p.pieceText)) {
     const key = keyOf(char.ref);
-    order.set(key, position);
+    const origin = parts.get(key);
+    if (!origin) continue;
     const index = indexOf.get(key);
-    if (char.visible && index !== undefined) {
+    if (index !== undefined) {
       last = index;
-      if (p.confirmed !== undefined && !confirmedVisible.has(key)) status[index] = pending;
-    } else if (!char.visible && confirmedVisible.has(key)) {
-      const previous = statusOnly.at(-1);
+      const rejection = origin.removed?.layer === "rejected" ? p.rejectionOf(origin.removed.command) : undefined;
+      if (rejection) status[index] = { kind: "rejected", rejection };
+      else if (origin.added?.layer === "pending") status[index] = pending;
+      continue;
+    }
+    const previous = statusOnly.at(-1);
+    if (origin.added?.layer === "rejected" && char.visible) {
+      const rejection = p.rejectionOf(origin.added.command);
+      if (!rejection) continue;
+      if (previous?.kind === "rejectedWrite" && previous.after === last && previous.rejection === rejection) previous.text += char.text;
+      else statusOnly.push({ kind: "rejectedWrite", key: `rejected:${rejection.id}:${key}`, after: last, text: char.text, rejection });
+    } else if (origin.added === undefined && origin.removed?.layer === "pending") {
       if (previous?.kind === "removing" && previous.after === last) previous.text += char.text;
       else statusOnly.push({ kind: "removing", key: `removing:${key}`, after: last, text: char.text });
-    }
-    anchorOf.set(key, last);
-  }
-
-  for (const rejection of p.rejected) {
-    const { kind, payload } = rejection.command;
-    if (kind === "writeText") {
-      const { piece, after } = payload as { piece: Piece; after: CharRef | null };
-      const anchor = after === null ? -1 : (anchorOf.get(keyOf(after)) ?? p.chars.length - 1);
-      statusOnly.push({ kind: "rejectedWrite", key: `rejected:${rejection.id}`, after: anchor, text: piece.text, rejection });
-    } else if (kind === "removeRange") {
-      const { from, to } = payload as { from: CharRef; to: CharRef };
-      const start = order.get(keyOf(from));
-      const end = order.get(keyOf(to));
-      if (start === undefined || end === undefined) continue;
-      for (const [key, position] of order) {
-        const index = indexOf.get(key);
-        if (position >= start && position <= end && index !== undefined) status[index] = { kind: "rejected", rejection };
-      }
     }
   }
   return { chars: status, statusOnly };

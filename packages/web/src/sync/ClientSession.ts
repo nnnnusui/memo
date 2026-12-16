@@ -19,6 +19,15 @@ import type { LocalServer } from "./LocalServer";
  */
 export type Rejection = { id: string; target: Target; command: AnyCommand; error: unknown; flow?: string };
 
+/**
+ * The lookups of `session` through every layer, the rejected commands included, for what is only shown, such as the
+ * label of a rejected referent.
+ */
+export const shownThrough = (session: ClientSession) => ({
+  view: (target: Target) => session.read(target)?.value,
+  pieceText: session.pieceText,
+});
+
 /** A state read through every layer of its replica, and where it comes from. */
 export type Read = { value: unknown; origin: Origin };
 
@@ -76,8 +85,6 @@ export type ClientSession = {
    * rejection of one of them is sent again or discarded with the other rejected commands of the flow. Returns the flow.
    */
   submitFlow: (steps: readonly FlowStep[]) => string;
-  /** The commands sent and not yet answered, in the order they were sent. */
-  pendingCommands: () => readonly { target: Target; command: AnyCommand }[];
   pendingCount: () => number;
   rejections: () => readonly Rejection[];
   /**
@@ -87,6 +94,11 @@ export type ClientSession = {
   resend: (id: string) => void;
   /** Drops the rejection of command `id`, and those of the other rejected commands of its flow. */
   discard: (id: string) => void;
+  /**
+   * The rejection that tells why command `id` was rejected: the first rejection of its flow, such as the creation of the
+   * referent a rejected link links to, or its own when it was sent alone. `undefined` when it is not rejected.
+   */
+  rejectionOf: (id: string) => Rejection | undefined;
   online: () => boolean;
   setOnline: (online: boolean) => void;
   latency: () => number;
@@ -448,7 +460,6 @@ export const connectClient = (
       for (const step of steps) submit(step.target, step.kind, step.payload, flow);
       return flow;
     },
-    pendingCommands: () => [...outbox],
     resend: (id) => {
       const group = drop(id);
       for (const rejection of group) submit(rejection.target, rejection.command.kind, rejection.command.payload, rejection.flow);
@@ -457,6 +468,7 @@ export const connectClient = (
     discard: (id) => {
       if (drop(id).length > 0) changed();
     },
+    rejectionOf: (id) => flowOf(id)[0],
     pendingCount: () => [...replicas.values()].reduce((count, replica) => count + replica.pending.length, 0),
     rejections: () => rejections,
     online: () => online,

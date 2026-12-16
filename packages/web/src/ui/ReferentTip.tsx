@@ -4,7 +4,7 @@ import type { ReferentId } from "@/core/domain/id";
 import { commentKind } from "@/core/domain/referent/Referent";
 import { createRevision } from "@/web/fn/createRevision";
 import { Referents, type TextMark } from "@/web/notes/Referents";
-import type { ClientSession } from "@/web/sync/ClientSession";
+import { shownThrough, type ClientSession } from "@/web/sync/ClientSession";
 
 import { describeRejection } from "./describeRejection";
 import { RejectionActions, type StatusActions } from "./RejectionActions";
@@ -12,19 +12,24 @@ import { useDetails } from "./subscription";
 
 type ItemProps = { session: ClientSession; mark: TextMark; onOpen: (referent: ReferentId) => void };
 
-/** One referent of the tooltip. It reads the referent's details while the tooltip is open. */
+/**
+ * One referent of the tooltip. It reads the referent's details while the tooltip is open: through every layer while
+ * the mark is the client's own pending or rejected link, so the label and the text it sent show with it.
+ */
 const Item = (props: ItemProps) => {
   const revision = createRevision((listener) => props.session.subscribe(listener));
+  const through = () => (props.mark.status ? "read" : "view");
+  const views = () => (through() === "read" ? shownThrough(props.session) : props.session);
   const referent = createMemo(() => {
     revision();
-    return props.mark.referent ? Referents.get(props.session, props.mark.referent) : undefined;
+    return props.mark.referent ? Referents.get(views(), props.mark.referent) : undefined;
   });
-  const details = useDetails(() => props.mark.referent);
+  const details = useDetails(() => props.mark.referent, through);
   // Pending until the details are known, so `<Loading>` shows that they are loading rather than that they are empty.
   const summary = createMemo<string>(() => {
     revision();
     if (!details.known()) return new Promise<string>(() => {});
-    return Referents.summarize(Referents.textOfSections(props.session, details.sections()));
+    return Referents.summarize(Referents.textOfSections(views(), details.sections()));
   });
 
   const rejection = () => (props.mark.status?.kind === "rejected" ? props.mark.status.rejection : undefined);
@@ -39,7 +44,9 @@ const Item = (props: ItemProps) => {
     <li class="flex flex-col gap-0.5">
       <Show when={rejection()}>
         {(rejected) => (
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2"
+            data-testid="annotation-status"
+          >
             <span class="text-accent">却下された注釈</span>
             <span class="text-xs text-dim">{describeRejection(rejected().error)}</span>
             <span class="ml-auto border border-main/30 rounded-lg overflow-hidden">
@@ -48,24 +55,29 @@ const Item = (props: ItemProps) => {
           </div>
         )}
       </Show>
-      <Show when={referent()} fallback={<Show when={!rejection()}><span class="text-dim">(missing)</span></Show>}>
+      <Show when={pending()}>
+        <span class="text-xs text-dim"
+          data-testid="annotation-status"
+        >送信中</span>
+      </Show>
+      <Show when={referent()} fallback={<span class="text-dim">(missing)</span>}>
         {(current) => (
           <>
             <div class="flex items-center gap-2">
               <span class="font-bold">{current().kind === commentKind ? "コメント" : current().label}</span>
-              <button class="ml-auto text-xs text-link hover:underline"
-                type="button"
-                onClick={() => props.onOpen(current().id)}
-              >
-                詳細を開く
-              </button>
+              <Show when={!rejection()}>
+                <button class="ml-auto text-xs text-link hover:underline"
+                  type="button"
+                  onClick={() => props.onOpen(current().id)}
+                >
+                  詳細を開く
+                </button>
+              </Show>
             </div>
             <p class="whitespace-pre-wrap text-main/80"
               data-testid="referent-summary"
             >
-              <Show when={!pending()} fallback="送信中…">
-                <Loading fallback="読み込み中…">{summary() === "" ? "詳細はまだありません" : summary()}</Loading>
-              </Show>
+              <Loading fallback="読み込み中…">{summary() === "" ? "詳細はまだありません" : summary()}</Loading>
             </p>
           </>
         )}
@@ -78,7 +90,8 @@ const Item = (props: ItemProps) => {
  * The tooltip of an annotated span: for each referent its marks link to, its label (or that it is a comment) and the
  * summary of its details, with a button that opens its detail view. The details are read only while it is open. A
  * mark of the client's own link says that it is being sent while it is pending; once rejected, it gives the reason and
- * the buttons to send the annotation again or discard it.
+ * the buttons to send the annotation again or discard it, above the label and the text it sent. A rejected referent
+ * has no detail view to open.
  */
 export function ReferentTip(props: { session: ClientSession; marks: readonly TextMark[]; onOpen: (referent: ReferentId) => void }) {
   return (
