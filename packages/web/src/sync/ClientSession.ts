@@ -11,8 +11,8 @@ import type { ServerMessage } from "@/core/app/server/Subscriptions";
 import { memoryGuestToken, type GuestTokenStore } from "./GuestToken";
 import type { LocalServer } from "./LocalServer";
 
-/** A command the server rejected, kept to show why. */
-export type Rejection = { command: AnyCommand; error: unknown };
+/** A command the server rejected, kept to show why and to be sent again or discarded. `id` is the command's ID. */
+export type Rejection = { id: string; target: Target; command: AnyCommand; error: unknown };
 
 /**
  * One client of the server: a replica per stream, the piece text it knows, and the connection.
@@ -35,6 +35,8 @@ export type ClientSession = {
   actor: Actor;
   /** The displayed state of `target`: confirmed plus predicted. `undefined` until its events arrive. */
   view: (target: Target) => unknown;
+  /** The state of `target` that the server confirmed, without the pending commands. */
+  confirmed: (target: Target) => unknown;
   pieceText: (id: PieceId) => string | undefined;
   /** Reads `target` until the returned function is called. Each call counts once. */
   retain: (target: Target) => () => void;
@@ -48,6 +50,10 @@ export type ClientSession = {
   submit: (target: Target, kind: string, payload: unknown) => void;
   pendingCount: () => number;
   rejections: () => readonly Rejection[];
+  /** Submits the rejected command `id` again, as a new command with the same kind and payload, and drops the rejection. */
+  resend: (id: string) => void;
+  /** Drops the rejection of command `id`. */
+  discard: (id: string) => void;
   online: () => boolean;
   setOnline: (online: boolean) => void;
   latency: () => number;
@@ -95,7 +101,7 @@ export const connectClient = (
   const pieces = new Map<PieceId, string>();
   const outbox: { target: Target; command: AnyCommand }[] = [];
   const inbox: ServerMessage[] = [];
-  const rejections: Rejection[] = [];
+  let rejections: readonly Rejection[] = [];
   const listeners = new Set<() => void>();
   let online = true;
   let latency = options.latency ?? 300;
@@ -247,7 +253,7 @@ export const connectClient = (
         if (!result.ok) {
           const stream = streamOf(next.target);
           replicas.set(stream, Replica.reject(replicas.get(stream) ?? Replica.empty, next.command.metadata.id));
-          rejections.push({ command: next.command, error: result.error });
+          rejections = [...rejections, { id: next.command.metadata.id, target: next.target, command: next.command, error: result.error }];
           settledPending(stream);
           changed();
         }
@@ -275,6 +281,20 @@ export const connectClient = (
 
   const keyOf = (query: DiscoveryQuery) => JSON.stringify(query);
 
+  const submit = (target: Target, kind: string, payload: unknown) => {
+    const command = Command.create(kind, payload);
+    const stream = streamOf(target);
+    if (kind === "writeText") {
+      const { piece } = payload as { piece: Piece };
+      notePiece(piece.id, piece.text, stream);
+    }
+    replicas.set(stream, Replica.submit(replicas.get(stream) ?? Replica.empty, command));
+    sync(stream);
+    outbox.push({ target, command });
+    changed();
+    void pump();
+  };
+
   return {
     name,
     actor,
@@ -283,6 +303,7 @@ export const connectClient = (
       const replica = replicas.get(stream);
       return replica ? Replica.view(aggregateOf(stream), replica) : undefined;
     },
+    confirmed: (target) => replicas.get(streamOf(target))?.confirmed,
     pieceText: (id) => pieces.get(id),
     retain: (target) => {
       const stream = streamOf(target);
@@ -337,18 +358,17 @@ export const connectClient = (
     },
     answer: (query) => watches.get(keyOf(query))?.answer,
     subscribed: () => [...subscribed],
-    submit: (target, kind, payload) => {
-      const command = Command.create(kind, payload);
-      const stream = streamOf(target);
-      if (kind === "writeText") {
-        const { piece } = payload as { piece: Piece };
-        notePiece(piece.id, piece.text, stream);
-      }
-      replicas.set(stream, Replica.submit(replicas.get(stream) ?? Replica.empty, command));
-      sync(stream);
-      outbox.push({ target, command });
-      changed();
-      void pump();
+    submit: (target, kind, payload) => submit(target, kind, payload),
+    resend: (id) => {
+      const found = rejections.find((rejection) => rejection.id === id);
+      if (!found) return;
+      rejections = rejections.filter((rejection) => rejection !== found);
+      submit(found.target, found.command.kind, found.command.payload);
+    },
+    discard: (id) => {
+      const before = rejections.length;
+      rejections = rejections.filter((rejection) => rejection.id !== id);
+      if (rejections.length !== before) changed();
     },
     pendingCount: () => [...replicas.values()].reduce((count, replica) => count + replica.pending.length, 0),
     rejections: () => rejections,

@@ -159,4 +159,27 @@ describe("client sessions on a local server", () => {
     expect(a.pendingCount()).toBe(0);
     expect(a.rejections()).toHaveLength(1);
   });
+
+  it("send a rejected command again once it is allowed, or discard it", async () => {
+    const { server, workspace, section, a } = await setup();
+    const c = connectClient(server, "C", { latency: 0, grace: 0 });
+    const target = { kind: "section", id: section };
+    const piece = { id: PieceId.generate(), text: "C!" };
+    c.submit(target, "writeText", { piece, after: null });
+    c.submit(target, "writeText", { piece: { id: PieceId.generate(), text: "?" }, after: null });
+    await settle();
+    expect(c.rejections().map((rejection) => rejection.target)).toEqual([target, target]);
+
+    a.submit({ kind: "access", id: workspace }, "grant", { user: "C", role: "editor" });
+    await settle();
+    const [first, second] = c.rejections();
+    c.resend(first!.id);
+    c.discard(second!.id);
+    expect(c.rejections()).toEqual([]);
+    await settle();
+    expect(c.rejections()).toEqual([]);
+    expect(textOf(a, section)).toMatch(/^C!Event Sourcing/);
+    expect(a.confirmed(target)).toEqual(a.view(target));
+    c.disconnect();
+  });
 });
