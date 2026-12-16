@@ -4,14 +4,22 @@ import type { AnyCommand } from "@/shared/core/es/runtime/Command";
 import type { AnyEvent, StoredEvent } from "@/shared/core/es/runtime/Event";
 
 /**
- * A client's copy of one aggregate: the state confirmed by server events, and the commands sent but not yet
- * accepted. Text being typed and not yet committed (a draft) is not here; it becomes a pending command on commit.
+ * A client's copy of one aggregate: the state confirmed by server events, the commands sent but not yet accepted, and
+ * the commands the server rejected, kept to be shown until they are sent again or discarded. Text being typed and not
+ * yet committed (a draft) is not here; it becomes a pending command on commit.
  */
 export type Replica = {
   confirmed: unknown;
   version: number;
   pending: readonly AnyCommand[];
+  rejected: readonly AnyCommand[];
 };
+
+/** What brought a layer: a pending or a rejected command, by its ID. The confirmed layer has none. */
+export type LayerSource = { layer: "pending" | "rejected"; command: string };
+
+/** The state after one layer of a replica, and what brought it. */
+export type Layer = { state: unknown; source: LayerSource | undefined };
 
 /** Handles and applies `command` on `state`, as the server would; a command the server would reject changes nothing. */
 const predict = (aggregate: AnyAggregate, state: unknown, command: AnyCommand): unknown => {
@@ -36,7 +44,7 @@ const predict = (aggregate: AnyAggregate, state: unknown, command: AnyCommand): 
 };
 
 export const Replica = {
-  empty: { confirmed: undefined, version: 0, pending: [] } as Replica,
+  empty: { confirmed: undefined, version: 0, pending: [], rejected: [] } as Replica,
 
   /** Queues `command`; the caller sends it to the server. */
   submit: (replica: Replica, command: AnyCommand): Replica => ({ ...replica, pending: [...replica.pending, command] }),
@@ -47,6 +55,25 @@ export const Replica = {
    */
   view: (aggregate: AnyAggregate, replica: Replica): unknown =>
     replica.pending.reduce((state, command) => predict(aggregate, state, command), replica.confirmed),
+
+  /**
+   * The layers of the replica, from the bottom: the confirmed state, then the state after each pending command, then
+   * after each rejected one, predicted as `view` does. A rejected command that no longer applies changes nothing. The
+   * last layer is what the client would show if every command it sent were accepted; no command is predicted on it.
+   * @example
+   *   const layers = Replica.layers(aggregate, replica);
+   *   layers.at(-1)!.state; // the state with the rejected commands too
+   */
+  layers: (aggregate: AnyAggregate, replica: Replica): Layer[] => {
+    const layers: Layer[] = [{ state: replica.confirmed, source: undefined }];
+    const add = (layer: LayerSource["layer"]) => (command: AnyCommand) => {
+      const state = predict(aggregate, layers.at(-1)!.state, command);
+      layers.push({ state, source: { layer, command: command.metadata.id } });
+    };
+    replica.pending.forEach(add("pending"));
+    replica.rejected.forEach(add("rejected"));
+    return layers;
+  },
 
   /**
    * Applies server events in version order, skipping those already applied, and drops the pending commands they
@@ -63,12 +90,22 @@ export const Replica = {
       if (event.metadata.causationId !== undefined) confirmedCommands.add(event.metadata.causationId);
     }
     const pending = replica.pending.filter((command) => !confirmedCommands.has(command.metadata.id));
-    return { confirmed, version, pending };
+    return { ...replica, confirmed, version, pending };
   },
 
-  /** Drops a pending command that the server rejected. */
-  reject: (replica: Replica, commandId: string): Replica => ({
+  /** Moves a pending command that the server rejected to the rejected commands, after those rejected before it. */
+  reject: (replica: Replica, commandId: string): Replica => {
+    const command = replica.pending.find((it) => it.metadata.id === commandId);
+    return {
+      ...replica,
+      pending: replica.pending.filter((it) => it !== command),
+      rejected: command ? [...replica.rejected, command] : replica.rejected,
+    };
+  },
+
+  /** Drops a rejected command, which is sent again as a new command or discarded. */
+  discard: (replica: Replica, commandId: string): Replica => ({
     ...replica,
-    pending: replica.pending.filter((command) => command.metadata.id !== commandId),
+    rejected: replica.rejected.filter((command) => command.metadata.id !== commandId),
   }),
 };
