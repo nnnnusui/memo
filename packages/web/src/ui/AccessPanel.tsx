@@ -1,6 +1,7 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 
 import { Role } from "@/core/authz/Role";
+import { groups as allGroups, type Group } from "@/shared/core/authz/Access";
 import type { DocumentState } from "@/core/domain/document/Document";
 import type { SectionId, WorkspaceId } from "@/core/domain/id";
 import type { SectionState } from "@/core/domain/section/Section";
@@ -15,12 +16,18 @@ import { useAggregates } from "./subscription";
 const button = "rounded border border-link/60 px-2 py-0.5 text-sm text-link hover:bg-link/10 disabled:opacity-40";
 const select = "rounded border border-dim/40 bg-base px-1 disabled:opacity-60";
 
+/** How each group reads in the panel. */
+const groupLabels: Readonly<Record<Group, string>> = { everyone: "全員（ログインしていない人も）", signedIn: "ログイン済みユーザー" };
+
+/** The roles a group may hold: any but owner. */
+const groupRoles = Role.all.filter((role) => role !== "owner");
+
 /** One scope of the panel: its ID, its name, and the scopes above it, from the top. */
 type Scope = { id: string; label: string; above: readonly string[] };
 
 /**
- * The roles on the workspace and on the document of `section`, for listing, granting, changing and revoking. Only an
- * owner of a scope changes its roles; the others see them. A role on the document adds to the one it inherits from
+ * The roles on the workspace and on the document of `section`, for listing, granting, changing and revoking, to
+ * everyone, to signed-in users, and to each user. Only an owner of a scope changes its roles; the others see them. A role on the document adds to the one it inherits from
  * the workspace and cannot take it away, so the inherited role is shown beside it. A document without its own access
  * inherits everything, until an owner opens it.
  */
@@ -74,12 +81,14 @@ export function AccessPanel(props: {
 }
 
 /** The roles of one scope, with the controls of an owner. */
-function ScopeAccess(props: { session: ClientSession; scope: Scope; me: string; revision: () => number }) {
+function ScopeAccess(props: { session: ClientSession; scope: Scope; me: string | undefined; revision: () => number }) {
   const [user, setUser] = createSignal("");
   const [role, setRole] = createSignal<Role>("viewer");
   const target = () => ({ kind: "access", id: props.scope.id });
 
   const grants = createMemo(() => (props.revision(), Grants.on(props.session, props.scope.id)));
+  const groupGrants = createMemo(() => (props.revision(), Grants.groupsOn(props.session, props.scope.id) ?? {}));
+  const inheritedByGroup = (group: Group) => (props.revision(), Grants.groupRoleOf(props.session, props.scope.above, group));
   const inherited = (name: string) => (props.revision(), Grants.roleOf(props.session, props.scope.above, name));
   const owner = createMemo(() => {
     props.revision();
@@ -88,6 +97,10 @@ function ScopeAccess(props: { session: ClientSession; scope: Scope; me: string; 
   const users = createMemo(() => (props.revision(), Grants.users(props.session, [...props.scope.above, props.scope.id])));
 
   const grant = (name: string, next: Role) => props.session.submit(target(), "grant", { user: name, role: next });
+  const grantGroup = (group: Group, next: string) =>
+    (next === ""
+      ? props.session.submit(target(), "revokeGroup", { group })
+      : props.session.submit(target(), "grantGroup", { group, role: next }));
   const add = () => {
     const name = user().trim();
     if (name === "") return;
@@ -105,7 +118,7 @@ function ScopeAccess(props: { session: ClientSession; scope: Scope; me: string; 
             上の階層の権限を引き継いでいます
             <Show when={owner()}>
               <button type="button" class={button}
-                onClick={() => props.session.submit(target(), "open", { scope: props.scope.id, owner: props.me })}
+                onClick={() => props.me && props.session.submit(target(), "open", { scope: props.scope.id, owner: props.me })}
               >
                 ここで個別に設定する
               </button>
@@ -118,7 +131,7 @@ function ScopeAccess(props: { session: ClientSession; scope: Scope; me: string; 
             <table class="w-fit text-sm">
               <thead class="text-xs text-dim">
                 <tr>
-                  <th class="pr-3 text-left font-normal">ユーザー</th>
+                  <th class="pr-3 text-left font-normal">対象</th>
                   <Show when={props.scope.above.length > 0}>
                     <th class="pr-3 text-left font-normal">引き継いだ権限</th>
                   </Show>
@@ -127,6 +140,27 @@ function ScopeAccess(props: { session: ClientSession; scope: Scope; me: string; 
                 </tr>
               </thead>
               <tbody>
+                <For each={allGroups}>
+                  {(group) => (
+                    <tr>
+                      <td class="pr-3">{groupLabels[group]}</td>
+                      <Show when={props.scope.above.length > 0}>
+                        <td class="pr-3 text-dim">{inheritedByGroup(group) ?? "—"}</td>
+                      </Show>
+                      <td class="pr-3">
+                        <select class={select} aria-label={`role of ${group}`} disabled={!owner()}
+                          onChange={(event) => grantGroup(group, event.currentTarget.value)}
+                        >
+                          <option value="" selected={groupGrants()[group] === undefined}>—</option>
+                          <For each={groupRoles}>
+                            {(option) => <option value={option} selected={option === groupGrants()[group]}>{option}</option>}
+                          </For>
+                        </select>
+                      </td>
+                      <td />
+                    </tr>
+                  )}
+                </For>
                 <For each={users()}>
                   {(name) => (
                     <tr>

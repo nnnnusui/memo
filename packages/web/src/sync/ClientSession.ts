@@ -28,7 +28,8 @@ export type Rejection = { command: AnyCommand; error: unknown };
  * - `latency` delays each request and each delivery, one way, to imitate the network.
  */
 export type ClientSession = {
-  name: string;
+  /** The signed-in user's name, or `undefined` when the client is not signed in. */
+  name: string | undefined;
   /** The displayed state of `target`: confirmed plus predicted. `undefined` until its events arrive. */
   view: (target: Target) => unknown;
   pieceText: (id: PieceId) => string | undefined;
@@ -69,15 +70,15 @@ export const defaultGrace = 3000;
 type WatchEntry = { id: string; query: DiscoveryQuery; count: number; answer: readonly string[] | undefined };
 
 /**
- * Connects a new client to `server`, as the user `name`. It reads nothing until something retains a stream or watches
+ * Connects a new client to `server`, as the user `name`, or as an anonymous reader when `name` is `undefined`. It reads nothing until something retains a stream or watches
  * a query.
  */
 export const connectClient = (
   server: LocalServer,
-  name: string,
+  name: string | undefined,
   options: { latency?: number; grace?: number } = {},
 ): ClientSession => {
-  const actor = Actor.user(name);
+  const actor = name === undefined ? Actor.anonymous : Actor.user(name);
   const grace = options.grace ?? defaultGrace;
   const replicas = new Map<string, Replica>();
   const pieces = new Map<PieceId, string>();

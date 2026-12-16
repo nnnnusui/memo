@@ -75,7 +75,7 @@ export function ClientPane(props: { session: ClientSession; workspace: Workspace
   return (
     <section class="flex min-w-0 flex-1 flex-col gap-3 rounded-lg bg-panel p-4">
       <header class="flex flex-wrap items-center gap-3">
-        <h2 class="text-lg font-bold">Client {props.session.name}</h2>
+        <h2 class="text-lg font-bold">Client {props.session.name ?? "(anonymous)"}</h2>
         <button
           type="button"
           class={[
