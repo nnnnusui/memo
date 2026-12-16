@@ -52,7 +52,8 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Discovery query | A question whose answer is the IDs to read, such as the links on a section; watched by a connection and answered again after every stored event | `DiscoveryQuery`, `Connection.watch` |
 | Forget | The hub's message that the actor may no longer read a stream they were sent; the client drops what it holds of it | `forget` in `ServerMessage` |
 | Prediction | Showing a command's result at once by handling it on the client | `Replica.submit` |
-| Resend, discard (a rejection) | Submitting a rejected command again as a new command with the same payload; dropping it | `ClientSession.resend`, `ClientSession.discard` |
+| Resend, discard (a rejection) | Submitting a rejected command again as a new command with the same payload, with the other rejected commands of its flow; dropping them | `ClientSession.resend`, `ClientSession.discard` |
+| Flow | The commands of one operation, such as an annotation, submitted together under one correlation ID | `ClientSession.submitFlow` |
 | Draft | Text being typed, not yet a command | `EditableText` |
 | Commit (a draft) | Turning a draft into commands, on idle, on blur, when the caret moves, never during IME composition | `EditableText` |
 
@@ -93,6 +94,7 @@ The command bus asks the policy about each command before handling it. The polic
 | Editable text | A section's text, edited in place with its annotations shown | `EditableText` |
 | Run | Characters of the shown text covered by the same marks and of the same edit status | `Item` in `EditableText` |
 | Edit status | Whether the client's own edit of a text is pending or rejected, shown where it is in the text | `EditStatus` |
+| Annotation status | Whether the client's own link from text is pending or rejected, shown on its mark | `AnnotationStatus`, `TextMark.status` |
 | Status-only | What the text shows for an edit's status alone, such as a rejected write: not editable and not part of the text | `data-status-only` |
 | Text mark | A link from a span of the shown text, by the indices of its ends | `TextMark` |
 | Bubble menu | A toolbar of actions floating at the top right of selected text | `BubbleMenu` |
