@@ -50,7 +50,9 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Replica | A client's state of one stream: confirmed state with pending and rejected commands | `Replica` |
 | Layer | One state of a replica: the confirmed state, or the state after one of its pending or rejected commands | `Layer`, `Replica.layers` |
 | View, read (of a stream) | Its state through the confirmed and pending layers, which commands are predicted on; through every layer, rejected ones included, only to show | `ClientSession.view`, `ClientSession.read` |
-| Origin | Where a read state, or a part of it, comes from: `fresh`, `cache`, or a `pending` or `rejected` command | `Origin`, `Layers.originOf`, `Layers.partsOf` |
+| Origin | Where a read state, or a part of it, comes from: `fresh` (caught up with the server since subscribing), `cache` (held without that), or a `pending` or `rejected` command | `Origin`, `Layers.originOf`, `Layers.partsOf` |
+| Caught up | A subscription the server has made its first delivery to, so the client has every event stored then; sent even with no events | `caughtUp` in `startSubscriptionHub` |
+| Kept answer | The last answer of a query, kept after its watch stops and shown as `cache` when it is watched again, until the server answers anew | `ClientSession.answer`, `ClientSession.answerOrigin` |
 | Local answer | The IDs of streams the client's own commands bring that answer a discovery query, added to the server's answer | `LocalAnswers` |
 | Subscription | A connection's request for the events of a stream from a version, delivered while the actor may read it | `Connection.subscribe`, `startSubscriptionHub` |
 | Discovery query | A question whose answer is the IDs to read, such as the links on a section; watched by a connection and answered again after every stored event | `DiscoveryQuery`, `Connection.watch` |
