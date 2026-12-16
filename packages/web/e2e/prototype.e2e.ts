@@ -21,6 +21,12 @@ const pane = (page: Page, name: "A" | "B") => {
 /** How many streams the pane is subscribed to, as its header shows. */
 const streamsOf = async (streams: Locator) => Number((await streams.textContent())?.match(/\d+/)?.[0]);
 
+/**
+ * How long the other pane may take to show a new annotation. Its commands go one at a time at 300 ms each way, and the
+ * other pane then waits for the answer of its watch, subscribes to the new link, and receives the link's events.
+ */
+const annotationArrives = { timeout: 10_000 };
+
 /** The text of an editable view, as the model has it: its text nodes, without the placeholder `<br>`. */
 const textOf = (editor: Locator) => editor.evaluate((element) => element.textContent ?? "");
 
@@ -193,7 +199,7 @@ test("a new topic is highlighted in both panes, and its details edited in one sh
   await annotate(page, a.editor, "コマンド");
   await a.panel.getByRole("button", { name: "「コマンド」を登録" }).click();
   await expect(a.marks).toHaveCount(2);
-  await expect(b.marks).toHaveCount(2);
+  await expect(b.marks).toHaveCount(2, annotationArrives);
   await expect(b.root.getByRole("button", { name: "コマンド", exact: true })).toBeVisible();
 
   await a.marks.filter({ hasText: "コマンド" }).hover();
@@ -215,7 +221,7 @@ test("a comment is highlighted in both panes, and its tooltip shows the comment"
   await a.panel.getByRole("textbox", { name: "コメント" }).fill("文字ごとの ID ではなく piece と offset");
   await a.panel.getByRole("button", { name: "コメントを付ける" }).click();
 
-  await expect(b.marks).toHaveCount(2);
+  await expect(b.marks).toHaveCount(2, annotationArrives);
   await b.marks.filter({ hasText: "ID" }).hover();
   const tip = tooltip(page, "文字ごとの ID ではなく piece と offset");
   await expect(tip).toBeVisible();
@@ -243,8 +249,7 @@ test("a commenter can comment, and their text edit is rolled back as rejected", 
   await annotate(page, b.editor, "ID");
   await b.panel.getByRole("textbox", { name: "コメント" }).fill("piece と offset で指す");
   await b.panel.getByRole("button", { name: "コメントを付ける" }).click();
-  // Six commands at 300 ms each way, then the answer of A's watch, its subscription to the link, and the link's events.
-  await expect(a.marks).toHaveCount(2, { timeout: 10_000 });
+  await expect(a.marks).toHaveCount(2, annotationArrives);
   await expect(b.root.getByText(/rejected 1 /)).toBeVisible();
 });
 
