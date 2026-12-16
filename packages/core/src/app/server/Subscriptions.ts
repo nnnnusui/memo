@@ -10,7 +10,8 @@ import type { EventStore } from "@/shared/core/infra/EventStore";
  * What the server sends a connection:
  *
  * - `events`: the next events of a subscribed stream, in version order and without gaps, with the text of the pieces
- *   their `rangePlaced` places, since those were written in another stream.
+ *   their `rangePlaced` places, since those were written in another stream. The first after a subscribe is sent even
+ *   with no events, once the client has every event stored, so it knows its state is the server's.
  * - `answer`: the IDs that answer a watched query, sent when they change.
  * - `forget`: the actor may no longer read a stream they were sent events of, so the client drops what it holds of it.
  *   If they may read it again, its events follow from the first.
@@ -45,7 +46,8 @@ const idOf = (stream: string): string => stream.slice(stream.indexOf(":") + 1);
 const answerKind = (query: DiscoveryQuery): string =>
   query.kind === "referentsOf" ? "referent" : query.kind === "sectionsOfPiece" ? "section" : "link";
 
-type Subscription = { delivered: number; queue: Promise<void> };
+/** `caughtUp`: whether the subscription has delivered once, so the client has every event stored then. */
+type Subscription = { delivered: number; caughtUp: boolean; queue: Promise<void> };
 type Watch = { query: DiscoveryQuery; last: string | undefined };
 
 /**
@@ -98,7 +100,10 @@ export const startSubscriptionHub = (p: {
     const subscriptions = new Map<string, Subscription>();
     const watches = new Map<string, Watch>();
 
-    /** Delivers what `stream` holds after the last delivered version, if the actor may read it. One at a time. */
+    /**
+     * Delivers what `stream` holds after the last delivered version, if the actor may read it. One at a time. The first
+     * delivery of a subscription is sent even with no events, so the client knows it has caught up.
+     */
     const flush = (stream: string) => {
       const subscription = subscriptions.get(stream);
       if (!subscription) return;
@@ -111,7 +116,14 @@ export const startSubscriptionHub = (p: {
           return;
         }
         const events = await p.store.read(stream, subscription.delivered);
-        if (events.length === 0 || subscriptions.get(stream) !== subscription) return;
+        if (subscriptions.get(stream) !== subscription) return;
+        if (events.length === 0) {
+          if (subscription.caughtUp) return;
+          subscription.caughtUp = true;
+          deliver({ kind: "events", stream, events, pieces: {} });
+          return;
+        }
+        subscription.caughtUp = true;
         subscription.delivered = events[events.length - 1]!.version;
         deliver({ kind: "events", stream, events, pieces: placedPieces(events) });
       });
@@ -139,7 +151,7 @@ export const startSubscriptionHub = (p: {
       subscribe: (streams) => {
         for (const { stream, after } of streams) {
           if (subscriptions.has(stream)) continue;
-          subscriptions.set(stream, { delivered: after, queue: Promise.resolve() });
+          subscriptions.set(stream, { delivered: after, caughtUp: false, queue: Promise.resolve() });
           flush(stream);
         }
       },

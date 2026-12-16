@@ -72,6 +72,24 @@ describe("subscription hub", () => {
     expect(versionsOf(a.received, `section:${t.s}`)).toEqual([2, 3]);
   });
 
+  it("tells a client that already has every event of a stream that it has caught up, once per subscription", async () => {
+    const t = await setup();
+    const a = t.connect("alice");
+    const stream = `section:${t.s}`;
+    const caughtUp = () => a.received.filter((message) => message.kind === "events" && message.stream === stream && message.events.length === 0);
+    a.connection.subscribe([{ stream, after: 2 }]);
+    await settle();
+    expect(caughtUp()).toHaveLength(1);
+    await t.send({ kind: "section", id: t.t }, "writeText", { piece: { id: PieceId.generate(), text: "!" }, after: null });
+    await settle();
+    expect(caughtUp()).toHaveLength(1);
+
+    a.connection.unsubscribe([stream]);
+    a.connection.subscribe([{ stream, after: 2 }]);
+    await settle();
+    expect(caughtUp()).toHaveLength(2);
+  });
+
   it("withholds a stream until the actor may read it, then sends it from where it stopped", async () => {
     const t = await setup();
     const b = t.connect("bob");
@@ -143,7 +161,7 @@ describe("subscription hub", () => {
     });
     await t.runner.idle();
     await settle();
-    const placed = a.received.find((message) => message.kind === "events" && message.stream === `section:${t.t}`);
+    const placed = a.received.find((message) => message.kind === "events" && message.stream === `section:${t.t}` && message.events.length > 0);
     expect(placed).toMatchObject({ kind: "events", pieces: { [t.piece.id]: "Hello" } });
   });
 });
