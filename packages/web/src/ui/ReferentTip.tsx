@@ -3,6 +3,7 @@ import { createMemo, For, Loading, Show } from "solid-js";
 import type { ReferentId } from "@/core/domain/id";
 import { commentKind } from "@/core/domain/referent/Referent";
 import { createRevision } from "@/web/fn/createRevision";
+import { createSteady } from "@/web/fn/steady";
 import { Referents, type TextMark } from "@/web/notes/Referents";
 import { shownThrough, type ClientSession } from "@/web/sync/ClientSession";
 
@@ -33,6 +34,9 @@ const Item = (props: ItemProps) => {
     if (!details.known()) return new Promise<string>(() => {});
     return Referents.summarize(Referents.textOfSections(views(), details.sections()));
   });
+
+  // Shown only for a refresh long enough to notice, and then long enough to see, so it never flickers.
+  const refreshing = createSteady(() => details.known() && details.cached(), { delay: 300, minimum: 600 });
 
   const rejection = () => (props.mark.status?.kind === "rejected" ? props.mark.status.rejection : undefined);
   const pending = () => props.mark.status?.kind === "pending";
@@ -67,15 +71,16 @@ const Item = (props: ItemProps) => {
           <>
             <div class="flex items-center gap-2">
               <span class="font-bold">{current().kind === commentKind ? "コメント" : current().label}</span>
-              <Show when={details.known() && details.cached()}>
-                <span class="text-xs text-dim"
-                  role="status"
-                  aria-label="更新中"
-                  data-testid="referent-refreshing"
-                >
-                  <Icon icon={refreshingIcon} />
-                </span>
-              </Show>
+              {/* Always there, so its icon is loaded before it shows; it fades in and out instead. */}
+              <span class="opacity-0 data-[shown]:opacity-100 transition-opacity duration-300 text-xs text-dim"
+                role="status"
+                aria-label="更新中"
+                aria-hidden={refreshing() ? "false" : "true"}
+                data-testid="referent-refreshing"
+                data-shown={refreshing()}
+              >
+                <Icon icon={refreshingIcon} />
+              </span>
               <Show when={!rejection()}>
                 <button class="ml-auto text-xs text-link hover:underline"
                   type="button"
@@ -103,7 +108,8 @@ const Item = (props: ItemProps) => {
  * mark of the client's own link says that it is being sent while it is pending; once rejected, it gives the reason and
  * the buttons to send the annotation again or discard it, above the label and the text it sent. A rejected referent
  * has no detail view to open. Details the client kept from an earlier opening show at once, with an indicator that
- * they are being refreshed until the server's arrive.
+ * they are being refreshed until the server's arrive; it fades in only when the refresh takes a while, and stays a
+ * moment once shown.
  */
 export function ReferentTip(props: { session: ClientSession; marks: readonly TextMark[]; onOpen: (referent: ReferentId) => void }) {
   return (

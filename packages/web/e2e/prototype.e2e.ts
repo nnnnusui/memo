@@ -241,8 +241,8 @@ test("a tooltip opened again after the grace period shows the kept details at on
   await a.marks.first().hover();
   const refreshing = tooltip(page, "Event Sourcing").getByTestId("referent-refreshing");
   await expect(summary).toHaveText(/^アプリケーションの状態を/, { timeout: 500 });
-  await expect(refreshing).toBeVisible({ timeout: 500 });
-  await expect(refreshing).toHaveCount(0, { timeout: 10_000 });
+  await expect(refreshing).toHaveAttribute("data-shown", "", { timeout: 1000 });
+  await expect(refreshing).not.toHaveAttribute("data-shown", { timeout: 10_000 });
   const seen = await page.evaluate(() => (window as unknown as { summaries: string[] }).summaries);
   expect(seen).not.toContain("読み込み中…");
 });
