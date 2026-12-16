@@ -78,17 +78,20 @@ export type StatusActions = {
   describe: (error: unknown) => string;
 };
 
-/** The icon buttons of a rejected edit: send it again, in the warning color, and discard it, dimmed. */
+/**
+ * The icon buttons of a rejected edit: send it again, in the warning color, and discard it, dimmed. Each fills its half
+ * of the popover, so the whole box can be pressed.
+ */
 const RejectionActions = (p: { rejection: RejectedEdit; actions: StatusActions }) => (
   <span role="toolbar" aria-label="却下された編集" title={`却下: ${p.actions.describe(p.rejection.error)}`}
-    class="flex gap-0.5 text-base leading-none"
+    class="flex text-base leading-none"
   >
-    <button type="button" class="rounded-md p-1 text-accent hover:bg-main/15 focus-visible:bg-main/15"
+    <button type="button" class="p-1.5 text-accent hover:bg-main/15 focus-visible:bg-main/15"
       aria-label="再送" onClick={() => p.actions.resend(p.rejection.id)}
     >
       <Icon icon={resendIcon} />
     </button>
-    <button type="button" class="rounded-md p-1 text-dim hover:bg-main/15 hover:text-main focus-visible:bg-main/15"
+    <button type="button" class="p-1.5 text-dim hover:bg-main/15 hover:text-main focus-visible:bg-main/15"
       aria-label="取り消し" onClick={() => p.actions.discard(p.rejection.id)}
     >
       <Icon icon={discardIcon} />
@@ -98,7 +101,7 @@ const RejectionActions = (p: { rejection: RejectedEdit; actions: StatusActions }
 
 /** Text of a rejected edit, which shows the buttons of the rejection in a popover while it is hovered. */
 const Rejected = (p: ParentProps<{ rejection: RejectedEdit; actions: StatusActions; class: string; status: string }>) => (
-  <TextTip class={p.class} tip={<RejectionActions rejection={p.rejection} actions={p.actions} />} pinnable={false}>
+  <TextTip class={p.class} tip={<RejectionActions rejection={p.rejection} actions={p.actions} />} pinnable={false} compact>
     <span data-status={p.status}>{p.children}</span>
   </TextTip>
 );

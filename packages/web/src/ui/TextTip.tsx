@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { createSignal, onCleanup, type ParentProps } from "solid-js";
+import { createSignal, onCleanup, Show, type ParentProps } from "solid-js";
 
 import { cn } from "@/web/fn/cn";
 
@@ -14,13 +14,14 @@ const leaveDelayMs = 150;
  * click that ends selecting text does not pin it. The tooltip can hold buttons and selectable text.
  *
  * With `pinnable={false}`, as in text being edited where a click places the caret and keys edit, the text shows the
- * tooltip only while hovered, and takes no focus, clicks or keys of its own.
+ * tooltip only while hovered, and takes no focus, clicks or keys of its own. `compact` drops the arrow and the padding
+ * and rounds the corners more, for a tooltip of icon buttons that fill it, as the toolbar on a selection does.
  * @example
  * ```tsx
  * <TextTip tip={<p>Building state from a sequence of events.</p>}>Event Sourcing</TextTip>
  * ```
  */
-export const TextTip = (p: ParentProps<{ tip: JSX.Element; class?: string; pinnable?: boolean }>) => {
+export const TextTip = (p: ParentProps<{ tip: JSX.Element; class?: string; pinnable?: boolean; compact?: boolean }>) => {
   const pinnable = () => p.pinnable ?? true;
   const [pinned, setPinned] = createSignal(false, { ownedWrite: true });
   const [hovered, setHovered] = createSignal(false, { ownedWrite: true });
@@ -71,18 +72,24 @@ export const TextTip = (p: ParentProps<{ tip: JSX.Element; class?: string; pinna
       >
         {p.children}
       </span>
-      <Popover.Content class="max-w-80 cursor-text select-text rounded border border-main/30 bg-base px-2 py-1 text-sm text-main shadow-xl"
+      <Popover.Content
+        class={cn(
+          "max-w-80 cursor-text select-text border border-main/30 bg-base text-sm text-main shadow-xl",
+          p.compact ? "overflow-hidden rounded-lg" : "rounded px-2 py-1",
+        )}
         anchor={anchor()}
-        gap={6}
+        gap={p.compact ? 4 : 6}
         takeFocus={false}
         role="tooltip"
         onPointerEnter={enter}
         onPointerLeave={leave}
       >
-        <Popover.Arrow class={cn(
-          "bg-base data-[side=bottom]:border-l data-[side=bottom]:border-t data-[side=top]:border-r",
-          "data-[side=top]:border-b border-main/30",
-        )} />
+        <Show when={!p.compact}>
+          <Popover.Arrow class={cn(
+            "bg-base data-[side=bottom]:border-l data-[side=bottom]:border-t data-[side=top]:border-r",
+            "data-[side=top]:border-b border-main/30",
+          )} />
+        </Show>
         {p.tip}
       </Popover.Content>
     </Popover>

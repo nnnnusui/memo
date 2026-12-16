@@ -523,6 +523,12 @@ test("a rejected write stays in the text, to be discarded or sent again once it 
   await expect(toolbar).toHaveCount(0);
   await rejected.hover();
   await expect(toolbar).toHaveAttribute("title", "却下: needs editor");
+  // The buttons fill the popover inside its border, so the whole box can be pressed.
+  const box = (await page.getByRole("tooltip").filter({ has: toolbar }).boundingBox())!;
+  const retry = (await toolbar.getByRole("button", { name: "再送" }).boundingBox())!;
+  const discard = (await toolbar.getByRole("button", { name: "取り消し" }).boundingBox())!;
+  expect(retry.width + discard.width).toBeCloseTo(box.width - 2, 0);
+  expect(retry.height).toBeCloseTo(box.height - 2, 0);
   await toolbar.getByRole("button", { name: "取り消し" }).click();
   await expect(rejected).toHaveCount(0);
 
