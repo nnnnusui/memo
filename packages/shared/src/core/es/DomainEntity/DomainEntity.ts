@@ -10,13 +10,15 @@ export type DomainEntityAtom<
 > = {
   apply: FnFromParamsByKind<ApplyHkt, ApplyParamsByKind>;
   handle: FnFromParamsByKind<HandleHkt, HandleParamsByKind>;
+  /**
+   * The parameters of each handler, for the type checker only: no entity has this at run time. `handle` is an
+   * intersection of functions, which `infer` cannot take apart, so the types that need the commands read them here.
+   */
+  readonly "~handles"?: HandleParamsByKind;
 };
 
 export type AnyDomainEntityAtom = DomainEntityAtom<AnyApplyParamsByKind, AnyHandleParamsByKind>;
-export type InferHandleFromDomainEntity<Base extends AnyDomainEntityAtom>
-  = Base extends DomainEntityAtom<any, infer HandleParamsByKind>
-    ? HandleParamsByKind
-    : never;
+export type InferHandleFromDomainEntity<Base extends AnyDomainEntityAtom> = NonNullable<Base["~handles"]>;
 
 export type StateFromDomainEntityAtom<Base extends AnyDomainEntityAtom>
   = Base extends DomainEntityAtom<infer ApplyParamsByKind, infer HandleParamsByKind>
