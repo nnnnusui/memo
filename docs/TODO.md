@@ -24,7 +24,6 @@ Remaining work, grouped by area: features, UX, infrastructure, and the server.
 
 ## Server
 
-- Validate command payloads at run time at the bus boundary with Typia; the bus erases the domain's command types.
 - A server that serves commands and event subscriptions over WebSocket, on Node.js first, then on Cloudflare Workers with a Durable Object per aggregate.
 - Connect the web prototype to the network server in place of `LocalServer`.
 - A read model of referents by label and alias for picking candidates, in place of reading every referent of the workspace while the annotate panel is open.

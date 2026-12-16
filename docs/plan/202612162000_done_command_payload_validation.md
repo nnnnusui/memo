@@ -30,5 +30,14 @@ legacity_util (`docs/plan/202611101054_done_core_rpc_typia.md`, `packages/shared
 - [x] The bus validates commands and answers `invalid`. Specs for it with a stub validator.
 - [x] The Typia validators of every aggregate in `@/core`, including access. Specs that refuse a wrong payload, a
       wrong kind and wrong metadata, and accept every command the domain's specs send.
-- [ ] Update `docs/ARCHITECTURE.md` and `docs/TODO.md`.
-- [ ] Verify: `pnpm lint`, `pnpm test`, `pnpm --filter @/web build`, and the e2e tests.
+- [x] Update `docs/ARCHITECTURE.md` and `docs/TODO.md`.
+- [x] Verify: `pnpm lint`, `pnpm test`, `pnpm --filter @/web build`, and the e2e tests.
+
+## Results
+
+- `pnpm lint` passes, and `pnpm test` passes (30 files, 208 tests), so every command the existing specs send through
+  the bus is valid. `pnpm --filter @/web build` bundles the validators Typia wrote.
+- The e2e tests pass but one: the position of the bubble menu
+  (`selecting text in the view shows a menu above its end that annotates the selection`), which fails the same way
+  on the commit before Typia was added.
+- The first run built Typia's native plugin in about 75 s.
