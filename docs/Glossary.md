@@ -52,6 +52,7 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Discovery query | A question whose answer is the IDs to read, such as the links on a section; watched by a connection and answered again after every stored event | `DiscoveryQuery`, `Connection.watch` |
 | Forget | The hub's message that the actor may no longer read a stream they were sent; the client drops what it holds of it | `forget` in `ServerMessage` |
 | Prediction | Showing a command's result at once by handling it on the client | `Replica.submit` |
+| Resend, discard (a rejection) | Submitting a rejected command again as a new command with the same payload; dropping it | `ClientSession.resend`, `ClientSession.discard` |
 | Draft | Text being typed, not yet a command | `EditableText` |
 | Commit (a draft) | Turning a draft into commands, on idle, on blur, when the caret moves, never during IME composition | `EditableText` |
 
@@ -90,7 +91,9 @@ The command bus asks the policy about each command before handling it. The polic
 | Retain | A component's claim on a stream it shows; the session subscribes while any claim is held | `ClientSession.retain`, `useAggregates` |
 | Grace period | How long a released stream stays subscribed, so a view opened again is not read anew | `defaultGrace` |
 | Editable text | A section's text, edited in place with its annotations shown | `EditableText` |
-| Run | Characters of the shown text covered by the same marks | `Run` in `EditableText` |
+| Run | Characters of the shown text covered by the same marks and of the same edit status | `Item` in `EditableText` |
+| Edit status | Whether the client's own edit of a text is pending or rejected, shown where it is in the text | `EditStatus` |
+| Status-only | What the text shows for an edit's status alone, such as a rejected write: not editable and not part of the text | `data-status-only` |
 | Text mark | A link from a span of the shown text, by the indices of its ends | `TextMark` |
 | Bubble menu | A toolbar of actions floating at the top right of selected text | `BubbleMenu` |
 | Annotate panel | The choices for annotating a selection: an existing referent, a new topic, or a comment | `AnnotatePanel` |
