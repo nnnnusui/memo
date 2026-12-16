@@ -47,7 +47,11 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Event store | Appends events with an expected version, and reads a stream | `EventStore` |
 | Process manager | A pure `react(state, event)` that returns the next commands of a process across aggregates | `ProcessManager` |
 | Process runner | Feeds stored events to a process manager and sends its commands | `ProcessRunner` |
-| Replica | A client's state of one stream: confirmed state plus pending commands | `Replica` |
+| Replica | A client's state of one stream: confirmed state with pending and rejected commands | `Replica` |
+| Layer | One state of a replica: the confirmed state, or the state after one of its pending or rejected commands | `Layer`, `Replica.layers` |
+| View, read (of a stream) | Its state through the confirmed and pending layers, which commands are predicted on; through every layer, rejected ones included, only to show | `ClientSession.view`, `ClientSession.read` |
+| Origin | Where a read state, or a part of it, comes from: `fresh`, `cache`, or a `pending` or `rejected` command | `Origin`, `Layers.originOf`, `Layers.partsOf` |
+| Local answer | The IDs of streams the client's own commands bring that answer a discovery query, added to the server's answer | `LocalAnswers` |
 | Subscription | A connection's request for the events of a stream from a version, delivered while the actor may read it | `Connection.subscribe`, `startSubscriptionHub` |
 | Discovery query | A question whose answer is the IDs to read, such as the links on a section; watched by a connection and answered again after every stored event | `DiscoveryQuery`, `Connection.watch` |
 | Forget | The hub's message that the actor may no longer read a stream they were sent; the client drops what it holds of it | `forget` in `ServerMessage` |
@@ -94,7 +98,7 @@ The command bus asks the policy about each command before handling it. The polic
 | Editable text | A section's text, edited in place with its annotations shown | `EditableText` |
 | Run | Characters of the shown text covered by the same marks and of the same edit status | `Item` in `EditableText` |
 | Edit status | Whether the client's own edit of a text is pending or rejected, shown where it is in the text | `EditStatus` |
-| Annotation status | Whether the client's own link from text is pending or rejected, shown on its mark | `AnnotationStatus`, `TextMark.status` |
+| Annotation status | Whether the client's own link from text is pending or rejected, shown on its mark | `MarkStatus`, `TextMark.status` |
 | Status-only | What the text shows for an edit's status alone, such as a rejected write: not editable and not part of the text | `data-status-only` |
 | Text mark | A link from a span of the shown text, by the indices of its ends | `TextMark` |
 | Bubble menu | A toolbar of actions floating at the top right of selected text | `BubbleMenu` |
