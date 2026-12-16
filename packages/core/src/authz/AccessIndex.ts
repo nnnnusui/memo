@@ -1,4 +1,5 @@
-import { createScopeIndex, isUser, type ScopeIndexState, type ScopeNode } from "@/shared/core/authz/ScopeIndex";
+import { Actor } from "@/shared/core/es/Actor";
+import { createScopeIndex, type ScopeIndexState, type ScopeNode } from "@/shared/core/authz/ScopeIndex";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
 import type { DocumentParent } from "@/core/domain/document/Document";
@@ -54,8 +55,8 @@ const relations = (event: StoredEvent) => {
 
 /**
  * The access index of this project, on the engine's scope index. A comment is its creator's to change: on a comment
- * they created, and on everything below it, such as its details, a user who holds at least commenter there acts as an
- * editor. An anonymous actor is never a creator.
+ * they created, and on everything below it, such as its details, an actor who holds at least commenter there acts as an
+ * editor. A guest is the creator of what they created, by their guest ID, as a user is by their name.
  * @example
  * ```ts
  * AccessIndex.roleOf(index, Actor.user("bob"), section); // "editor" when bob is an editor of the section's workspace
@@ -67,7 +68,7 @@ export const AccessIndex = createScopeIndex<Role, AccessAttributes>({
   owner: "owner",
   relations,
   elevate: (node, actor, role) =>
-    node.referentKind === commentKind && actor.kind === "user" && isUser(node.creator, actor.id) && Roles.includes(role, "commenter")
+    node.referentKind === commentKind && Actor.same(node.creator, actor) && Roles.includes(role, "commenter")
       ? "editor"
       : undefined,
 });

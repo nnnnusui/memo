@@ -32,15 +32,15 @@ describe("createScopeIndex", () => {
     ].reduce(scopes.apply, sampleIndex());
     expect(scopes.roleOf(index, Actor.user("carol"), "p")).toBe("writer");
     expect(scopes.roleOf(index, Actor.user("carol"), "b")).toBe("reader");
-    expect(scopes.roleOf(index, Actor.anonymous, "p")).toBe("reader");
-    expect(scopes.canRead(index, Actor.anonymous, "d")).toBe(true);
+    expect(scopes.roleOf(index, Actor.anonymous("guest-1"), "p")).toBe("reader");
+    expect(scopes.canRead(index, Actor.anonymous("guest-1"), "d")).toBe(true);
     const revoked = scopes.apply(index, event("access:b", "groupRevoked", { group: "everyone" }));
-    expect(scopes.roleOf(revoked, Actor.anonymous, "p")).toBeUndefined();
+    expect(scopes.roleOf(revoked, Actor.anonymous("guest-1"), "p")).toBeUndefined();
   });
 
   it("gives an anonymous actor nothing but everyone's role, and never the owner role through a group", () => {
     const index = scopes.apply(sampleIndex(), event("access:b", "groupGranted", { group: "everyone", role: "owner" }));
-    expect(scopes.roleOf(index, Actor.anonymous, "p")).toBeUndefined();
+    expect(scopes.roleOf(index, Actor.anonymous("guest-1"), "p")).toBeUndefined();
     expect(scopes.roleOf(index, Actor.user("carol"), "p")).toBeUndefined();
   });
 

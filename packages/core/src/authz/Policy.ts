@@ -1,4 +1,4 @@
-import type { Actor } from "@/shared/core/es/Actor";
+import { Actor } from "@/shared/core/es/Actor";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import {
   allowed,
@@ -78,10 +78,10 @@ const writesIn = (context: Context, section: string): PolicyResult => {
   return context.needs(writeRole(context, document), section);
 };
 
-/** Whether `id` is a comment that the user created. */
-const ownComment = ({ node, user }: Context, id: string): boolean => {
+/** Whether `id` is a comment that the actor, a user or a guest, created. */
+const ownComment = ({ node, actor }: Context, id: string): boolean => {
   const found = node(id);
-  return found?.referentKind === commentKind && AccessIndex.isUser(found.creator, user);
+  return found?.referentKind === commentKind && Actor.same(found.creator, actor);
 };
 
 /** The role a link needs: commenter for a link to the user's own comment, annotator otherwise. */
@@ -112,7 +112,7 @@ const changeLink: PolicyRule = async (context) => {
   const { target, command, payload } = context;
   const link = context.node(target.id);
   if (!link?.parent) return forbidden({ kind: "unknownScope", id: target.id });
-  const mine = AccessIndex.isUser(link.creator, context.user);
+  const mine = Actor.same(link.creator, context.actor);
   const roleFor = (linkTarget: LinkEnd | undefined): Role => (mine ? linkRole(context, linkTarget) : "annotator");
   const current = context.needs(roleFor(link.target), link.parent);
   if (!current.ok) return current;
@@ -143,7 +143,7 @@ const changeLink: PolicyRule = async (context) => {
  * | any command of the system actor | none |
  *
  * The role of an actor includes what `everyone` and, for a signed-in user, `signedIn` are granted. The creator of a
- * comment acts as an editor on it and its details (see `AccessIndex`). A payload that lacks a field the policy reads
+ * comment, a user or a guest, acts as an editor on it and its details (see `AccessIndex`). A payload that lacks a field the policy reads
  * is forbidden as malformed.
  */
 const rules: Rules<Role, AccessAttributes, PolicyReason> = {

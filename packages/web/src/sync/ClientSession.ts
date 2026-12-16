@@ -78,7 +78,7 @@ export const connectClient = (
   name: string | undefined,
   options: { latency?: number; grace?: number } = {},
 ): ClientSession => {
-  const actor = name === undefined ? Actor.anonymous : Actor.user(name);
+  const actor = name === undefined ? Actor.anonymous(crypto.randomUUID()) : Actor.user(name);
   const grace = options.grace ?? defaultGrace;
   const replicas = new Map<string, Replica>();
   const pieces = new Map<PieceId, string>();

@@ -12,10 +12,12 @@ import { canRead, createPolicy } from "./Policy";
 /**
  * The sample tree of `sampleIndex`, where alice owns `w` and bob is a commenter who commented on `d` (comment `c`, its
  * details section `cs`, link `l`), with carol as annotator, dave as editor, eve with no role, a topic `t` that alice
- * created, and a section `x` in another workspace `v` that only alice can write in, which everyone may read and every
- * signed-in user may comment on. `anonymous` names the actor who is not signed in.
+ * created, and a section `x` in another workspace `v` that only alice can write in, which everyone, guests included, may
+ * comment on. The guest `guest-1` commented on `e` (comment `g`, its details section `gs`). A name that starts with
+ * `guest-` names a guest; `user:guest-1` is a signed-in user who happens to have the same name.
  */
 const base = sampleIndex();
+const guest = Actor.anonymous("guest-1");
 const index = [
   event("access:w", "granted", { user: "carol", role: "annotator" }),
   event("access:w", "granted", { user: "dave", role: "editor" }),
@@ -24,8 +26,12 @@ const index = [
   event("access:v", "opened", { scope: "v", owner: "alice" }),
   event("document:e", "created", { id: "e", title: "E", parent: { kind: "workspace", id: "v" } }),
   event("section:x", "created", { id: "x", document: "e" }),
-  event("access:v", "groupGranted", { group: "everyone", role: "viewer" }),
+  event("section:x", "textWritten", { piece: { id: "q", text: "CQRS" }, after: null }),
+  event("access:v", "groupGranted", { group: "everyone", role: "commenter" }),
   event("access:v", "groupGranted", { group: "signedIn", role: "commenter" }),
+  event("referent:g", "created", { id: "g", kind: "comment", label: "CQRS", parent: { kind: "document", id: "e" } }, guest),
+  event("document:gd", "created", { id: "gd", title: "CQRS", parent: { kind: "referent", id: "g" } }, guest),
+  event("section:gs", "created", { id: "gs", document: "gd" }, guest),
 ].reduce(AccessIndex.apply, base);
 
 /** Section `s` shows `p` and keeps `r` as removed text. */
@@ -38,6 +44,11 @@ const sections: Record<string, SectionState> = {
       { span: { piece: "r", start: 0, end: 1 }, state: { kind: "removed" } },
     ],
   } as unknown as SectionState,
+  x: {
+    id: "x",
+    document: "e",
+    placement: [{ span: { piece: "q", start: 0, end: 4 }, state: { kind: "visible" } }],
+  } as unknown as SectionState,
 };
 
 const authorize = createPolicy({
@@ -46,6 +57,7 @@ const authorize = createPolicy({
 });
 
 const text = (piece = "p") => ({ kind: "text", section: "s", start: { piece, offset: 0 }, end: { piece, offset: 0 } });
+const inX = { kind: "text", section: "x", start: { piece: "q", offset: 0 }, end: { piece: "q", offset: 3 } };
 const write = { piece: { id: "n", text: "!" }, after: null };
 
 type Case = [who: string, target: string, command: string, payload: unknown, expected: string];
@@ -86,10 +98,18 @@ const cases: Case[] = [
   ["carol", "link:l", "delete", {}, "ok"],
   ["eve", "link:l", "delete", {}, "needsRole"],
   ["eve", "unknown:z", "do", {}, "unknownScope"],
-  ["anonymous", "workspace:u", "create", { id: "u", name: "U" }, "needsSignIn"],
-  ["anonymous", "access:v", "open", { scope: "v", owner: "anonymous" }, "needsSignIn"],
-  ["anonymous", "section:x", "writeText", write, "needsRole"],
-  ["anonymous", "referent:n", "create", { id: "n", kind: "comment", label: "ES", parent: { kind: "document", id: "e" } }, "needsRole"],
+  ["guest-1", "workspace:u", "create", { id: "u", name: "U" }, "needsSignIn"],
+  ["guest-1", "access:v", "open", { scope: "v", owner: "guest-1" }, "needsSignIn"],
+  ["guest-1", "section:x", "writeText", write, "needsRole"],
+  ["guest-1", "referent:n", "create", { id: "n", kind: "comment", label: "ES", parent: { kind: "document", id: "e" } }, "ok"],
+  ["guest-1", "referent:n", "create", { id: "n", kind: "comment", label: "ES", parent: { kind: "document", id: "d" } }, "needsRole"],
+  ["guest-1", "document:n", "create", { id: "n", title: "N", parent: { kind: "referent", id: "g" } }, "ok"],
+  ["guest-2", "document:n", "create", { id: "n", title: "N", parent: { kind: "referent", id: "g" } }, "needsRole"],
+  ["guest-1", "section:gs", "writeText", write, "ok"],
+  ["guest-2", "section:gs", "writeText", write, "needsRole"],
+  ["user:guest-1", "section:gs", "writeText", write, "needsRole"],
+  ["guest-1", "link:n", "create", { id: "n", kind: "refersTo", source: inX, target: { kind: "referent", id: "g" } }, "ok"],
+  ["guest-2", "link:n", "create", { id: "n", kind: "refersTo", source: inX, target: { kind: "referent", id: "g" } }, "needsRole"],
   ["eve", "referent:n", "create", { id: "n", kind: "comment", label: "ES", parent: { kind: "document", id: "e" } }, "ok"],
   ["eve", "section:x", "writeText", write, "needsRole"],
   ["alice", "access:v", "grantGroup", { group: "everyone", role: "commenter" }, "ok"],
@@ -97,7 +117,10 @@ const cases: Case[] = [
   ["alice", "access:v", "revokeGroup", { group: "signedIn" }, "ok"],
 ];
 
-const actorOf = (who: string) => (who === "anonymous" ? Actor.anonymous : Actor.user(who));
+const actorOf = (who: string) => {
+  if (who.startsWith("user:")) return Actor.user(who.slice("user:".length));
+  return who.startsWith("guest-") ? Actor.anonymous(who) : Actor.user(who);
+};
 
 describe("Policy", () => {
   it.each(cases)("%s sends %s %s: %s", async (who, stream, kind, payload, expected) => {
@@ -114,12 +137,12 @@ describe("Policy", () => {
   it("lets an actor read what they or their groups hold viewer or above on, and the system everything", () => {
     expect(canRead(index, Actor.user("bob"), { kind: "section", id: "s" })).toBe(true);
     expect(canRead(index, Actor.user("bob"), { kind: "access", id: "w" })).toBe(true);
-    // Workspace `v` lets every signed-in user comment, and so read.
+    // Workspace `v` lets everyone comment, and so read.
     expect(canRead(index, Actor.user("bob"), { kind: "section", id: "x" })).toBe(true);
     expect(canRead(index, Actor.user("eve"), { kind: "section", id: "s" })).toBe(false);
     expect(canRead(index, Actor.user("alice"), { kind: "section", id: "unknown" })).toBe(false);
     expect(canRead(index, Actor.system, { kind: "section", id: "x" })).toBe(true);
-    expect(canRead(index, Actor.anonymous, { kind: "section", id: "x" })).toBe(true);
-    expect(canRead(index, Actor.anonymous, { kind: "section", id: "s" })).toBe(false);
+    expect(canRead(index, Actor.anonymous("guest-1"), { kind: "section", id: "x" })).toBe(true);
+    expect(canRead(index, Actor.anonymous("guest-1"), { kind: "section", id: "s" })).toBe(false);
   });
 });

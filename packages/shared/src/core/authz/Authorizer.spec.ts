@@ -60,7 +60,7 @@ describe("createAuthorizer", () => {
       load: async () => "open",
       rules: { page: { "*": ({ user, target, needs }) => (user === undefined ? needs("reader", target.id) : forbidden({ kind: "malformed" })) } },
     });
-    const read = { actor: Actor.anonymous, target: { kind: "page", id: "p" }, command: Command.create("read", {}) };
+    const read = { actor: Actor.anonymous("guest-1"), target: { kind: "page", id: "p" }, command: Command.create("read", {}) };
     expect(await byEveryone(read)).toEqual({ ok: true });
     expect(await authorize(read)).toMatchObject({ reason: { kind: "needsRole" } });
   });
