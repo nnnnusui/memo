@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { event } from "./accessFixture";
+import { event } from "./eventFixture";
 import { createDiscoveryIndex } from "./DiscoveryIndex";
 
 const text = (section: string, piece: string) =>

@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, type Target } from "@/shared/core/es/runtime/Command";
 
-import { AccessIndex } from "../readModel/AccessIndex";
-import { event, sampleIndex } from "../readModel/accessFixture";
-import type { SectionState } from "../section/Section";
+import type { SectionState } from "@/core/domain/section/Section";
+
+import { event, sampleIndex } from "./accessFixture";
+import { AccessIndex } from "./AccessIndex";
 import { canRead, createPolicy } from "./Policy";
 
 /**

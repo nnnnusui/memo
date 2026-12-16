@@ -1,5 +1,5 @@
-import { aggregates } from "@/core/domain/aggregates";
-import { canRead } from "@/core/domain/access/Policy";
+import { aggregates } from "@/core/app/aggregates";
+import { canRead } from "@/core/authz/Policy";
 import { CrossSectionMove } from "@/core/domain/move/CrossSectionMove";
 import { startAccessControl } from "@/core/app/server/AccessControl";
 import { createCommandBus, type DispatchResult } from "@/shared/core/app/server/CommandBus";

@@ -1,5 +1,5 @@
 import { Replica } from "@/shared/core/app/client/Replica";
-import { aggregates } from "@/core/domain/aggregates";
+import { aggregates } from "@/core/app/aggregates";
 import type { PieceId } from "@/core/domain/id";
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
 import type { Piece } from "@/core/domain/text/Piece";

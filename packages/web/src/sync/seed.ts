@@ -1,4 +1,4 @@
-import type { Role } from "@/core/domain/access/Role";
+import type { Role } from "@/core/authz/Role";
 import { DocumentId, PieceId, SectionId, WorkspaceId } from "@/core/domain/id";
 import { topicKind } from "@/core/domain/referent/Referent";
 import type { Piece } from "@/core/domain/text/Piece";

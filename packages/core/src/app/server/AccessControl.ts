@@ -1,5 +1,5 @@
-import { createPolicy } from "@/core/domain/access/Policy";
-import { AccessIndex } from "@/core/domain/readModel/AccessIndex";
+import { createPolicy } from "@/core/authz/Policy";
+import { AccessIndex } from "@/core/authz/AccessIndex";
 import type { Target } from "@/shared/core/es/runtime/Command";
 
 import type { Authorization, AuthorizeRequest } from "@/shared/core/app/server/CommandBus";

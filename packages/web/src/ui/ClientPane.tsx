@@ -1,7 +1,7 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 
-import type { AccessState } from "@/core/domain/access/Access";
-import { Role } from "@/core/domain/access/Role";
+import type { AccessState } from "@/core/authz/Access";
+import { Role } from "@/core/authz/Role";
 import type { ReferentId, SectionId, WorkspaceId } from "@/core/domain/id";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { createRevision } from "@/web/fn/createRevision";

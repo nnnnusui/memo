@@ -9,7 +9,7 @@ import type { SectionState } from "@/core/domain/section/Section";
 import type { CharRef, Piece } from "@/core/domain/text/Piece";
 import { PieceIndex } from "@/core/domain/readModel/PieceIndex";
 
-import { aggregates } from "@/core/domain/aggregates";
+import { aggregates } from "@/core/app/aggregates";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";

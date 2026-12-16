@@ -13,6 +13,8 @@
       { "type": "shared/core/app/server", "pattern": "packages/shared/src/core/app/server" },
       { "type": "shared/core/app/client", "pattern": "packages/shared/src/core/app/client" },
       { "type": "core/domain", "pattern": "packages/core/src/domain" },
+      { "type": "core/authz", "pattern": "packages/core/src/authz" },
+      { "type": "core/app", "pattern": "packages/core/src/app/*.ts", "mode": "file" },
       { "type": "core/infra", "pattern": "packages/core/src/infra" },
       { "type": "core/app/server", "pattern": "packages/core/src/app/server" },
       { "type": "core/app/client", "pattern": "packages/core/src/app/client" },
@@ -27,8 +29,8 @@
       "default": "disallow",
       "policies": [
         { "allow": { "to": { "element": { "type": "shared/lib" } } } },
-        { "from": { "file": { "categories": "test" }, "element": { "types": ["core/domain", "core/infra", "core/app/server", "core/app/client"] } },
-          "allow": { "to": { "element": { "types": ["core/domain", "core/infra", "core/app/server", "core/app/client", "shared/core/es", "shared/core/infra", "shared/core/app/server", "shared/core/app/client"] } } } },
+        { "from": { "file": { "categories": "test" }, "element": { "types": ["core/domain", "core/authz", "core/infra", "core/app", "core/app/server", "core/app/client", "shared/core/authz"] } },
+          "allow": { "to": { "element": { "types": ["core/domain", "core/authz", "core/infra", "core/app", "core/app/server", "core/app/client", "shared/core/es", "shared/core/authz", "shared/core/infra", "shared/core/app/server", "shared/core/app/client"] } } } },
         { "from": { "element": { "type": "shared/core/es" } },
           "allow": { "to": { "element": { "type": "shared/core/es" } } } },
         { "from": { "element": { "type": "shared/core/infra" } },
@@ -41,14 +43,18 @@
           "allow": { "to": { "element": { "types": ["shared/core/app/client", "shared/core/es"] } } } },
         { "from": { "element": { "type": "core/domain" } },
           "allow": { "to": { "element": { "types": ["core/domain", "shared/core/es"] } } } },
+        { "from": { "element": { "type": "core/authz" } },
+          "allow": { "to": { "element": { "types": ["core/authz", "core/domain", "shared/core/authz", "shared/core/es"] } } } },
+        { "from": { "element": { "type": "core/app" } },
+          "allow": { "to": { "element": { "types": ["core/app", "core/authz", "core/domain", "shared/core/authz", "shared/core/es"] } } } },
         { "from": { "element": { "type": "core/infra" } },
           "allow": { "to": { "element": { "types": ["core/infra", "core/domain", "shared/core/infra", "shared/core/es"] } } } },
         { "from": { "element": { "type": "core/app/server" } },
-          "allow": { "to": { "element": { "types": ["core/app/server", "core/infra", "core/domain", "shared/core/app/server", "shared/core/infra", "shared/core/es"] } } } },
+          "allow": { "to": { "element": { "types": ["core/app/server", "core/app", "core/authz", "core/infra", "core/domain", "shared/core/app/server", "shared/core/authz", "shared/core/infra", "shared/core/es"] } } } },
         { "from": { "element": { "type": "core/app/client" } },
-          "allow": { "to": { "element": { "types": ["core/app/client", "core/domain", "shared/core/app/client", "shared/core/es"] } } } },
+          "allow": { "to": { "element": { "types": ["core/app/client", "core/app", "core/authz", "core/domain", "shared/core/app/client", "shared/core/authz", "shared/core/es"] } } } },
         { "from": { "element": { "type": "web" } },
-          "allow": { "to": { "element": { "types": ["web", "core/app/server", "core/app/client", "core/infra", "core/domain", "shared/core/app/server", "shared/core/app/client", "shared/core/infra", "shared/core/es"] } } } }
+          "allow": { "to": { "element": { "types": ["web", "core/app", "core/app/server", "core/app/client", "core/authz", "core/infra", "core/domain", "shared/core/app/server", "shared/core/app/client", "shared/core/authz", "shared/core/infra", "shared/core/es"] } } } }
       ]
     }]
   }

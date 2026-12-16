@@ -1,25 +1,13 @@
 import { Actor } from "@/shared/core/es/Actor";
-import { DomainEvent } from "@/shared/core/es/DomainEvent";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
+
+import { event, resetVersions } from "@/core/domain/readModel/eventFixture";
 
 import { AccessIndex } from "./AccessIndex";
 
+export { event };
+
 /** Events and a sample scope tree for the specs of access control. */
-
-const versions = new Map<string, number>();
-
-/** A stored event of `stream`, numbered after the ones made before it for the same stream. */
-export const event = (stream: string, kind: string, payload: unknown, actor: Actor = Actor.user("alice")): StoredEvent => {
-  const version = (versions.get(stream) ?? 0) + 1;
-  versions.set(stream, version);
-  return {
-    stream,
-    version,
-    kind,
-    payload,
-    metadata: { id: DomainEvent.Id.from(crypto.randomUUID()), timestamp: DomainEvent.Timestamp.from(0), actor },
-  };
-};
 
 export const indexOf = (events: readonly StoredEvent[]) => events.reduce(AccessIndex.apply, AccessIndex.empty);
 
@@ -28,7 +16,7 @@ export const indexOf = (events: readonly StoredEvent[]) => events.reduce(AccessI
  * `d`: the comment `c`, its details `cd` with the section `cs`, and the link `l` from the text of `s` to `c`.
  */
 export const sampleIndex = () => {
-  versions.clear();
+  resetVersions();
   const bob = Actor.user("bob");
   return indexOf([
     event("workspace:w", "created", { id: "w", name: "W" }),

@@ -1,0 +1,71 @@
+import { createScopeIndex, isUser, type ScopeIndexState, type ScopeNode } from "@/shared/core/authz/ScopeIndex";
+import type { StoredEvent } from "@/shared/core/es/runtime/Event";
+
+import type { DocumentParent } from "@/core/domain/document/Document";
+import type { LinkEnd } from "@/core/domain/link/Link";
+import { commentKind, type ReferentParent } from "@/core/domain/referent/Referent";
+
+import { Role as Roles, type Role } from "./Role";
+
+/** What the rules read of an ID besides its place in the tree: a referent's kind, and a link's target. */
+export type AccessAttributes = { referentKind: string; target: LinkEnd };
+
+/** What access control knows of one ID. */
+export type AccessNode = ScopeNode<AccessAttributes>;
+
+/** The scope tree of this project and the grants on each scope, as indexed so far. */
+export type AccessIndex = ScopeIndexState<Role, AccessAttributes>;
+
+const kindOf = (stream: string): string => stream.slice(0, stream.indexOf(":"));
+
+/** The ID the scope of a link end is: the section a text end names, or the referent or document it is. */
+const scopeOfEnd = (end: LinkEnd): string => (end.kind === "text" ? end.section : end.id);
+
+/**
+ * Where each ID of this project sits in the scope tree:
+ *
+ * - A section belongs to its document.
+ * - A document belongs to its parent: a workspace, or the referent its details describe.
+ * - A referent belongs to its parent: a workspace, or the document a comment annotates.
+ * - A link belongs to the scope of its source: the section a text end names, or the referent or document it starts at.
+ *   The scope is recorded when the link is created, and again when its source changes; moving the text later does not
+ *   change it.
+ * - Pieces are not in the tree: scopes start at sections.
+ */
+const relations = (event: StoredEvent) => {
+  const payload = event.payload as Record<string, unknown>;
+  switch (`${kindOf(event.stream)}.${event.kind}`) {
+    case "section.created":
+      return { parent: payload.document as string };
+    case "document.created":
+      return { parent: (payload.parent as DocumentParent).id };
+    case "referent.created":
+      return { parent: (payload.parent as ReferentParent).id, referentKind: payload.kind as string };
+    case "link.created":
+      return { parent: scopeOfEnd(payload.source as LinkEnd), target: payload.target as LinkEnd };
+    case "link.resourced":
+      return { parent: scopeOfEnd(payload.source as LinkEnd) };
+    case "link.retargeted":
+      return { target: payload.target as LinkEnd };
+    default:
+      return undefined;
+  }
+};
+
+/**
+ * The access index of this project, on the engine's scope index. A comment is its creator's to change: on a comment
+ * they created, and on everything below it, such as its details, a user who holds at least commenter there acts as an
+ * editor.
+ * @example
+ * ```ts
+ * AccessIndex.roleOf(index, "bob", section); // "editor" when bob is an editor of the section's workspace
+ * ```
+ */
+export const AccessIndex = createScopeIndex<Role, AccessAttributes>({
+  roles: Roles,
+  read: "viewer",
+  owner: "owner",
+  relations,
+  elevate: (node, user, role) =>
+    node.referentKind === commentKind && isUser(node.creator, user) && Roles.includes(role, "commenter") ? "editor" : undefined,
+});
