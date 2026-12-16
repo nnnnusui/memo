@@ -50,6 +50,7 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Replica | A client's state of one stream: confirmed state plus pending commands | `Replica` |
 | Subscription | A connection's request for the events of a stream from a version, delivered while the actor may read it | `Connection.subscribe`, `startSubscriptionHub` |
 | Discovery query | A question whose answer is the IDs to read, such as the links on a section; watched by a connection and answered again after every stored event | `DiscoveryQuery`, `Connection.watch` |
+| Forget | The hub's message that the actor may no longer read a stream they were sent; the client drops what it holds of it | `forget` in `ServerMessage` |
 | Prediction | Showing a command's result at once by handling it on the client | `Replica.submit` |
 | Draft | Text being typed, not yet a command | `EditableText` |
 | Commit (a draft) | Turning a draft into commands, on idle, on blur, when the caret moves, never during IME composition | `EditableText` |
@@ -74,6 +75,7 @@ The command bus asks the policy about each command before handling it. The polic
 | Owner | Grants and revokes roles | `"owner"` |
 | Grant | A role given to a user on a scope, held by the scope's access aggregate, which always keeps an owner | `Access`, made by `createAccess` |
 | Policy | The check the command bus runs before handling a command: whether the actor's role allows it on the target | `createPolicy`, on `createAuthorizer` |
+| Authorization version | What a decision was made on, such as the access index; the bus decides again when it changes before the events are appended | `authorizationVersion` of `createCommandBus` |
 | Rule | How one command of one target kind is decided, with a fallback for the other commands of the kind; a command without one is forbidden | `Rule`, `Rules` |
 | Elevation | A role raised on a node and below it by what the index knows of the node, such as for the creator of a comment | `elevate` of `createScopeIndex` |
 
@@ -91,3 +93,4 @@ The command bus asks the policy about each command before handling it. The polic
 | Bubble menu | A toolbar of actions floating at the top right of selected text | `BubbleMenu` |
 | Annotate panel | The choices for annotating a selection: an existing referent, a new topic, or a comment | `AnnotatePanel` |
 | Detail view | A referent's label, aliases, details, mentions and relations | `ReferentDetail` |
+| Access panel | The settings of the roles on the workspace and the document of a pane's section | `AccessPanel` |
