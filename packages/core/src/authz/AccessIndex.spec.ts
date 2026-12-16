@@ -8,22 +8,22 @@ import { AccessIndex } from "./AccessIndex";
 describe("AccessIndex", () => {
   it("gives the strongest role granted on an ID or above it", () => {
     const index = setup();
-    expect(AccessIndex.roleOf(index, "alice", "s")).toBe("owner");
-    expect(AccessIndex.roleOf(index, "bob", "s")).toBe("commenter");
-    expect(AccessIndex.roleOf(index, "carol", "s")).toBeUndefined();
+    expect(AccessIndex.roleOf(index, Actor.user("alice"), "s")).toBe("owner");
+    expect(AccessIndex.roleOf(index, Actor.user("bob"), "s")).toBe("commenter");
+    expect(AccessIndex.roleOf(index, Actor.user("carol"), "s")).toBeUndefined();
   });
 
   it("lets the creator of a comment act as an editor on it and its details, and no one else", () => {
     const index = setup();
-    expect(AccessIndex.roleOf(index, "bob", "c")).toBe("editor");
-    expect(AccessIndex.roleOf(index, "bob", "cs")).toBe("editor");
+    expect(AccessIndex.roleOf(index, Actor.user("bob"), "c")).toBe("editor");
+    expect(AccessIndex.roleOf(index, Actor.user("bob"), "cs")).toBe("editor");
     const withCarol = AccessIndex.apply(index, event("access:w", "granted", { user: "carol", role: "commenter" }));
-    expect(AccessIndex.roleOf(withCarol, "carol", "cs")).toBe("commenter");
+    expect(AccessIndex.roleOf(withCarol, Actor.user("carol"), "cs")).toBe("commenter");
   });
 
   it("drops the creator's rights with their role", () => {
     const index = AccessIndex.apply(setup(), event("access:w", "revoked", { user: "bob" }));
-    expect(AccessIndex.roleOf(index, "bob", "cs")).toBeUndefined();
+    expect(AccessIndex.roleOf(index, Actor.user("bob"), "cs")).toBeUndefined();
   });
 
   it("records creators, referent kinds and the scope of a link from the section its text end names", () => {

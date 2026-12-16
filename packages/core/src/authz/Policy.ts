@@ -25,7 +25,10 @@ import { Role } from "./Role";
 export type PolicyRequest = AuthorizationRequest;
 
 /** Why a command is forbidden. */
-export type PolicyReason = EngineReason<Role> | { kind: "spanNotVisible"; section: string };
+export type PolicyReason
+  = | EngineReason<Role>
+    | { kind: "spanNotVisible"; section: string }
+    | { kind: "needsSignIn" };
 
 export type PolicyResult = Decision<PolicyReason>;
 
@@ -42,6 +45,7 @@ type Context = RuleContext<Role, AccessAttributes, PolicyReason>;
 type PolicyRule = Rule<Role, AccessAttributes, PolicyReason>;
 
 const malformed = forbidden<PolicyReason>({ kind: "malformed" });
+const needsSignIn = forbidden<PolicyReason>({ kind: "needsSignIn" });
 
 const isString = (value: unknown): value is string => typeof value === "string" && value !== "";
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
@@ -128,9 +132,9 @@ const changeLink: PolicyRule = async (context) => {
  *
  * | Command | Needs |
  * | --- | --- |
- * | `workspace.create` | any user |
- * | `access.open` with the actor as owner | the creator of the workspace, or an owner of the scope |
- * | `access.grant`, `access.revoke`, `workspace.rename` | owner |
+ * | `workspace.create` | any signed-in user |
+ * | `access.open` with the actor as owner | a signed-in user: the creator of the workspace, or an owner of the scope |
+ * | `access.grant`, `access.revoke`, `access.grantGroup`, `access.revokeGroup`, `workspace.rename` | owner |
  * | document, section and text commands | editor; annotator for the details of a referent |
  * | `referent.create` of kind `comment` | commenter on its parent |
  * | other referent commands, link commands | annotator |
@@ -138,16 +142,18 @@ const changeLink: PolicyRule = async (context) => {
  * | `beginMoveOut` | the role on both the source and the target section |
  * | any command of the system actor | none |
  *
- * The creator of a comment acts as an editor on it and its details (see `AccessIndex`). A payload that lacks a field
- * the policy reads is forbidden as malformed.
+ * The role of an actor includes what `everyone` and, for a signed-in user, `signedIn` are granted. The creator of a
+ * comment acts as an editor on it and its details (see `AccessIndex`). A payload that lacks a field the policy reads
+ * is forbidden as malformed.
  */
 const rules: Rules<Role, AccessAttributes, PolicyReason> = {
   workspace: {
-    create: () => allowed,
+    create: ({ user }) => (user === undefined ? needsSignIn : allowed),
     "*": ({ target, needs }) => needs("owner", target.id),
   },
   access: {
     open: ({ target, payload, user, node, needs }) => {
+      if (user === undefined) return needsSignIn;
       if (payload.scope !== target.id || payload.owner !== user) return malformed;
       const scope = node(target.id);
       if (!scope) return forbidden({ kind: "unknownScope", id: target.id });

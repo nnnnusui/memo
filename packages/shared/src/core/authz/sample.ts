@@ -25,8 +25,10 @@ export const scopes = createScopeIndex<SampleRole, SampleAttributes>({
     }
     return undefined;
   },
-  elevate: (node, user, role) =>
-    node.draft === true && isUser(node.creator, user) && roles.includes(role, "reader") ? "writer" : undefined,
+  elevate: (node, actor, role) =>
+    node.draft === true && actor.kind === "user" && isUser(node.creator, actor.id) && roles.includes(role, "reader")
+      ? "writer"
+      : undefined,
 });
 
 const versions = new Map<string, number>();

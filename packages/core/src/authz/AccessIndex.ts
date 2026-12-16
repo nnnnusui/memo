@@ -55,10 +55,10 @@ const relations = (event: StoredEvent) => {
 /**
  * The access index of this project, on the engine's scope index. A comment is its creator's to change: on a comment
  * they created, and on everything below it, such as its details, a user who holds at least commenter there acts as an
- * editor.
+ * editor. An anonymous actor is never a creator.
  * @example
  * ```ts
- * AccessIndex.roleOf(index, "bob", section); // "editor" when bob is an editor of the section's workspace
+ * AccessIndex.roleOf(index, Actor.user("bob"), section); // "editor" when bob is an editor of the section's workspace
  * ```
  */
 export const AccessIndex = createScopeIndex<Role, AccessAttributes>({
@@ -66,6 +66,8 @@ export const AccessIndex = createScopeIndex<Role, AccessAttributes>({
   read: "viewer",
   owner: "owner",
   relations,
-  elevate: (node, user, role) =>
-    node.referentKind === commentKind && isUser(node.creator, user) && Roles.includes(role, "commenter") ? "editor" : undefined,
+  elevate: (node, actor, role) =>
+    node.referentKind === commentKind && actor.kind === "user" && isUser(node.creator, actor.id) && Roles.includes(role, "commenter")
+      ? "editor"
+      : undefined,
 });

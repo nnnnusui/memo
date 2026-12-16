@@ -32,7 +32,7 @@ describe("Access", () => {
       ["grant", { user: "carol", role: "viewer" }],
       ["revoke", { user: "carol" }],
     ]);
-    expect(state).toEqual({ scope: "w", grants: { alice: "owner", bob: "editor" } });
+    expect(state).toEqual({ scope: "w", grants: { alice: "owner", bob: "editor" }, groups: {} });
   });
 
   it("keeps an owner: the last one can be neither demoted nor revoked", () => {
@@ -48,5 +48,27 @@ describe("Access", () => {
 
   it("rejects revoking a user who holds no role", () => {
     expect(run([open, ["revoke", { user: "bob" }]]).last).toEqual({ ok: false, error: { kind: "notGranted", user: "bob" } });
+  });
+
+  it("grants roles to everyone and to signed-in users, apart from the users' grants, and revokes them", () => {
+    const { state } = run([
+      open,
+      ["grantGroup", { group: "everyone", role: "viewer" }],
+      ["grantGroup", { group: "signedIn", role: "editor" }],
+      ["revokeGroup", { group: "everyone" }],
+    ]);
+    expect(state).toEqual({ scope: "w", grants: { alice: "owner" }, groups: { signedIn: "editor" } });
+  });
+
+  it("never makes a group an owner, and rejects an unknown group or one that holds no role", () => {
+    expect(run([open, ["grantGroup", { group: "everyone", role: "owner" }]]).last).toEqual({
+      ok: false, error: { kind: "groupOwner", group: "everyone" },
+    });
+    expect(run([open, ["grantGroup", { group: "admins", role: "viewer" }]]).last).toEqual({
+      ok: false, error: { kind: "unknownGroup", group: "admins" },
+    });
+    expect(run([open, ["revokeGroup", { group: "signedIn" }]]).last).toEqual({
+      ok: false, error: { kind: "groupNotGranted", group: "signedIn" },
+    });
   });
 });

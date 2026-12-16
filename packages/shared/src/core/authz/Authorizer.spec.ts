@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Actor } from "../es/Actor";
 import { Command } from "../es/runtime/Command";
 import { allowed, createAuthorizer, forbidden, Rule, type EngineReason, type Rules } from "./Authorizer";
-import { sampleIndex, scopes, type SampleAttributes, type SampleRole } from "./sample";
+import { event, sampleIndex, scopes, type SampleAttributes, type SampleRole } from "./sample";
 
 type Reason = { kind: "locked"; page: string };
 
@@ -50,6 +50,19 @@ describe("createAuthorizer", () => {
     expect(await ask("alice", "book:b", "delete")).toEqual({
       ok: false, reason: { kind: "noRule", target: "book", command: "delete" },
     });
+  });
+
+  it("decides an anonymous actor by what everyone is granted, and gives the rule no user", async () => {
+    const open = scopes.apply(index, event("access:b", "groupGranted", { group: "everyone", role: "reader" }));
+    const byEveryone = createAuthorizer<SampleRole, SampleAttributes, Reason>({
+      scopes,
+      index: () => open,
+      load: async () => "open",
+      rules: { page: { "*": ({ user, target, needs }) => (user === undefined ? needs("reader", target.id) : forbidden({ kind: "malformed" })) } },
+    });
+    const read = { actor: Actor.anonymous, target: { kind: "page", id: "p" }, command: Command.create("read", {}) };
+    expect(await byEveryone(read)).toEqual({ ok: true });
+    expect(await authorize(read)).toMatchObject({ reason: { kind: "needsRole" } });
   });
 
   it("allows any command of the system actor", async () => {

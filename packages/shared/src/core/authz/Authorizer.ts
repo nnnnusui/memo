@@ -14,9 +14,13 @@ export type EngineReason<R extends string>
 
 export type Decision<Reason> = { ok: true } | { ok: false; reason: Reason };
 
-/** What a rule is given: the request as a user's, with the payload as a record, and the means to look things up. */
+/**
+ * What a rule is given: the request, with the payload as a record, and the means to look things up. `user` is the
+ * actor's ID when they are signed in, and `undefined` for an anonymous actor.
+ */
 export type RuleContext<R extends string, A extends object, Reason> = {
-  user: string;
+  actor: Actor;
+  user: string | undefined;
   target: Target;
   command: AnyCommand;
   /** The command's payload, or an empty record when it is not one. */
@@ -24,7 +28,7 @@ export type RuleContext<R extends string, A extends object, Reason> = {
   index: ScopeIndexState<R, A>;
   node: (id: string) => ScopeNode<A> | undefined;
   roleOf: (scope: string) => R | undefined;
-  /** Allowed when the user holds `role` or above on `scope`. */
+  /** Allowed when the actor holds `role` or above on `scope`. */
   needs: (role: R, scope: string) => Decision<Reason>;
   /** The current state of an aggregate, for a rule that reads it. */
   load: (target: Target) => Promise<unknown>;
@@ -88,12 +92,13 @@ export const createAuthorizer = <R extends string, A extends object, Reason = ne
   if (!rule) return forbidden({ kind: "noRule", target: target.kind, command: command.kind });
 
   const index = p.index();
-  const user = actor.id;
-  const roleOf = (scope: string) => p.scopes.roleOf(index, user, scope);
+  const user = actor.kind === "user" ? actor.id : undefined;
+  const roleOf = (scope: string) => p.scopes.roleOf(index, actor, scope);
   const payload = typeof command.payload === "object" && command.payload !== null
     ? command.payload as Record<string, unknown>
     : {};
   return rule({
+    actor,
     user,
     target,
     command,
