@@ -252,7 +252,7 @@ describe("client sessions on a local server", () => {
     a.setOnline(true);
   });
 
-  it("tell a stream it is subscribed to from one it only holds", async () => {
+  it("tell a stream the server has caught them up with from one they only hold", async () => {
     const { server, section } = await setup();
     const c = connectClient(server, "A", { latency: 0, grace: 0 });
     const target = { kind: "section", id: section };
@@ -262,6 +262,30 @@ describe("client sessions on a local server", () => {
     release();
     await settle();
     expect(c.read(target)?.origin).toEqual({ kind: "cache" });
+    // Retained again, it shows what it holds as cached until the server says it has every event.
+    c.retain(target);
+    expect(c.read(target)?.origin).toEqual({ kind: "cache" });
+    await settle();
+    expect(c.read(target)?.origin).toEqual({ kind: "fresh" });
+    c.disconnect();
+  });
+
+  it("keep the last answer of a query after its watch stops, as cached until the server answers it again", async () => {
+    const { server, section } = await setup();
+    const c = connectClient(server, "A", { latency: 0, grace: 0 });
+    const query = { kind: "linksOfSection", section } as const;
+    expect(c.answerOrigin(query)).toBeUndefined();
+    const stop = c.watch(query);
+    await settle();
+    expect(c.answerOrigin(query)).toEqual({ kind: "fresh" });
+    stop();
+    await settle();
+    expect(c.answer(query)).toHaveLength(1);
+    expect(c.answerOrigin(query)).toEqual({ kind: "cache" });
+    c.watch(query);
+    expect(c.answerOrigin(query)).toEqual({ kind: "cache" });
+    await settle();
+    expect(c.answerOrigin(query)).toEqual({ kind: "fresh" });
     c.disconnect();
   });
 

@@ -39,8 +39,10 @@ export type FlowStep = { target: Target; kind: string; payload: unknown };
  *
  * - The client reads only the streams it retains: a stream is subscribed while something retains it, while it has
  *   pending commands, and for `grace` milliseconds after both end. The replica is kept after unsubscribing, so
- *   subscribing again resumes after its version.
- * - IDs that no stream leads to come from watched queries, retained the same way.
+ *   subscribing again resumes after its version. What it holds is read as `cache` until the server has caught it up
+ *   again, and as `fresh` from then on.
+ * - IDs that no stream leads to come from watched queries, retained the same way. The last answer of a query is kept
+ *   after its watch stops, the same way.
  * - When the server says a stream is no longer readable, its replica, its pending commands, and the text of the pieces
  *   only it brought are dropped. It stays subscribed while retained, so it comes back if access returns.
  * - Every command is predicted at once and queued; the queue is sent one command at a time, in order.
@@ -72,11 +74,17 @@ export type ClientSession = {
   /** Watches `query` until the returned function is called. Each call counts once. */
   watch: (query: DiscoveryQuery) => () => void;
   /**
-   * The IDs that answer a watched `query`: the server's answer, then the IDs of the streams only the client's own
-   * commands bring, pending or rejected, that answer it. `undefined` until the server's first answer arrives, unless
+   * The IDs that answer `query`: the server's last answer, then the IDs of the streams only the client's own commands
+   * bring, pending or rejected, that answer it. The last answer is kept after the watch stops, and shows while the
+   * query is watched again until the server answers anew. `undefined` until the server's first answer arrives, unless
    * `query` asks about a stream only those commands bring (see `LocalAnswers.of`).
    */
   answer: (query: DiscoveryQuery) => readonly string[] | undefined;
+  /**
+   * Where the answer of `query` comes from: `fresh` once the server has answered its watch, or when only the client's
+   * own streams answer it; `cache` while it is the answer kept from an earlier watch. `undefined` while there is none.
+   */
+  answerOrigin: (query: DiscoveryQuery) => { kind: "fresh" | "cache" } | undefined;
   /** The streams this client is subscribed to now. */
   subscribed: () => readonly string[];
   /** Predicts and queues a command; `payload` follows the command `kind` of the aggregate of `target`. */
@@ -129,7 +137,8 @@ const signInAsGuest = (server: LocalServer, store: GuestTokenStore): Actor => {
   return actor;
 };
 
-type WatchEntry = { id: string; query: DiscoveryQuery; count: number; answer: readonly string[] | undefined };
+/** `current`: whether the server has answered this watch, so the kept answer of its query is the server's now. */
+type WatchEntry = { id: string; query: DiscoveryQuery; count: number; current: boolean };
 
 /**
  * Connects a new client to `server`, as the user `name`, or as a guest when `name` is `undefined`. A guest presents the
@@ -157,6 +166,10 @@ export const connectClient = (
   const subscribed = new Set<string>();
   const lingering = new Map<string, ReturnType<typeof setTimeout>>();
   const watches = new Map<string, WatchEntry>();
+  // The last answer of each query the server answered, kept after its watch stops, so it shows at once when watched again.
+  const answers = new Map<string, readonly string[]>();
+  // The subscribed streams the server has caught the client up with since it subscribed.
+  const caughtUp = new Set<string>();
   const watchesById = new Map<string, WatchEntry>();
   let nextWatch = 0;
 
@@ -190,6 +203,7 @@ export const connectClient = (
   /** Drops what the client holds of `stream`, which it may no longer read. */
   const forget = (stream: string) => {
     replicas.delete(stream);
+    caughtUp.delete(stream);
     for (const [id, sources] of pieceSources) {
       if (!sources.delete(stream) || sources.size > 0) continue;
       pieceSources.delete(id);
@@ -225,11 +239,13 @@ export const connectClient = (
       || lingering.has(stream);
     if (wanted && !subscribed.has(stream)) {
       subscribed.add(stream);
+      caughtUp.delete(stream);
       // The version is read when the request leaves, so events that arrived meanwhile are not asked for again.
       request(() => connection.subscribe([{ stream, after: replicas.get(stream)?.version ?? 0 }]));
       changedSoon();
     } else if (!wanted && subscribed.has(stream)) {
       subscribed.delete(stream);
+      caughtUp.delete(stream);
       request(() => connection.unsubscribe([stream]));
       changedSoon();
     }
@@ -260,7 +276,10 @@ export const connectClient = (
     for (const message of messages) {
       if (message.kind === "answer") {
         const entry = watchesById.get(message.watch);
-        if (entry) entry.answer = message.ids;
+        if (entry) {
+          answers.set(keyOf(entry.query), message.ids);
+          entry.current = true;
+        }
         continue;
       }
       const { stream } = message;
@@ -275,6 +294,7 @@ export const connectClient = (
         notePiece(piece.id, piece.text, stream);
       }
       replicas.set(stream, Replica.receive(aggregateOf(stream), replicas.get(stream) ?? Replica.empty, message.events));
+      if (subscribed.has(stream)) caughtUp.add(stream);
       settledPending(stream);
     }
     changed();
@@ -341,7 +361,7 @@ export const connectClient = (
     const layers = layersOf(target);
     const found = Layers.originOf(layers);
     if (!found) return undefined;
-    return { value: layers.at(-1)!.state, origin: Layers.originFrom(found.source, subscribed.has(streamOf(target))) };
+    return { value: layers.at(-1)!.state, origin: Layers.originFrom(found.source, caughtUp.has(streamOf(target))) };
   };
 
   /** The streams the server has confirmed nothing of, which only the client's own commands bring, as it reads them. */
@@ -397,7 +417,7 @@ export const connectClient = (
     confirmed: (target) => replicas.get(streamOf(target))?.confirmed,
     read: (target) => readOf(target),
     layers: (target) => layersOf(target),
-    originOf: (target, source) => Layers.originFrom(source, subscribed.has(streamOf(target))),
+    originOf: (target, source) => Layers.originFrom(source, caughtUp.has(streamOf(target))),
     pieceText: (id) => pieces.get(id),
     retain: (target) => {
       const stream = streamOf(target);
@@ -426,7 +446,7 @@ export const connectClient = (
         clearTimeout(lingering.get(`watch:${entry.id}`));
         lingering.delete(`watch:${entry.id}`);
       } else {
-        const created: WatchEntry = { id: `w${nextWatch++}`, query, count: 1, answer: undefined };
+        const created: WatchEntry = { id: `w${nextWatch++}`, query, count: 1, current: false };
         entry = created;
         watches.set(key, created);
         watchesById.set(created.id, created);
@@ -451,8 +471,12 @@ export const connectClient = (
       };
     },
     answer: (query) => {
-      const answer = watches.get(keyOf(query))?.answer;
-      return LocalAnswers.of(query, answer, own(), (target) => readOf(target)?.value);
+      return LocalAnswers.of(query, answers.get(keyOf(query)), own(), (target) => readOf(target)?.value);
+    },
+    answerOrigin: (query) => {
+      const key = keyOf(query);
+      if (!answers.has(key)) return LocalAnswers.of(query, undefined, own(), () => undefined) ? { kind: "fresh" } : undefined;
+      return { kind: watches.get(key)?.current ? "fresh" : "cache" };
     },
     subscribed: () => [...subscribed],
     submit: (target, kind, payload) => submit(target, kind, payload),

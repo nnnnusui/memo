@@ -46,12 +46,13 @@ const originOf = (
 };
 
 /**
- * Where something a client reads comes from: `fresh` from the server on a stream the client is subscribed to, `cache`
- * from the server on one it holds without being subscribed, and `pending` or `rejected` from the client's own command.
+ * Where something a client reads comes from: `fresh` from the server on a stream it has caught the client up with since
+ * the client subscribed, `cache` from the server on one the client holds without that, unsubscribed or not caught up
+ * yet, and `pending` or `rejected` from the client's own command.
  */
 export type Origin = { kind: "fresh" } | { kind: "cache" } | { kind: "pending" | "rejected"; command: string };
 
-/** The origin of what `source` brought, on a stream the client is subscribed to when `live` holds. */
+/** The origin of what `source` brought, on a stream the server has caught the client up with when `live` holds. */
 const originFrom = (source: LayerSource | undefined, live: boolean): Origin =>
   source === undefined ? { kind: live ? "fresh" : "cache" } : { kind: source.layer, command: source.command };
 
