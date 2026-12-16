@@ -42,4 +42,4 @@ Regroup the code into three packages, `@/shared`, `@/core` and `@/web`, and chec
 
 - [x] Move the modules with `git mv`, merge `domain`, `server` and `client` into `packages/core`, and update package manifests, tsconfig paths and references, imports, and the vitest include. Lint, unit tests and e2e pass.
 - [x] Add the boundaries rules to the oxlint config and the lint script; check that a forbidden import fails lint.
-- [ ] Documents: the layout and a layer diagram in the architecture document, and the paths in TODO and the glossary.
+- [x] Documents: the layout and a layer diagram in the architecture document. TODO and the glossary name no package paths.

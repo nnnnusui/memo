@@ -13,15 +13,31 @@ Replica ──command──▶ CommandBus ──▶ authorize ──▶ aggregat
 
 ## Layout
 
-A pnpm monorepo under `packages/*`. Packages are named `@/<name>` and imported by path, such as `@/shared/core/es/DomainEvent`; each package's `tsconfig.json` maps these paths to the sources and references the packages it uses.
+A pnpm monorepo of three packages: `@/shared` for what knows nothing of this project, `@/core` for this project's domain and application, and `@/web` for the prototype UI. Within them, code is grouped by layer, and lint checks that each layer uses only the ones below it.
 
-| Package | Contents | Depends on |
-| --- | --- | --- |
-| `@/shared` | `core/es`: the event sourcing core, taken from legacity_util `packages/shared/src/core/es` with `causationId`, `correlationId` and `actor` added to the metadata. `Actor`: a user or the system. `core/es/runtime`: the types both sides use to carry commands and events (`AnyCommand`, `StoredEvent`, `AnyAggregate`, process inputs). Type utilities and `uuidv7` | — |
-| `@/domain` | IDs; `text`: pieces and placement as pure functions; the aggregates (`section`, `document`, `referent`, `link`, `workspace`, `access`); `access`: roles and the policy; `move`: the cross-section move as a pure process manager; `readModel`: the piece index, the access index, and the discovery index that answers which IDs to read; `aggregates.ts`: the registry by stream kind | `@/shared` |
-| `@/server` | The event store contract with an in-memory store, the command bus, access control over the store, the process runner, the subscription hub, and the integration test | `@/shared`, `@/domain` (and `@/client` for the test) |
-| `@/client` | The replica: confirmed state plus pending commands | `@/shared` |
-| `@/web` | The prototype web frontend (below) | all of the above |
+```text
+@/web                          UI
+@/core/app/{server,client}     this project's application: subscription hub, access control
+@/core/infra                   this project's infrastructure (none yet)
+@/core/domain                  this project's domain
+@/shared/core/app/{server,client}  generic application: command bus, process runner, replica
+@/shared/core/infra            generic infrastructure: event store
+@/shared/core/es               event sourcing core
+@/shared/{fn,type}             utilities
+```
+
+| Path | Contents |
+| --- | --- |
+| `@/shared/core/es` | The event sourcing core, taken from legacity_util `packages/shared/src/core/es` with `causationId`, `correlationId` and `actor` added to the metadata. `Actor`: a user or the system. `runtime`: the types both sides use to carry commands and events (`AnyCommand`, `StoredEvent`, `AnyAggregate`, process inputs) |
+| `@/shared/core/infra` | The event store contract, with an in-memory store |
+| `@/shared/core/app` | `server`: the command bus and the process runner. `client`: the replica, confirmed state plus pending commands |
+| `@/shared/{fn,type}` | `uuidv7` and type utilities |
+| `@/core/domain` | IDs; `text`: pieces and placement as pure functions; the aggregates (`section`, `document`, `referent`, `link`, `workspace`, `access`); `access`: roles and the policy; `move`: the cross-section move as a pure process manager; `readModel`: the piece index, the access index, and the discovery index that answers which IDs to read; `aggregates.ts`: the registry by stream kind |
+| `@/core/app/server` | Access control over the store, the subscription hub, and the integration test |
+| `@/web` | The prototype web frontend (below) |
+
+- **Imports** are by path, such as `@/shared/core/es/DomainEvent`; each package's `tsconfig.json` maps these paths to the sources and references the packages it uses.
+- **Layers:** `pnpm lint:boundaries` runs eslint-plugin-boundaries as an oxlint JS plugin, with `import/no-cycle`. The domain uses only the event sourcing core; infrastructure adds the domain and the generic infrastructure; the application of a side adds the infrastructure and the generic application of the same side, so a client never uses a server layer. `@/shared` never uses `@/core`, and every layer may use `@/shared/{fn,type}`. Test files may use every layer of `@/shared` and `@/core`, for tests that drive a server and replicas together. The rules are in `.oxlintrc.boundaries.json`.
 
 ## Data
 
