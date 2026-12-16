@@ -24,7 +24,7 @@ Domain          aggregate.handle / apply, process managers                 knows
 
 ## Layout
 
-A pnpm monorepo of three packages: `@/shared` for what knows nothing of this project, `@/core` for this project's domain and application, and `@/web` for the prototype UI. Within them, code is grouped by layer, and lint checks that each layer uses only the ones below it.
+A pnpm monorepo of three packages: `@/shared` for what knows nothing of this project, `@/core` for this project's domain and application, and `@/web` for the prototype UI; beside them, `@/eslint-plugin-jsx-class` is a lint plugin, a tool apart from the layers. Within the three, code is grouped by layer, and lint checks that each layer uses only the ones below it.
 
 ```text
 @/web                          UI
@@ -50,6 +50,7 @@ A pnpm monorepo of three packages: `@/shared` for what knows nothing of this pro
 | `@/core/authz` | This project's authorization on the engine: `Role`, `Access`, `AccessIndex` (the scope relations of sections, documents, referents and links, and the creator rule for comments), and `Policy` (the rules of each command, and `canRead`) |
 | `@/core/app` | `common/aggregates.ts`: the domain's aggregates and `access`, for the server and the client. `server`: access control over the store, the subscription hub, and the integration test |
 | `@/web` | The prototype web frontend (below) |
+| `@/eslint-plugin-jsx-class` | The Oxlint plugin that formats JSX classes and attributes, taken from legacity_util; its rules are in its [README](../packages/eslint-plugin-jsx-class/README.md) |
 
 - **Imports** are by path, such as `@/shared/core/es/DomainEvent`; each package's `tsconfig.json` maps these paths to the sources and references the packages it uses.
 - **Layers:** `pnpm lint:boundaries` runs eslint-plugin-boundaries as an oxlint JS plugin, with `import/no-cycle`. The domain uses only the event sourcing core; authorization adds the domain and the generic authorization; infrastructure adds the domain and the generic infrastructure; the application of a side adds authorization, the infrastructure and the generic application of the same side, so a client never uses a server layer. `@/shared` never uses `@/core`, and every layer may use `@/shared/{fn,type}`. Test files may use every layer of `@/shared` and `@/core`, for tests that drive a server and replicas together. The rules are in `.oxlintrc.boundaries.json`.
@@ -94,6 +95,6 @@ The stack follows the NUI packages of legacity_util: Solid 2, Vite with `@solidj
 
 ## Development
 
-The dev container in `.devcontainer` provides Node.js 24, pnpm, the GitHub CLI (`gh`), and Chromium for Playwright with a CJK font, and keeps Claude Code's login and settings (`~/.claude`) in a per-container Docker volume so that they survive rebuilds. At the root, `pnpm dev` serves the web prototype at http://localhost:3000, `pnpm lint` runs `tsc -b` and oxlint in every package, `pnpm test` runs every package's tests in one vitest run, and `pnpm test:e2e` runs the browser tests of `@/web` (`packages/web/e2e`) against the dev server, starting it if it is not running. Type tests (`expectTypeOf`) are checked by `tsc -b`, since the spec files belong to each package's project.
+The dev container in `.devcontainer` provides Node.js 24, pnpm, the GitHub CLI (`gh`), and Chromium for Playwright with a CJK font, and keeps Claude Code's login and settings (`~/.claude`) in a per-container Docker volume so that they survive rebuilds. At the root, `pnpm dev` serves the web prototype at http://localhost:3000, `pnpm lint` builds the lint plugin and runs `tsc -b` and oxlint in every package, with `jsx-class/format` on the TSX of `@/web` (`packages/web/.oxlintrc.json`): classes sorted and grouped, a class chosen by a state written as a `data-*` variant, and attributes laid out one per line; `oxlint --fix` in `packages/web` applies what it can fix, `pnpm test` runs every package's tests in one vitest run, and `pnpm test:e2e` runs the browser tests of `@/web` (`packages/web/e2e`) against the dev server, starting it if it is not running. Type tests (`expectTypeOf`) are checked by `tsc -b`, since the spec files belong to each package's project.
 
 pnpm is pinned to 10.32.1: later 10.x versions reject `@/<name>` as a dependency name.
