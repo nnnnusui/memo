@@ -23,7 +23,7 @@ Regroup the code into three packages, `@/shared`, `@/core` and `@/web`, and chec
   - `Subscriptions` and `AccessControl` read the domain's indexes, so they go to `@/core/app/server`, with the integration test `flow.spec.ts`.
   - `packages/domain/src/*` → `@/core/domain/*`.
   - `@/core/infra` and `@/core/app/client` have no modules yet; their rules are in place for when they do.
-- **Boundaries:** `eslint-plugin-boundaries` runs as an oxlint JS plugin, with `eslint-import-resolver-typescript` so that `@/…` paths are resolved. Checked to work with oxlint 1.97.0 and boundaries 7.4.5. JS plugins are alpha in oxlint, so the config uses the v7 syntax (`boundaries/dependencies`, `policies`) and the versions are pinned. Cycles are left to oxlint's `import/no-cycle`; dependency-cruiser is not added until a graph or unused-module report is needed.
+- **Boundaries:** `eslint-plugin-boundaries` runs as an oxlint JS plugin, with `eslint-import-resolver-typescript` so that `@/…` paths are resolved. Checked to work with oxlint 1.97.0 and boundaries 7.4.5. JS plugins are alpha in oxlint, so the config uses the v7 syntax (`boundaries/dependencies`, `policies`) and the versions are pinned. The same config turns on oxlint's `import/no-cycle`, which also follows `@/…` paths. Test files may use every element of `@/shared` and `@/core`, as the integration test drives a server and replicas together; dependency-cruiser is not added until a graph or unused-module report is needed.
 - **Allowed dependencies** (every element may also use itself and `@/shared/{fn,type}`):
 
 | From | May use |
@@ -41,5 +41,5 @@ Regroup the code into three packages, `@/shared`, `@/core` and `@/web`, and chec
 ## Steps
 
 - [x] Move the modules with `git mv`, merge `domain`, `server` and `client` into `packages/core`, and update package manifests, tsconfig paths and references, imports, and the vitest include. Lint, unit tests and e2e pass.
-- [ ] Add the boundaries rules to the oxlint config and the lint script; check that a forbidden import fails lint.
+- [x] Add the boundaries rules to the oxlint config and the lint script; check that a forbidden import fails lint.
 - [ ] Documents: the layout and a layer diagram in the architecture document, and the paths in TODO and the glossary.

@@ -1,0 +1,52 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": { "correctness": "off" },
+  "plugins": ["import", "typescript"],
+  "jsPlugins": ["eslint-plugin-boundaries"],
+  "settings": {
+    "import/resolver": { "typescript": { "project": ["packages/*/tsconfig.json", "packages/*/tsconfig.dev.json"], "noWarnOnMultipleProjects": true } },
+    "boundaries/elements": [
+      { "type": "shared/lib", "pattern": ["packages/shared/src/fn", "packages/shared/src/type"] },
+      { "type": "shared/core/es", "pattern": "packages/shared/src/core/es" },
+      { "type": "shared/core/infra", "pattern": "packages/shared/src/core/infra" },
+      { "type": "shared/core/app/server", "pattern": "packages/shared/src/core/app/server" },
+      { "type": "shared/core/app/client", "pattern": "packages/shared/src/core/app/client" },
+      { "type": "core/domain", "pattern": "packages/core/src/domain" },
+      { "type": "core/infra", "pattern": "packages/core/src/infra" },
+      { "type": "core/app/server", "pattern": "packages/core/src/app/server" },
+      { "type": "core/app/client", "pattern": "packages/core/src/app/client" },
+      { "type": "web", "pattern": ["packages/web/src", "packages/web/e2e"] }
+    ],
+    "boundaries/files": [{ "category": "test", "pattern": "**/*.spec.ts" }]
+  },
+  "rules": {
+    "import/no-cycle": "error",
+    "boundaries/no-unknown-files": "error",
+    "boundaries/dependencies": ["error", {
+      "default": "disallow",
+      "policies": [
+        { "allow": { "to": { "element": { "type": "shared/lib" } } } },
+        { "from": { "file": { "categories": "test" }, "element": { "types": ["core/domain", "core/infra", "core/app/server", "core/app/client"] } },
+          "allow": { "to": { "element": { "types": ["core/domain", "core/infra", "core/app/server", "core/app/client", "shared/core/es", "shared/core/infra", "shared/core/app/server", "shared/core/app/client"] } } } },
+        { "from": { "element": { "type": "shared/core/es" } },
+          "allow": { "to": { "element": { "type": "shared/core/es" } } } },
+        { "from": { "element": { "type": "shared/core/infra" } },
+          "allow": { "to": { "element": { "types": ["shared/core/infra", "shared/core/es"] } } } },
+        { "from": { "element": { "type": "shared/core/app/server" } },
+          "allow": { "to": { "element": { "types": ["shared/core/app/server", "shared/core/infra", "shared/core/es"] } } } },
+        { "from": { "element": { "type": "shared/core/app/client" } },
+          "allow": { "to": { "element": { "types": ["shared/core/app/client", "shared/core/es"] } } } },
+        { "from": { "element": { "type": "core/domain" } },
+          "allow": { "to": { "element": { "types": ["core/domain", "shared/core/es"] } } } },
+        { "from": { "element": { "type": "core/infra" } },
+          "allow": { "to": { "element": { "types": ["core/infra", "core/domain", "shared/core/infra", "shared/core/es"] } } } },
+        { "from": { "element": { "type": "core/app/server" } },
+          "allow": { "to": { "element": { "types": ["core/app/server", "core/infra", "core/domain", "shared/core/app/server", "shared/core/infra", "shared/core/es"] } } } },
+        { "from": { "element": { "type": "core/app/client" } },
+          "allow": { "to": { "element": { "types": ["core/app/client", "core/domain", "shared/core/app/client", "shared/core/es"] } } } },
+        { "from": { "element": { "type": "web" } },
+          "allow": { "to": { "element": { "types": ["web", "core/app/server", "core/app/client", "core/infra", "core/domain", "shared/core/app/server", "shared/core/app/client", "shared/core/infra", "shared/core/es"] } } } }
+      ]
+    }]
+  }
+}
