@@ -64,16 +64,18 @@ The command bus asks the policy about each command before handling it. The polic
 | Workspace | The root scope: the referents and documents of a group of people | `Workspace` aggregate, `WorkspaceId` |
 | Scope | Something roles are granted on: a workspace or a document for now, any ID later | `Access` stream ID |
 | Parent | What a document or referent belongs to: a workspace; for details, the referent they describe; for a comment, the document it annotates | `DocumentParent`, `ReferentParent` |
-| Scope tree | Which scope an ID belongs to: a section to its document, a document or a referent to its parent, a link to the scope of its source. A read model built from events. Pieces have no scope of their own | `AccessIndex` |
+| Scope tree | Which scope an ID belongs to: a section to its document, a document or a referent to its parent, a link to the scope of its source. A read model built from events. Pieces have no scope of their own | `AccessIndex`, on `createScopeIndex` |
 | Creator | The actor of an ID's first event | `AccessNode.creator` |
-| Role | What an actor may do in a scope, each including the ones before it: viewer, commenter, annotator, editor, owner | `Role` |
+| Role | What an actor may do in a scope, each including the ones before it: viewer, commenter, annotator, editor, owner | `Role`, a `RoleLadder` |
 | Viewer | Reads | `"viewer"` |
 | Commenter | An annotator limited to the kind `comment`: creates comments and their annotations, and changes or removes their own, with their details | `"commenter"` |
 | Annotator | Creates and changes annotations and referents of any kind, with their details | `"annotator"` |
 | Editor | Edits the text of documents | `"editor"` |
 | Owner | Grants and revokes roles | `"owner"` |
-| Grant | A role given to a user on a scope, held by the scope's access aggregate, which always keeps an owner | `Access` aggregate |
-| Policy | The check the command bus runs before handling a command: whether the actor's role allows it on the target | `createPolicy` |
+| Grant | A role given to a user on a scope, held by the scope's access aggregate, which always keeps an owner | `Access`, made by `createAccess` |
+| Policy | The check the command bus runs before handling a command: whether the actor's role allows it on the target | `createPolicy`, on `createAuthorizer` |
+| Rule | How one command of one target kind is decided, with a fallback for the other commands of the kind; a command without one is forbidden | `Rule`, `Rules` |
+| Elevation | A role raised on a node and below it by what the index knows of the node, such as for the creator of a comment | `elevate` of `createScopeIndex` |
 
 ## Web Prototype
 

@@ -11,6 +11,17 @@ Replica ──command──▶ CommandBus ──▶ authorize ──▶ aggregat
                                                   ProcessRunner ◀────────┘ (sends follow-up commands)
 ```
 
+Authorization is a layer of its own between the application and the domain. The application enforces its decisions, the command bus before it handles a command and the subscription hub before it delivers a stream; aggregates never ask about access.
+
+```text
+Application     CommandBus (commands)        Subscriptions (reads)       enforce
+                   │                              │
+Authorization   authorize ── rules ── AccessIndex ── canRead               decide, from stored events
+                   │         Access aggregate: grant, revoke              administer
+                   ▼ allowed
+Domain          aggregate.handle / apply, process managers                 knows nothing of access
+```
+
 ## Layout
 
 A pnpm monorepo of three packages: `@/shared` for what knows nothing of this project, `@/core` for this project's domain and application, and `@/web` for the prototype UI. Within them, code is grouped by layer, and lint checks that each layer uses only the ones below it.
@@ -18,9 +29,11 @@ A pnpm monorepo of three packages: `@/shared` for what knows nothing of this pro
 ```text
 @/web                          UI
 @/core/app/{server,client}     this project's application: subscription hub, access control
+@/core/authz                   this project's authorization: roles, scope relations, rules
 @/core/infra                   this project's infrastructure (none yet)
 @/core/domain                  this project's domain
 @/shared/core/app/{server,client}  generic application: command bus, process runner, replica
+@/shared/core/authz            generic authorization: role ladder, access aggregate, scope index, authorizer
 @/shared/core/infra            generic infrastructure: event store
 @/shared/core/es               event sourcing core
 @/shared/{fn,type}             utilities
@@ -30,14 +43,16 @@ A pnpm monorepo of three packages: `@/shared` for what knows nothing of this pro
 | --- | --- |
 | `@/shared/core/es` | The event sourcing core, taken from legacity_util `packages/shared/src/core/es` with `causationId`, `correlationId` and `actor` added to the metadata. `Actor`: a user or the system. `runtime`: the types both sides use to carry commands and events (`AnyCommand`, `StoredEvent`, `AnyAggregate`, process inputs) |
 | `@/shared/core/infra` | The event store contract, with an in-memory store |
+| `@/shared/core/authz` | The authorization engine, which knows no aggregate. `RoleLadder`: roles in order, each including the ones before it. `createAccess`: the aggregate of the grants on a scope, which always keeps an owner. `createScopeIndex`: the scope tree, the grants and the creator of each ID, from the relations a project tells of its events, with an `elevate` rule for roles such as a creator's; `roleOf` and `canRead`. `createAuthorizer`: decides by rules by target and command kind, fail-closed, and allows the system actor |
 | `@/shared/core/app` | `server`: the command bus and the process runner. `client`: the replica, confirmed state plus pending commands |
 | `@/shared/{fn,type}` | `uuidv7` and type utilities |
-| `@/core/domain` | IDs; `text`: pieces and placement as pure functions; the aggregates (`section`, `document`, `referent`, `link`, `workspace`, `access`); `access`: roles and the policy; `move`: the cross-section move as a pure process manager; `readModel`: the piece index, the access index, and the discovery index that answers which IDs to read; `aggregates.ts`: the registry by stream kind |
-| `@/core/app/server` | Access control over the store, the subscription hub, and the integration test |
+| `@/core/domain` | IDs; `text`: pieces and placement as pure functions; the aggregates (`section`, `document`, `referent`, `link`, `workspace`); `move`: the cross-section move as a pure process manager; `readModel`: the piece index and the discovery index that answers which IDs to read; `aggregates.ts`: the registry of the domain's aggregates by stream kind |
+| `@/core/authz` | This project's authorization on the engine: `Role`, `Access`, `AccessIndex` (the scope relations of sections, documents, referents and links, and the creator rule for comments), and `Policy` (the rules of each command, and `canRead`) |
+| `@/core/app` | `aggregates.ts`: the domain's aggregates and `access`, for the server and the client. `server`: access control over the store, the subscription hub, and the integration test |
 | `@/web` | The prototype web frontend (below) |
 
 - **Imports** are by path, such as `@/shared/core/es/DomainEvent`; each package's `tsconfig.json` maps these paths to the sources and references the packages it uses.
-- **Layers:** `pnpm lint:boundaries` runs eslint-plugin-boundaries as an oxlint JS plugin, with `import/no-cycle`. The domain uses only the event sourcing core; infrastructure adds the domain and the generic infrastructure; the application of a side adds the infrastructure and the generic application of the same side, so a client never uses a server layer. `@/shared` never uses `@/core`, and every layer may use `@/shared/{fn,type}`. Test files may use every layer of `@/shared` and `@/core`, for tests that drive a server and replicas together. The rules are in `.oxlintrc.boundaries.json`.
+- **Layers:** `pnpm lint:boundaries` runs eslint-plugin-boundaries as an oxlint JS plugin, with `import/no-cycle`. The domain uses only the event sourcing core; authorization adds the domain and the generic authorization; infrastructure adds the domain and the generic infrastructure; the application of a side adds authorization, the infrastructure and the generic application of the same side, so a client never uses a server layer. `@/shared` never uses `@/core`, and every layer may use `@/shared/{fn,type}`. Test files may use every layer of `@/shared` and `@/core`, for tests that drive a server and replicas together. The rules are in `.oxlintrc.boundaries.json`.
 
 ## Data
 
