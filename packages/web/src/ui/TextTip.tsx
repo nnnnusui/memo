@@ -54,10 +54,10 @@ export const TextTip = (p: ParentProps<{ tip: JSX.Element; class?: string; pinna
           setAnchor(() => element);
         }}
         class={cn("data-[pinnable]:cursor-help", p.class)}
-        data-pinnable={pinnable() || undefined}
+        data-pinnable={pinnable()}
         tabindex={pinnable() ? 0 : undefined}
         aria-expanded={pinned() || hovered() ? "true" : "false"}
-        data-pinned={pinned() || undefined}
+        data-pinned={pinned()}
         onPointerEnter={enter}
         onPointerLeave={leave}
         // On click rather than on press, so that a drag that selects text from here does not pin the tooltip.
@@ -82,7 +82,7 @@ export const TextTip = (p: ParentProps<{ tip: JSX.Element; class?: string; pinna
           "data-[compact]:overflow-hidden",
           "text-sm text-main",
         )}
-        data-compact={p.compact || undefined}
+        data-compact={p.compact}
         anchor={anchor()}
         gap={p.compact ? 4 : 6}
         takeFocus={false}

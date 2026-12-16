@@ -111,7 +111,7 @@ export function ClientPane(props: {
             "text-sm text-accent data-[online]:text-link",
           )}
           type="button"
-          data-online={status().online || undefined}
+          data-online={status().online}
           onClick={() => props.session.setOnline(!props.session.online())}
         >
           {status().online ? "online" : "offline"}

@@ -131,8 +131,11 @@ test("text being composed by an IME is committed only when the composition ends"
 test("an offline pane converges with the other once it is back online", async ({ page }) => {
   const a = pane(page, "A");
   const b = pane(page, "B");
+  await expect(b.toggle).toHaveAttribute("data-online", "");
   await b.toggle.click();
   await expect(b.toggle).toHaveText("offline");
+  // A false data attribute is left out, so the online variants no longer apply.
+  await expect(b.toggle).not.toHaveAttribute("data-online");
 
   await select(a.editor, 0);
   await page.keyboard.type("A:");

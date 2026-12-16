@@ -124,7 +124,7 @@ const Rejected = (p: ParentProps<{
   >
     <span class="data-[marked]:bg-link/20 data-[marked]:rounded-sm"
       data-status={p.status}
-      data-marked={p.marked || undefined}
+      data-marked={p.marked}
     >
       {p.children}
     </span>
