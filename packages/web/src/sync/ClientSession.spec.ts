@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { PieceId, type SectionId } from "@/domain/id";
-import type { SectionState } from "@/domain/section/Section";
+import { PieceId, type SectionId } from "@/core/domain/id";
+import type { SectionState } from "@/core/domain/section/Section";
 import { VisibleText } from "@/web/text/VisibleText";
 
 import { startLocalServer } from "./LocalServer";

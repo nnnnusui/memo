@@ -1,6 +1,6 @@
-import type { PieceId } from "@/domain/id";
-import { Piece, type CharRef } from "@/domain/text/Piece";
-import { Placement } from "@/domain/text/Placement";
+import type { PieceId } from "@/core/domain/id";
+import { Piece, type CharRef } from "@/core/domain/text/Piece";
+import { Placement } from "@/core/domain/text/Placement";
 
 /** One visible character of a section and the reference a command uses for it. */
 export type VisibleChar = { text: string; ref: CharRef };

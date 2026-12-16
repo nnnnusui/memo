@@ -1,7 +1,7 @@
-import type { Role } from "@/domain/access/Role";
-import { DocumentId, PieceId, SectionId, WorkspaceId } from "@/domain/id";
-import { topicKind } from "@/domain/referent/Referent";
-import type { Piece } from "@/domain/text/Piece";
+import type { Role } from "@/core/domain/access/Role";
+import { DocumentId, PieceId, SectionId, WorkspaceId } from "@/core/domain/id";
+import { topicKind } from "@/core/domain/referent/Referent";
+import type { Piece } from "@/core/domain/text/Piece";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, type Target } from "@/shared/core/es/runtime/Command";
 import { Annotate } from "@/web/notes/Annotate";

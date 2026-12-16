@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { AliasId, DocumentId, PieceId, ReferentId, SectionId, WorkspaceId } from "@/domain/id";
-import type { LinkState } from "@/domain/link/Link";
+import { AliasId, DocumentId, PieceId, ReferentId, SectionId, WorkspaceId } from "@/core/domain/id";
+import type { LinkState } from "@/core/domain/link/Link";
 
 import { Annotate, type SelectedSpan, type Step } from "./Annotate";
 

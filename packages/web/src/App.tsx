@@ -1,6 +1,6 @@
 import { createSignal, For, onSettled, Show } from "solid-js";
 
-import type { SectionId, WorkspaceId } from "@/domain/id";
+import type { SectionId, WorkspaceId } from "@/core/domain/id";
 import { startLocalServer, type LocalServer } from "@/web/sync/LocalServer";
 import { seedNote } from "@/web/sync/seed";
 import { connectClient, type ClientSession } from "@/web/sync/ClientSession";

@@ -5,7 +5,7 @@
     "outDir": "dist",
     "emitDeclarationOnly": true,
     "paths": {
-      "@/domain/*": [
+      "@/core/*": [
         "./src/*/index.ts",
         "./src/*"
       ],

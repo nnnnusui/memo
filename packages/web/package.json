@@ -13,9 +13,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@/client": "workspace:*",
-    "@/domain": "workspace:*",
-    "@/server": "workspace:*",
+    "@/core": "workspace:*",
     "@/shared": "workspace:*",
     "@solidjs/web": "2.0.3",
     "clsx": "^2.1.1",

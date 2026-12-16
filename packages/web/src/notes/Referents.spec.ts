@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { DiscoveryQuery } from "@/domain/readModel/DiscoveryIndex";
-import type { ReferentState } from "@/domain/referent/Referent";
-import { AliasId, DocumentId, PieceId, ReferentId, SectionId, WorkspaceId } from "@/domain/id";
+import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
+import type { ReferentState } from "@/core/domain/referent/Referent";
+import { AliasId, DocumentId, PieceId, ReferentId, SectionId, WorkspaceId } from "@/core/domain/id";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, streamOf, type Target } from "@/shared/core/es/runtime/Command";
 import { startLocalServer } from "@/web/sync/LocalServer";

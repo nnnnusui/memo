@@ -1,8 +1,8 @@
-import type { DocumentParent, DocumentState } from "@/domain/document/Document";
-import type { DocumentId, PieceId, ReferentId, SectionId, WorkspaceId } from "@/domain/id";
-import type { LinkState } from "@/domain/link/Link";
-import { commentKind, type ReferentParent, type ReferentState } from "@/domain/referent/Referent";
-import type { SectionState } from "@/domain/section/Section";
+import type { DocumentParent, DocumentState } from "@/core/domain/document/Document";
+import type { DocumentId, PieceId, ReferentId, SectionId, WorkspaceId } from "@/core/domain/id";
+import type { LinkState } from "@/core/domain/link/Link";
+import { commentKind, type ReferentParent, type ReferentState } from "@/core/domain/referent/Referent";
+import type { SectionState } from "@/core/domain/section/Section";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 

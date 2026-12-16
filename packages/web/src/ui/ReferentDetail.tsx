@@ -1,8 +1,8 @@
 import { createMemo, For, Show } from "solid-js";
 
-import type { ReferentId, SectionId } from "@/domain/id";
-import type { LinkState } from "@/domain/link/Link";
-import { commentKind } from "@/domain/referent/Referent";
+import type { ReferentId, SectionId } from "@/core/domain/id";
+import type { LinkState } from "@/core/domain/link/Link";
+import { commentKind } from "@/core/domain/referent/Referent";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { createRevision } from "@/web/fn/createRevision";
 import { Referents } from "@/web/notes/Referents";

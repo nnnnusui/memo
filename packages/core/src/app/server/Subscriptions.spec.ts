@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { canRead } from "@/domain/access/Policy";
-import { aggregates } from "@/domain/aggregates";
-import { DocumentId, LinkId, MoveId, PieceId, SectionId, WorkspaceId } from "@/domain/id";
-import { CrossSectionMove } from "@/domain/move/CrossSectionMove";
+import { canRead } from "@/core/domain/access/Policy";
+import { aggregates } from "@/core/domain/aggregates";
+import { DocumentId, LinkId, MoveId, PieceId, SectionId, WorkspaceId } from "@/core/domain/id";
+import { CrossSectionMove } from "@/core/domain/move/CrossSectionMove";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, type Target } from "@/shared/core/es/runtime/Command";
 
 import { startAccessControl } from "./AccessControl";
-import { createCommandBus } from "./CommandBus";
-import { createMemoryEventStore } from "./EventStore";
-import { createProcessRunner } from "./ProcessRunner";
+import { createCommandBus } from "@/shared/core/app/server/CommandBus";
+import { createMemoryEventStore } from "@/shared/core/infra/EventStore";
+import { createProcessRunner } from "@/shared/core/app/server/ProcessRunner";
 import { startSubscriptionHub, type ServerMessage } from "./Subscriptions";
 
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));

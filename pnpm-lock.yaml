@@ -21,30 +21,11 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0))
 
-  packages/client:
+  packages/core:
     dependencies:
       '@/shared':
         specifier: workspace:*
         version: link:../shared
-
-  packages/domain:
-    dependencies:
-      '@/shared':
-        specifier: workspace:*
-        version: link:../shared
-
-  packages/server:
-    dependencies:
-      '@/domain':
-        specifier: workspace:*
-        version: link:../domain
-      '@/shared':
-        specifier: workspace:*
-        version: link:../shared
-    devDependencies:
-      '@/client':
-        specifier: workspace:*
-        version: link:../client
 
   packages/shared:
     dependencies:
@@ -54,15 +35,9 @@ importers:
 
   packages/web:
     dependencies:
-      '@/client':
+      '@/core':
         specifier: workspace:*
-        version: link:../client
-      '@/domain':
-        specifier: workspace:*
-        version: link:../domain
-      '@/server':
-        specifier: workspace:*
-        version: link:../server
+        version: link:../core
       '@/shared':
         specifier: workspace:*
         version: link:../shared

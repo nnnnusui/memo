@@ -5,7 +5,7 @@ import { streamOf, type AnyCommand, type Target } from "@/shared/core/es/runtime
 import type { AnyEvent, StoredEvent } from "@/shared/core/es/runtime/Event";
 import { uuidv7 } from "@/shared/fn/uuidv7";
 
-import type { EventStore } from "./EventStore";
+import type { EventStore } from "../../infra/EventStore";
 
 export type BusError
   = | { kind: "unknownAggregate"; aggregate: string }

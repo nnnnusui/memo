@@ -1,6 +1,6 @@
-import { AliasId, DocumentId, LinkId, PieceId, ReferentId, SectionId, type WorkspaceId } from "@/domain/id";
-import { commentKind, topicKind, type ReferentParent } from "@/domain/referent/Referent";
-import type { CharRef } from "@/domain/text/Piece";
+import { AliasId, DocumentId, LinkId, PieceId, ReferentId, SectionId, type WorkspaceId } from "@/core/domain/id";
+import { commentKind, topicKind, type ReferentParent } from "@/core/domain/referent/Referent";
+import type { CharRef } from "@/core/domain/text/Piece";
 import type { Target } from "@/shared/core/es/runtime/Command";
 
 /** One command of a flow, sent to `target` in the order of the flow. */

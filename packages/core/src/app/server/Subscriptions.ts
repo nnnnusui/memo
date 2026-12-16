@@ -1,10 +1,10 @@
-import { createDiscoveryIndex, type DiscoveryQuery } from "@/domain/readModel/DiscoveryIndex";
-import type { Span } from "@/domain/text/Piece";
+import { createDiscoveryIndex, type DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
+import type { Span } from "@/core/domain/text/Piece";
 import type { Actor } from "@/shared/core/es/Actor";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
-import type { EventStore } from "./EventStore";
+import type { EventStore } from "@/shared/core/infra/EventStore";
 
 /**
  * What the server sends a connection:

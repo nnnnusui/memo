@@ -3,7 +3,7 @@ import type { AnyEvent } from "./Event";
 
 /**
  * An aggregate as the bus and the replicas see it: the `handle` and `apply` of a domain entity, with the state left
- * untyped. Each aggregate in `@/domain` fits this.
+ * untyped. Each aggregate in `@/core/domain` fits this.
  */
 export type AnyAggregate = {
   handle: (

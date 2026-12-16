@@ -1,12 +1,12 @@
-import { Replica } from "@/client/Replica";
-import { aggregates } from "@/domain/aggregates";
-import type { PieceId } from "@/domain/id";
-import type { DiscoveryQuery } from "@/domain/readModel/DiscoveryIndex";
-import type { Piece } from "@/domain/text/Piece";
+import { Replica } from "@/shared/core/app/client/Replica";
+import { aggregates } from "@/core/domain/aggregates";
+import type { PieceId } from "@/core/domain/id";
+import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
+import type { Piece } from "@/core/domain/text/Piece";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, streamOf, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
 
-import type { ServerMessage } from "@/server/Subscriptions";
+import type { ServerMessage } from "@/core/app/server/Subscriptions";
 
 import type { LocalServer } from "./LocalServer";
 

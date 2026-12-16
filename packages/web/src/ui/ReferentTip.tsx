@@ -1,7 +1,7 @@
 import { createMemo, For, Show } from "solid-js";
 
-import type { ReferentId } from "@/domain/id";
-import { commentKind } from "@/domain/referent/Referent";
+import type { ReferentId } from "@/core/domain/id";
+import { commentKind } from "@/core/domain/referent/Referent";
 import { createRevision } from "@/web/fn/createRevision";
 import { Referents, type TextMark } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";

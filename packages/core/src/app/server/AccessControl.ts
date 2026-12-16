@@ -1,9 +1,9 @@
-import { createPolicy } from "@/domain/access/Policy";
-import { AccessIndex } from "@/domain/readModel/AccessIndex";
+import { createPolicy } from "@/core/domain/access/Policy";
+import { AccessIndex } from "@/core/domain/readModel/AccessIndex";
 import type { Target } from "@/shared/core/es/runtime/Command";
 
-import type { Authorization, AuthorizeRequest } from "./CommandBus";
-import type { EventStore } from "./EventStore";
+import type { Authorization, AuthorizeRequest } from "@/shared/core/app/server/CommandBus";
+import type { EventStore } from "@/shared/core/infra/EventStore";
 
 export type AccessControl = {
   /** The `authorize` hook of the command bus. */

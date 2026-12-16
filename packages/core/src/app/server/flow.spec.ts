@@ -1,23 +1,23 @@
 import { describe, expect, it } from "vitest";
 
-import { Replica } from "@/client/Replica";
-import type { ReferentState } from "@/domain/referent/Referent";
-import { AliasId, DocumentId, LinkId, MoveId, PieceId, ReferentId, SectionId, WorkspaceId } from "@/domain/id";
-import type { LinkState } from "@/domain/link/Link";
-import { CrossSectionMove, type MoveState } from "@/domain/move/CrossSectionMove";
-import type { SectionState } from "@/domain/section/Section";
-import type { CharRef, Piece } from "@/domain/text/Piece";
-import { PieceIndex } from "@/domain/readModel/PieceIndex";
+import { Replica } from "@/shared/core/app/client/Replica";
+import type { ReferentState } from "@/core/domain/referent/Referent";
+import { AliasId, DocumentId, LinkId, MoveId, PieceId, ReferentId, SectionId, WorkspaceId } from "@/core/domain/id";
+import type { LinkState } from "@/core/domain/link/Link";
+import { CrossSectionMove, type MoveState } from "@/core/domain/move/CrossSectionMove";
+import type { SectionState } from "@/core/domain/section/Section";
+import type { CharRef, Piece } from "@/core/domain/text/Piece";
+import { PieceIndex } from "@/core/domain/readModel/PieceIndex";
 
-import { aggregates } from "@/domain/aggregates";
+import { aggregates } from "@/core/domain/aggregates";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
 import { startAccessControl } from "./AccessControl";
-import { createCommandBus, type DispatchResult } from "./CommandBus";
-import { createMemoryEventStore } from "./EventStore";
-import { createProcessRunner } from "./ProcessRunner";
+import { createCommandBus, type DispatchResult } from "@/shared/core/app/server/CommandBus";
+import { createMemoryEventStore } from "@/shared/core/infra/EventStore";
+import { createProcessRunner } from "@/shared/core/app/server/ProcessRunner";
 
 const user = Actor.user("alice");
 
