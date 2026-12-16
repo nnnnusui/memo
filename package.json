@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm --filter @/web dev",
-    "lint": "pnpm lint:oxlint:root && pnpm lint:boundaries && pnpm -r --no-bail run lint",
+    "lint": "pnpm build:lint-plugins && pnpm lint:oxlint:root && pnpm lint:boundaries && pnpm -r --no-bail run lint",
+    "build:lint-plugins": "pnpm --filter @/eslint-plugin-jsx-class build",
     "lint:boundaries": "oxlint -c .oxlintrc.boundaries.json packages/*/src packages/web/e2e --deny-warnings",
     "lint:oxlint:root": "oxlint *.ts --deny-warnings",
     "test": "vitest run",

@@ -18,7 +18,8 @@
       { "type": "core/infra", "pattern": "packages/core/src/infra" },
       { "type": "core/app/server", "pattern": "packages/core/src/app/server" },
       { "type": "core/app/client", "pattern": "packages/core/src/app/client" },
-      { "type": "web", "pattern": ["packages/web/src", "packages/web/e2e"] }
+      { "type": "web", "pattern": ["packages/web/src", "packages/web/e2e"] },
+      { "type": "tool", "pattern": "packages/eslint-plugin-jsx-class/src" }
     ],
     "boundaries/files": [{ "category": "test", "pattern": "**/*.spec.ts" }]
   },
@@ -53,6 +54,8 @@
           "allow": { "to": { "element": { "types": ["core/app/server", "core/app/common", "core/authz", "core/infra", "core/domain", "shared/core/app/server", "shared/core/authz", "shared/core/infra", "shared/core/es"] } } } },
         { "from": { "element": { "type": "core/app/client" } },
           "allow": { "to": { "element": { "types": ["core/app/client", "core/app/common", "core/authz", "core/domain", "shared/core/app/client", "shared/core/authz", "shared/core/es"] } } } },
+        { "from": { "element": { "type": "tool" } },
+          "allow": { "to": { "element": { "type": "tool" } } } },
         { "from": { "element": { "type": "web" } },
           "allow": { "to": { "element": { "types": ["web", "core/app/common", "core/app/server", "core/app/client", "core/authz", "core/infra", "core/domain", "shared/core/app/server", "shared/core/app/client", "shared/core/authz", "shared/core/infra", "shared/core/es"] } } } }
       ]
