@@ -88,7 +88,7 @@ export function SectionView(props: { session: ClientSession; section: SectionId;
         marks={marks()}
         status={status()}
         actions={actions}
-        tip={(marks) => <ReferentTip session={props.session} marks={marks} onOpen={props.onOpen} />}
+        tip={(marks) => <ReferentTip session={props.session} marks={marks()} onOpen={props.onOpen} />}
         onEdit={edit}
         onAnnotate={select}
       />

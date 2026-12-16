@@ -1,5 +1,5 @@
 import { render, type JSX } from "@solidjs/web";
-import { createEffect, createSignal, For, getOwner, Match, onSettled, runWithOwner, Show, Switch, type ParentProps } from "solid-js";
+import { createEffect, createSignal, For, getOwner, Match, onSettled, runWithOwner, Show, Switch, type Accessor, type ParentProps } from "solid-js";
 
 import { cn } from "@/web/fn/cn";
 import type { TextMark } from "@/web/notes/Referents";
@@ -169,7 +169,7 @@ const noActions: StatusActions = { resend: () => {}, discard: () => {}, describe
  */
 const Runs = (p: {
   shown: Shown;
-  tip: (marks: readonly TextMark[]) => JSX.Element;
+  tip: (marks: Accessor<readonly TextMark[]>) => JSX.Element;
   actions: StatusActions;
   onDrawn: () => void;
 }) => {
@@ -208,7 +208,7 @@ const Runs = (p: {
                   <Match when={marked()}>
                     <TextTip class={markClass}
                       state={markStatusOf(run().marks)}
-                      tip={p.tip(run().marks)}
+                      tip={p.tip(() => run().marks)}
                       pinnable={false}
                     >
                       <span class={pendingClass}
@@ -247,7 +247,8 @@ const Runs = (p: {
  * through, rejected writes in the warning color struck through in gray, and the text of rejected removals dimmed and
  * struck through in the warning color, each showing in a popover while hovered the buttons to send it again or discard
  * it; what only a status shows is not part of the text.
- * Hovering an annotated span shows `tip` of its marks, and selecting text shows a toolbar whose button passes the
+ * Hovering an annotated span shows `tip` of its marks, built once per span and given the marks as they change, so a
+ * tooltip keeps its state while the text around it updates; selecting text shows a toolbar whose button passes the
  * first and last characters of the selection to `onAnnotate`. The browser's own undo is off, as it would replay edits
  * on rebuilt nodes.
  */
@@ -258,7 +259,7 @@ export function EditableText(props: {
   status?: EditStatus | undefined;
   /** What the buttons of a rejected edit do. */
   actions?: StatusActions;
-  tip: (marks: readonly TextMark[]) => JSX.Element;
+  tip: (marks: Accessor<readonly TextMark[]>) => JSX.Element;
   onEdit: (base: readonly VisibleChar[], next: string) => void;
   onAnnotate: (from: VisibleChar, to: VisibleChar) => void;
 }) {
