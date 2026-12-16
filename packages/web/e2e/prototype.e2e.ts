@@ -575,12 +575,17 @@ test("a rejected write stays in the text, to be discarded or sent again once it 
   await expect(toolbar).toHaveCount(0);
   await rejected.hover();
   await expect(toolbar).toHaveAttribute("title", "却下: needs editor");
-  // The buttons fill the popover inside its border, so the whole box can be pressed.
-  const box = (await page.getByRole("tooltip").filter({ has: toolbar }).boundingBox())!;
-  const retry = (await toolbar.getByRole("button", { name: "再送" }).boundingBox())!;
-  const discard = (await toolbar.getByRole("button", { name: "取り消し" }).boundingBox())!;
-  expect(retry.width + discard.width).toBeCloseTo(box.width - 2, 0);
-  expect(retry.height).toBeCloseTo(box.height - 2, 0);
+  // The buttons fill the popover inside its border, so the whole box can be pressed. Measured once the icons are
+  // drawn and the popover has settled, as both change its size.
+  await expect(toolbar.locator("svg")).toHaveCount(2);
+  const gaps = async () => {
+    const box = (await page.getByRole("tooltip").filter({ has: toolbar }).boundingBox())!;
+    const retry = (await toolbar.getByRole("button", { name: "再送" }).boundingBox())!;
+    const discard = (await toolbar.getByRole("button", { name: "取り消し" }).boundingBox())!;
+    // Rounded to whole pixels, and `Math.abs` turns a rounded -0 into 0.
+    return [box.width - 2 - retry.width - discard.width, box.height - 2 - retry.height].map((gap) => Math.abs(Math.round(gap)));
+  };
+  await expect.poll(gaps).toEqual([0, 0]);
   await toolbar.getByRole("button", { name: "取り消し" }).click();
   await expect(rejected).toHaveCount(0);
 
