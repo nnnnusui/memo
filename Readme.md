@@ -10,6 +10,7 @@ Open the folder in the dev container (`.devcontainer`), which provides Node.js, 
 pnpm install
 pnpm dev    # the web prototype at http://localhost:3000
 pnpm lint   # build the lint plugin, then tsc -b and oxlint in every package
-pnpm test   # vitest over every package
+pnpm test   # vitest over every package but the lint plugin
+pnpm test:lint-plugins  # the lint plugin's tests, which run Oxlint
 pnpm test:e2e  # browser tests of the web prototype (Playwright)
 ```

@@ -7,5 +7,7 @@ export default defineConfig({
   },
   test: {
     include: ["packages/*/src/**/*.spec.ts"],
+    // The lint plugin's tests run Oxlint many times over; `pnpm test:lint-plugins` runs them apart.
+    exclude: ["packages/eslint-plugin-jsx-class/**", "**/node_modules/**"],
   },
 });

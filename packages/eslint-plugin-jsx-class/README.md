@@ -226,13 +226,13 @@ When using individual rules, keep `classAttribute`, `functionName`, and `indent`
 pnpm --filter @/eslint-plugin-jsx-class build
 pnpm exec oxlint packages/path/to/component.tsx
 pnpm exec oxlint packages/path/to/component.tsx --fix
-pnpm exec vitest run packages/eslint-plugin-jsx-class/src/plugin.spec.ts
+pnpm test:lint-plugins
 ```
 
 Run the build after installing dependencies on a clean checkout. During plugin development, use
 `pnpm --filter @/eslint-plugin-jsx-class build --watch`, and restart the Oxc language server
 after rebuilding so its cached plugin modules are reloaded.
-The integration suite builds the plugin in a `beforeAll` hook, including when invoked from the root.
+The integration suite builds the plugin in a `beforeAll` hook. It is left out of the root `pnpm test`, and runs with `pnpm test:lint-plugins`.
 `lint:ts` checks the implementation and tests without emitting files.
 
 The tests invoke the installed Oxlint binary rather than mocking its AST or fixer APIs.

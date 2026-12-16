@@ -17,7 +17,8 @@
     "build": "tsc -p tsconfig.json",
     "lint": "pnpm lint:ts && pnpm lint:oxlint",
     "lint:ts": "tsc -p tsconfig.json --noEmit",
-    "lint:oxlint": "oxlint src --deny-warnings"
+    "lint:oxlint": "oxlint src --deny-warnings",
+    "test": "vitest run"
   },
   "dependencies": {
     "entities": "^9.0.0",
