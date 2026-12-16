@@ -207,6 +207,46 @@ describe("client sessions on a local server", () => {
     c.disconnect();
   });
 
+  it("read a rejected command on a layer of its own, apart from the view commands build on", async () => {
+    const { server, workspace, section, a } = await setup();
+    a.submit({ kind: "access", id: workspace }, "grant", { user: "C", role: "viewer" });
+    await settle();
+    const c = connectClient(server, "C", { latency: 0, grace: 0 });
+    const target = { kind: "section", id: section };
+    c.retain(target);
+    await settle();
+    const referent = { kind: "referent", id: "r1" };
+    c.submitFlow([
+      { target: referent, kind: "create", payload: { id: "r1", kind: "topic", label: "R", parent: { kind: "workspace", id: workspace } } },
+    ]);
+    c.submit(target, "writeText", { piece: { id: PieceId.generate(), text: "C!" }, after: null });
+    await settle();
+    expect(textOf(c, section)).toMatch(/^Event Sourcing/);
+    const read = c.read(target)!;
+    expect(read.origin).toEqual({ kind: "fresh" });
+    const shown = VisibleText.of((read.value as SectionState).placement, c.pieceText).map((char) => char.text).join("");
+    expect(shown).toMatch(/^C!Event Sourcing/);
+    expect(c.layers(target).at(-1)?.source?.layer).toBe("rejected");
+    expect(c.read(referent)).toMatchObject({ value: { label: "R" }, origin: { kind: "rejected" } });
+
+    c.discard(c.rejections()[0]!.id);
+    expect(c.read(referent)).toBeUndefined();
+    c.disconnect();
+  });
+
+  it("tell a stream it is subscribed to from one it only holds", async () => {
+    const { server, section } = await setup();
+    const c = connectClient(server, "A", { latency: 0, grace: 0 });
+    const target = { kind: "section", id: section };
+    const release = c.retain(target);
+    await settle();
+    expect(c.read(target)?.origin).toEqual({ kind: "fresh" });
+    release();
+    await settle();
+    expect(c.read(target)?.origin).toEqual({ kind: "cache" });
+    c.disconnect();
+  });
+
   it("discard the rejected commands of a flow together", async () => {
     const { server, section } = await setup();
     const c = connectClient(server, "C", { latency: 0, grace: 0 });

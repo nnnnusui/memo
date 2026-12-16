@@ -45,5 +45,15 @@ const originOf = (
   return found ? { source: found.source } : undefined;
 };
 
+/**
+ * Where something a client reads comes from: `fresh` from the server on a stream the client is subscribed to, `cache`
+ * from the server on one it holds without being subscribed, and `pending` or `rejected` from the client's own command.
+ */
+export type Origin = { kind: "fresh" } | { kind: "cache" } | { kind: "pending" | "rejected"; command: string };
+
+/** The origin of what `source` brought, on a stream the client is subscribed to when `live` holds. */
+const originFrom = (source: LayerSource | undefined, live: boolean): Origin =>
+  source === undefined ? { kind: live ? "fresh" : "cache" } : { kind: source.layer, command: source.command };
+
 /** Reading where the parts of a replica's state come from, through its layers. */
-export const Layers = { partsOf, originOf };
+export const Layers = { partsOf, originOf, originFrom };

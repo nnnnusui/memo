@@ -1,4 +1,5 @@
-import { Replica } from "@/shared/core/app/client/Replica";
+import { Layers, type Origin } from "@/shared/core/app/client/Layers";
+import { Replica, type Layer, type LayerSource } from "@/shared/core/app/client/Replica";
 import { aggregates } from "@/core/app/common/aggregates";
 import type { PieceId } from "@/core/domain/id";
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
@@ -16,6 +17,9 @@ import type { LocalServer } from "./LocalServer";
  * `flow` the flow it was sent in, if any.
  */
 export type Rejection = { id: string; target: Target; command: AnyCommand; error: unknown; flow?: string };
+
+/** A state read through every layer of its replica, and where it comes from. */
+export type Read = { value: unknown; origin: Origin };
 
 /** One command of a flow: its target, its kind and its payload. */
 export type FlowStep = { target: Target; kind: string; payload: unknown };
@@ -43,6 +47,15 @@ export type ClientSession = {
   view: (target: Target) => unknown;
   /** The state of `target` that the server confirmed, without the pending commands. */
   confirmed: (target: Target) => unknown;
+  /**
+   * The state of `target` with every layer, the rejected commands included, and where it comes from: the first layer
+   * it exists in. For what is only shown; a command is built on `view`. `undefined` while no layer has a state.
+   */
+  read: (target: Target) => Read | undefined;
+  /** The layers of `target`'s replica, to tell where each part of its state comes from. */
+  layers: (target: Target) => readonly Layer[];
+  /** Where what the layer `source` of `target` brought comes from. */
+  originOf: (target: Target, source: LayerSource | undefined) => Origin;
   pieceText: (id: PieceId) => string | undefined;
   /** Reads `target` until the returned function is called. Each call counts once. */
   retain: (target: Target) => () => void;
@@ -301,6 +314,24 @@ export const connectClient = (
 
   const keyOf = (query: DiscoveryQuery) => JSON.stringify(query);
 
+  const layersOf = (target: Target): Layer[] => {
+    const stream = streamOf(target);
+    const replica = replicas.get(stream);
+    return replica ? Replica.layers(aggregateOf(stream), replica) : [];
+  };
+
+  /** Drops the rejection `id` and the other rejections of its flow, from the list and from their replicas. */
+  const drop = (id: string): Rejection[] => {
+    const group = flowOf(id);
+    rejections = rejections.filter((rejection) => !group.includes(rejection));
+    for (const rejection of group) {
+      const stream = streamOf(rejection.target);
+      const replica = replicas.get(stream);
+      if (replica) replicas.set(stream, Replica.discard(replica, rejection.id));
+    }
+    return group;
+  };
+
   /** The rejection `id` with the other rejections of its flow, in the order they were sent. */
   const flowOf = (id: string): Rejection[] => {
     const found = rejections.find((rejection) => rejection.id === id);
@@ -331,6 +362,13 @@ export const connectClient = (
       return replica ? Replica.view(aggregateOf(stream), replica) : undefined;
     },
     confirmed: (target) => replicas.get(streamOf(target))?.confirmed,
+    read: (target) => {
+      const layers = layersOf(target);
+      const found = Layers.originOf(layers);
+      return found ? { value: layers.at(-1)!.state, origin: Layers.originFrom(found.source, subscribed.has(streamOf(target))) } : undefined;
+    },
+    layers: (target) => layersOf(target),
+    originOf: (target, source) => Layers.originFrom(source, subscribed.has(streamOf(target))),
     pieceText: (id) => pieces.get(id),
     retain: (target) => {
       const stream = streamOf(target);
@@ -393,16 +431,12 @@ export const connectClient = (
     },
     pendingCommands: () => [...outbox],
     resend: (id) => {
-      const group = flowOf(id);
-      if (group.length === 0) return;
-      rejections = rejections.filter((rejection) => !group.includes(rejection));
+      const group = drop(id);
       for (const rejection of group) submit(rejection.target, rejection.command.kind, rejection.command.payload, rejection.flow);
+      if (group.length > 0) changed();
     },
     discard: (id) => {
-      const group = flowOf(id);
-      if (group.length === 0) return;
-      rejections = rejections.filter((rejection) => !group.includes(rejection));
-      changed();
+      if (drop(id).length > 0) changed();
     },
     pendingCount: () => [...replicas.values()].reduce((count, replica) => count + replica.pending.length, 0),
     rejections: () => rejections,
