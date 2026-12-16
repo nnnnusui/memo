@@ -7,6 +7,8 @@ import { Referents, type TextMark } from "@/web/notes/Referents";
 import { shownThrough, type ClientSession } from "@/web/sync/ClientSession";
 
 import { describeRejection } from "./describeRejection";
+import { Icon } from "@/web/ui/icon";
+import { refreshingIcon } from "@/web/ui/icon/names";
 import { RejectionActions, type StatusActions } from "./RejectionActions";
 import { useDetails } from "./subscription";
 
@@ -65,6 +67,15 @@ const Item = (props: ItemProps) => {
           <>
             <div class="flex items-center gap-2">
               <span class="font-bold">{current().kind === commentKind ? "コメント" : current().label}</span>
+              <Show when={details.known() && details.cached()}>
+                <span class="text-xs text-dim"
+                  role="status"
+                  aria-label="更新中"
+                  data-testid="referent-refreshing"
+                >
+                  <Icon icon={refreshingIcon} />
+                </span>
+              </Show>
               <Show when={!rejection()}>
                 <button class="ml-auto text-xs text-link hover:underline"
                   type="button"
@@ -91,7 +102,8 @@ const Item = (props: ItemProps) => {
  * summary of its details, with a button that opens its detail view. The details are read only while it is open. A
  * mark of the client's own link says that it is being sent while it is pending; once rejected, it gives the reason and
  * the buttons to send the annotation again or discard it, above the label and the text it sent. A rejected referent
- * has no detail view to open.
+ * has no detail view to open. Details the client kept from an earlier opening show at once, with an indicator that
+ * they are being refreshed until the server's arrive.
  */
 export function ReferentTip(props: { session: ClientSession; marks: readonly TextMark[]; onOpen: (referent: ReferentId) => void }) {
   return (

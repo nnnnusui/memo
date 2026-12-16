@@ -217,6 +217,36 @@ test("the summary of a tooltip shows that it is loading until the details arrive
   expect(seen).not.toContain("詳細はまだありません");
 });
 
+test("a tooltip opened again after the grace period shows the kept details at once, refreshing them from the server", async ({ page }) => {
+  const a = pane(page, "A");
+  const shown = await streamsOf(a.streams);
+  await a.marks.first().hover();
+  const summary = tooltip(page, "Event Sourcing").getByTestId("referent-summary");
+  await expect(summary).toHaveText(/^アプリケーションの状態を/);
+  await page.mouse.move(0, 0);
+  await expect(tooltip(page, "Event Sourcing")).toHaveCount(0);
+  await expect.poll(() => streamsOf(a.streams), { timeout: 10_000 }).toBe(shown);
+
+  await a.root.getByLabel("latency").selectOption("1500");
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { summaries: string[] }).summaries = seen;
+    new MutationObserver(() => {
+      for (const found of document.querySelectorAll("[data-testid=referent-summary]")) {
+        const text = found.textContent ?? "";
+        if (seen.at(-1) !== text) seen.push(text);
+      }
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  await a.marks.first().hover();
+  const refreshing = tooltip(page, "Event Sourcing").getByTestId("referent-refreshing");
+  await expect(summary).toHaveText(/^アプリケーションの状態を/, { timeout: 500 });
+  await expect(refreshing).toBeVisible({ timeout: 500 });
+  await expect(refreshing).toHaveCount(0, { timeout: 10_000 });
+  const seen = await page.evaluate(() => (window as unknown as { summaries: string[] }).summaries);
+  expect(seen).not.toContain("読み込み中…");
+});
+
 test("a span linked to an existing referent as a new alias shows in the other pane's detail view", async ({ page }) => {
   const a = pane(page, "A");
   const b = pane(page, "B");

@@ -81,17 +81,19 @@ export const useWatch = (query: () => DiscoveryQuery | undefined): (() => readon
 /**
  * Reads the details of `referent` while the calling component lives: the links from it, the document they describe it
  * by, and that document's sections. `document` is `undefined` while the details are not known yet, or when there are
- * none; `known` tells the two apart, and holds once the document and every section of it have arrived. With
+ * none; `known` tells the two apart, and holds once the document and every section of it have arrived, from the
+ * cache too. `cached` holds while any of them is what the client kept, not yet caught up with the server. With
  * `through` giving `"read"` they are read through every layer, the client's rejected commands included, for what is only shown.
  */
 export const useDetails = (referent: () => ReferentId | undefined, through: () => "view" | "read" = () => "view") => {
   const session = useSubscriptions();
   const views = () => (through() === "read" ? shownThrough(session) : session);
   const revision = createRevision((listener) => session.subscribe(listener));
-  const linkIds = useWatch(() => {
+  const query = (): DiscoveryQuery | undefined => {
     const id = referent();
     return id ? { kind: "linksFrom", id } : undefined;
-  });
+  };
+  const linkIds = useWatch(query);
   useAggregates(() => (linkIds() ?? []).map((id): Target => ({ kind: "link", id })));
   const links = createMemo(() => (revision(), Referents.linksOf(views(), linkIds() ?? [])));
   const document = createMemo((): DocumentId | undefined => Referents.detailsOf(links()));
@@ -114,5 +116,17 @@ export const useDetails = (referent: () => ReferentId | undefined, through: () =
     if (views().view({ kind: "document", id }) === undefined) return false;
     return sections().every((section) => views().view({ kind: "section", id: section }) !== undefined);
   });
-  return { links, document, sections, known, views };
+  const cached = createMemo(() => {
+    revision();
+    const current = query();
+    if (current && session.answerOrigin(current)?.kind === "cache") return true;
+    const id = document();
+    const targets: Target[] = [
+      ...(linkIds() ?? []).map((link): Target => ({ kind: "link", id: link })),
+      ...(id ? [{ kind: "document", id } satisfies Target] : []),
+      ...sections().map((section): Target => ({ kind: "section", id: section })),
+    ];
+    return targets.some((target) => session.read(target)?.origin.kind === "cache");
+  });
+  return { links, document, sections, known, cached, views };
 };
