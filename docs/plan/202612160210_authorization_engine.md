@@ -25,6 +25,6 @@ Domain          aggregate.handle / apply, process managers (knows nothing of acc
 
 ## Steps
 
-- [ ] Engine: `RoleLadder`, `Access`, `ScopeIndex` and `createAuthorizer` in `@/shared/core/authz`, with specs over a small sample of relations and rules, and its layer in the boundaries config.
+- [x] Engine: `RoleLadder`, `Access`, `ScopeIndex` and `createAuthorizer` in `@/shared/core/authz`, with specs over a small sample of relations and rules, and its layer in the boundaries config.
 - [ ] Rules: `@/core/authz` in place of `domain/access` and `readModel/AccessIndex`, with their specs; the registry in `@/core/app/aggregates`; access control, the local server and the web panes switched to it. Lint, unit tests and e2e pass.
 - [ ] Documents: the layer diagram and the layout in the architecture document, and the code names in the glossary.
