@@ -89,6 +89,30 @@ describe("subscription hub", () => {
     expect(versionsOf(b.received, `section:${t.s}`)).toEqual([1, 2]);
   });
 
+  it("tells a reader whose role is revoked to forget the stream, and sends it from the first event once they may read again", async () => {
+    const t = await setup();
+    await t.send({ kind: "access", id: t.workspace }, "grant", { user: "bob", role: "viewer" });
+    const b = t.connect("bob");
+    const stream = `section:${t.s}`;
+    b.connection.subscribe([
+      { stream, after: 0 },
+      { stream: `section:${t.t}`, after: 0 },
+      { stream: `section:${SectionId.generate()}`, after: 0 },
+    ]);
+    await settle();
+
+    await t.send({ kind: "access", id: t.workspace }, "revoke", { user: "bob" });
+    await settle();
+    const forgotten = b.received.filter((message) => message.kind === "forget").map((message) => message.stream);
+    // Both sections had been sent; the stream that has no events yet had not, so it is not forgotten.
+    expect(forgotten.sort()).toEqual([stream, `section:${t.t}`].sort());
+
+    b.received.length = 0;
+    await t.send({ kind: "access", id: t.workspace }, "grant", { user: "bob", role: "viewer" });
+    await settle();
+    expect(versionsOf(b.received, stream)).toEqual([1, 2]);
+  });
+
   it("answers a watched query, and again when the answer changes", async () => {
     const t = await setup();
     const a = t.connect("alice");

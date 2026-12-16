@@ -28,6 +28,6 @@ Close the two gaps of access control that are left, and give owners a screen to 
 ## Steps
 
 - [x] Fence: `authorizationVersion` in the command bus, from access control; specs for access that is revoked, and access that changes but still allows, while a command is being decided.
-- [ ] Forget: the `forget` message in the hub and the client session; specs for the hub and the session; an e2e test that a revoked pane loses the text and gets it back with a new grant.
-- [ ] Settings: `AccessPanel` and the role on the section in `ClientPane`; e2e tests for granting, changing and revoking roles, a document's own access, and the last owner.
+- [x] Forget: the `forget` message in the hub and the client session; specs for the hub and the session.
+- [ ] Settings: `AccessPanel` and the role on the section in `ClientPane`; e2e tests for granting, changing and revoking roles, a document's own access, and the last owner, and that a revoked pane loses the text and gets it back with a new grant.
 - [ ] Documents: the architecture document, the glossary and TODO.

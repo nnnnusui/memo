@@ -26,7 +26,7 @@ const edit = (session: ClientSession, section: SectionId, next: string) => {
 
 const setup = async () => {
   const server = startLocalServer();
-  const { section, stored } = seedNote(server, "A", { B: "editor" });
+  const { workspace, section, stored } = seedNote(server, "A", { B: "editor" });
   await stored;
   const a = connectClient(server, "A", { latency: 0, grace: 0 });
   const b = connectClient(server, "B", { latency: 0, grace: 0 });
@@ -34,7 +34,7 @@ const setup = async () => {
   a.retain(target);
   b.retain(target);
   await settle();
-  return { server, section, a, b };
+  return { server, workspace, section, a, b };
 };
 
 describe("client sessions on a local server", () => {
@@ -87,6 +87,23 @@ describe("client sessions on a local server", () => {
     expect(c.pendingCount()).toBe(0);
     await settle(60);
     expect(c.subscribed()).toEqual([]);
+  });
+
+  it("forget a stream and its text when their access is revoked, and read it again from the start once it is back", async () => {
+    const { workspace, section, a, b } = await setup();
+    const access = { kind: "access", id: workspace };
+    const before = textOf(b, section);
+    const pieces = (b.view({ kind: "section", id: section }) as SectionState).placement.map((range) => range.span.piece);
+
+    a.submit(access, "revoke", { user: "B" });
+    await settle(40);
+    expect(b.view({ kind: "section", id: section })).toBeUndefined();
+    expect(pieces.map((piece) => b.pieceText(piece))).toEqual(pieces.map(() => undefined));
+    expect(b.subscribed()).toContain(`section:${section}`);
+
+    a.submit(access, "grant", { user: "B", role: "viewer" });
+    await settle(40);
+    expect(textOf(b, section)).toBe(before);
   });
 
   it("show an edit at once and on the other client after the server stores it", async () => {

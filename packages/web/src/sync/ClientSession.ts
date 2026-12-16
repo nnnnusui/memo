@@ -20,6 +20,8 @@ export type Rejection = { command: AnyCommand; error: unknown };
  *   pending commands, and for `grace` milliseconds after both end. The replica is kept after unsubscribing, so
  *   subscribing again resumes after its version.
  * - IDs that no stream leads to come from watched queries, retained the same way.
+ * - When the server says a stream is no longer readable, its replica, its pending commands, and the text of the pieces
+ *   only it brought are dropped. It stays subscribed while retained, so it comes back if access returns.
  * - Every command is predicted at once and queued; the queue is sent one command at a time, in order.
  * - Offline, commands and subscription requests wait, and so do server messages; all flow again when the client goes
  *   online.
@@ -112,8 +114,23 @@ export const connectClient = (
     });
   };
 
-  const notePiece = (id: PieceId, text: string) => {
+  // The streams each piece's text came from, so that forgetting a stream drops the text only it brought.
+  const pieceSources = new Map<PieceId, Set<string>>();
+  const notePiece = (id: PieceId, text: string, stream: string) => {
     if (!pieces.has(id)) pieces.set(id, text);
+    const sources = pieceSources.get(id) ?? new Set<string>();
+    sources.add(stream);
+    pieceSources.set(id, sources);
+  };
+
+  /** Drops what the client holds of `stream`, which it may no longer read. */
+  const forget = (stream: string) => {
+    replicas.delete(stream);
+    for (const [id, sources] of pieceSources) {
+      if (!sources.delete(stream) || sources.size > 0) continue;
+      pieceSources.delete(id);
+      pieces.delete(id);
+    }
   };
 
   // Requests other than commands, sent in order, each after the latency, and held while offline.
@@ -182,13 +199,17 @@ export const connectClient = (
         if (entry) entry.answer = message.ids;
         continue;
       }
-      for (const [id, text] of Object.entries(message.pieces)) notePiece(id as PieceId, text);
+      const { stream } = message;
+      if (message.kind === "forget") {
+        forget(stream);
+        continue;
+      }
+      for (const [id, text] of Object.entries(message.pieces)) notePiece(id as PieceId, text, stream);
       for (const event of message.events) {
         if (event.kind !== "textWritten") continue;
         const { piece } = event.payload as { piece: Piece };
-        notePiece(piece.id, piece.text);
+        notePiece(piece.id, piece.text, stream);
       }
-      const { stream } = message;
       replicas.set(stream, Replica.receive(aggregateOf(stream), replicas.get(stream) ?? Replica.empty, message.events));
       settledPending(stream);
     }
@@ -305,11 +326,11 @@ export const connectClient = (
     subscribed: () => [...subscribed],
     submit: (target, kind, payload) => {
       const command = Command.create(kind, payload);
+      const stream = streamOf(target);
       if (kind === "writeText") {
         const { piece } = payload as { piece: Piece };
-        notePiece(piece.id, piece.text);
+        notePiece(piece.id, piece.text, stream);
       }
-      const stream = streamOf(target);
       replicas.set(stream, Replica.submit(replicas.get(stream) ?? Replica.empty, command));
       sync(stream);
       outbox.push({ target, command });

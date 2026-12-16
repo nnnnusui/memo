@@ -12,10 +12,13 @@ import type { EventStore } from "@/shared/core/infra/EventStore";
  * - `events`: the next events of a subscribed stream, in version order and without gaps, with the text of the pieces
  *   their `rangePlaced` places, since those were written in another stream.
  * - `answer`: the IDs that answer a watched query, sent when they change.
+ * - `forget`: the actor may no longer read a stream they were sent events of, so the client drops what it holds of it.
+ *   If they may read it again, its events follow from the first.
  */
 export type ServerMessage
   = | { kind: "events"; stream: string; events: StoredEvent[]; pieces: Record<string, string> }
-    | { kind: "answer"; watch: string; ids: string[] };
+    | { kind: "answer"; watch: string; ids: string[] }
+    | { kind: "forget"; stream: string };
 
 /** One stream to subscribe to, with the version the client already has. */
 export type StreamFrom = { stream: string; after: number };
@@ -49,7 +52,7 @@ type Watch = { query: DiscoveryQuery; last: string | undefined };
  * Sends each connection the events of the streams it subscribes to, and the answers of the queries it watches.
  *
  * - Whether the actor may read a stream is asked at each delivery, not only when subscribing: a stream not created yet
- *   can be subscribed to, and a reader whose role is revoked gets no further events.
+ *   can be subscribed to, and a reader whose role is revoked gets no further events and is told to forget the stream.
  * - A delivery starts after the version last delivered to the subscription, so events withheld while the actor could
  *   not read them follow once they can, and a replica never sees a gap.
  * - Watched answers are recomputed after every stored event, filtered by `canRead`, and sent when they change.
@@ -100,7 +103,13 @@ export const startSubscriptionHub = (p: {
       const subscription = subscriptions.get(stream);
       if (!subscription) return;
       subscription.queue = subscription.queue.then(async () => {
-        if (subscriptions.get(stream) !== subscription || !readable(actor, stream)) return;
+        if (subscriptions.get(stream) !== subscription) return;
+        if (!readable(actor, stream)) {
+          if (subscription.delivered === 0) return;
+          subscription.delivered = 0;
+          deliver({ kind: "forget", stream });
+          return;
+        }
         const events = await p.store.read(stream, subscription.delivered);
         if (events.length === 0 || subscriptions.get(stream) !== subscription) return;
         subscription.delivered = events[events.length - 1]!.version;
