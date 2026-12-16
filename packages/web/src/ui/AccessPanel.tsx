@@ -1,0 +1,187 @@
+import { createMemo, createSignal, For, Show } from "solid-js";
+
+import { Role } from "@/core/authz/Role";
+import type { DocumentState } from "@/core/domain/document/Document";
+import type { SectionId, WorkspaceId } from "@/core/domain/id";
+import type { SectionState } from "@/core/domain/section/Section";
+import type { WorkspaceState } from "@/core/domain/workspace/Workspace";
+import type { Target } from "@/shared/core/es/runtime/Command";
+import { createRevision } from "@/web/fn/createRevision";
+import { Grants } from "@/web/notes/Grants";
+import type { ClientSession } from "@/web/sync/ClientSession";
+
+import { useAggregates } from "./subscription";
+
+const button = "rounded border border-link/60 px-2 py-0.5 text-sm text-link hover:bg-link/10 disabled:opacity-40";
+const select = "rounded border border-dim/40 bg-base px-1 disabled:opacity-60";
+
+/** One scope of the panel: its ID, its name, and the scopes above it, from the top. */
+type Scope = { id: string; label: string; above: readonly string[] };
+
+/**
+ * The roles on the workspace and on the document of `section`, for listing, granting, changing and revoking. Only an
+ * owner of a scope changes its roles; the others see them. A role on the document adds to the one it inherits from
+ * the workspace and cannot take it away, so the inherited role is shown beside it. A document without its own access
+ * inherits everything, until an owner opens it.
+ */
+export function AccessPanel(props: {
+  session: ClientSession;
+  workspace: WorkspaceId;
+  section: SectionId;
+  onClose: () => void;
+}) {
+  const revision = createRevision((listener) => props.session.subscribe(listener));
+  const me = props.session.name;
+
+  const document = createMemo(() => {
+    revision();
+    return (props.session.view({ kind: "section", id: props.section }) as SectionState | undefined)?.document;
+  });
+  const scopes = createMemo((): Scope[] => {
+    revision();
+    const workspaceName = (props.session.view({ kind: "workspace", id: props.workspace }) as WorkspaceState | undefined)?.name;
+    const list: Scope[] = [{ id: props.workspace, label: `ワークスペース「${workspaceName ?? "…"}」`, above: [] }];
+    const id = document();
+    if (id) {
+      const title = (props.session.view({ kind: "document", id }) as DocumentState | undefined)?.title;
+      list.push({ id, label: `ドキュメント「${title ?? "…"}」`, above: [props.workspace] });
+    }
+    return list;
+  });
+  // The names of the scopes, and the access of each.
+  useAggregates((): (Target | undefined)[] => {
+    const id = document();
+    return [
+      { kind: "workspace", id: props.workspace },
+      id ? { kind: "document", id } : undefined,
+      ...scopes().map((scope): Target => ({ kind: "access", id: scope.id })),
+    ];
+  });
+
+  return (
+    <section class="flex flex-col gap-3 rounded border border-link/40 bg-base p-3" aria-label="権限設定">
+      <header class="flex items-center gap-2">
+        <h3 class="text-sm font-bold">権限設定</h3>
+        <button type="button" class="ml-auto text-sm text-dim hover:text-main" onClick={() => props.onClose()}>
+          閉じる
+        </button>
+      </header>
+      <For each={scopes()}>
+        {(scope) => <ScopeAccess session={props.session} scope={scope} me={me} revision={revision} />}
+      </For>
+    </section>
+  );
+}
+
+/** The roles of one scope, with the controls of an owner. */
+function ScopeAccess(props: { session: ClientSession; scope: Scope; me: string; revision: () => number }) {
+  const [user, setUser] = createSignal("");
+  const [role, setRole] = createSignal<Role>("viewer");
+  const target = () => ({ kind: "access", id: props.scope.id });
+
+  const grants = createMemo(() => (props.revision(), Grants.on(props.session, props.scope.id)));
+  const inherited = (name: string) => (props.revision(), Grants.roleOf(props.session, props.scope.above, name));
+  const owner = createMemo(() => {
+    props.revision();
+    return Grants.roleOf(props.session, [...props.scope.above, props.scope.id], props.me) === "owner";
+  });
+  const users = createMemo(() => (props.revision(), Grants.users(props.session, [...props.scope.above, props.scope.id])));
+
+  const grant = (name: string, next: Role) => props.session.submit(target(), "grant", { user: name, role: next });
+  const add = () => {
+    const name = user().trim();
+    if (name === "") return;
+    grant(name, role());
+    setUser("");
+  };
+
+  return (
+    <section class="flex flex-col gap-2" aria-label={`${props.scope.label} の権限`}>
+      <h4 class="text-xs font-bold text-dim">{props.scope.label}</h4>
+      <Show
+        when={grants()}
+        fallback={(
+          <div class="flex flex-wrap items-center gap-2 text-sm text-dim">
+            上の階層の権限を引き継いでいます
+            <Show when={owner()}>
+              <button type="button" class={button}
+                onClick={() => props.session.submit(target(), "open", { scope: props.scope.id, owner: props.me })}
+              >
+                ここで個別に設定する
+              </button>
+            </Show>
+          </div>
+        )}
+      >
+        {(current) => (
+          <>
+            <table class="w-fit text-sm">
+              <thead class="text-xs text-dim">
+                <tr>
+                  <th class="pr-3 text-left font-normal">ユーザー</th>
+                  <Show when={props.scope.above.length > 0}>
+                    <th class="pr-3 text-left font-normal">引き継いだ権限</th>
+                  </Show>
+                  <th class="pr-3 text-left font-normal">ここでの権限</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                <For each={users()}>
+                  {(name) => (
+                    <tr>
+                      <td class="pr-3">{name}{name === props.me ? "（自分）" : ""}</td>
+                      <Show when={props.scope.above.length > 0}>
+                        <td class="pr-3 text-dim">{inherited(name) ?? "—"}</td>
+                      </Show>
+                      <td class="pr-3">
+                        <select class={select} aria-label={`role of ${name}`} disabled={!owner()}
+                          onChange={(event) => grant(name, event.currentTarget.value as Role)}
+                        >
+                          <Show when={current()[name] === undefined}>
+                            <option value="" selected>—</option>
+                          </Show>
+                          <For each={Role.all}>
+                            {(option) => <option value={option} selected={option === current()[name]}>{option}</option>}
+                          </For>
+                        </select>
+                      </td>
+                      <td>
+                        <Show when={owner() && current()[name] !== undefined}>
+                          <button type="button" class={button} aria-label={`revoke ${name}`}
+                            onClick={() => props.session.submit(target(), "revoke", { user: name })}
+                          >
+                            外す
+                          </button>
+                        </Show>
+                      </td>
+                    </tr>
+                  )}
+                </For>
+              </tbody>
+            </table>
+            <Show when={props.scope.above.length > 0}>
+              <p class="text-xs text-dim">ここでの権限は引き継いだ権限に加わるだけで、それより弱くはできません</p>
+            </Show>
+            <Show when={owner()}>
+              <form class="flex flex-wrap items-center gap-2 text-sm"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  add();
+                }}
+              >
+                <input class="w-24 rounded border border-dim/40 bg-base px-1" aria-label="付与するユーザー" placeholder="ユーザー名"
+                  value={user()} onInput={(event) => setUser(event.currentTarget.value)}
+                />
+                <select class={select} aria-label="付与する権限" onChange={(event) => setRole(event.currentTarget.value as Role)}>
+                  <For each={Role.all}>{(option) => <option value={option} selected={option === role()}>{option}</option>}</For>
+                </select>
+                <button type="submit" class={button}>付与</button>
+              </form>
+            </Show>
+          </>
+        )}
+      </Show>
+    </section>
+  );
+}

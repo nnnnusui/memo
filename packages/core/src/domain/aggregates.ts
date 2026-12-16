@@ -13,7 +13,7 @@ import type { AnyAggregate } from "@/shared/core/es/runtime/Aggregate";
  */
 export const untyped = (entity: AnyDomainEntity): AnyAggregate => entity as unknown as AnyAggregate;
 
-/** Every aggregate of the domain, by the kind that names its streams. Access is not one: see `@/core/app/aggregates`. */
+/** Every aggregate of the domain, by the kind that names its streams. Access is not one: see `@/core/app/common/aggregates`. */
 export const aggregates: Readonly<Record<string, AnyAggregate>> = {
   section: untyped(Section),
   document: untyped(Document),

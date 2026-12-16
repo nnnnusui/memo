@@ -15,7 +15,17 @@ const pane = (page: Page, name: "A" | "B") => {
     pending: root.getByText(/^pending \d+/),
     role: root.getByTestId("role"),
     streams: root.getByTestId("streams"),
+    settings: root.getByRole("button", { name: "権限設定" }),
+    workspaceAccess: root.getByRole("region", { name: /^ワークスペース「.*」 の権限$/ }),
+    documentAccess: root.getByRole("region", { name: /^ドキュメント「.*」 の権限$/ }),
   };
+};
+
+/** Grants `role` on the scope of `access` to `user`, from the row for a new grant. */
+const grantIn = async (access: Locator, user: string, role: string) => {
+  await access.getByLabel("付与するユーザー").fill(user);
+  await access.getByLabel("付与する権限").selectOption(role);
+  await access.getByRole("button", { name: "付与" }).click();
 };
 
 /** How many streams the pane is subscribed to, as its header shows. */
@@ -235,7 +245,8 @@ test("a commenter can comment, and their text edit is rolled back as rejected", 
   const b = pane(page, "B");
   await expect(a.role).toHaveText("role owner");
   await expect(b.role).toHaveText("role editor");
-  await a.root.getByLabel("role of B").selectOption("commenter");
+  await a.settings.click();
+  await a.workspaceAccess.getByLabel("role of B").selectOption("commenter");
   await expect(b.role).toHaveText("role commenter");
 
   await b.editor.click();
@@ -340,4 +351,53 @@ test("a pane subscribes to the streams of a detail view while it is open, and le
 
   await a.detail.getByRole("button", { name: "閉じる" }).click();
   await expect.poll(() => streamsOf(a.streams), { timeout: 10_000 }).toBe(shown);
+});
+
+test("an owner grants, changes and revokes roles, and a revoked pane loses the text until it is granted again", async ({ page }) => {
+  const a = pane(page, "A");
+  const b = pane(page, "B");
+  await expectText(b.editor, /^Event Sourcing では/);
+  await a.settings.click();
+
+  await grantIn(a.workspaceAccess, "C", "viewer");
+  await expect(a.workspaceAccess.getByLabel("role of C")).toHaveValue("viewer");
+  await a.workspaceAccess.getByLabel("role of C").selectOption("annotator");
+  await expect(a.workspaceAccess.getByLabel("role of C")).toHaveValue("annotator");
+
+  await a.workspaceAccess.getByRole("button", { name: "revoke B" }).click();
+  await expect(b.role).toHaveText("role none");
+  await expectText(b.editor, /^$/);
+
+  await grantIn(a.workspaceAccess, "B", "viewer");
+  await expect(b.role).toHaveText("role viewer");
+  await expectText(b.editor, /^Event Sourcing では/);
+});
+
+test("a document can be given roles of its own, which add to the workspace's", async ({ page }) => {
+  const a = pane(page, "A");
+  const b = pane(page, "B");
+  await a.settings.click();
+  await expect(a.documentAccess.getByText("上の階層の権限を引き継いでいます")).toBeVisible();
+  await a.workspaceAccess.getByLabel("role of B").selectOption("viewer");
+  await expect(b.role).toHaveText("role viewer");
+
+  await a.documentAccess.getByRole("button", { name: "ここで個別に設定する" }).click();
+  await expect(a.documentAccess.getByLabel("role of A")).toHaveValue("owner");
+  await expect(a.documentAccess.getByRole("row", { name: /^B viewer/ })).toBeVisible();
+  await grantIn(a.documentAccess, "B", "editor");
+  await expect(b.role).toHaveText("role editor");
+
+  // B sees the roles, but only an owner changes them.
+  await b.settings.click();
+  await expect(b.workspaceAccess.getByLabel("role of B")).toBeDisabled();
+  await expect(b.documentAccess.getByLabel("role of B")).toHaveValue("editor");
+});
+
+test("the last owner of a scope cannot give up the role", async ({ page }) => {
+  const a = pane(page, "A");
+  await a.settings.click();
+  await a.workspaceAccess.getByLabel("role of A").selectOption("editor");
+  await expect(a.root.getByText(/rejected 1 \(lastOwner\)/)).toBeVisible();
+  await expect(a.role).toHaveText("role owner");
+  await expect(a.workspaceAccess.getByLabel("role of A")).toHaveValue("owner");
 });

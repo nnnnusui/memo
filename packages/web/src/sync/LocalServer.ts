@@ -1,4 +1,4 @@
-import { aggregates } from "@/core/app/aggregates";
+import { aggregates } from "@/core/app/common/aggregates";
 import { canRead } from "@/core/authz/Policy";
 import { CrossSectionMove } from "@/core/domain/move/CrossSectionMove";
 import { startAccessControl } from "@/core/app/server/AccessControl";

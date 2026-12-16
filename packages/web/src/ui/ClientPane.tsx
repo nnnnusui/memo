@@ -1,36 +1,52 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 
-import type { AccessState } from "@/core/authz/Access";
-import { Role } from "@/core/authz/Role";
 import type { ReferentId, SectionId, WorkspaceId } from "@/core/domain/id";
+import type { SectionState } from "@/core/domain/section/Section";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { createRevision } from "@/web/fn/createRevision";
+import { Grants } from "@/web/notes/Grants";
 import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
+import { AccessPanel } from "./AccessPanel";
 import { ReferentDetail } from "./ReferentDetail";
 import { SectionView } from "./SectionView";
 import { useAggregate, useAggregates, useWatch } from "./subscription";
 
 const latencies = [0, 300, 1500];
 
-/** A short reason for a rejected command, such as `needs editor`. */
+/** A short reason for a rejected command, such as `needs editor` or `lastOwner`. */
 const describeRejection = (error: unknown): string => {
-  const { kind, reason } = (error ?? {}) as { kind?: string; reason?: { kind?: string; role?: string } };
+  const { kind, reason, error: cause } = (error ?? {}) as {
+    kind?: string;
+    reason?: { kind?: string; role?: string };
+    error?: { kind?: string };
+  };
+  if (kind === "rejected" && cause?.kind) return cause.kind;
   if (kind !== "forbidden") return kind ?? "rejected";
   return reason?.kind === "needsRole" ? `needs ${reason.role}` : `forbidden: ${reason?.kind ?? "?"}`;
 };
 
 /**
- * One client: its connection controls, its role in `workspace`, the section to edit and annotate, its referents, and
- * the detail view of the referent opened from the list or from a tooltip. An owner also sets the roles of the others,
- * as switching who is signed in would. It reads what it shows, inside a `SubscriptionProvider` of its session.
+ * One client: its connection controls, its role on the section, the section to edit and annotate, its referents, the
+ * detail view of the referent opened from the list or from a tooltip, and the settings of the roles. An owner sets
+ * the roles of the others there, as switching who is signed in would. It reads what it shows, inside a
+ * `SubscriptionProvider` of its session.
  */
 export function ClientPane(props: { session: ClientSession; workspace: WorkspaceId; section: SectionId }) {
   const revision = createRevision((listener) => props.session.subscribe(listener));
   const [opened, setOpened] = createSignal<ReferentId>();
+  const [settings, setSettings] = createSignal(false);
 
   useAggregate(() => ({ kind: "access", id: props.workspace }));
+  const document = createMemo(() => {
+    revision();
+    return (props.session.view({ kind: "section", id: props.section }) as SectionState | undefined)?.document;
+  });
+  useAggregate(() => {
+    const id = document();
+    return id ? { kind: "access", id } : undefined;
+  });
   // The referents of the workspace leave out comments, which belong to the documents they annotate.
   const referentIds = useWatch(() => ({ kind: "referentsOf", workspace: props.workspace }));
   useAggregates(() => (referentIds() ?? []).map((id): Target => ({ kind: "referent", id })));
@@ -49,14 +65,12 @@ export function ClientPane(props: { session: ClientSession; workspace: Workspace
     };
   });
 
-  const grants = createMemo(() => {
+  // The role on the section: the strongest one granted on its workspace or its document.
+  const role = createMemo(() => {
     revision();
-    return (props.session.view({ kind: "access", id: props.workspace }) as AccessState | undefined)?.grants ?? {};
+    const id = document();
+    return Grants.roleOf(props.session, id ? [props.workspace, id] : [props.workspace], props.session.name);
   });
-  const role = () => grants()[props.session.name];
-  const others = () => Object.entries(grants()).filter(([user]) => user !== props.session.name);
-  const grant = (user: string, next: Role) =>
-    props.session.submit({ kind: "access", id: props.workspace }, "grant", { user, role: next });
 
   return (
     <section class="flex min-w-0 flex-1 flex-col gap-3 rounded-lg bg-panel p-4">
@@ -94,24 +108,16 @@ export function ClientPane(props: { session: ClientSession; workspace: Workspace
 
       <div class="flex flex-wrap items-center gap-3 text-sm text-dim">
         <span data-testid="role">role <span class="font-bold text-main">{role() ?? "none"}</span></span>
-        <Show when={role() === "owner"}>
-          <For each={others()}>
-            {([user, current]) => (
-              <label class="flex items-center gap-1">
-                role of {user}
-                <select
-                  class="rounded border border-dim/40 bg-base px-1"
-                  onChange={(event) => grant(user, event.currentTarget.value as Role)}
-                >
-                  <For each={Role.all}>
-                    {(option) => <option value={option} selected={option === current}>{option}</option>}
-                  </For>
-                </select>
-              </label>
-            )}
-          </For>
-        </Show>
+        <button type="button" class="rounded border border-dim/40 px-2 py-0.5 hover:text-main" aria-expanded={settings() ? "true" : "false"}
+          onClick={() => setSettings(!settings())}
+        >
+          権限設定
+        </button>
       </div>
+
+      <Show when={settings()}>
+        <AccessPanel session={props.session} workspace={props.workspace} section={props.section} onClose={() => setSettings(false)} />
+      </Show>
 
       <SectionView session={props.session} section={props.section} onOpen={setOpened} />
 

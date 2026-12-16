@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { canRead } from "@/core/authz/Policy";
-import { aggregates } from "@/core/app/aggregates";
+import { aggregates } from "@/core/app/common/aggregates";
 import { DocumentId, LinkId, MoveId, PieceId, SectionId, WorkspaceId } from "@/core/domain/id";
 import { CrossSectionMove } from "@/core/domain/move/CrossSectionMove";
 import { Actor } from "@/shared/core/es/Actor";
