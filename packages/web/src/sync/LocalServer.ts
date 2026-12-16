@@ -41,7 +41,7 @@ export const startLocalServer = (): LocalServer => {
   const store = createMemoryEventStore();
   // The policy reads aggregates through the bus that asks it; `bus` is read only once a command arrives.
   const access = startAccessControl({ store, load: async (target) => (await bus.load(target)).state });
-  const bus = createCommandBus({ store, aggregates, authorize: access.authorize });
+  const bus = createCommandBus({ store, aggregates, authorize: access.authorize, authorizationVersion: access.index });
   const hub = startSubscriptionHub({ store, canRead: (actor, target) => canRead(access.index(), actor, target) });
   const log: StoredEvent[] = [];
   const listeners = new Set<ServerListener>();

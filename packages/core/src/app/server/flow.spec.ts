@@ -311,7 +311,7 @@ describe("access control", () => {
   it("accepts a commenter's comment with its details, and rejects the same commenter's text edit", async () => {
     const store = createMemoryEventStore();
     const access = startAccessControl({ store, load: async (target) => (await bus.load(target)).state });
-    const bus = createCommandBus({ store, aggregates, authorize: access.authorize });
+    const bus = createCommandBus({ store, aggregates, authorize: access.authorize, authorizationVersion: access.index });
     const alice = Actor.user("alice");
     const bob = Actor.user("bob");
     const send = (actor: typeof alice) => async (target: Target, kind: string, payload: unknown) =>

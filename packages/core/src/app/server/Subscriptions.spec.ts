@@ -19,7 +19,7 @@ const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 const setup = async () => {
   const store = createMemoryEventStore();
   const access = startAccessControl({ store, load: async (target) => (await bus.load(target)).state });
-  const bus = createCommandBus({ store, aggregates, authorize: access.authorize });
+  const bus = createCommandBus({ store, aggregates, authorize: access.authorize, authorizationVersion: access.index });
   const hub = startSubscriptionHub({ store, canRead: (actor, target) => canRead(access.index(), actor, target) });
   const runner = createProcessRunner({ store, bus, process: CrossSectionMove });
 

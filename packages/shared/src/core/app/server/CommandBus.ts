@@ -12,7 +12,8 @@ export type BusError
     | { kind: "unsupportedCommand"; command: string; message: string }
     | { kind: "revisionMismatch"; expected: number; actual: number }
     | { kind: "rejected"; error: unknown }
-    | { kind: "forbidden"; reason: unknown };
+    | { kind: "forbidden"; reason: unknown }
+    | { kind: "contended"; attempts: number };
 
 /** What `authorize` is asked: whether `actor` may send `command` to `target`. */
 export type AuthorizeRequest = { actor: Actor; target: Target; command: AnyCommand };
@@ -34,6 +35,11 @@ export type CommandBus = {
  *
  * - `authorize`, when given, is asked first, before anything else is read: a command it forbids is answered with
  *   `forbidden`, even when it was accepted before, so retrying reveals nothing to an actor who may not send it.
+ * - `authorizationVersion`, when given, changes whenever what `authorize` reads changes, such as the access index.
+ *   Just before appending, the bus compares it with the version the decision was made on, and decides again when
+ *   they differ, so events are appended only on a decision that has taken in every event stored before them. The
+ *   comparison and the call to `append` run in one turn; a store that awaits before it appends must make the same
+ *   check inside its append. After `maxAttempts` decisions in a row the command fails as `contended`.
  * - A command whose events are already stored, found by the events' `causationId`, is answered with those events, so
  *   a retried command takes effect once.
  * - A command with `expectedRevision` is rejected unless the aggregate is at that version. Text commands leave it
@@ -41,13 +47,18 @@ export type CommandBus = {
  * - When another writer appends first, the command is handled again on the new state.
  * - `actor` replaces whatever actor the command's metadata names, and is written into the metadata of its events.
  */
+/** How many times in a row a command is decided before it fails as contended. */
+const maxAttempts = 8;
+
 export const createCommandBus = (p: {
   store: EventStore;
   aggregates: Readonly<Record<string, AnyAggregate>>;
   authorize?: (request: AuthorizeRequest) => Promise<Authorization>;
+  authorizationVersion?: () => unknown;
   now?: () => number;
 }): CommandBus => {
   const now = p.now ?? Date.now;
+  const version = p.authorizationVersion ?? (() => undefined);
 
   const load = async (target: Target) => {
     const aggregate = p.aggregates[target.kind];
@@ -60,19 +71,25 @@ export const createCommandBus = (p: {
     const command: AnyCommand = { ...sent, metadata: { ...sent.metadata, actor } };
     const aggregate = p.aggregates[target.kind];
     if (!aggregate) return { ok: false, error: { kind: "unknownAggregate", aggregate: target.kind } };
-    if (p.authorize) {
-      const authorization = await p.authorize({ actor, target, command });
-      if (!authorization.ok) return { ok: false, error: { kind: "forbidden", reason: authorization.reason } };
-    }
+    const authorize = p.authorize;
+    /** Decides the command, and returns the version decided on, or the error that forbids it. */
+    const decide = async (): Promise<{ ok: true; on: unknown } | { ok: false; error: BusError }> => {
+      const on = version();
+      if (!authorize) return { ok: true, on };
+      const authorization = await authorize({ actor, target, command });
+      return authorization.ok ? { ok: true, on } : { ok: false, error: { kind: "forbidden", reason: authorization.reason } };
+    };
 
-    for (;;) {
-      const { state, version, events: past } = await load(target);
+    let decision = await decide();
+    if (!decision.ok) return decision;
+    for (let attempts = 1; ; ) {
+      const { state, version: streamVersion, events: past } = await load(target);
       const done = past.filter((event) => event.metadata.causationId === command.metadata.id);
       if (done.length > 0) return { ok: true, events: done };
 
       const expected = command.metadata.expectedRevision;
-      if (expected !== undefined && expected !== version) {
-        return { ok: false, error: { kind: "revisionMismatch", expected, actual: version } };
+      if (expected !== undefined && expected !== streamVersion) {
+        return { ok: false, error: { kind: "revisionMismatch", expected, actual: streamVersion } };
       }
 
       let result: ReturnType<AnyAggregate["handle"]>;
@@ -96,9 +113,16 @@ export const createCommandBus = (p: {
           actor,
         },
       }));
-      const appended = await p.store.append(streamOf(target), version, events);
+      if (version() !== decision.on) {
+        if (attempts === maxAttempts) return { ok: false, error: { kind: "contended", attempts } };
+        attempts += 1;
+        decision = await decide();
+        if (!decision.ok) return decision;
+        continue;
+      }
+      const appended = await p.store.append(streamOf(target), streamVersion, events);
       if (appended.ok) {
-        return { ok: true, events: events.map((event, index) => ({ ...event, stream: streamOf(target), version: version + index + 1 })) };
+        return { ok: true, events: events.map((event, index) => ({ ...event, stream: streamOf(target), version: streamVersion + index + 1 })) };
       }
     }
   };
