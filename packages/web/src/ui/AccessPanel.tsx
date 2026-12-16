@@ -13,11 +13,11 @@ import type { ClientSession } from "@/web/sync/ClientSession";
 
 import { useAggregates } from "./subscription";
 
-const button = "rounded border border-link/60 px-2 py-0.5 text-sm text-link hover:bg-link/10 disabled:opacity-40";
+const button = "whitespace-nowrap rounded border border-link/60 px-2 py-0.5 text-sm text-link hover:bg-link/10 disabled:opacity-40";
 const select = "rounded border border-dim/40 bg-base px-1 disabled:opacity-60";
 
 /** How each group reads in the panel. */
-const groupLabels: Readonly<Record<Group, string>> = { everyone: "全員（ログインしていない人も）", signedIn: "ログイン済みユーザー" };
+const groupLabels: Readonly<Record<Group, string>> = { everyone: "全員（未ログインも）", signedIn: "ログイン済みユーザー" };
 
 /** The roles a group may hold: any but owner. */
 const groupRoles = Role.all.filter((role) => role !== "owner");
@@ -153,7 +153,7 @@ function ScopeAccess(props: { session: ClientSession; scope: Scope; me: string |
                 <For each={allGroups}>
                   {(group) => (
                     <tr>
-                      <td class="pr-3">{groupLabels[group]}</td>
+                      <td class="whitespace-nowrap pr-3">{groupLabels[group]}</td>
                       <Show when={props.scope.above.length > 0}>
                         <td class="pr-3 text-dim">{inheritedByGroup(group) ?? "—"}</td>
                       </Show>
@@ -177,7 +177,7 @@ function ScopeAccess(props: { session: ClientSession; scope: Scope; me: string |
                 <For each={users()}>
                   {(name) => (
                     <tr>
-                      <td class="pr-3">{name}{name === props.me ? "（自分）" : ""}</td>
+                      <td class="whitespace-nowrap pr-3">{name}{name === props.me ? "（自分）" : ""}</td>
                       <Show when={props.scope.above.length > 0}>
                         <td class="pr-3 text-dim">{inherited(name) ?? "—"}</td>
                       </Show>

@@ -31,10 +31,17 @@ const describeRejection = (error: unknown): string => {
  * One client: its connection controls, its role on the section, the section to edit and annotate, its referents, the
  * detail view of the referent opened from the list or from a tooltip, and the settings of the roles. An owner sets
  * the roles of the others there, as switching who is signed in would. It reads what it shows, inside a
- * `SubscriptionProvider` of its session.
+ * `SubscriptionProvider` of its session. Signing in or out is asked of the owner of the session, which replaces it.
  */
-export function ClientPane(props: { session: ClientSession; workspace: WorkspaceId; section: SectionId }) {
+export function ClientPane(props: {
+  session: ClientSession;
+  workspace: WorkspaceId;
+  section: SectionId;
+  /** Signs the pane in as `name`, or out when `name` is `undefined`. */
+  onSignAs: (name: string | undefined) => void;
+}) {
   const revision = createRevision((listener) => props.session.subscribe(listener));
+  const [signInName, setSignInName] = createSignal("");
   const [opened, setOpened] = createSignal<ReferentId>();
   const [settings, setSettings] = createSignal(false);
 
@@ -73,9 +80,32 @@ export function ClientPane(props: { session: ClientSession; workspace: Workspace
   });
 
   return (
-    <section class="flex min-w-0 flex-1 flex-col gap-3 rounded-lg bg-panel p-4">
+    <section class="flex min-w-0 flex-1 flex-col gap-3 rounded-lg bg-panel p-4 md:min-w-96">
       <header class="flex flex-wrap items-center gap-3">
         <h2 class="text-lg font-bold">Client {props.session.name ?? "(anonymous)"}</h2>
+        <Show
+          when={props.session.name !== undefined}
+          fallback={(
+            <form class="flex items-center gap-1 text-sm"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const name = signInName().trim();
+                if (name !== "") props.onSignAs(name);
+              }}
+            >
+              <input class="w-20 rounded border border-dim/40 bg-base px-1" aria-label="ログインする名前" placeholder="名前"
+                value={signInName()} onInput={(event) => setSignInName(event.currentTarget.value)}
+              />
+              <button type="submit" class="rounded border border-dim/40 px-2 py-0.5 text-dim hover:text-main">ログイン</button>
+            </form>
+          )}
+        >
+          <button type="button" class="rounded border border-dim/40 px-2 py-0.5 text-sm text-dim hover:text-main"
+            onClick={() => props.onSignAs(undefined)}
+          >
+            ログアウト
+          </button>
+        </Show>
         <button
           type="button"
           class={[

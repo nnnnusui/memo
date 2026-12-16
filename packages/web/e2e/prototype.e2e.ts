@@ -1,8 +1,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-/** The pane of client `name`, and its parts. */
-const pane = (page: Page, name: "A" | "B") => {
-  const root = page.locator("section", { has: page.getByRole("heading", { name: `Client ${name}` }) });
+/** The pane of client `name`, `(anonymous)` for one that is signed out, and its parts. */
+const pane = (page: Page, name: string) => {
+  const root = page.locator("section", { has: page.getByRole("heading", { name: `Client ${name}`, exact: true }) });
   // The main section comes first; the detail view adds the sections of the details below it.
   const editor = root.getByTestId("editable-text").first();
   return {
@@ -400,4 +400,49 @@ test("the last owner of a scope cannot give up the role", async ({ page }) => {
   await expect(a.root.getByText(/rejected 1 \(lastOwner\)/)).toBeVisible();
   await expect(a.role).toHaveText("role owner");
   await expect(a.workspaceAccess.getByLabel("role of A")).toHaveValue("owner");
+});
+
+test("a signed-out pane reads what everyone may, and signs in to what signed-in users may", async ({ page }) => {
+  const a = pane(page, "A");
+  await page.getByRole("button", { name: "クライアントを追加" }).click();
+  const guest = pane(page, "(anonymous)");
+  await expect(guest.role).toHaveText("role none");
+  await expectText(guest.editor, /^$/);
+
+  await a.settings.click();
+  await a.workspaceAccess.getByLabel("role of everyone").selectOption("viewer");
+  await expect(guest.role).toHaveText("role viewer");
+  await expectText(guest.editor, /^Event Sourcing では/);
+
+  await a.workspaceAccess.getByLabel("role of signedIn").selectOption("commenter");
+  await guest.root.getByLabel("ログインする名前").fill("C");
+  await guest.root.getByRole("button", { name: "ログイン" }).click();
+  const c = pane(page, "C");
+  await expect(c.role).toHaveText("role commenter");
+
+  await a.workspaceAccess.getByLabel("role of everyone").selectOption("");
+  await expect(c.role).toHaveText("role commenter");
+  await c.root.getByRole("button", { name: "ログアウト" }).click();
+  await expect(pane(page, "(anonymous)").role).toHaveText("role none");
+});
+
+test("a pane signs out and back in, and reads only what its user may", async ({ page }) => {
+  await pane(page, "B").root.getByRole("button", { name: "ログアウト" }).click();
+  const guest = pane(page, "(anonymous)");
+  await expect(guest.role).toHaveText("role none");
+  await expectText(guest.editor, /^$/);
+
+  await guest.root.getByLabel("ログインする名前").fill("B");
+  await guest.root.getByRole("button", { name: "ログイン" }).click();
+  const b = pane(page, "B");
+  await expect(b.role).toHaveText("role editor");
+  await expectText(b.editor, /^Event Sourcing では/);
+});
+
+test("a group is never offered the owner role", async ({ page }) => {
+  const a = pane(page, "A");
+  await a.settings.click();
+  const options = a.workspaceAccess.getByLabel("role of everyone").locator("option");
+  await expect(options).toHaveText(["—", "viewer", "commenter", "annotator", "editor"]);
+  await expect(a.workspaceAccess.getByLabel("role of A").locator("option")).toContainText(["owner"]);
 });
