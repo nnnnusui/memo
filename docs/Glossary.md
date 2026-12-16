@@ -61,7 +61,8 @@ The command bus asks the policy about each command before handling it. The polic
 
 | Term | Meaning | In code |
 | --- | --- | --- |
-| Actor | Who sends a command: a user, set by the server from the connection; anonymous, for a connection that is not signed in; or the system, for the commands of a process manager. Recorded in the metadata of the command's events | `Actor` |
+| Actor | Who sends a command: a user, set by the server from the connection; anonymous, a guest whose connection is not signed in, named by its guest ID; or the system, for the commands of a process manager. Recorded in the metadata of the command's events | `Actor` |
+| Guest | An anonymous actor, named by the ID the server issued with a secret token; a client that presents the token again is the same guest | `Actor.anonymous`, `createGuestRegistry` |
 | Workspace | The root scope: the referents and documents of a group of people | `Workspace` aggregate, `WorkspaceId` |
 | Scope | Something roles are granted on: a workspace or a document for now, any ID later | `Access` stream ID |
 | Parent | What a document or referent belongs to: a workspace; for details, the referent they describe; for a comment, the document it annotates | `DocumentParent`, `ReferentParent` |

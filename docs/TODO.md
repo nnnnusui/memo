@@ -18,6 +18,6 @@ The in-memory domain model is in place. Next comes making it durable and reachab
 
 - Read models: backlinks, the tag hierarchy, search.
 - Readable history: edit sessions and diffs.
-- Authentication: actors from authenticated connections, in place of the names of the prototype's clients.
+- Authentication: actors from authenticated connections, in place of the names of the prototype's clients, with the signed-in session in an `HttpOnly` cookie. The guest registry keeps its guests in the persistent store, so a guest's token outlives a server restart.
 - Adapt the editor to the role, such as no editing for a commenter, in place of rolling rejected commands back.
 - Index placement for long sections; lookups are linear scans now.
