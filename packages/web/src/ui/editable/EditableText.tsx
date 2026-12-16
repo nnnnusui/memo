@@ -1,13 +1,13 @@
 import { render, type JSX } from "@solidjs/web";
-import { createEffect, createSignal, For, getOwner, onSettled, runWithOwner, Show } from "solid-js";
+import { createEffect, createSignal, For, getOwner, Match, onSettled, runWithOwner, Show, Switch } from "solid-js";
 
 import { cn } from "@/web/fn/cn";
 import type { TextMark } from "@/web/notes/Referents";
-import type { CharStatus, EditStatus, StatusOnly } from "@/web/text/EditStatus";
+import type { CharStatus, EditStatus, RejectedEdit, StatusOnly } from "@/web/text/EditStatus";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 import { BubbleMenu } from "@/web/ui/bubbleMenu";
 import { Icon } from "@/web/ui/icon";
-import { annotateIcon } from "@/web/ui/icon/names";
+import { annotateIcon, discardIcon, resendIcon } from "@/web/ui/icon/names";
 import { Polymorphic } from "@/web/ui/render/Polymorphic";
 import { TextTip } from "@/web/ui/TextTip";
 
@@ -65,7 +65,7 @@ const itemsOf = (chars: readonly VisibleChar[], marks: readonly TextMark[], stat
 /** How a character of each status is shown. */
 const statusClass: Record<CharStatus, string> = {
   pending: "opacity-60 underline decoration-dotted decoration-dim underline-offset-4",
-  rejected: "rounded-sm outline outline-1 outline-accent",
+  rejected: "text-dim line-through decoration-accent",
 };
 
 /** What a status-only item does: send its rejected edit again, or discard it; and the reason a rejection was for. */
@@ -76,39 +76,60 @@ export type StatusActions = {
 };
 
 /**
- * What is shown only for a status: removed text not yet accepted, struck through; a rejected write's text, struck
- * through in the warning color, and the buttons to send it again or discard it, which a rejected removal shows alone.
- * It cannot be edited or selected, and is not part of the text.
+ * The buttons of a rejected edit, floating at the bottom right of the element that holds them, like the toolbar on a
+ * selection: send it again, in the warning color, and discard it, dimmed. Only their icons are shown.
+ */
+const RejectionToolbar = (p: { rejection: RejectedEdit; actions: StatusActions }) => (
+  <span role="toolbar" aria-label="却下された編集"
+    class={cn(
+      "absolute right-0 top-full z-10 mt-0.5 flex gap-0.5 whitespace-nowrap rounded-lg border border-dim/40 bg-panel p-0.5",
+      "text-base leading-none shadow-lg shadow-black/50 motion-safe:animate-pop-in",
+    )}
+  >
+    <button type="button" class="rounded-md p-1 text-accent hover:bg-main/15 focus-visible:bg-main/15"
+      aria-label="再送" title="再送" onClick={() => p.actions.resend(p.rejection.id)}
+    >
+      <Icon icon={resendIcon} />
+    </button>
+    <button type="button" class="rounded-md p-1 text-dim hover:bg-main/15 hover:text-main focus-visible:bg-main/15"
+      aria-label="取り消し" title="取り消し" onClick={() => p.actions.discard(p.rejection.id)}
+    >
+      <Icon icon={discardIcon} />
+    </button>
+  </span>
+);
+
+/**
+ * What is shown only for a status: removed text not yet accepted, struck through; a rejected write's text, in the
+ * warning color struck through in gray, with the toolbar of the rejection at its bottom right; and for a rejected
+ * removal, the toolbar alone, at the end of the text it named. It cannot be edited or selected, and is not part of
+ * the text.
  */
 const StatusOnlyView = (p: { item: StatusOnly; actions: StatusActions }) => {
   const attributes = { [statusOnlyAttribute]: "", contenteditable: "false" } as const;
   const item = () => p.item;
+  const title = (rejection: RejectedEdit) => `却下: ${p.actions.describe(rejection.error)}`;
   return (
-    <Show
-      when={item().kind !== "removing" ? item() as Exclude<StatusOnly, { kind: "removing" }> : undefined}
-      fallback={<s {...attributes} class="select-none text-dim" title="削除を送信中">{(item() as { text: string }).text}</s>}
-    >
-      {(rejected) => (
-        <span {...attributes} role="group" aria-label="却下された編集"
-          class="mx-0.5 inline-flex select-none items-baseline gap-0.5 whitespace-nowrap"
-          title={`却下: ${p.actions.describe(rejected().rejection.error)}`}
-        >
-          <Show when={rejected().kind === "rejectedWrite" ? (rejected() as { text: string }).text : undefined}>
-            {(text) => <s class="text-accent">{text()}</s>}
-          </Show>
-          <button type="button" class="rounded border border-accent/60 px-1 text-xs leading-tight text-accent hover:bg-accent/20"
-            onClick={() => p.actions.resend(rejected().rejection.id)}
-          >
-            再送
-          </button>
-          <button type="button" class="rounded border border-dim/40 px-1 text-xs leading-tight text-dim hover:text-main"
-            onClick={() => p.actions.discard(rejected().rejection.id)}
-          >
-            取り消し
-          </button>
-        </span>
-      )}
-    </Show>
+    <Switch>
+      <Match when={item().kind === "removing" ? item() as Extract<StatusOnly, { kind: "removing" }> : undefined}>
+        {(removing) => <s {...attributes} class="select-none text-dim" title="削除を送信中">{removing().text}</s>}
+      </Match>
+      <Match when={item().kind === "rejectedWrite" ? item() as Extract<StatusOnly, { kind: "rejectedWrite" }> : undefined}>
+        {(write) => (
+          <span {...attributes} class="relative select-none">
+            <s class="text-accent decoration-dim" data-status="rejectedWrite" title={title(write().rejection)}>{write().text}</s>
+            <RejectionToolbar rejection={write().rejection} actions={p.actions} />
+          </span>
+        )}
+      </Match>
+      <Match when={item().kind === "rejectedRemoval" ? item() as Extract<StatusOnly, { kind: "rejectedRemoval" }> : undefined}>
+        {(removal) => (
+          <span {...attributes} class="relative select-none" title={title(removal().rejection)}>
+            <RejectionToolbar rejection={removal().rejection} actions={p.actions} />
+          </span>
+        )}
+      </Match>
+    </Switch>
   );
 };
 
@@ -188,7 +209,9 @@ const Runs = (p: {
  * Changes from elsewhere wait while the draft is dirty. While the element holds the selection they rebuild it with
  * the selection after the same characters; otherwise they update the runs in place, so an open tooltip stays open.
  * The status of the client's own edits is shown in the text: pending text faded, removals not yet accepted struck
- * through, and rejected edits with buttons to send them again or discard them; none of it is part of the text.
+ * through, rejected writes in the warning color struck through in gray, and the text of rejected removals dimmed and
+ * struck through in the warning color, each with a toolbar at its bottom right to send it again or discard it; what
+ * only a status shows is not part of the text.
  * Hovering an annotated span shows `tip` of its marks, and selecting text shows a toolbar whose button passes the
  * first and last characters of the selection to `onAnnotate`. The browser's own undo is off, as it would replay edits
  * on rebuilt nodes.

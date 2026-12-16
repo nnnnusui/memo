@@ -514,25 +514,31 @@ test("a rejected write stays in the text, to be discarded or sent again once it 
   await a.workspaceAccess.getByLabel("role of B").selectOption("commenter");
   await expect(b.role).toHaveText("role commenter");
 
-  const rejected = b.editor.getByRole("group", { name: "却下された編集" });
+  const rejected = b.editor.locator('[data-status="rejectedWrite"]');
+  const toolbar = b.editor.getByRole("toolbar", { name: "却下された編集" });
   await typeAtEnd(page, b.editor, "！");
-  await expect(rejected).toHaveText(/^！/);
+  await expect(rejected).toHaveText("！");
   await expect(rejected).toHaveAttribute("title", "却下: needs editor");
   await expectText(b.editor, /変わらない。$/);
-  await rejected.getByRole("button", { name: "取り消し" }).click();
+  // The toolbar hangs below the right end of the rejected text.
+  const text = (await rejected.boundingBox())!;
+  const bar = (await toolbar.boundingBox())!;
+  expect(Math.abs(bar.x + bar.width - (text.x + text.width))).toBeLessThan(2);
+  expect(bar.y).toBeGreaterThanOrEqual(text.y + text.height - 1);
+  await toolbar.getByRole("button", { name: "取り消し" }).click();
   await expect(rejected).toHaveCount(0);
 
   await typeAtEnd(page, b.editor, "？");
-  await expect(rejected).toHaveText(/^？/);
+  await expect(rejected).toHaveText("？");
   await a.workspaceAccess.getByLabel("role of B").selectOption("editor");
   await expect(b.role).toHaveText("role editor");
-  await rejected.getByRole("button", { name: "再送" }).click();
+  await toolbar.getByRole("button", { name: "再送" }).click();
   await expect(rejected).toHaveCount(0);
   await expectText(a.editor, /変わらない。？$/);
   await expectText(b.editor, /変わらない。？$/);
 });
 
-test("the text of a rejected removal is outlined, with the means to send it again or discard it", async ({ page }) => {
+test("the text of a rejected removal is struck through, with the means to send it again or discard it", async ({ page }) => {
   const a = pane(page, "A");
   const b = pane(page, "B");
   await a.settings.click();
@@ -543,10 +549,10 @@ test("the text of a rejected removal is outlined, with the means to send it agai
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.press("Backspace");
   await b.editor.blur();
-  const rejected = b.editor.getByRole("group", { name: "却下された編集" });
-  await expect(rejected.getByRole("button", { name: "再送" })).toBeVisible();
+  const toolbar = b.editor.getByRole("toolbar", { name: "却下された編集" });
+  await expect(toolbar.getByRole("button", { name: "再送" })).toBeVisible();
   await expect(b.editor.locator('[data-status="rejected"]')).toHaveText("。");
   await expectText(b.editor, /変わらない。$/);
-  await rejected.getByRole("button", { name: "取り消し" }).click();
+  await toolbar.getByRole("button", { name: "取り消し" }).click();
   await expect(b.editor.locator('[data-status="rejected"]')).toHaveCount(0);
 });
