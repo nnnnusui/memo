@@ -7,6 +7,7 @@ import type { Target } from "@/shared/core/es/runtime/Command";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 
 import { describedBy, refersTo } from "./Annotate";
+import type { MarkStatus } from "./AnnotationStatus";
 
 /**
  * What the lookups read: the displayed state of the streams a client holds. A lookup reads only the IDs it is given,
@@ -150,17 +151,31 @@ const related = (id: ReferentId, links: readonly LinkState[]): Relation[] =>
     return [];
   });
 
-/** A link from a span of the visible text, by the indices of its first and last characters. */
-export type TextMark = { link: LinkState; start: number; end: number; referent: ReferentId | undefined };
+/**
+ * A link from a span of the visible text, by the indices of its first and last characters, with the status of the
+ * client's own link that the server has not accepted.
+ */
+export type TextMark = {
+  link: LinkState;
+  start: number;
+  end: number;
+  referent: ReferentId | undefined;
+  status?: MarkStatus | undefined;
+};
 
-/** The links among `links` from spans of `list`, the visible characters of one section. */
-const marks = (links: readonly LinkState[], list: readonly VisibleChar[]): TextMark[] =>
+/** The links among `links` from spans of `list`, the visible characters of one section, each with its status. */
+const marks = (
+  links: readonly LinkState[],
+  list: readonly VisibleChar[],
+  statusOf: (link: LinkState) => MarkStatus | undefined = () => undefined,
+): TextMark[] =>
   links.flatMap((link) => {
     if (link.source.kind !== "text") return [];
     const start = VisibleText.indexOf(list, link.source.start);
     const end = VisibleText.indexOf(list, link.source.end);
     if (start === -1 && end === -1) return [];
-    return [{ link, start, end, referent: link.target.kind === "referent" ? link.target.id : undefined }];
+    const referent = link.target.kind === "referent" ? link.target.id : undefined;
+    return [{ link, start, end, referent, status: statusOf(link) }];
   });
 
 /** Lookups of referents, their details and the text that mentions them, over the streams a client holds. */

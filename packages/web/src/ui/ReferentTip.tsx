@@ -6,6 +6,8 @@ import { createRevision } from "@/web/fn/createRevision";
 import { Referents, type TextMark } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
+import { describeRejection } from "./describeRejection";
+import { RejectionActions, type StatusActions } from "./RejectionActions";
 import { useDetails } from "./subscription";
 
 type ItemProps = { session: ClientSession; mark: TextMark; onOpen: (referent: ReferentId) => void };
@@ -25,9 +27,28 @@ const Item = (props: ItemProps) => {
     return Referents.summarize(Referents.textOfSections(props.session, details.sections()));
   });
 
+  const rejection = () => (props.mark.status?.kind === "rejected" ? props.mark.status.rejection : undefined);
+  const pending = () => props.mark.status?.kind === "pending";
+  const actions: StatusActions = {
+    resend: (id) => props.session.resend(id),
+    discard: (id) => props.session.discard(id),
+    describe: describeRejection,
+  };
+
   return (
     <li class="flex flex-col gap-0.5">
-      <Show when={referent()} fallback={<span class="text-dim">(missing)</span>}>
+      <Show when={rejection()}>
+        {(rejected) => (
+          <div class="flex items-center gap-2">
+            <span class="text-accent">却下された注釈</span>
+            <span class="text-xs text-dim">{describeRejection(rejected().error)}</span>
+            <span class="ml-auto border border-main/30 rounded-lg overflow-hidden">
+              <RejectionActions rejection={rejected()} actions={actions} label="却下された注釈" />
+            </span>
+          </div>
+        )}
+      </Show>
+      <Show when={referent()} fallback={<Show when={!rejection()}><span class="text-dim">(missing)</span></Show>}>
         {(current) => (
           <>
             <div class="flex items-center gap-2">
@@ -42,7 +63,9 @@ const Item = (props: ItemProps) => {
             <p class="whitespace-pre-wrap text-main/80"
               data-testid="referent-summary"
             >
-              <Loading fallback="読み込み中…">{summary() === "" ? "詳細はまだありません" : summary()}</Loading>
+              <Show when={!pending()} fallback="送信中…">
+                <Loading fallback="読み込み中…">{summary() === "" ? "詳細はまだありません" : summary()}</Loading>
+              </Show>
             </p>
           </>
         )}
@@ -53,7 +76,9 @@ const Item = (props: ItemProps) => {
 
 /**
  * The tooltip of an annotated span: for each referent its marks link to, its label (or that it is a comment) and the
- * summary of its details, with a button that opens its detail view. The details are read only while it is open.
+ * summary of its details, with a button that opens its detail view. The details are read only while it is open. A
+ * mark of the client's own link says that it is being sent while it is pending; once rejected, it gives the reason and
+ * the buttons to send the annotation again or discard it.
  */
 export function ReferentTip(props: { session: ClientSession; marks: readonly TextMark[]; onOpen: (referent: ReferentId) => void }) {
   return (

@@ -21,7 +21,14 @@ const leaveDelayMs = 150;
  * <TextTip tip={<p>Building state from a sequence of events.</p>}>Event Sourcing</TextTip>
  * ```
  */
-export const TextTip = (p: ParentProps<{ tip: JSX.Element; class?: string; pinnable?: boolean; compact?: boolean }>) => {
+export const TextTip = (p: ParentProps<{
+  tip: JSX.Element;
+  class?: string;
+  /** A state of the text, set as `data-state` for the `data-[state=…]` variants of `class`. */
+  state?: string | undefined;
+  pinnable?: boolean;
+  compact?: boolean;
+}>) => {
   const pinnable = () => p.pinnable ?? true;
   const [pinned, setPinned] = createSignal(false, { ownedWrite: true });
   const [hovered, setHovered] = createSignal(false, { ownedWrite: true });
@@ -58,6 +65,7 @@ export const TextTip = (p: ParentProps<{ tip: JSX.Element; class?: string; pinna
         tabindex={pinnable() ? 0 : undefined}
         aria-expanded={pinned() || hovered() ? "true" : "false"}
         data-pinned={pinned()}
+        data-state={p.state}
         onPointerEnter={enter}
         onPointerLeave={leave}
         // On click rather than on press, so that a drag that selects text from here does not pin the tooltip.

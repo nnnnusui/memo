@@ -266,6 +266,8 @@ export const connectClient = (
         // The answer travels back as well, so a rejection is known one more latency later.
         await wait(latency);
         outbox.shift();
+        // The command is no longer pending, which a view of the pending commands shows.
+        if (result.ok) changed();
         if (!result.ok) {
           const stream = streamOf(next.target);
           replicas.set(stream, Replica.reject(replicas.get(stream) ?? Replica.empty, next.command.metadata.id));

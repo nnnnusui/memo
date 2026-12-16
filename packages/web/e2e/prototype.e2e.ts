@@ -585,3 +585,51 @@ test("the text of a rejected removal is struck through, with the means to send i
   await toolbar.getByRole("button", { name: "取り消し" }).click();
   await expect(b.editor.locator('[data-status="rejected"]')).toHaveCount(0);
 });
+
+/** Adds the comment `text` on the first occurrence of `span` in the pane's text, from the annotate panel. */
+const comment = async (page: Page, target: ReturnType<typeof pane>, span: string, text: string) => {
+  await annotate(page, target.editor, span);
+  await target.panel.getByRole("textbox", { name: "コメント" }).fill(text);
+  await target.panel.getByRole("button", { name: "コメントを付ける" }).click();
+};
+
+test("an annotation shows as pending from when it is sent until the server accepts it", async ({ page }) => {
+  const a = pane(page, "A");
+  // The seven commands of a comment take a round trip each, so the link stays pending for a few seconds.
+  await comment(page, a, "ID", "送信中のコメント");
+  const pending = a.editor.locator('[data-state="pending"]');
+  await expect(pending).toHaveText("ID");
+  await pending.hover();
+  await expect(tooltip(page, "送信中…")).toBeVisible();
+  await expect(pending).toHaveCount(0, annotationArrives);
+  await expect(a.marks).toHaveCount(2);
+});
+
+test("a rejected annotation shows in the text, to be sent again with its whole flow or discarded", async ({ page }) => {
+  const a = pane(page, "A");
+  const b = pane(page, "B");
+  await a.settings.click();
+  await a.workspaceAccess.getByLabel("role of B").selectOption("viewer");
+  await expect(b.role).toHaveText("role viewer");
+
+  await comment(page, b, "ID", "却下されるコメント");
+  const rejected = b.editor.locator('[data-state="rejected"]');
+  await expect(rejected).toHaveText("ID", annotationArrives);
+  await rejected.hover();
+  const toolbar = page.getByRole("toolbar", { name: "却下された注釈" });
+  await expect(tooltip(page, "却下された注釈")).toContainText("needs commenter");
+  await toolbar.getByRole("button", { name: "取り消し" }).click();
+  await expect(rejected).toHaveCount(0);
+  await expect(b.root.getByText(/rejected/)).toHaveCount(0);
+
+  await comment(page, b, "ID", "送り直すコメント");
+  await expect(rejected).toHaveText("ID", annotationArrives);
+  await a.workspaceAccess.getByLabel("role of B").selectOption("commenter");
+  await expect(b.role).toHaveText("role commenter");
+  await rejected.hover();
+  await toolbar.getByRole("button", { name: "再送" }).click();
+  await expect(rejected).toHaveCount(0);
+  await expect(a.marks).toHaveCount(2, annotationArrives);
+  await expect(b.marks).toHaveCount(2);
+  await expect(b.root.getByText(/rejected/)).toHaveCount(0);
+});

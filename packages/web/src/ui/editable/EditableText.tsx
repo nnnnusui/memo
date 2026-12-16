@@ -7,8 +7,9 @@ import type { CharStatus, EditStatus, RejectedEdit, StatusOnly } from "@/web/tex
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 import { BubbleMenu } from "@/web/ui/bubbleMenu";
 import { Icon } from "@/web/ui/icon";
-import { annotateIcon, discardIcon, resendIcon } from "@/web/ui/icon/names";
+import { annotateIcon } from "@/web/ui/icon/names";
 import { Polymorphic } from "@/web/ui/render/Polymorphic";
+import { RejectionActions, type StatusActions } from "@/web/ui/RejectionActions";
 import { TextTip } from "@/web/ui/TextTip";
 
 import { DomText, statusOnlyAttribute, type TextSelectionOffsets } from "./domText";
@@ -68,46 +69,26 @@ const itemsOf = (chars: readonly VisibleChar[], marks: readonly TextMark[], stat
 /** How the text a rejected edit wrote, and the text a rejected removal named, are shown. */
 const rejectedWriteClass = "text-accent line-through decoration-dim";
 const rejectedRemovalClass = "text-dim line-through decoration-accent";
-const markClass = "rounded-sm bg-link/20 underline decoration-link underline-offset-4";
+/**
+ * An annotated span: fainter with a dotted underline while the client's own link to it is pending, and in the warning
+ * color with a wavy underline once it is rejected.
+ */
+const markClass = [
+  "rounded-sm bg-link/20 underline decoration-link underline-offset-4",
+  "data-[state=pending]:bg-link/10 data-[state=pending]:decoration-dotted",
+  "data-[state=rejected]:bg-accent/15 data-[state=rejected]:decoration-accent data-[state=rejected]:decoration-wavy",
+].join(" ");
+
+/** The status of the marks over a run: rejected when one of them is, otherwise pending when one of them is. */
+const markStatusOf = (marks: readonly TextMark[]): "rejected" | "pending" | undefined => {
+  if (marks.some((mark) => mark.status?.kind === "rejected")) return "rejected";
+  return marks.some((mark) => mark.status?.kind === "pending") ? "pending" : undefined;
+};
 /** Pending text, faded with a dotted underline, on an element with `data-status="pending"`. */
 const pendingClass = [
   "data-[status=pending]:opacity-60 data-[status=pending]:underline data-[status=pending]:decoration-dotted",
   "data-[status=pending]:decoration-dim data-[status=pending]:underline-offset-4",
 ].join(" ");
-
-/** What the buttons of a rejected edit do: send it again, or discard it; and the reason a rejection was for. */
-export type StatusActions = {
-  resend: (rejection: string) => void;
-  discard: (rejection: string) => void;
-  describe: (error: unknown) => string;
-};
-
-/**
- * The icon buttons of a rejected edit: send it again, in the warning color, and discard it, dimmed. Each fills its half
- * of the popover, so the whole box can be pressed.
- */
-const RejectionActions = (p: { rejection: RejectedEdit; actions: StatusActions }) => (
-  <span class="flex text-base/none"
-    role="toolbar"
-    aria-label="却下された編集"
-    title={`却下: ${p.actions.describe(p.rejection.error)}`}
-  >
-    <button class="p-1.5 focus-visible:bg-main/15 hover:bg-main/15 text-accent"
-      type="button"
-      aria-label="再送"
-      onClick={() => p.actions.resend(p.rejection.id)}
-    >
-      <Icon icon={resendIcon} />
-    </button>
-    <button class="p-1.5 focus-visible:bg-main/15 hover:bg-main/15 text-dim hover:text-main"
-      type="button"
-      aria-label="取り消し"
-      onClick={() => p.actions.discard(p.rejection.id)}
-    >
-      <Icon icon={discardIcon} />
-    </button>
-  </span>
-);
 
 /** Text of a rejected edit, which shows the buttons of the rejection in a popover while it is hovered. */
 const Rejected = (p: ParentProps<{
@@ -226,6 +207,7 @@ const Runs = (p: {
                   </Match>
                   <Match when={marked()}>
                     <TextTip class={markClass}
+                      state={markStatusOf(run().marks)}
                       tip={p.tip(run().marks)}
                       pinnable={false}
                     >

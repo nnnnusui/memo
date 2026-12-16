@@ -34,7 +34,7 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
   });
 
   const submit = (steps: readonly Step[]) => {
-    for (const step of steps) props.session.submit(step.target, step.kind, step.payload);
+    props.session.submitFlow(steps);
     props.onDone();
   };
 
