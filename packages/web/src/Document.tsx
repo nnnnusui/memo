@@ -11,7 +11,7 @@ export default function Document(props: ParentProps) {
         <title>memo</title>
         <HydrationScript />
       </head>
-      <body class="bg-base text-main font-sans">{props.children}</body>
+      <body class="bg-base font-sans text-main">{props.children}</body>
     </html>
   );
 }

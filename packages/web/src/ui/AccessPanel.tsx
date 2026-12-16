@@ -75,10 +75,15 @@ export function AccessPanel(props: {
   });
 
   return (
-    <section class="flex flex-col gap-3 rounded border border-link/40 bg-base p-3" aria-label="権限設定">
+    <section class="p-3 bg-base border border-link/40 rounded flex flex-col gap-3"
+      aria-label="権限設定"
+    >
       <header class="flex items-center gap-2">
-        <h3 class="text-sm font-bold">権限設定</h3>
-        <button type="button" class="ml-auto text-sm text-dim hover:text-main" onClick={() => props.onClose()}>
+        <h3 class="font-bold text-sm">権限設定</h3>
+        <button class="ml-auto text-sm text-dim hover:text-main"
+          type="button"
+          onClick={() => props.onClose()}
+        >
           閉じる
         </button>
       </header>
@@ -119,15 +124,18 @@ function ScopeAccess(props: { session: ClientSession; scope: Scope; me: string |
   };
 
   return (
-    <section class="flex flex-col gap-2" aria-label={`${props.scope.label} の権限`}>
-      <h4 class="text-xs font-bold text-dim">{props.scope.label}</h4>
+    <section class="flex flex-col gap-2"
+      aria-label={`${props.scope.label} の権限`}
+    >
+      <h4 class="font-bold text-xs text-dim">{props.scope.label}</h4>
       <Show
         when={grants()}
         fallback={(
           <div class="flex flex-wrap items-center gap-2 text-sm text-dim">
             上の階層の権限を引き継いでいます
             <Show when={owner()}>
-              <button type="button" class={button}
+              <button class={button}
+                type="button"
                 onClick={() => props.me && props.session.submit(target(), "open", { scope: props.scope.id, owner: props.me })}
               >
                 ここで個別に設定する
@@ -153,12 +161,14 @@ function ScopeAccess(props: { session: ClientSession; scope: Scope; me: string |
                 <For each={allGroups}>
                   {(group) => (
                     <tr>
-                      <td class="whitespace-nowrap pr-3">{groupLabels[group]}</td>
+                      <td class="pr-3 whitespace-nowrap">{groupLabels[group]}</td>
                       <Show when={props.scope.above.length > 0}>
                         <td class="pr-3 text-dim">{inheritedByGroup(group) ?? "—"}</td>
                       </Show>
                       <td class="pr-3">
-                        <select class={select} aria-label={`role of ${group}`} disabled={!owner()}
+                        <select class={select}
+                          aria-label={`role of ${group}`}
+                          disabled={!owner()}
                           onChange={(event) => {
                             grantGroup(group, event.currentTarget.value);
                             showHeld(event.currentTarget, Grants.groupsOn(props.session, props.scope.id)?.[group]);
@@ -177,12 +187,14 @@ function ScopeAccess(props: { session: ClientSession; scope: Scope; me: string |
                 <For each={users()}>
                   {(name) => (
                     <tr>
-                      <td class="whitespace-nowrap pr-3">{name}{name === props.me ? "（自分）" : ""}</td>
+                      <td class="pr-3 whitespace-nowrap">{name}{name === props.me ? "（自分）" : ""}</td>
                       <Show when={props.scope.above.length > 0}>
                         <td class="pr-3 text-dim">{inherited(name) ?? "—"}</td>
                       </Show>
                       <td class="pr-3">
-                        <select class={select} aria-label={`role of ${name}`} disabled={!owner()}
+                        <select class={select}
+                          aria-label={`role of ${name}`}
+                          disabled={!owner()}
                           onChange={(event) => {
                             grant(name, event.currentTarget.value as Role);
                             showHeld(event.currentTarget, Grants.on(props.session, props.scope.id)?.[name]);
@@ -198,7 +210,9 @@ function ScopeAccess(props: { session: ClientSession; scope: Scope; me: string |
                       </td>
                       <td>
                         <Show when={owner() && current()[name] !== undefined}>
-                          <button type="button" class={button} aria-label={`revoke ${name}`}
+                          <button class={button}
+                            type="button"
+                            aria-label={`revoke ${name}`}
                             onClick={() => props.session.submit(target(), "revoke", { user: name })}
                           >
                             外す
@@ -220,13 +234,21 @@ function ScopeAccess(props: { session: ClientSession; scope: Scope; me: string |
                   add();
                 }}
               >
-                <input class="w-24 rounded border border-dim/40 bg-base px-1" aria-label="付与するユーザー" placeholder="ユーザー名"
-                  value={user()} onInput={(event) => setUser(event.currentTarget.value)}
+                <input class="w-24 px-1 bg-base border border-dim/40 rounded"
+                  aria-label="付与するユーザー"
+                  placeholder="ユーザー名"
+                  value={user()}
+                  onInput={(event) => setUser(event.currentTarget.value)}
                 />
-                <select class={select} aria-label="付与する権限" onChange={(event) => setRole(event.currentTarget.value as Role)}>
+                <select class={select}
+                  aria-label="付与する権限"
+                  onChange={(event) => setRole(event.currentTarget.value as Role)}
+                >
                   <For each={Role.all}>{(option) => <option value={option} selected={option === role()}>{option}</option>}</For>
                 </select>
-                <button type="submit" class={button}>付与</button>
+                <button class={button}
+                  type="submit"
+                >付与</button>
               </form>
             </Show>
           </>

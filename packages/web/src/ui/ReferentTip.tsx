@@ -30,13 +30,16 @@ const Item = (props: ItemProps) => {
           <>
             <div class="flex items-center gap-2">
               <span class="font-bold">{current().kind === commentKind ? "コメント" : current().label}</span>
-              <button type="button" class="ml-auto text-xs text-link hover:underline"
+              <button class="ml-auto text-xs text-link hover:underline"
+                type="button"
                 onClick={() => props.onOpen(current().id)}
               >
                 詳細を開く
               </button>
             </div>
-            <p class="whitespace-pre-wrap text-main/80" data-testid="referent-summary">
+            <p class="whitespace-pre-wrap text-main/80"
+              data-testid="referent-summary"
+            >
               {!details.known() ? "読み込み中…" : summary() === "" ? "詳細はまだありません" : summary()}
             </p>
           </>
@@ -52,7 +55,7 @@ const Item = (props: ItemProps) => {
  */
 export function ReferentTip(props: { session: ClientSession; marks: readonly TextMark[]; onOpen: (referent: ReferentId) => void }) {
   return (
-    <ul class="flex flex-col gap-2 py-1">
+    <ul class="py-1 flex flex-col gap-2">
       <For each={props.marks} keyed={(mark) => mark.link.id}>
         {(mark) => <Item session={props.session} mark={mark()} onOpen={props.onOpen} />}
       </For>

@@ -53,20 +53,27 @@ export function ReferentDetail(props: {
   });
 
   return (
-    <article class="flex flex-col gap-3 rounded border border-dim/40 p-3" aria-label="参照先の詳細">
+    <article class="p-3 border border-dim/40 rounded flex flex-col gap-3"
+      aria-label="参照先の詳細"
+    >
       <Show when={referent()} fallback={<p class="text-sm text-dim">この参照先は見つかりません</p>}>
         {(current) => (
           <>
             <header class="flex items-baseline gap-2">
               <h3 class="font-bold">{current().label}</h3>
               <span class="text-xs text-dim">{current().kind === commentKind ? "コメント" : current().kind}</span>
-              <button type="button" class="ml-auto text-sm text-dim hover:text-main" onClick={() => props.onClose()}>
+              <button class="ml-auto text-sm text-dim hover:text-main"
+                type="button"
+                onClick={() => props.onClose()}
+              >
                 閉じる
               </button>
             </header>
 
             <Show when={Object.values(current().aliases).length > 0}>
-              <p class="text-sm" data-testid="referent-aliases">
+              <p class="text-sm"
+                data-testid="referent-aliases"
+              >
                 <span class="text-dim">別名: </span>
                 {Object.values(current().aliases).join(", ")}
               </p>
@@ -76,14 +83,14 @@ export function ReferentDetail(props: {
       </Show>
 
       <section class="flex flex-col gap-2">
-        <h4 class="text-sm font-bold text-dim">詳細</h4>
+        <h4 class="font-bold text-sm text-dim">詳細</h4>
         <For each={details.sections()} fallback={<p class="text-sm text-dim">詳細の Document がありません</p>}>
           {(section) => <SectionView session={props.session} section={section} onOpen={props.onOpen} />}
         </For>
       </section>
 
       <section>
-        <h4 class="mb-1 text-sm font-bold text-dim">言及されている箇所</h4>
+        <h4 class="mb-1 font-bold text-sm text-dim">言及されている箇所</h4>
         <ul class="flex flex-col gap-0.5 text-sm">
           <For each={mentions()} fallback={<li class="text-dim">なし</li>}>
             {(mention) => <Mention session={props.session} link={mention} />}
@@ -93,12 +100,13 @@ export function ReferentDetail(props: {
 
       <Show when={related().length > 0}>
         <section>
-          <h4 class="mb-1 text-sm font-bold text-dim">関連する参照先</h4>
+          <h4 class="mb-1 font-bold text-sm text-dim">関連する参照先</h4>
           <ul class="flex flex-wrap gap-2 text-sm">
             <For each={related()}>
               {(relation) => (
                 <li>
-                  <button type="button" class="rounded bg-link/15 px-2 py-0.5 text-link"
+                  <button class="px-2 py-0.5 bg-link/15 rounded text-link"
+                    type="button"
                     onClick={() => props.onOpen(relation.other)}
                   >
                     {relation.outgoing ? "→" : "←"} {relation.link.kind}: {relation.label}

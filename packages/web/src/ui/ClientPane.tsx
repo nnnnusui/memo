@@ -13,6 +13,7 @@ import { describeRejection } from "./describeRejection";
 import { ReferentDetail } from "./ReferentDetail";
 import { SectionView } from "./SectionView";
 import { useAggregate, useAggregates, useWatch } from "./subscription";
+import { cn } from "@/web/fn/cn";
 
 const latencies = [0, 300, 1500];
 
@@ -69,9 +70,9 @@ export function ClientPane(props: {
   });
 
   return (
-    <section class="flex min-w-0 flex-1 flex-col gap-3 rounded-lg bg-panel p-4 md:min-w-96">
+    <section class="flex-1 min-w-0 md:min-w-96 p-4 bg-panel rounded-lg flex flex-col gap-3">
       <header class="flex flex-wrap items-center gap-3">
-        <h2 class="text-lg font-bold">Client {props.session.name ?? "(anonymous)"}</h2>
+        <h2 class="font-bold text-lg">Client {props.session.name ?? "(anonymous)"}</h2>
         <Show when={props.session.actor.kind === "anonymous" ? props.session.actor.id : undefined}>
           {(guest) => <span class="text-sm text-dim">ゲスト {guest()}</span>}
         </Show>
@@ -85,33 +86,39 @@ export function ClientPane(props: {
                 if (name !== "") props.onSignAs(name);
               }}
             >
-              <input class="w-20 rounded border border-dim/40 bg-base px-1" aria-label="ログインする名前" placeholder="名前"
-                value={signInName()} onInput={(event) => setSignInName(event.currentTarget.value)}
+              <input class="w-20 px-1 bg-base border border-dim/40 rounded"
+                aria-label="ログインする名前"
+                placeholder="名前"
+                value={signInName()}
+                onInput={(event) => setSignInName(event.currentTarget.value)}
               />
-              <button type="submit" class="rounded border border-dim/40 px-2 py-0.5 text-dim hover:text-main">ログイン</button>
+              <button class="px-2 py-0.5 border border-dim/40 rounded text-dim hover:text-main"
+                type="submit"
+              >ログイン</button>
             </form>
           )}
         >
-          <button type="button" class="rounded border border-dim/40 px-2 py-0.5 text-sm text-dim hover:text-main"
+          <button class="px-2 py-0.5 border border-dim/40 rounded text-sm text-dim hover:text-main"
+            type="button"
             onClick={() => props.onSignAs(undefined)}
           >
             ログアウト
           </button>
         </Show>
         <button
+          class={cn(
+            "px-2 py-0.5 bg-accent/20 data-[online]:bg-link/20 rounded",
+            "text-sm text-accent data-[online]:text-link",
+          )}
           type="button"
-          class={[
-            "rounded px-2 py-0.5 text-sm",
-            status().online ? "bg-link/20 text-link" : "bg-accent/20 text-accent",
-          ]}
+          data-online={status().online || undefined}
           onClick={() => props.session.setOnline(!props.session.online())}
         >
           {status().online ? "online" : "offline"}
         </button>
         <label class="flex items-center gap-1 text-sm text-dim">
           latency
-          <select
-            class="rounded border border-dim/40 bg-base px-1"
+          <select class="px-1 bg-base border border-dim/40 rounded"
             onChange={(event) => props.session.setLatency(Number(event.currentTarget.value))}
           >
             <For each={latencies}>
@@ -119,7 +126,10 @@ export function ClientPane(props: {
             </For>
           </select>
         </label>
-        <span class="ml-auto text-sm text-dim" data-testid="streams" title={status().streams.join("\n")}>
+        <span class="ml-auto text-sm text-dim"
+          data-testid="streams"
+          title={status().streams.join("\n")}
+        >
           streams {status().streams.length}
         </span>
         <span class="text-sm text-dim">
@@ -130,7 +140,9 @@ export function ClientPane(props: {
 
       <div class="flex flex-wrap items-center gap-3 text-sm text-dim">
         <span data-testid="role">role <span class="font-bold text-main">{role() ?? "none"}</span></span>
-        <button type="button" class="rounded border border-dim/40 px-2 py-0.5 hover:text-main" aria-expanded={settings() ? "true" : "false"}
+        <button class="px-2 py-0.5 border border-dim/40 rounded hover:text-main"
+          type="button"
+          aria-expanded={settings() ? "true" : "false"}
           onClick={() => setSettings(!settings())}
         >
           権限設定
@@ -144,12 +156,13 @@ export function ClientPane(props: {
       <SectionView session={props.session} section={props.section} onOpen={setOpened} />
 
       <div>
-        <h3 class="mb-1 text-sm font-bold text-dim">Referents</h3>
+        <h3 class="mb-1 font-bold text-sm text-dim">Referents</h3>
         <ul class="flex flex-wrap gap-2 text-sm">
           <For each={referents()} fallback={<li class="text-dim">none</li>}>
             {(referent) => (
               <li>
-                <button type="button" class="rounded bg-link/15 px-2 py-0.5 text-link hover:bg-link/25"
+                <button class="px-2 py-0.5 bg-link/15 hover:bg-link/25 rounded text-link"
+                  type="button"
                   onClick={() => setOpened(referent.id)}
                 >
                   {referent.label}

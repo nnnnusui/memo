@@ -58,9 +58,9 @@ export default function App() {
   };
 
   return (
-    <main class="mx-auto flex max-w-7xl flex-col gap-4 p-4">
+    <main class="max-w-7xl mx-auto p-4 flex flex-col gap-4">
       <header>
-        <h1 class="text-xl font-bold">memo <span class="text-sm font-normal text-dim">prototype</span></h1>
+        <h1 class="font-bold text-xl">memo <span class="font-normal text-sm text-dim">prototype</span></h1>
         <p class="text-sm text-dim">
           同じ section を複数のクライアントで編集します。入力は一呼吸おくかフォーカスを外すと確定し、offline にすると送信と受信が止まります。
         </p>
@@ -68,7 +68,7 @@ export default function App() {
       <Show when={demo()}>
         {(current) => (
           <>
-            <div class="flex flex-col gap-4 md:flex-row md:flex-wrap">
+            <div class="flex flex-col md:flex-row md:flex-wrap gap-4">
               <For each={panes()}>
                 {(pane) => (
                   <SubscriptionProvider session={pane.session}>
@@ -79,7 +79,8 @@ export default function App() {
                 )}
               </For>
             </div>
-            <button type="button" class="self-start rounded border border-dim/40 px-2 py-0.5 text-sm text-dim hover:text-main"
+            <button class="self-start px-2 py-0.5 border border-dim/40 rounded text-sm text-dim hover:text-main"
+              type="button"
               onClick={() => setPanes([...panes(), connectPane(current().server, panes().length, undefined)])}
             >
               クライアントを追加

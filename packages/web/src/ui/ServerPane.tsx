@@ -21,9 +21,9 @@ export function ServerPane(props: { server: LocalServer }) {
   const count = createMemo(() => (revision(), props.server.log().length));
 
   return (
-    <section class="flex flex-col gap-2 rounded-lg bg-panel p-4">
-      <h2 class="text-lg font-bold">Server events <span class="text-sm font-normal text-dim">({count()})</span></h2>
-      <ol class="flex max-h-80 flex-col gap-1 overflow-auto font-mono text-xs">
+    <section class="p-4 bg-panel rounded-lg flex flex-col gap-2">
+      <h2 class="font-bold text-lg">Server events <span class="font-normal text-sm text-dim">({count()})</span></h2>
+      <ol class="max-h-80 flex flex-col gap-1 overflow-auto text-xs font-mono">
         <For each={events()}>
           {(event) => (
             <li class="flex gap-2">

@@ -53,7 +53,8 @@ export const TextTip = (p: ParentProps<{ tip: JSX.Element; class?: string; pinna
         ref={(element: HTMLElement) => {
           setAnchor(() => element);
         }}
-        class={cn(pinnable() && "cursor-help", p.class)}
+        class={cn("data-[pinnable]:cursor-help", p.class)}
+        data-pinnable={pinnable() || undefined}
         tabindex={pinnable() ? 0 : undefined}
         aria-expanded={pinned() || hovered() ? "true" : "false"}
         data-pinned={pinned() || undefined}
@@ -74,9 +75,14 @@ export const TextTip = (p: ParentProps<{ tip: JSX.Element; class?: string; pinna
       </span>
       <Popover.Content
         class={cn(
-          "max-w-80 cursor-text select-text border border-main/30 bg-base text-sm text-main shadow-xl",
-          p.compact ? "overflow-hidden rounded-lg" : "rounded px-2 py-1",
+          "select-text cursor-text",
+          "max-w-80",
+          "data-[compact]:p-0 px-2 py-1 bg-base shadow-xl border border-main/30 rounded",
+          "data-[compact]:rounded-lg",
+          "data-[compact]:overflow-hidden",
+          "text-sm text-main",
         )}
+        data-compact={p.compact || undefined}
         anchor={anchor()}
         gap={p.compact ? 4 : 6}
         takeFocus={false}

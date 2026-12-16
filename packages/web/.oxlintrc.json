@@ -1,0 +1,18 @@
+{
+  "$schema": "../../node_modules/oxlint/configuration_schema.json",
+  "overrides": [
+    {
+      "files": ["**/*.tsx"],
+      "jsPlugins": [{ "name": "jsx-class", "specifier": "../eslint-plugin-jsx-class/dist/index.js" }],
+      "rules": {
+        "jsx-class/format": ["warn", {
+          "maxClassLength": 100,
+          "functionName": "cn",
+          "importSource": "@/web/fn/cn",
+          "arrowBodyParens": "multiline-new-line",
+          "nestedTags": "new-line"
+        }]
+      }
+    }
+  ]
+}

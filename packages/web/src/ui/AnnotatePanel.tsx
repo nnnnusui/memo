@@ -8,6 +8,7 @@ import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
 import { useAggregates, useWatch } from "./subscription";
+import { cn } from "@/web/fn/cn";
 
 const button = "rounded border border-link/60 px-2 py-0.5 text-sm text-link hover:bg-link/10";
 
@@ -43,10 +44,16 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
     (Object.entries(aliases) as [AliasId, string][]).find(([, text]) => sameText(text))?.[0];
 
   return (
-    <div class="flex flex-col gap-3 rounded border border-link/40 bg-base p-3" role="group" aria-label="注釈">
+    <div class="p-3 bg-base border border-link/40 rounded flex flex-col gap-3"
+      role="group"
+      aria-label="注釈"
+    >
       <header class="flex items-center gap-2">
-        <h3 class="text-sm font-bold">「{props.span.text}」に注釈を付ける</h3>
-        <button type="button" class="ml-auto text-sm text-dim hover:text-main" onClick={() => props.onDone()}>
+        <h3 class="font-bold text-sm">「{props.span.text}」に注釈を付ける</h3>
+        <button class="ml-auto text-sm text-dim hover:text-main"
+          type="button"
+          onClick={() => props.onDone()}
+        >
           閉じる
         </button>
       </header>
@@ -64,17 +71,22 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
                 <Show
                   when={!sameText(referent.label) && aliasOf(referent.aliases) === undefined}
                   fallback={(
-                    <button type="button" class={button}
+                    <button class={button}
+                      type="button"
                       onClick={() => submit(Annotate.toExisting(props.span, referent.id, aliasOf(referent.aliases)))}
                     >
                       関連付ける
                     </button>
                   )}
                 >
-                  <button type="button" class={button} onClick={() => submit(Annotate.toExisting(props.span, referent.id))}>
+                  <button class={button}
+                    type="button"
+                    onClick={() => submit(Annotate.toExisting(props.span, referent.id))}
+                  >
                     関連付ける
                   </button>
-                  <button type="button" class={button}
+                  <button class={button}
+                    type="button"
                     onClick={() => submit(Annotate.toExisting(props.span, referent.id, { add: props.span.text }))}
                   >
                     別名に追加して関連付ける
@@ -89,9 +101,8 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
       <section class="flex flex-col gap-1">
         <h4 class="text-xs text-dim">新しいトピックとして登録する</h4>
         <div>
-          <button
+          <button class={button}
             type="button"
-            class={button}
             disabled={place() === undefined}
             onClick={() => {
               const current = place();
@@ -106,13 +117,20 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
       <section class="flex flex-col gap-1">
         <h4 class="text-xs text-dim">コメントを付ける</h4>
         <textarea
-          class="min-h-16 w-full resize-y rounded border border-dim/40 bg-panel p-2 text-sm outline-none focus:border-link"
+          class={cn(
+            "resize-y",
+            "w-full min-h-16",
+            "p-2 bg-panel border border-dim/40 focus:border-link rounded outline-none",
+            "text-sm",
+          )}
           aria-label="コメント"
           value={comment()}
           onInput={(event) => setComment(event.currentTarget.value)}
         />
         <div>
-          <button type="button" class={button} disabled={comment().trim() === "" || place() === undefined}
+          <button class={button}
+            type="button"
+            disabled={comment().trim() === "" || place() === undefined}
             onClick={() => {
               const current = place();
               if (current) submit(Annotate.comment(props.span, current.document, comment()));

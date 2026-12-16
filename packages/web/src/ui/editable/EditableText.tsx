@@ -68,8 +68,12 @@ const itemsOf = (chars: readonly VisibleChar[], marks: readonly TextMark[], stat
 /** How the text a rejected edit wrote, and the text a rejected removal named, are shown. */
 const rejectedWriteClass = "text-accent line-through decoration-dim";
 const rejectedRemovalClass = "text-dim line-through decoration-accent";
-const pendingClass = "opacity-60 underline decoration-dotted decoration-dim underline-offset-4";
 const markClass = "rounded-sm bg-link/20 underline decoration-link underline-offset-4";
+/** Pending text, faded with a dotted underline, on an element with `data-status="pending"`. */
+const pendingClass = [
+  "data-[status=pending]:opacity-60 data-[status=pending]:underline data-[status=pending]:decoration-dotted",
+  "data-[status=pending]:decoration-dim data-[status=pending]:underline-offset-4",
+].join(" ");
 
 /** What the buttons of a rejected edit do: send it again, or discard it; and the reason a rejection was for. */
 export type StatusActions = {
@@ -83,16 +87,22 @@ export type StatusActions = {
  * of the popover, so the whole box can be pressed.
  */
 const RejectionActions = (p: { rejection: RejectedEdit; actions: StatusActions }) => (
-  <span role="toolbar" aria-label="却下された編集" title={`却下: ${p.actions.describe(p.rejection.error)}`}
-    class="flex text-base leading-none"
+  <span class="flex text-base/none"
+    role="toolbar"
+    aria-label="却下された編集"
+    title={`却下: ${p.actions.describe(p.rejection.error)}`}
   >
-    <button type="button" class="p-1.5 text-accent hover:bg-main/15 focus-visible:bg-main/15"
-      aria-label="再送" onClick={() => p.actions.resend(p.rejection.id)}
+    <button class="p-1.5 focus-visible:bg-main/15 hover:bg-main/15 text-accent"
+      type="button"
+      aria-label="再送"
+      onClick={() => p.actions.resend(p.rejection.id)}
     >
       <Icon icon={resendIcon} />
     </button>
-    <button type="button" class="p-1.5 text-dim hover:bg-main/15 hover:text-main focus-visible:bg-main/15"
-      aria-label="取り消し" onClick={() => p.actions.discard(p.rejection.id)}
+    <button class="p-1.5 focus-visible:bg-main/15 hover:bg-main/15 text-dim hover:text-main"
+      type="button"
+      aria-label="取り消し"
+      onClick={() => p.actions.discard(p.rejection.id)}
     >
       <Icon icon={discardIcon} />
     </button>
@@ -100,9 +110,24 @@ const RejectionActions = (p: { rejection: RejectedEdit; actions: StatusActions }
 );
 
 /** Text of a rejected edit, which shows the buttons of the rejection in a popover while it is hovered. */
-const Rejected = (p: ParentProps<{ rejection: RejectedEdit; actions: StatusActions; class: string; status: string }>) => (
-  <TextTip class={p.class} tip={<RejectionActions rejection={p.rejection} actions={p.actions} />} pinnable={false} compact>
-    <span data-status={p.status}>{p.children}</span>
+const Rejected = (p: ParentProps<{
+  rejection: RejectedEdit;
+  actions: StatusActions;
+  class: string;
+  status: string;
+  marked?: boolean;
+}>) => (
+  <TextTip class={p.class}
+    tip={<RejectionActions rejection={p.rejection} actions={p.actions} />}
+    pinnable={false}
+    compact
+  >
+    <span class="data-[marked]:bg-link/20 data-[marked]:rounded-sm"
+      data-status={p.status}
+      data-marked={p.marked || undefined}
+    >
+      {p.children}
+    </span>
   </TextTip>
 );
 
@@ -120,7 +145,11 @@ const StatusOnlyView = (p: { item: StatusOnly; actions: StatusActions }) => {
     >
       {(write) => (
         <span {...attributes} class="select-none">
-          <Rejected rejection={write().rejection} actions={p.actions} class={rejectedWriteClass} status="rejectedWrite">
+          <Rejected class={rejectedWriteClass}
+            rejection={write().rejection}
+            actions={p.actions}
+            status="rejectedWrite"
+          >
             {write().text}
           </Rejected>
         </span>
@@ -185,20 +214,30 @@ const Runs = (p: {
                 <Switch>
                   <Match when={rejection()}>
                     {(rejected) => (
-                      <Rejected rejection={rejected()} actions={p.actions} status="rejected"
-                        class={cn(marked() && markClass, rejectedRemovalClass)}
+                      <Rejected class={rejectedRemovalClass}
+                        marked={marked()}
+                        rejection={rejected()}
+                        actions={p.actions}
+                        status="rejected"
                       >
                         {run().text}
                       </Rejected>
                     )}
                   </Match>
                   <Match when={marked()}>
-                    <TextTip class={cn(markClass, pending() && pendingClass)} tip={p.tip(run().marks)} pinnable={false}>
-                      {run().text}
+                    <TextTip class={markClass}
+                      tip={p.tip(run().marks)}
+                      pinnable={false}
+                    >
+                      <span class={pendingClass}
+                        data-status={pending() ? "pending" : undefined}
+                      >{run().text}</span>
                     </TextTip>
                   </Match>
                   <Match when={true}>
-                    <span class={cn(pending() && pendingClass)} data-status={pending() ? "pending" : undefined}>{run().text}</span>
+                    <span class={pendingClass}
+                      data-status={pending() ? "pending" : undefined}
+                    >{run().text}</span>
                   </Match>
                 </Switch>
               );
@@ -319,14 +358,15 @@ export function EditableText(props: {
   return (
     <BubbleMenu>
       <Polymorphic
+        class={cn(
+          "min-h-12 leading-relaxed",
+          "p-2 bg-base/60 rounded outline-none focus:ring-1 focus:ring-link/60",
+          "whitespace-pre-wrap",
+        )}
         as={[BubbleMenu.Target, "div"]}
         ref={(it: HTMLElement) => (element = it)}
         contenteditable="plaintext-only"
         spellcheck={false}
-        class={cn(
-          "min-h-12 whitespace-pre-wrap rounded bg-base/60 p-2 leading-relaxed outline-none",
-          "focus:ring-1 focus:ring-link/60",
-        )}
         data-testid="editable-text"
         onBeforeInput={(event: InputEvent) => {
           if (event.inputType === "historyUndo" || event.inputType === "historyRedo") event.preventDefault();
@@ -352,13 +392,14 @@ export function EditableText(props: {
       <BubbleMenu.Content
         // Inverted colors and a short pop-in, so that the menu is noticed when it appears over the text.
         class={cn(
-          "gap-0.5 rounded-lg bg-main text-[var(--color-base)] shadow-lg shadow-black/50",
-          "motion-safe:animate-pop-in data-[side=bottom]:[--pop-in-from:-4px]",
+          "bg-main shadow-lg shadow-black/50 rounded-lg motion-safe:animate-pop-in",
+          "gap-0.5",
+          "text-[var(--color-base)]",
+          "data-[side=bottom]:[--pop-in-from:-4px]",
         )}
         aria-label="選択範囲の操作"
       >
-        <BubbleMenu.Item
-          class="rounded-md p-2 text-lg leading-none hover:bg-base/15 focus-visible:bg-base/15"
+        <BubbleMenu.Item class="p-2 focus-visible:bg-base/15 hover:bg-base/15 rounded-md text-lg/none"
           aria-label="注釈を付ける"
           title="注釈を付ける"
           onApply={(selection) => {
