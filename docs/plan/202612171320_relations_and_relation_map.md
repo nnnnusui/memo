@@ -51,37 +51,37 @@ defined yet.
 
 ## Steps
 
-- [ ] Domain: move the link kinds `refersTo` and `describedBy` from `@/web/notes` to `@/core/domain/link`, and add
+- [x] Domain: move the link kinds `refersTo` and `describedBy` from `@/web/notes` to `@/core/domain/link`, and add
       `relation`, `inverseOf` and `subRelationOf`, and `relationKind` for referents. `relation?: ReferentId` on
       `LinkState` and on `create`; `relabel` (`{ relation?: ReferentId }`, event `relabeled`) to set or clear it; a self
       link allowed for `inverseOf`. Specs, and the Typia validator accepts the new commands.
-- [ ] Read model: `RelationGraph` in `@/core/domain/readModel`: the subject of each link, the edges stated by links
+- [x] Read model: `RelationGraph` in `@/core/domain/readModel`: the subject of each link, the edges stated by links
       (subject, relation, object, link), the inverse of each relation, the derived inverse edges, the sub-relations of
       a relation, and the subgraph over a set of relations around a referent to a given depth. Specs, including the
       example of Aさん, Bさん, 父親, 親 and 子, a symmetric relation, a missing inverse, a cycle of `subRelationOf`, and a
       span with no subject.
-- [ ] Discovery: `linksLabeled` in `DiscoveryIndex`, following `created`, `relabeled` and `deleted`. Specs.
-- [ ] Web lookups (`@/web/notes`): `Annotate.toExisting` and `toNewTopic` take an optional relation; `Annotate`
+- [x] Discovery: `linksLabeled` in `DiscoveryIndex`, following `created`, `relabeled` and `deleted`. Specs.
+- [x] Web lookups (`@/web/notes`): `Annotate.toExisting` and `toNewTopic` take an optional relation; `Annotate`
       gains the commands that create a relation, and that define an inverse or a super-relation of a relation; the
       candidate relations for a label; `Referents.related` groups relations by relation and adds the derived ones.
       Specs.
-- [ ] Layouts (`@/web/graph`): force-directed and layered, over nodes and edges, deterministic for a given input.
+- [x] Layouts (`@/web/graph`): force-directed and layered, over nodes and edges, deterministic for a given input.
       Specs.
-- [ ] UI, the map (`RelationMap`): SVG nodes labeled with the referents' labels and edges with the relations' labels,
+- [x] UI, the map (`RelationMap`): SVG nodes labeled with the referents' labels and edges with the relations' labels,
       derived edges dashed, undefined relations as 「未定」 in the warning color. Choosing the relations to draw (with
       their sub-relations), the referent to center on and the depth, and the layout. Clicking a node opens the
       referent's detail view; clicking an edge opens the link's source. A map of the workspace from `ClientPane`.
-- [ ] UI, editing: the annotate panel picks a relation for the annotation (an existing one by label and alias, or a
+- [x] UI, editing: the annotate panel picks a relation for the annotation (an existing one by label and alias, or a
       new one), and says when the span has no subject. While a span with a relation is annotated or selected, or its
       mark is hovered, a side panel beside `SectionView` shows the map around its subject at depth 1: Aさん -(父親)->
       Bさん, and Bさん -(未定)-> Aさん until an inverse is defined, with the action to define it (pick or create the
       inverse relation, or a super-relation that has one). The detail view lists relations by relation, derived ones
       included, and sets or clears the relation of a link.
-- [ ] Seed: a few people and relations (父親, 母親, 親, 子, 兄弟, 血縁, 友人) and concepts of the OSI reference model, so the
+- [x] Seed: a few people and relations (父親, 母親, 親, 子, 兄弟, 血縁, 友人) and concepts of the OSI reference model, so the
       family tree, the chart of people and the map of concepts can be tried.
-- [ ] Tests and documents: e2e tests of the flows, and `docs/ARCHITECTURE.md`, `docs/Glossary.md`,
+- [x] Tests and documents: e2e tests of the flows, and `docs/ARCHITECTURE.md`, `docs/Glossary.md`,
       `docs/requirements.md` and `docs/TODO.md`.
-- [ ] Verify: `pnpm lint`, `pnpm test`, `pnpm --filter @/web build`, and `pnpm test:e2e`.
+- [x] Verify: `pnpm lint`, `pnpm test`, `pnpm --filter @/web build`, and `pnpm test:e2e`.
 
 ## Test Cases
 
@@ -94,3 +94,19 @@ defined yet.
 - e2e: annotating 「B」 in the details of Aさん as Bさん with 父親 opens the side panel with the edge and the undefined
   inverse in both panes; defining 子 as the inverse of the parent relation shows Bさん -(子)-> Aさん; the map of the
   workspace over 血縁 shows the seeded family as a layered tree.
+
+## Results
+
+- `pnpm lint` and `pnpm test` (36 files, 239 tests) pass, and `pnpm --filter @/web build` bundles the page. The two
+  e2e tests of relations pass; of the others, the tooltip refreshed after the grace period fails when the whole suite
+  runs in parallel, as it does on the commit before this plan, and passes alone.
+- Typia's validators are written into the modules that call it, but Vitest cached a module by its own source, so a
+  changed command type kept its old validator. The Typia plugin now keeps such modules out of Vitest's cache.
+- Relations are seeded on request: seeded at start, their streams slowed every pane at its default latency of 300 ms
+  past the timeouts of the other e2e tests.
+- The force layout lays out each connected group alone and packs the groups in rows: with one layout for all, the
+  repulsion pushed groups that share no edge out of view.
+- The detail view lists a referent's relations from the graph, with a select to relabel each stated one, in place of
+  grouping them in `Referents.related`, which keeps the links that state no relation.
+- Building the map of a workspace takes one round trip after another (referents, relations, links, then the streams up
+  to each subject), so at 300 ms it fills in over several seconds.

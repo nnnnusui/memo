@@ -5,7 +5,9 @@ Remaining work, grouped by area: features, UX, infrastructure, and the server.
 ## Feature
 
 - Deleting an annotation.
-- A structure that describes the relations between referents.
+- Relations composed of others, such as 叔母 as a sister of a parent, and the transitive closure of a relation, such as 祖先.
+- Qualifiers on aliases (language, abbreviation, full name) and on relations, such as a period of validity, with a link as a link end.
+- Saving a relation map's choices as a view of its own.
 - The draft layer of the client: ephemeral sync of text being typed to other viewers. The web prototype commits a draft on idle, on blur and when the caret is moved; the final commit rules are open.
 - Web UI beyond the prototype: documents with several sections, tags, and moving text.
 - Read models: backlinks, the tag hierarchy, search.
@@ -26,5 +28,6 @@ Remaining work, grouped by area: features, UX, infrastructure, and the server.
 
 - A server that serves commands and event subscriptions over WebSocket, on Node.js first, then on Cloudflare Workers with a Durable Object per aggregate.
 - Connect the web prototype to the network server in place of `LocalServer`.
+- A server-side projection of the relation graph, so a map reads its edges in one answer instead of the links of every relation and the streams up to each subject.
 - A read model of referents by label and alias for picking candidates, in place of reading every referent of the workspace while the annotate panel is open.
 - Authentication: actors from authenticated connections, in place of the names of the prototype's clients, with the signed-in session in an `HttpOnly` cookie. The guest registry keeps its guests in the persistent store, so a guest's token outlives a server restart.

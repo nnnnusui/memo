@@ -22,7 +22,10 @@ A reader selects a span, such as 「Event Sourcing」, and links it to a referen
 | Annotate with a new topic | Same start, then choose to register a new topic, labeled with the span | `Referent.create` (kind `topic`), `Link.create` |
 | Add a comment | Same start, then choose to write a comment | `Referent.create` (kind `comment`), `Link.create`, then the comment text in its details |
 | Glance at a referent | Hover an annotated span: a tooltip shows the label and a summary | none |
-| Read and edit a referent | Open the referent by its ID: label, aliases, details, where it is mentioned (backlinks), and related referents (links between referents). The details are edited in place like any text | Referent commands; text commands on the details |
+| Read and edit a referent | Open the referent by its ID: label, aliases, details, where it is mentioned (backlinks), its relations, stated and derived, and related referents (links between referents). The details are edited in place like any text | Referent commands; text commands on the details; `Link.relabel` |
+| State a relation | While annotating a span in the details of a referent, pick a relation, or name a new one: the side panel opens on that referent with the relation drawn, and its inverse as 未定 until one is defined there | `Referent.create` (kind `relation`) when new, `Link.create` with `relation` |
+| Define a relation | On a relation, or for an inverse shown as 未定, pick or name its inverse, make it symmetric, or add a broader relation | `Link.create` (`inverseOf`, `subRelationOf`) |
+| Draw a relation map | Choose the relations to draw, with their sub-relations, the referent to center on and how far, and the layout: 血縁 layered by 親 draws a family tree, every relation between people a chart of who knows whom, the relations of learning notes a map of concepts | none |
 
 The client generates the IDs of new referents and links inside the commands, so the commands of one flow can be sent at once. If one of them fails, the link to a missing referent is rendered as plain text.
 
@@ -36,7 +39,7 @@ Text ──(span: start id .. end id)──▶ Referent ──(relation)──�
 
 - **Text**: the body of a document, split into sections. Every character has a stable ID, so positions survive edits.
 - **Referent**: anything a link can point at: a topic such as a term, a comment, a real thing, a point in time, a place, a tag, a style.
-- **Link**: a span of text pointing at a referent (an annotation), or a referent pointing at another referent (a relation). Links have their own IDs, so they can be annotated and can have a period of validity.
+- **Link**: a span of text pointing at a referent (an annotation), or a referent pointing at another referent (a relation). Links have their own IDs, so they can be annotated and can have a period of validity. A link may be labeled with the relation it states, itself a referent, such as 父親: 「B」 annotated as Bさん with 父親 in the details of Aさん states Aさん -(父親)-> Bさん.
 
 Examples:
 
@@ -133,7 +136,7 @@ An aggregate is the unit of ordering and consistency. Smaller aggregates process
 | Access | The roles granted on one scope, by user |
 | Document | The ordered list of section IDs, document metadata, and its parent: a workspace, or the referent it describes |
 | Referent | One referent: kind, labels, aliases, and its parent: a workspace, or for a comment the document it annotates; its details are a linked document |
-| Link | One link: a source (a span of text in a named section, or a referent), a target referent, a kind, and optionally a period of validity |
+| Link | One link: a source (a span of text in a named section, or a referent), a target referent, a kind, the relation it states if any, and optionally a period of validity |
 
 Pieces are immutable values, not aggregates. Annotations, marks and referent-to-referent relations are all links, so there is one structure for them. A link anchored to text refers to characters by piece ID and offset, so it stays valid however the text is moved; its span is read in the current placement order.
 
@@ -151,7 +154,7 @@ Checking a read model inside a command handler is only a hint for the user inter
 
 ### Read Models
 
-Backlinks (where a referent is mentioned), the tag hierarchy, search and timelines are projections built asynchronously from events. Side effects stay in projections and adapters, outside `handle` and `apply`.
+Backlinks (where a referent is mentioned), the tag hierarchy, search and timelines are projections built asynchronously from events. The relation graph is built the same way, from the links that state relations and the `inverseOf` and `subRelationOf` links between relations; inverses are derived, never stored, so a relation and its inverse cannot disagree. Side effects stay in projections and adapters, outside `handle` and `apply`.
 
 ### Data Store and Hosting
 
@@ -168,6 +171,7 @@ Inline styles are marks: links whose target is a style referent, comparable to a
 - **Purging text:** deleted text stays in its piece. Decide how to erase text for real, such as a secret pasted by mistake.
 - **Draft commit rules:** the exact commit triggers, and whether other viewers see drafts at all.
 - **Semantic conflicts:** for example, two users renaming the same referent. Decide between last-writer-wins and rejecting the command and showing the conflict.
+- **Relation inference:** relations composed of others, such as 叔母 as a sister of a parent, and the transitive closure of a relation, such as 祖先. Decide how they are defined and how far the graph derives them.
 - **Timeline model:** story time differs from narration order, and facts hold for periods. Decide how far the generic relation model covers this before a dedicated model is needed.
 - **Read permissions:** commands are authorized by role before the command bus handles them (see the [glossary](Glossary.md)). How `follow` and rendering hide what a viewer cannot read is open, such as an annotation shown over text that a cross-section move placed in another document.
 - **Referent typing:** a fixed set of referent kinds, or user-defined kinds and fields.
