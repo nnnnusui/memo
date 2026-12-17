@@ -73,8 +73,8 @@ const spanOf = (section: SectionId, piece: Piece, word: string): SelectedSpan =>
  * Stores sample relations in `workspace` as the user `owner`: a family and a friend, whose relations are stated in the
  * details of 太郎 and between referents, so the map draws a family tree over 血縁 and a chart of people over every
  * relation; and the OSI reference model with its layers, its field, and TCP/IP, which its details mention with no
- * relation, as a map of concepts. The inverse of 構成要素 is
- * left undefined, to show how a missing inverse is drawn.
+ * relation, as a map of concepts. The layers are 部分 of the model, whose inverse is 全体; the inverse of 分野 is left
+ * undefined, to show how a missing inverse is drawn.
  */
 export const seedRelations = async (server: LocalServer, owner: string, workspace: WorkspaceId): Promise<void> => {
   const author = Actor.user(owner);
@@ -101,7 +101,8 @@ export const seedRelations = async (server: LocalServer, owner: string, workspac
   const sibling = relation("兄弟");
   const spouse = relation("配偶者");
   const friend = relation("友人");
-  const part = relation("構成要素");
+  const part = relation("部分");
+  const whole = relation("全体");
   const field = relation("分野");
   steps.push(
     Annotate.defineBroader(father, parentOf),
@@ -113,6 +114,7 @@ export const seedRelations = async (server: LocalServer, owner: string, workspac
     Annotate.defineInverse(sibling, sibling),
     Annotate.defineInverse(spouse, spouse),
     Annotate.defineInverse(friend, friend),
+    Annotate.defineInverse(part, whole),
   );
 
   const taro = topic("太郎", "父は一郎、母は花子。弟に次郎がいる。大学で知り合った健とは今も付き合いがある。");
