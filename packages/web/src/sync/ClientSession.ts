@@ -48,7 +48,8 @@ export type FlowStep = { target: Target; kind: string; payload: unknown };
  * - Every command is predicted at once and queued; the queue is sent one command at a time, in order.
  * - Offline, commands and subscription requests wait, and so do server messages; all flow again when the client goes
  *   online.
- * - `latency` delays each request and each delivery, one way, to imitate the network.
+ * - `latency` delays each request and each delivery, one way, to imitate the network. It is 0 ms unless given, so a
+ *   network as slow as a real one is something a pane or a test asks for.
  */
 export type ClientSession = {
   /** The signed-in user's name, or `undefined` when the client is not signed in. */
@@ -159,7 +160,7 @@ export const connectClient = (
   let rejections: readonly Rejection[] = [];
   const listeners = new Set<() => void>();
   let online = true;
-  let latency = options.latency ?? 300;
+  let latency = options.latency ?? 0;
   let sending = false;
 
   const retained = new Map<string, number>();

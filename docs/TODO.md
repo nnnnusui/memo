@@ -28,6 +28,7 @@ Remaining work, grouped by area: features, UX, infrastructure, and the server.
 
 - A server that serves commands and event subscriptions over WebSocket, on Node.js first, then on Cloudflare Workers with a Durable Object per aggregate.
 - Connect the web prototype to the network server in place of `LocalServer`.
+- Send subscriptions and watches in batches, as one request at a time makes chained reads, such as a relation map, wait one round trip each.
 - A server-side projection of the relation graph, so a map reads its edges in one answer instead of the links of every relation and the streams up to each subject.
 - A read model of referents by label and alias for picking candidates, in place of reading every referent of the workspace while the annotate panel is open.
 - Authentication: actors from authenticated connections, in place of the names of the prototype's clients, with the signed-in session in an `HttpOnly` cookie. The guest registry keeps its guests in the persistent store, so a guest's token outlives a server restart.

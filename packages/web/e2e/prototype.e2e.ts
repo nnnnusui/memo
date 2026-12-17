@@ -28,12 +28,19 @@ const grantIn = async (access: Locator, user: string, role: string) => {
   await access.getByRole("button", { name: "付与" }).click();
 };
 
+/**
+ * Sets the latency of the pane `root`, one way, for a test of what shows while a message is on its way. Panes start at
+ * 0 ms, so other tests do not wait for the network.
+ */
+const withLatency = (root: Locator, ms: 300 | 1500) => root.getByLabel("latency").selectOption(String(ms));
+
 /** How many streams the pane is subscribed to, as its header shows. */
 const streamsOf = async (streams: Locator) => Number((await streams.textContent())?.match(/\d+/)?.[0]);
 
 /**
- * How long the other pane may take to show a new annotation. Its commands go one at a time at 300 ms each way, and the
- * other pane then waits for the answer of its watch, subscribes to the new link, and receives the link's events.
+ * How long the other pane may take to show a new annotation, when a test sets a latency: its commands go one at a time
+ * at the latency each way, and the other pane then waits for the answer of its watch, subscribes to the new link, and
+ * receives the link's events.
  */
 const annotationArrives = { timeout: 10_000 };
 
@@ -101,6 +108,8 @@ test("an edit in one pane shows in the other", async ({ page }) => {
 test("the caret stays after the same character when another pane's edit arrives", async ({ page }) => {
   const a = pane(page, "A");
   const b = pane(page, "B");
+  await withLatency(a.root, 300);
+  await withLatency(b.root, 300);
   await select(a.editor, 0);
   await page.keyboard.type("X");
   await a.editor.blur();
@@ -210,6 +219,7 @@ test("the summary of a tooltip shows that it is loading until the details arrive
       }
     }).observe(document.body, { subtree: true, childList: true, characterData: true });
   });
+  await withLatency(pane(page, "A").root, 300);
   await pane(page, "A").marks.first().hover();
   await expect(tooltip(page, "Event Sourcing").getByTestId("referent-summary")).toHaveText(/^アプリケーションの状態を/);
   const seen = await page.evaluate(() => (window as unknown as { summaries: string[] }).summaries);
@@ -227,7 +237,7 @@ test("a tooltip opened again after the grace period shows the kept details at on
   await expect(tooltip(page, "Event Sourcing")).toHaveCount(0);
   await expect.poll(() => streamsOf(a.streams), { timeout: 10_000 }).toBe(shown);
 
-  await a.root.getByLabel("latency").selectOption("1500");
+  await withLatency(a.root, 1500);
   await page.evaluate(() => {
     const seen: string[] = [];
     (window as unknown as { summaries: string[] }).summaries = seen;
@@ -534,7 +544,7 @@ test("a guest comments when everyone may, and stays the same guest after signing
 
 test("a pending write shows faded and a pending removal struck through, until the server accepts them", async ({ page }) => {
   const a = pane(page, "A");
-  await a.root.getByLabel("latency").selectOption("1500");
+  await withLatency(a.root, 1500);
   await a.editor.click();
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.type("！");
@@ -630,6 +640,7 @@ const comment = async (page: Page, target: ReturnType<typeof pane>, span: string
 
 test("an annotation shows as pending from when it is sent until the server accepts it", async ({ page }) => {
   const a = pane(page, "A");
+  await withLatency(a.root, 300);
   // The seven commands of a comment take a round trip each, so the link stays pending for a few seconds.
   await comment(page, a, "ID", "送信中のコメント");
   const pending = a.editor.locator('[data-state="pending"]');
@@ -677,9 +688,6 @@ test("a rejected annotation shows in the text, to be sent again with its whole f
   await expect(b.root.getByText(/rejected/)).toHaveCount(0);
 });
 
-/** Sets the latency of the pane `root` to 0 ms, so a test of many streams does not wait for each to arrive. */
-const noLatency = (root: Locator) => root.getByLabel("latency").selectOption("0");
-
 /** Adds the sample relations to the workspace, from the button below the panes. */
 const seedRelations = (page: Page) => page.getByRole("button", { name: "関係のサンプルを追加" }).click();
 
@@ -689,8 +697,6 @@ const openReferent = (root: Locator, label: string) => root.getByRole("button", 
 test("a relation stated by an annotation opens the side panel, which defines the inverse it lacks", async ({ page }) => {
   const a = pane(page, "A");
   const b = pane(page, "B");
-  await noLatency(a.root);
-  await noLatency(b.root);
   await seedRelations(page);
   await openReferent(a.root, "一郎");
   const details = a.detail.getByTestId("editable-text").first();
@@ -723,7 +729,6 @@ test("a relation stated by an annotation opens the side panel, which defines the
 
 test("the map of the workspace over blood relations, layered by 親, draws the seeded family as a tree", async ({ page }) => {
   const a = pane(page, "A");
-  await noLatency(a.root);
   await seedRelations(page);
   await a.root.getByRole("button", { name: "関係性マップ" }).click();
   const map = a.root.getByRole("region", { name: "関係性マップ" });

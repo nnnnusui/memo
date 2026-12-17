@@ -87,7 +87,7 @@ export default function App() {
               >
                 クライアントを追加
               </button>
-              {/* Added on request, as their many streams would slow down every pane at its latency from the start. */}
+              {/* Added on request, as their many streams would slow down every pane once it is given a latency. */}
               <button class="px-2 py-0.5 disabled:opacity-50 border border-dim/40 rounded text-sm text-dim hover:text-main"
                 type="button"
                 disabled={relationsSeeded()}
