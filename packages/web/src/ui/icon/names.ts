@@ -9,3 +9,9 @@ export const discardIcon = "fa6-solid:delete-left";
 
 /** The icon of content shown from the cache while the server's is on its way. */
 export const refreshingIcon = "svg-spinners:ring-resize";
+
+/** The icon of removing an item, such as a stated relation. */
+export const removeIcon = "mdi:trash-can-outline";
+
+/** The icon of adding an item, such as a relation. */
+export const addIcon = "mdi:plus";

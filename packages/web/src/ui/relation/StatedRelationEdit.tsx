@@ -5,10 +5,12 @@ import type { RelationEdge } from "@/core/domain/readModel/RelationGraph";
 import type { ReferentState } from "@/core/domain/referent/Referent";
 import { Annotate } from "@/web/notes/Annotate";
 import type { ClientSession } from "@/web/sync/ClientSession";
+import { Icon } from "@/web/ui/icon";
+import { removeIcon } from "@/web/ui/icon/names";
 
 /**
  * The controls of a stated relation: a select of `relations` that changes the relation its link states, then the
- * children, such as the other end, and a button that removes the relation by deleting the link.
+ * children, such as the other end, and an icon button that removes the relation by deleting the link.
  */
 export const StatedRelationEdit = (props: ParentProps<{
   session: ClientSession;
@@ -27,12 +29,13 @@ export const StatedRelationEdit = (props: ParentProps<{
         </For>
       </select>
       {props.children}
-      <button class="ml-auto px-1 text-xs text-dim hover:text-accent"
+      <button class="px-1 text-dim hover:text-accent"
         type="button"
         aria-label="関係を削除"
+        title="関係を削除"
         onClick={() => send(Annotate.unrelate(props.edge.link))}
       >
-        削除
+        <Icon icon={removeIcon} />
       </button>
     </>
   );

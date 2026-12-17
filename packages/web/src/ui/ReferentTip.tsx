@@ -12,7 +12,7 @@ import { shownThrough, type ClientSession } from "@/web/sync/ClientSession";
 
 import { describeRejection } from "./describeRejection";
 import { Icon } from "@/web/ui/icon";
-import { refreshingIcon } from "@/web/ui/icon/names";
+import { addIcon, refreshingIcon } from "@/web/ui/icon/names";
 import { RejectionActions, type StatusActions } from "./RejectionActions";
 import { RelationPicker, resolveChoice, type RelationChoice } from "./relation/RelationPicker";
 import { StatedRelationEdit } from "./relation/StatedRelationEdit";
@@ -25,8 +25,8 @@ const tipRelations = 5;
 type StatedEdge = Extract<RelationEdge, { kind: "stated" }>;
 
 /**
- * The form to state a relation from `subject` to `object`, opened by a button so that the tooltip stays small: a
- * relation, an existing one or a new one, then a button that states it, unless it is stated already.
+ * The form to state a relation from `subject` to `object`: a relation, an existing one or a new one, then a button
+ * that states it, unless it is stated already. `onDone` is called once it is sent, or when the form is left.
  */
 const AddPairRelation = (props: {
   session: ClientSession;
@@ -34,8 +34,8 @@ const AddPairRelation = (props: {
   subject: ReferentId;
   object: ReferentId;
   graph: RelationGraphReader;
+  onDone: () => void;
 }) => {
-  const [opened, setOpened] = createSignal(false);
   const [relation, setRelation] = createSignal<RelationChoice>();
   const add = () => {
     const choice = relation();
@@ -44,55 +44,38 @@ const AddPairRelation = (props: {
     if (!Relations.states(props.graph.links(), props.subject, resolved.relation, props.object)) {
       props.session.submitFlow([...resolved.steps, Annotate.relate(props.subject, resolved.relation, props.object)]);
     }
-    setRelation(undefined);
-    setOpened(false);
+    props.onDone();
   };
-  const button = "px-2 py-0.5 hover:bg-link/10 border border-link/60 rounded text-xs text-link";
   return (
-    <Show
-      when={opened()}
-      fallback={(
-        <div>
-          <button class={button}
-            type="button"
-            onClick={() => setOpened(true)}
-          >
-            関係を追加
-          </button>
-        </div>
-      )}
-    >
-      <div class="flex flex-col gap-1">
-        <RelationPicker relations={props.graph.relations()} value={relation()} onChange={setRelation} label="追加する関係" />
-        <div class="flex gap-1">
-          <button class={button}
-            type="button"
-            disabled={relation() === undefined}
-            onClick={add}
-          >
-            追加
-          </button>
-          <button class="px-2 py-0.5 text-xs text-dim hover:text-main"
-            type="button"
-            onClick={() => {
-              setRelation(undefined);
-              setOpened(false);
-            }}
-          >
-            やめる
-          </button>
-        </div>
+    <div class="flex flex-col gap-1">
+      <RelationPicker relations={props.graph.relations()} value={relation()} onChange={setRelation} label="追加する関係" />
+      <div class="flex gap-1">
+        <button class="px-2 py-0.5 hover:bg-link/10 border border-link/60 rounded text-xs text-link"
+          type="button"
+          disabled={relation() === undefined}
+          onClick={add}
+        >
+          追加
+        </button>
+        <button class="px-2 py-0.5 text-xs text-dim hover:text-main"
+          type="button"
+          onClick={() => props.onDone()}
+        >
+          やめる
+        </button>
       </div>
-    </Show>
+    </div>
   );
 };
 
 /**
  * The relations of `referent` in its tooltip, as they are stated: `→ 父親 源一` for one from it, `← 父親 太郎` for one
  * to it. Derived inverses are left out, as the arrow already reads the stated edge both ways. With a `subject`, the
- * referent whose details hold the mark, the relations between the two come first, each to be changed or removed, with
- * a form to add one from the subject; the others follow, as many as `tipRelations`, and how many more there are. It
- * reads the relation graph of the referent's workspace while the tooltip is open.
+ * referent whose details hold the mark, the relations between the two come first, as `← 父親` with neither end named,
+ * as both are plain where the tooltip is opened: each with a select to change it and an icon button to remove it, and
+ * the last with one to add a relation from the subject, alone when there is none. The others follow, as many as
+ * `tipRelations`, and how many more there are. It reads the relation graph of the referent's workspace while the
+ * tooltip is open.
  */
 const TipRelations = (props: { session: ClientSession; referent: ReferentState; subject: ReferentId | undefined }) => {
   const revision = createRevision((listener) => props.session.subscribe(listener));
@@ -104,6 +87,19 @@ const TipRelations = (props: { session: ClientSession; referent: ReferentState; 
   const pair = createMemo(() => stated().filter(withSubject));
   const others = createMemo(() => stated().filter((edge) => !withSubject(edge)));
   const label = (id: ReferentId) => (revision(), Referents.get(props.session, id)?.label ?? "(missing)");
+  const [adding, setAdding] = createSignal(false);
+  const addButton = () => (
+    <Show when={workspace() && !adding()}>
+      <button class="px-1 text-dim hover:text-link"
+        type="button"
+        aria-label="関係を追加"
+        title="関係を追加"
+        onClick={() => setAdding(true)}
+      >
+        <Icon icon={addIcon} />
+      </button>
+    </Show>
+  );
   const arrow = (edge: StatedEdge) => {
     const outgoing = edge.subject === props.referent.id;
     return (
@@ -122,21 +118,30 @@ const TipRelations = (props: { session: ClientSession; referent: ReferentState; 
             aria-label={`「${label(subject())}」との関係`}
             data-testid="referent-tip-pair"
           >
-            <span class="text-dim">「{label(subject())}」との関係</span>
             <ul class="flex flex-col gap-0.5">
-              <For each={pair()} fallback={<li class="text-dim">まだありません</li>}>
+              <For each={pair()}>
                 {(edge) => (
-                  <li class="flex flex-wrap items-center gap-1">
+                  <li class="flex items-center gap-1">
                     {arrow(edge)}
-                    <StatedRelationEdit session={props.session} edge={edge} relations={graph.relations()}>
-                      {label(edge.subject === props.referent.id ? edge.object : edge.subject)}
-                    </StatedRelationEdit>
+                    <StatedRelationEdit session={props.session} edge={edge} relations={graph.relations()} />
+                    <Show when={pair().at(-1) === edge}>{addButton()}</Show>
                   </li>
                 )}
               </For>
+              <Show when={pair().length === 0}>
+                <li class="flex items-center">{addButton()}</li>
+              </Show>
             </ul>
-            <Show when={workspace()}>
-              {(id) => <AddPairRelation session={props.session} workspace={id()} subject={subject()} object={props.referent.id} graph={graph} />}
+            <Show when={adding() ? workspace() : undefined}>
+              {(id) => (
+                <AddPairRelation session={props.session}
+                  workspace={id()}
+                  subject={subject()}
+                  object={props.referent.id}
+                  graph={graph}
+                  onDone={() => setAdding(false)}
+                />
+              )}
             </Show>
           </section>
         )}

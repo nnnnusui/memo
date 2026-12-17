@@ -807,7 +807,8 @@ test("a relation added in the detail view shows in its list, and in the tooltip 
   const pair = tip.getByTestId("referent-tip-pair");
   await expect(pair.getByRole("listitem")).toContainText("←");
   await expect(pair.getByRole("combobox", { name: "関係" }).locator("option:checked")).toHaveText("友人");
-  await expect(pair.getByRole("listitem")).toContainText("太郎");
+  // Neither end is named: the tooltip is of 健, opened in the details of 太郎.
+  await expect(pair.getByRole("listitem")).not.toContainText("太郎");
 });
 
 test("the tooltip of a span edits the relations between the referent whose details hold it and the one it refers to", async ({ page }) => {
@@ -816,7 +817,7 @@ test("the tooltip of a span edits the relations between the referent whose detai
   const details = a.detail.getByTestId("editable-text").first();
   await details.locator("span[aria-expanded]").filter({ hasText: "健" }).hover();
   const pair = tooltip(page, "健").getByTestId("referent-tip-pair");
-  await expect(pair).toContainText("「太郎」との関係");
+  await expect(page.getByRole("region", { name: "「太郎」との関係" })).toHaveCount(1);
   const relation = pair.getByRole("combobox", { name: "関係" });
   await expect(relation).toHaveCount(1, annotationArrives);
   await expect(relation.locator("option:checked")).toHaveText("友人");
@@ -824,7 +825,8 @@ test("the tooltip of a span edits the relations between the referent whose detai
   await relation.selectOption({ label: "兄弟" });
   await expect(relation.locator("option:checked")).toHaveText("兄弟", annotationArrives);
   await pair.getByRole("button", { name: "関係を削除" }).click();
-  await expect(pair).toContainText("まだありません", annotationArrives);
+  await expect(relation).toHaveCount(0, annotationArrives);
+  await expect(pair.getByRole("button", { name: "関係を追加" })).toHaveCount(1);
 
   // Typing in the tooltip does not reach the text it belongs to.
   await pair.getByRole("button", { name: "関係を追加" }).click();
