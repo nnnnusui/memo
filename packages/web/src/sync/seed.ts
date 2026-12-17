@@ -1,10 +1,10 @@
 import type { Role } from "@/core/authz/Role";
-import { DocumentId, PieceId, SectionId, WorkspaceId } from "@/core/domain/id";
+import { DocumentId, PieceId, SectionId, WorkspaceId, type ReferentId } from "@/core/domain/id";
 import { topicKind } from "@/core/domain/referent/Referent";
 import type { Piece } from "@/core/domain/text/Piece";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, type Target } from "@/shared/core/es/runtime/Command";
-import { Annotate } from "@/web/notes/Annotate";
+import { Annotate, type SelectedSpan, type Step } from "@/web/notes/Annotate";
 
 import type { LocalServer } from "./LocalServer";
 
@@ -58,4 +58,90 @@ export const seedNote = (server: LocalServer, owner: string, members: Readonly<R
   })();
 
   return { workspace, document, section, stored };
+};
+
+/** The span of the first `word` in `piece`, by code point offsets, in `section`. */
+const spanOf = (section: SectionId, piece: Piece, word: string): SelectedSpan => {
+  const chars = Array.from(piece.text);
+  const words = Array.from(word);
+  const start = chars.findIndex((_, at) => words.every((char, offset) => chars[at + offset] === char));
+  if (start === -1) throw new Error(`「${word}」 is not in the seeded text`);
+  return { section, start: { piece: piece.id, offset: start }, end: { piece: piece.id, offset: start + words.length - 1 }, text: word };
+};
+
+/**
+ * Stores sample relations in `workspace` as the user `owner`: a family and a friend, whose relations are stated in the
+ * details of 太郎 and between referents, so the map draws a family tree over 血縁 and a chart of people over every
+ * relation; and the OSI reference model with its layers and its field, as a map of concepts. The inverse of 構成要素 is
+ * left undefined, to show how a missing inverse is drawn.
+ */
+export const seedRelations = async (server: LocalServer, owner: string, workspace: WorkspaceId): Promise<void> => {
+  const author = Actor.user(owner);
+  const parent = { kind: "workspace", id: workspace } as const;
+  const steps: Step[] = [];
+  const relation = (label: string): ReferentId => {
+    const created = Annotate.newRelation(label, workspace);
+    steps.push(...created.steps);
+    return created.relation;
+  };
+  const topic = (label: string, text?: string) => {
+    const created = Annotate.referentWithDetails(topicKind, label, parent);
+    steps.push(...created.steps);
+    const piece: Piece | undefined = text === undefined ? undefined : { id: PieceId.generate(), text };
+    if (piece) steps.push({ target: { kind: "section", id: created.section }, kind: "writeText", payload: { piece, after: null } });
+    return { id: created.referent, span: (word: string) => spanOf(created.section, piece!, word) };
+  };
+
+  const kin = relation("血縁");
+  const parentOf = relation("親");
+  const child = relation("子");
+  const father = relation("父親");
+  const mother = relation("母親");
+  const sibling = relation("兄弟");
+  const spouse = relation("配偶者");
+  const friend = relation("友人");
+  const part = relation("構成要素");
+  const field = relation("分野");
+  steps.push(
+    Annotate.defineBroader(father, parentOf),
+    Annotate.defineBroader(mother, parentOf),
+    Annotate.defineBroader(parentOf, kin),
+    Annotate.defineBroader(child, kin),
+    Annotate.defineBroader(sibling, kin),
+    Annotate.defineInverse(parentOf, child),
+    Annotate.defineInverse(sibling, sibling),
+    Annotate.defineInverse(spouse, spouse),
+    Annotate.defineInverse(friend, friend),
+  );
+
+  const taro = topic("太郎", "父は一郎、母は花子。弟に次郎がいる。大学で知り合った健とは今も付き合いがある。");
+  const ichiro = topic("一郎");
+  const hanako = topic("花子");
+  const jiro = topic("次郎");
+  const ken = topic("健");
+  const grandfather = topic("源一");
+  steps.push(
+    ...Annotate.toExisting(taro.span("一郎"), ichiro.id, undefined, father),
+    ...Annotate.toExisting(taro.span("花子"), hanako.id, undefined, mother),
+    ...Annotate.toExisting(taro.span("次郎"), jiro.id, undefined, sibling),
+    ...Annotate.toExisting(taro.span("健"), ken.id, undefined, friend),
+  );
+  steps.push(Annotate.relate(ichiro.id, spouse, hanako.id), Annotate.relate(ichiro.id, father, grandfather.id));
+
+  const osi = topic("OSI参照モデル", "通信の機能を、アプリケーション層からトランスポート層、物理層までの7つの層に分けて考えるモデル。");
+  const application = topic("アプリケーション層");
+  const transport = topic("トランスポート層");
+  const physical = topic("物理層");
+  const network = topic("ネットワーク技術");
+  steps.push(
+    ...Annotate.toExisting(osi.span("アプリケーション層"), application.id, undefined, part),
+    ...Annotate.toExisting(osi.span("トランスポート層"), transport.id, undefined, part),
+    ...Annotate.toExisting(osi.span("物理層"), physical.id, undefined, part),
+  );
+  steps.push(Annotate.relate(osi.id, field, network.id));
+
+  for (const step of steps) {
+    const result = await server.dispatch(step.target, Command.create(step.kind, step.payload), author);
+    if (!result.ok) throw new Error(`Seeding relations failed at ${step.kind}: ${JSON.stringify(result.error)}`);
+  }
 };

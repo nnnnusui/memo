@@ -1,5 +1,5 @@
 import { AliasId, DocumentId, LinkId, PieceId, ReferentId, SectionId, type WorkspaceId } from "@/core/domain/id";
-import { describedBy, inverseOf, refersTo, subRelationOf } from "@/core/domain/link/LinkKind";
+import { describedBy, inverseOf, refersTo, relation as relationLink, subRelationOf } from "@/core/domain/link/LinkKind";
 import { commentKind, relationKind, topicKind, type ReferentParent } from "@/core/domain/referent/Referent";
 import type { CharRef } from "@/core/domain/text/Piece";
 import type { Target } from "@/shared/core/es/runtime/Command";
@@ -95,15 +95,21 @@ const newRelation = (label: string, workspace: WorkspaceId) => {
   return { relation: referent, steps };
 };
 
-/** A link of a system kind between two referents, such as the inverse of a relation. */
-const between = (kind: string, from: ReferentId, to: ReferentId): Step => {
+/** A link of a system kind between two referents, such as the inverse of a relation, labeled with `relation` if given. */
+const between = (kind: string, from: ReferentId, to: ReferentId, relation?: ReferentId): Step => {
   const id = LinkId.generate();
-  return {
-    target: { kind: "link", id },
-    kind: "create",
-    payload: { id, kind, source: { kind: "referent", id: from }, target: { kind: "referent", id: to } },
-  };
+  const ends = { source: { kind: "referent", id: from }, target: { kind: "referent", id: to } };
+  return { target: { kind: "link", id }, kind: "create", payload: { id, kind, ...ends, ...(relation ? { relation } : {}) } };
 };
+
+/**
+ * States `relation` from `subject` to `object` with a link between the two, for a relation no text states, or whose
+ * subject is not the referent whose details state it.
+ * @example
+ *   Annotate.relate(ichiro, spouse, hanako); // 一郎 -(配偶者)-> 花子
+ */
+const relate = (subject: ReferentId, relation: ReferentId, object: ReferentId): Step =>
+  between(relationLink, subject, object, relation);
 
 /** Makes `inverse` the inverse of `relation`, both ways: `relation` itself for a symmetric one, such as 兄弟. */
 const defineInverse = (relation: ReferentId, inverse: ReferentId): Step => between(inverseOf, relation, inverse);
@@ -131,5 +137,5 @@ const comment = (span: SelectedSpan, document: DocumentId, text: string): Step[]
 
 /** The commands of each way to annotate a span, and to define relations, in the order they are sent. */
 export const Annotate = {
-  toExisting, toNewTopic, comment, referentWithDetails, newRelation, defineInverse, defineBroader, relabel,
+  toExisting, toNewTopic, comment, referentWithDetails, newRelation, relate, defineInverse, defineBroader, relabel,
 };

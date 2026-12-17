@@ -75,6 +75,13 @@ describe("Annotate", () => {
     });
   });
 
+  it("states a relation between two referents", () => {
+    const [a, relation, b] = [ReferentId.generate(), ReferentId.generate(), ReferentId.generate()];
+    expect(linkOf(Annotate.relate(a, relation, b))).toMatchObject({
+      kind: "relation", source: { kind: "referent", id: a }, target: { kind: "referent", id: b }, relation,
+    });
+  });
+
   it("sets or clears the relation of a link", () => {
     const link = LinkId.generate();
     const relation = ReferentId.generate();

@@ -2,7 +2,7 @@ import { createSignal, For, onSettled, Show } from "solid-js";
 
 import type { SectionId, WorkspaceId } from "@/core/domain/id";
 import { startLocalServer, type LocalServer } from "@/web/sync/LocalServer";
-import { seedNote } from "@/web/sync/seed";
+import { seedNote, seedRelations } from "@/web/sync/seed";
 import { connectClient, type ClientSession } from "@/web/sync/ClientSession";
 import { localGuestToken } from "@/web/sync/GuestToken";
 import { ClientPane } from "@/web/ui/ClientPane";
@@ -40,6 +40,7 @@ const startDemo = (): Demo => {
 export default function App() {
   const [demo, setDemo] = createSignal<Demo>();
   const [panes, setPanes] = createSignal<readonly Pane[]>([]);
+  const [relationsSeeded, setRelationsSeeded] = createSignal(false);
   onSettled(() => {
     const started = startDemo();
     setDemo(started);
@@ -79,12 +80,25 @@ export default function App() {
                 )}
               </For>
             </div>
-            <button class="self-start px-2 py-0.5 border border-dim/40 rounded text-sm text-dim hover:text-main"
-              type="button"
-              onClick={() => setPanes([...panes(), connectPane(current().server, panes().length, undefined)])}
-            >
-              クライアントを追加
-            </button>
+            <div class="flex flex-wrap gap-2">
+              <button class="px-2 py-0.5 border border-dim/40 rounded text-sm text-dim hover:text-main"
+                type="button"
+                onClick={() => setPanes([...panes(), connectPane(current().server, panes().length, undefined)])}
+              >
+                クライアントを追加
+              </button>
+              {/* Added on request, as their many streams would slow down every pane at its latency from the start. */}
+              <button class="px-2 py-0.5 disabled:opacity-50 border border-dim/40 rounded text-sm text-dim hover:text-main"
+                type="button"
+                disabled={relationsSeeded()}
+                onClick={() => {
+                  setRelationsSeeded(true);
+                  seedRelations(current().server, "A", current().workspace).catch((error: unknown) => console.error(error));
+                }}
+              >
+                関係のサンプルを追加
+              </button>
+            </div>
             <ServerPane server={current().server} />
           </>
         )}
