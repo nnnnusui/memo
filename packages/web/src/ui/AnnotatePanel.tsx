@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, Show } from "solid-js";
 
 import type { AliasId, ReferentId } from "@/core/domain/id";
 import type { Target } from "@/shared/core/es/runtime/Command";
@@ -8,6 +8,7 @@ import { Referents } from "@/web/notes/Referents";
 import { Relations } from "@/web/notes/Relations";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
+import { ReferentSearch } from "./ReferentSearch";
 import { useRelationFocus } from "./relation/RelationFocus";
 import { RelationPicker, resolveChoice, type RelationChoice } from "./relation/RelationPicker";
 import { useAggregates, useWatch } from "./subscription";
@@ -32,10 +33,7 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
     return current ? { kind: "referentsOf", workspace: current.workspace } : undefined;
   });
   useAggregates(() => (referentIds() ?? []).map((id): Target => ({ kind: "referent", id })));
-  const candidates = createMemo(() => {
-    revision();
-    return Referents.candidates(Referents.referentsOf(props.session, referentIds() ?? []), props.span.text);
-  });
+  const referents = createMemo(() => (revision(), Referents.referentsOf(props.session, referentIds() ?? [])));
 
   const submit = (steps: readonly Step[]) => {
     props.session.submitFlow(steps);
@@ -44,7 +42,7 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
 
   const focus = useRelationFocus();
   const [relation, setRelation] = createSignal<RelationChoice>();
-  const relations = createMemo(() => Relations.relationsOf(Referents.referentsOf(props.session, referentIds() ?? [])));
+  const relations = createMemo(() => Relations.relationsOf(referents()));
   const subject = createMemo(() => (revision(), Relations.subjectOfSection(props.session, props.span.section)));
   /** Sends the commands `build` gives for the chosen relation, after those that create it when it is new. */
   const submitLink = (build: (relation?: ReferentId) => Step[]) => {
@@ -93,42 +91,34 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
 
       <section class="flex flex-col gap-1">
         <h4 class="text-xs text-dim">既存の参照先と関連付ける</h4>
-        <ul class="flex flex-col gap-1">
-          <For each={candidates()} fallback={<li class="text-sm text-dim">候補はありません</li>}>
-            {(referent) => (
-              <li class="flex flex-wrap items-center gap-2 text-sm">
-                <span class="font-bold">{referent.label}</span>
-                <Show when={Object.values(referent.aliases).length > 0}>
-                  <span class="text-dim">({Object.values(referent.aliases).join(", ")})</span>
-                </Show>
-                <Show
-                  when={!sameText(referent.label) && aliasOf(referent.aliases) === undefined}
-                  fallback={(
-                    <button class={button}
-                      type="button"
-                      onClick={() => submitLink((id) => Annotate.toExisting(props.span, referent.id, aliasOf(referent.aliases), id))}
-                    >
-                      関連付ける
-                    </button>
-                  )}
+        <ReferentSearch referents={referents()} initial={props.span.text} label="参照先を検索">
+          {(referent) => (
+            <Show
+              when={!sameText(referent.label) && aliasOf(referent.aliases) === undefined}
+              fallback={(
+                <button class={button}
+                  type="button"
+                  onClick={() => submitLink((id) => Annotate.toExisting(props.span, referent.id, aliasOf(referent.aliases), id))}
                 >
-                  <button class={button}
-                    type="button"
-                    onClick={() => submitLink((id) => Annotate.toExisting(props.span, referent.id, undefined, id))}
-                  >
-                    関連付ける
-                  </button>
-                  <button class={button}
-                    type="button"
-                    onClick={() => submitLink((id) => Annotate.toExisting(props.span, referent.id, { add: props.span.text }, id))}
-                  >
-                    別名に追加して関連付ける
-                  </button>
-                </Show>
-              </li>
-            )}
-          </For>
-        </ul>
+                  関連付ける
+                </button>
+              )}
+            >
+              <button class={button}
+                type="button"
+                onClick={() => submitLink((id) => Annotate.toExisting(props.span, referent.id, undefined, id))}
+              >
+                関連付ける
+              </button>
+              <button class={button}
+                type="button"
+                onClick={() => submitLink((id) => Annotate.toExisting(props.span, referent.id, { add: props.span.text }, id))}
+              >
+                別名に追加して関連付ける
+              </button>
+            </Show>
+          )}
+        </ReferentSearch>
       </section>
 
       <section class="flex flex-col gap-1">

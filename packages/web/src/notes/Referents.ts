@@ -127,6 +127,23 @@ const candidates = (all: readonly ReferentState[], span: string, options: { kind
   return [...exact, ...partial];
 };
 
+/** How many referents a search shows at most. */
+export const searchLimit = 10;
+
+/**
+ * The referents a search for `text` shows: the candidates for it, or with nothing typed, every referent other than
+ * comments and relations by label; at most `limit`.
+ * @example
+ *   Referents.search(all, "");   // the first referents by label
+ *   Referents.search(all, "ES"); // those whose label or alias matches, exact ones first
+ */
+const search = (all: readonly ReferentState[], text: string, limit = searchLimit): ReferentState[] => {
+  const found = text.trim() === ""
+    ? all.filter((it) => !notCandidates.includes(it.kind)).sort((a, b) => a.label.localeCompare(b.label))
+    : candidates(all, text);
+  return found.slice(0, limit);
+};
+
 /** Whether `link` is a mention: a `refersTo` link from text. */
 const isMention = (link: LinkState): boolean => link.kind === refersTo && link.source.kind === "text";
 
@@ -187,6 +204,6 @@ const marks = (
 
 /** Lookups of referents, their details and the text that mentions them, over the streams a client holds. */
 export const Referents = {
-  get, referentsOf, linksOf, chars, placeChain, placeOf, detailsOf, textOfSections, summarize, candidates,
+  get, referentsOf, linksOf, chars, placeChain, placeOf, detailsOf, textOfSections, summarize, candidates, search,
   isMention, mentionText, related, marks,
 };

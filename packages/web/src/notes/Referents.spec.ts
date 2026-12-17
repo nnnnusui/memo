@@ -62,6 +62,17 @@ describe("Referents.candidates", () => {
   });
 });
 
+describe("Referents.search", () => {
+  it("finds the candidates for the text, or every referent but comments and relations by label, up to the limit", () => {
+    const b = referentOf("B");
+    const a = referentOf("A", "topic", ["エー"]);
+    const all = [b, referentOf("C", "comment"), referentOf("D", "relation"), a];
+    expect(Referents.search(all, "").map((it) => it.label)).toEqual(["A", "B"]);
+    expect(Referents.search(all, "エー").map((it) => it.label)).toEqual(["A"]);
+    expect(Referents.search(all, "", 1).map((it) => it.label)).toEqual(["A"]);
+  });
+});
+
 describe("Referents over a client session", () => {
   const setup = async () => {
     const server = startLocalServer();

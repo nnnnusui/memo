@@ -1,4 +1,4 @@
-import { createMemo, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 
 import type { ReferentId, SectionId, WorkspaceId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/link/Link";
@@ -13,7 +13,9 @@ import { Relations } from "@/web/notes/Relations";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
 import { useRelationFocus } from "./relation/RelationFocus";
+import { RelationPicker, resolveChoice, type RelationChoice } from "./relation/RelationPicker";
 import { RelationProperties } from "./relation/RelationProperties";
+import { ReferentSearch } from "./ReferentSearch";
 import { useRelationGraph, type RelationGraphReader } from "./relation/useRelationGraph";
 import { SectionView } from "./SectionView";
 import { useAggregate, useAggregates, useDetails, useWatch } from "./subscription";
@@ -78,6 +80,48 @@ const RelationItem = (props: {
         {label(props.edge.object)}
       </button>
     </li>
+  );
+};
+
+/**
+ * The form to state a relation from `subject` to another referent: the relation, an existing one or a new one, and
+ * the referent, found by search. A new relation is created first, in the same flow.
+ */
+const AddRelation = (props: {
+  session: ClientSession;
+  workspace: WorkspaceId;
+  subject: ReferentId;
+  graph: RelationGraphReader;
+}) => {
+  const [relation, setRelation] = createSignal<RelationChoice>();
+  const others = createMemo(() => props.graph.referents().filter((it) => it.id !== props.subject));
+  const add = (object: ReferentId) => {
+    const choice = relation();
+    if (!choice) return;
+    const resolved = resolveChoice(choice, props.workspace);
+    props.session.submitFlow([...resolved.steps, Annotate.relate(props.subject, resolved.relation, object)]);
+    setRelation(undefined);
+  };
+  return (
+    <div class="mt-2 flex flex-col gap-1"
+      role="group"
+      aria-label="関係を追加"
+    >
+      <span class="text-xs text-dim">関係を追加</span>
+      <RelationPicker relations={props.graph.relations()} value={relation()} onChange={setRelation} label="追加する関係" />
+      <Show when={relation()}>
+        <ReferentSearch referents={others()} label="関係の相手を検索">
+          {(object) => (
+            <button class="px-2 py-0.5 hover:bg-link/10 border border-link/60 rounded text-sm text-link"
+              type="button"
+              onClick={() => add(object.id)}
+            >
+              追加
+            </button>
+          )}
+        </ReferentSearch>
+      </Show>
+    </div>
   );
 };
 
@@ -186,6 +230,9 @@ export function ReferentDetail(props: {
               {(edge) => <RelationItem session={props.session} edge={edge} graph={graph} onOpen={props.onOpen} />}
             </For>
           </ul>
+          <Show when={workspace()}>
+            {(id) => <AddRelation session={props.session} workspace={id()} subject={props.referent} graph={graph} />}
+          </Show>
         </section>
       </Show>
 

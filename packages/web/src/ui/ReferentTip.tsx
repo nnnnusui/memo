@@ -1,17 +1,54 @@
 import { createMemo, For, Loading, Show } from "solid-js";
 
 import type { ReferentId } from "@/core/domain/id";
-import { commentKind } from "@/core/domain/referent/Referent";
+import { commentKind, type ReferentState } from "@/core/domain/referent/Referent";
 import { createRevision } from "@/web/fn/createRevision";
 import { createSteady } from "@/web/fn/steady";
 import { Referents, type TextMark } from "@/web/notes/Referents";
+import { Relations } from "@/web/notes/Relations";
 import { shownThrough, type ClientSession } from "@/web/sync/ClientSession";
 
 import { describeRejection } from "./describeRejection";
 import { Icon } from "@/web/ui/icon";
 import { refreshingIcon } from "@/web/ui/icon/names";
 import { RejectionActions, type StatusActions } from "./RejectionActions";
+import { useRelationGraph } from "./relation/useRelationGraph";
 import { useDetails } from "./subscription";
+
+/** How many relations a tooltip lists at most. */
+const tipRelations = 5;
+
+/**
+ * The relations of `referent` in its tooltip, from it to others, derived ones included: as many as `tipRelations`, and
+ * how many more there are. It reads the relation graph of the referent's workspace while the tooltip is open.
+ */
+const TipRelations = (props: { session: ClientSession; referent: ReferentState }) => {
+  const revision = createRevision((listener) => props.session.subscribe(listener));
+  const graph = useRelationGraph(() => (props.referent.parent.kind === "workspace" ? props.referent.parent.id : undefined));
+  const edges = createMemo(() => graph.edges().filter((edge) => edge.subject === props.referent.id));
+  const label = (id: ReferentId) => (revision(), Referents.get(props.session, id)?.label ?? "(missing)");
+  return (
+    <Show when={edges().length > 0}>
+      <ul class="flex flex-col text-xs"
+        data-testid="referent-tip-relations"
+      >
+        <For each={edges().slice(0, tipRelations)}>
+          {(edge) => (
+            <li class="data-[undefined]:text-accent"
+              data-undefined={edge.kind === "derived" && edge.relation === undefined}
+            >
+              <span class="text-dim">{(revision(), Relations.edgeLabelOf(props.session, edge))}:</span> {label(edge.object)}
+              <Show when={edge.kind === "derived"}><span class="text-dim"> (導出)</span></Show>
+            </li>
+          )}
+        </For>
+        <Show when={edges().length > tipRelations}>
+          <li class="text-dim">ほか {edges().length - tipRelations} 件</li>
+        </Show>
+      </ul>
+    </Show>
+  );
+};
 
 type ItemProps = { session: ClientSession; mark: TextMark; onOpen: (referent: ReferentId) => void };
 
@@ -95,6 +132,10 @@ const Item = (props: ItemProps) => {
             >
               <Loading fallback="読み込み中…">{summary() === "" ? "詳細はまだありません" : summary()}</Loading>
             </p>
+            {/* Read after the details, so the many streams of the graph do not hold up the summary. */}
+            <Show when={current().kind !== commentKind && details.known()}>
+              <TipRelations session={props.session} referent={current()} />
+            </Show>
           </>
         )}
       </Show>
@@ -103,8 +144,8 @@ const Item = (props: ItemProps) => {
 };
 
 /**
- * The tooltip of an annotated span: for each referent its marks link to, its label (or that it is a comment) and the
- * summary of its details, with a button that opens its detail view. The details are read only while it is open. A
+ * The tooltip of an annotated span: for each referent its marks link to, its label (or that it is a comment), the
+ * summary of its details and its relations, with a button that opens its detail view. The details are read only while it is open. A
  * mark of the client's own link says that it is being sent while it is pending; once rejected, it gives the reason and
  * the buttons to send the annotation again or discard it, above the label and the text it sent. A rejected referent
  * has no detail view to open. Details the client kept from an earlier opening show at once, with an indicator that

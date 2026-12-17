@@ -776,3 +776,33 @@ test("the map draws a mention that states no relation as a faint arrow, and leav
   await expect(mention).toHaveCount(0);
   await expect(map.getByTestId("relation-node").filter({ has: page.locator("text=TCP/IP") })).toHaveCount(0);
 });
+
+test("the annotate panel searches every referent, starting from the selected text", async ({ page }) => {
+  const a = pane(page, "A");
+  await annotate(page, a.editor, "コマンド");
+  const search = a.panel.getByRole("searchbox", { name: "参照先を検索" });
+  await expect(search).toHaveValue("コマンド");
+  await search.fill("太郎");
+  const results = a.panel.getByRole("list", { name: "参照先を検索の結果" });
+  await expect(results.getByRole("listitem")).toHaveCount(1);
+  await results.getByRole("button", { name: "関連付ける", exact: true }).click();
+  await a.marks.filter({ hasText: "コマンド" }).hover();
+  await expect(tooltip(page, "太郎").getByText("太郎", { exact: true })).toBeVisible();
+});
+
+test("a relation added in the detail view shows in its list, and in the tooltip of a span that refers to it", async ({ page }) => {
+  const a = pane(page, "A");
+  await openReferent(a.root, "健");
+  const form = a.detail.getByRole("group", { name: "関係を追加" });
+  await form.getByRole("textbox", { name: "追加する関係" }).fill("友人");
+  await form.getByRole("button", { name: "友人", exact: true }).click();
+  await form.getByRole("searchbox", { name: "関係の相手を検索" }).fill("次郎");
+  await form.getByRole("button", { name: "追加" }).click();
+  await expect(a.detail.getByTestId("referent-relations")).toContainText("次郎", annotationArrives);
+
+  await openReferent(a.root, "太郎");
+  await a.detail.getByTestId("editable-text").first().locator("span[aria-expanded]").filter({ hasText: "健" }).hover();
+  const relations = tooltip(page, "健").getByTestId("referent-tip-relations");
+  await expect(relations).toContainText("友人: 次郎");
+  await expect(relations).toContainText("友人: 太郎");
+});

@@ -110,7 +110,7 @@ The command bus asks the policy about each command before handling it. The polic
 | Status-only | What the text shows for an edit's status alone, such as a rejected write: not editable and not part of the text | `data-status-only` |
 | Text mark | A link from a span of the shown text, by the indices of its ends | `TextMark` |
 | Bubble menu | A toolbar of actions floating at the top right of selected text | `BubbleMenu` |
-| Annotate panel | The choices for annotating a selection: an existing referent, a new topic, or a comment, and the relation a link states | `AnnotatePanel` |
+| Annotate panel | The choices for annotating a selection: an existing referent found by search from the selected text, a new topic, or a comment, and the relation a link states | `AnnotatePanel`, `ReferentSearch` |
 | Detail view | A referent's label, aliases, details, mentions, relations, the properties of a relation, and related referents | `ReferentDetail` |
 | Relation map | 関係性マップ | The relation edges of a workspace drawn as a graph, over chosen relations, around a referent, by forces or on the layers of a hierarchy | `RelationMap`, `RelationMapPanel` |
 | Side panel | 関係 | The relations of the referent in focus, one edge away, beside a pane's text, opened by an annotation that states a relation | `RelationSidePanel`, `RelationFocus` |

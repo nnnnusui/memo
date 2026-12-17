@@ -18,11 +18,11 @@ A reader selects a span, such as 「Event Sourcing」, and links it to a referen
 
 | Use case | Flow | Commands |
 | --- | --- | --- |
-| Annotate with an existing referent | Select a span, choose 「注釈を付ける」, pick a candidate whose label or alias matches the span. When the span reads differently from the label, such as 「ES」, optionally add it as an alias | `Link.create` (`refersTo`, span → referent), optionally `Referent.addAlias` |
+| Annotate with an existing referent | Select a span, choose 「注釈を付ける」, pick a referent from a search by label and alias, which starts from the span. When the span reads differently from the label, such as 「ES」, optionally add it as an alias | `Link.create` (`refersTo`, span → referent), optionally `Referent.addAlias` |
 | Annotate with a new topic | Same start, then choose to register a new topic, labeled with the span | `Referent.create` (kind `topic`), `Link.create` |
 | Add a comment | Same start, then choose to write a comment | `Referent.create` (kind `comment`), `Link.create`, then the comment text in its details |
-| Glance at a referent | Hover an annotated span: a tooltip shows the label and a summary | none |
-| Read and edit a referent | Open the referent by its ID: label, aliases, details, where it is mentioned (backlinks), its relations, stated and derived, and related referents (links between referents). The details are edited in place like any text | Referent commands; text commands on the details; `Link.relabel` |
+| Glance at a referent | Hover an annotated span: a tooltip shows the label, a summary and the referent's relations | none |
+| Read and edit a referent | Open the referent by its ID: label, aliases, details, where it is mentioned (backlinks), its relations, stated and derived, with a form to add one to a referent found by search, and related referents (links between referents). The details are edited in place like any text | Referent commands; text commands on the details; `Link.relabel` |
 | State a relation | While annotating a span in the details of a referent, pick a relation, or name a new one: the side panel opens on that referent with the relation drawn, and its inverse as 未定 until one is defined there | `Referent.create` (kind `relation`) when new, `Link.create` with `relation` |
 | Define a relation | On a relation, or for an inverse shown as 未定, pick or name its inverse, make it symmetric, or add a broader relation | `Link.create` (`inverseOf`, `subRelationOf`) |
 | Draw a relation map | Choose the relations to draw, with their sub-relations, the referent to center on and how far, and the layout: 血縁 layered by 親 draws a family tree, every relation between people a chart of who knows whom, the relations of learning notes a map of concepts | none |
