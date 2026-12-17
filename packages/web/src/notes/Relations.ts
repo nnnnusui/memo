@@ -15,6 +15,9 @@ import { Referents, type Views } from "./Referents";
 /** The label a relation is shown with when it is not defined, or its referent is not known. */
 export const undefinedRelationLabel = "未定";
 
+/** The label of a mention, which states no relation: the span refers to the referent. */
+export const mentionLabel = "言及";
+
 /** The relations among `all`: the referents of kind `relation`. */
 const relationsOf = (all: readonly ReferentState[]): ReferentState[] => all.filter((it) => it.kind === relationKind);
 
@@ -27,6 +30,13 @@ const candidates = (all: readonly ReferentState[], text: string): ReferentState[
   if (text.trim() === "") return [...relations].sort((a, b) => a.label.localeCompare(b.label));
   return Referents.candidates(relations, text, { kinds: [relationKind] });
 };
+
+/**
+ * The queries whose answers are the links that may mention `referents`: every link to each of them. A map drawing
+ * mentions watches these besides those of `queriesOf`, as a mention is labeled with no relation.
+ */
+const mentionQueriesOf = (referents: readonly ReferentId[]): DiscoveryQuery[] =>
+  referents.map((id): DiscoveryQuery => ({ kind: "linksTo", id }));
 
 /** The queries whose answers are the links a map of `relations` is built from. */
 const queriesOf = (relations: readonly ReferentId[]): DiscoveryQuery[] =>
@@ -68,8 +78,12 @@ const labelOf = (views: Views, relation: ReferentId | undefined): string =>
  */
 const describe = (views: Views, edge: RelationEdge): string => {
   const label = (id: ReferentId) => Referents.get(views, id)?.label ?? "(missing)";
-  return `${label(edge.subject)} -(${labelOf(views, edge.relation)})-> ${label(edge.object)}`;
+  return `${label(edge.subject)} -(${edgeLabelOf(views, edge)})-> ${label(edge.object)}`;
 };
+
+/** The label `edge` is drawn with: its relation, `undefinedRelationLabel` for an inverse not defined, `mentionLabel` for a mention. */
+const edgeLabelOf = (views: Views, edge: RelationEdge): string =>
+  (edge.kind === "mention" ? mentionLabel : labelOf(views, edge.relation));
 
 /** The edges of `edges` from or to `referent`, the ones from it first. */
 const edgesOf = (referent: ReferentId, edges: readonly RelationEdge[]): RelationEdge[] => [
@@ -99,8 +113,8 @@ const layersOf = (edges: readonly RelationEdge[], upward: ReferentId, words: Rel
   const inverse = RelationGraph.inverse(upward, words);
   const down = new Set(inverse === undefined ? [] : RelationGraph.subRelations(inverse, words));
   return edges.flatMap((edge): LayerEdge[] => {
+    if (edge.kind === "mention" || edge.relation === undefined) return [];
     const { relation, subject, object } = edge;
-    if (relation === undefined) return [];
     if (words.inverses.get(relation)?.includes(relation)) return [{ kind: "same", from: subject, to: object }];
     if (up.has(relation)) return [{ kind: "above", upper: object, lower: subject }];
     if (down.has(relation)) return [{ kind: "above", upper: subject, lower: object }];
@@ -110,5 +124,6 @@ const layersOf = (edges: readonly RelationEdge[], upward: ReferentId, words: Rel
 
 /** Lookups of relations and the graph they make, over the streams a client holds. */
 export const Relations = {
-  relationsOf, candidates, queriesOf, subjectChain, sourcesOf, labelOf, describe, edgesOf, subjectOfSection, layersOf,
+  relationsOf, candidates, queriesOf, mentionQueriesOf, subjectChain, sourcesOf, labelOf, edgeLabelOf, describe, edgesOf,
+  subjectOfSection, layersOf,
 };

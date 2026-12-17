@@ -1,7 +1,7 @@
 import { createMemo, For, Show } from "solid-js";
 
 import type { ReferentId, WorkspaceId } from "@/core/domain/id";
-import { RelationGraph } from "@/core/domain/readModel/RelationGraph";
+import { RelationGraph, type RelationEdge } from "@/core/domain/readModel/RelationGraph";
 import { createRevision } from "@/web/fn/createRevision";
 import { Referents } from "@/web/notes/Referents";
 import { Relations } from "@/web/notes/Relations";
@@ -14,7 +14,7 @@ import { RelationProperties } from "./RelationProperties";
 import { useRelationGraph } from "./useRelationGraph";
 
 /**
- * The side panel of a pane: the relations of the focused referent, one edge away, as a map and as a list. An inverse
+ * The side panel of a pane: the relations and mentions of the focused referent, one edge away, as a map and as a list. An inverse
  * that is not defined shows as 「未定」, with the form to define it for the relation it is derived from.
  */
 export function RelationSidePanel(props: {
@@ -25,16 +25,20 @@ export function RelationSidePanel(props: {
 }) {
   const revision = createRevision((listener) => props.session.subscribe(listener));
   const focus = useRelationFocus();
-  const graph = useRelationGraph(() => props.workspace);
+  const graph = useRelationGraph(() => props.workspace, () => true);
   useAggregate(() => ({ kind: "referent", id: props.referent }));
   const edges = createMemo(() =>
-    RelationGraph.select(graph.edges(), { around: { referent: props.referent, depth: 1 } }, graph.vocabulary()));
+    RelationGraph.select(
+      [...graph.edges(), ...graph.mentions()],
+      { around: { referent: props.referent, depth: 1 } },
+      graph.vocabulary(),
+    ));
   const listed = createMemo(() => Relations.edgesOf(props.referent, edges()));
   /** The relations whose inverse is not defined, among the edges shown, each once. */
   const undefinedInverses = createMemo(() =>
-    [...new Set(edges().filter((edge) => edge.derived && edge.relation === undefined).map((edge) => edge.stated))]);
+    [...new Set(edges().flatMap((edge) => (edge.kind === "derived" && edge.relation === undefined ? [edge.stated] : [])))]);
   const label = (id: ReferentId) => (revision(), Referents.get(props.session, id)?.label ?? "(missing)");
-  const relationLabel = (id: ReferentId | undefined) => (revision(), Relations.labelOf(props.session, id));
+  const edgeLabel = (edge: RelationEdge) => (revision(), Relations.edgeLabelOf(props.session, edge));
 
   return (
     <aside class="p-3 bg-base border border-link/40 rounded flex flex-col gap-3"
@@ -54,7 +58,7 @@ export function RelationSidePanel(props: {
         layout={{ kind: "force" }}
         focus={props.referent}
         labelOf={label}
-        relationLabelOf={relationLabel}
+        edgeLabelOf={edgeLabel}
         onOpen={props.onOpen}
       />
       <ul class="flex flex-col gap-0.5 text-sm"
@@ -62,11 +66,12 @@ export function RelationSidePanel(props: {
       >
         <For each={listed()} fallback={<li class="text-dim">関係はまだありません</li>}>
           {(edge) => (
-            <li class="data-[undefined]:text-accent"
-              data-undefined={edge.relation === undefined}
+            <li class="data-[mention]:text-dim data-[undefined]:text-accent"
+              data-mention={edge.kind === "mention"}
+              data-undefined={edge.kind === "derived" && edge.relation === undefined}
             >
-              {label(edge.subject)} -({relationLabel(edge.relation)})-&gt; {label(edge.object)}
-              <Show when={edge.derived}><span class="text-xs text-dim"> (導出)</span></Show>
+              {label(edge.subject)} -({edgeLabel(edge)})-&gt; {label(edge.object)}
+              <Show when={edge.kind === "derived"}><span class="text-xs text-dim"> (導出)</span></Show>
             </li>
           )}
         </For>

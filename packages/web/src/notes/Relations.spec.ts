@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { LinkId, PieceId, ReferentId, WorkspaceId } from "@/core/domain/id";
-import { RelationGraph } from "@/core/domain/readModel/RelationGraph";
+import { RelationGraph, type RelationEdge } from "@/core/domain/readModel/RelationGraph";
 import type { ReferentState } from "@/core/domain/referent/Referent";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, streamOf, type Target } from "@/shared/core/es/runtime/Command";
@@ -39,10 +39,11 @@ describe("Relations.layersOf", () => {
     const words = RelationGraph.vocabulary([
       property("subRelationOf", father!, parent!), property("inverseOf", parent!, child!), property("inverseOf", sibling!, sibling!),
     ]);
-    const edge = (subject: ReferentId, relation: ReferentId | undefined, object: ReferentId) =>
-      ({ subject, relation, object, stated: relation ?? father!, link: LinkId.generate(), derived: false });
+    const edge = (subject: ReferentId, relation: ReferentId | undefined, object: ReferentId): RelationEdge =>
+      ({ kind: "derived", subject, relation, object, stated: relation ?? father!, link: LinkId.generate() });
     expect(Relations.layersOf([
       edge(a, father, b), edge(b, child, c), edge(a, sibling, s), edge(c, undefined, a),
+      { kind: "mention", subject: a, object: c, link: LinkId.generate() },
     ], parent!, words)).toEqual([
       { kind: "above", upper: b, lower: a },
       { kind: "above", upper: b, lower: c },
@@ -73,24 +74,28 @@ describe("Relations over a client session", () => {
     ]);
     const a = Annotate.referentWithDetails("topic", "Aさん", { kind: "workspace", id: workspace });
     const b = Annotate.referentWithDetails("topic", "Bさん", { kind: "workspace", id: workspace });
+    const c = Annotate.referentWithDetails("topic", "Cさん", { kind: "workspace", id: workspace });
     const father = Annotate.newRelation("父親", workspace);
     const parent = Annotate.newRelation("親", workspace);
     const child = Annotate.newRelation("子", workspace);
-    const piece = { id: PieceId.generate(), text: "父はB" };
-    const span: SelectedSpan = { section: a.section, start: { piece: piece.id, offset: 2 }, end: { piece: piece.id, offset: 2 }, text: "B" };
+    const piece = { id: PieceId.generate(), text: "父はB、友はC" };
+    const at = (offset: number, text: string): SelectedSpan =>
+      ({ section: a.section, start: { piece: piece.id, offset }, end: { piece: piece.id, offset }, text });
     await run([
-      ...a.steps, ...b.steps, ...father.steps, ...parent.steps, ...child.steps,
+      ...a.steps, ...b.steps, ...c.steps, ...father.steps, ...parent.steps, ...child.steps,
       Annotate.defineBroader(father.relation, parent.relation),
       Annotate.defineInverse(parent.relation, child.relation),
       { target: { kind: "section", id: a.section }, kind: "writeText", payload: { piece, after: null } },
-      ...Annotate.toExisting(span, b.referent, undefined, father.relation),
+      ...Annotate.toExisting(at(2, "B"), b.referent, undefined, father.relation),
+      ...Annotate.toExisting(at(6, "C"), c.referent),
     ]);
 
     const relations = [father.relation, parent.relation, child.relation];
-    await retain([a.referent, b.referent, ...relations].map((id): Target => ({ kind: "referent", id })));
-    for (const query of Relations.queriesOf(relations)) session.watch(query);
+    await retain([a.referent, b.referent, c.referent, ...relations].map((id): Target => ({ kind: "referent", id })));
+    const queries = [...Relations.queriesOf(relations), ...Relations.mentionQueriesOf([b.referent, c.referent])];
+    for (const query of queries) session.watch(query);
     await settle();
-    const linkIds = Relations.queriesOf(relations).flatMap((query) => session.answer(query) ?? []);
+    const linkIds = [...new Set(queries.flatMap((query) => session.answer(query) ?? []))];
     await retain(linkIds.map((id): Target => ({ kind: "link", id })));
     const links = Referents.linksOf(session, linkIds);
     // The chain to the subject grows as each stream arrives: the section, then its document, then its referent.
@@ -98,8 +103,10 @@ describe("Relations over a client session", () => {
 
     const edges = RelationGraph.edges(Relations.sourcesOf(session, links));
     expect(edges.map((edge) => Relations.describe(session, edge))).toEqual(["Aさん -(父親)-> Bさん", "Bさん -(子)-> Aさん"]);
-    expect(Relations.edgesOf(b.referent, edges).map((edge) => edge.derived)).toEqual([true, false]);
+    expect(Relations.edgesOf(b.referent, edges).map((edge) => edge.kind)).toEqual(["derived", "stated"]);
     expect(Relations.labelOf(session, undefined)).toBe("未定");
+    const mentions = RelationGraph.mentions(Relations.sourcesOf(session, links));
+    expect(mentions.map((edge) => Relations.describe(session, edge))).toEqual(["Aさん -(言及)-> Cさん"]);
     expect(Relations.subjectOfSection(session, a.section)).toBe(a.referent);
   });
 });

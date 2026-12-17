@@ -45,7 +45,7 @@ const RelationItem = (props: {
   const label = (id: ReferentId) => (revision(), Referents.get(props.session, id)?.label ?? "(missing)");
   return (
     <li class="flex flex-wrap items-center gap-2 data-[undefined]:text-accent"
-      data-undefined={props.edge.relation === undefined}
+      data-undefined={props.edge.kind === "derived" && props.edge.relation === undefined}
     >
       <button class="text-link hover:underline"
         type="button"
@@ -54,8 +54,8 @@ const RelationItem = (props: {
         {label(props.edge.subject)}
       </button>
       <Show
-        when={!props.edge.derived}
-        fallback={<span>-({(revision(), Relations.labelOf(props.session, props.edge.relation))})-&gt; <span class="text-xs text-dim">(導出)</span></span>}
+        when={props.edge.kind === "stated" ? props.edge.relation : undefined}
+        fallback={<span>-({(revision(), Relations.edgeLabelOf(props.session, props.edge))})-&gt; <span class="text-xs text-dim">(導出)</span></span>}
       >
         <select class="px-1 bg-base border border-dim/40 rounded"
           aria-label="関係"
@@ -67,7 +67,7 @@ const RelationItem = (props: {
         >
           <option value="">(関係なし)</option>
           <For each={props.graph.relations()}>
-            {(relation) => <option value={relation.id} selected={relation.id === props.edge.relation}>{relation.label}</option>}
+            {(relation) => <option value={relation.id} selected={props.edge.kind === "stated" && relation.id === props.edge.relation}>{relation.label}</option>}
           </For>
         </select>
       </Show>

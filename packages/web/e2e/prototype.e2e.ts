@@ -763,3 +763,16 @@ test("the map of the workspace over blood relations, layered by 親, draws the s
   await node("太郎").click();
   await expect(a.detail.getByRole("heading", { name: "太郎" })).toBeVisible();
 });
+
+test("the map draws a mention that states no relation as a faint arrow, and leaves it out when asked", async ({ page }) => {
+  const a = pane(page, "A");
+  await a.root.getByRole("button", { name: "関係性マップ" }).click();
+  const map = a.root.getByRole("region", { name: "関係性マップ" });
+  const mention = map.locator('[data-testid="relation-edge"][data-kind="mention"]');
+  await expect(mention).toHaveCount(1, annotationArrives);
+  await expect(mention).toHaveAttribute("aria-label", "OSI参照モデル -(言及)-> TCP/IP");
+
+  await map.getByLabel("注釈による参照も描く").uncheck();
+  await expect(mention).toHaveCount(0);
+  await expect(map.getByTestId("relation-node").filter({ has: page.locator("text=TCP/IP") })).toHaveCount(0);
+});

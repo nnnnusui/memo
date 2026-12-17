@@ -33,7 +33,7 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Subject | 主語 | The referent a link states its relation from: its source referent, or for a span, the referent whose details hold it. A span in a workspace's page or a comment has none | `RelationGraph.subjectOf` |
 | Inverse | 逆関係 | The relation an `inverseOf` link pairs a relation with, both ways; a symmetric relation is its own inverse. Found through broader relations when a relation has none of its own | `inverseOf`, `RelationGraph.inverse` |
 | Sub-relation | 上位関係 | A relation that a `subRelationOf` link makes narrower than another, such as 父親 of 親; a map drawn over a relation includes its sub-relations | `subRelationOf`, `RelationGraph.subRelations` |
-| Relation edge | | "The relation of the subject is the object", stated by a link or derived as the inverse of a stated one; a derived edge with no inverse found shows as 未定 | `RelationEdge` |
+| Relation edge | | An edge of the relation graph: "the relation of the subject is the object", stated by a link or derived as the inverse of a stated one, a derived edge with no inverse found showing as 未定; or a mention, an annotation that states no relation | `RelationEdge` |
 | Annotation | 注釈 | A link from a text span to a referent (`refersTo`) | `Annotate` |
 | Mention | 言及されている箇所 | An annotation seen from its referent: where the referent is referred to | `Referents.isMention`, `Referents.mentionText` |
 | Related referent | 関連する参照先 | A referent linked with another by a link that states no relation | `Referents.related` |

@@ -30,7 +30,8 @@ const curveOf = (a: Point, b: Point) => {
 
 /**
  * A map of relations: each referent a labeled node, each edge an arrow from its subject to its object labeled with its
- * relation. Derived edges are dashed, and a relation that is not defined shows in the warning color.
+ * relation. Derived edges are dashed, a relation that is not defined shows in the warning color, and a mention is a
+ * faint dotted arrow with no label.
  */
 export function RelationMap(props: {
   edges: readonly RelationEdge[];
@@ -38,7 +39,8 @@ export function RelationMap(props: {
   /** The referent drawn as the center, shown even when it has no edges. */
   focus?: ReferentId | undefined;
   labelOf: (referent: ReferentId) => string;
-  relationLabelOf: (relation: ReferentId | undefined) => string;
+  /** The label of an edge, such as its relation, 未定 for an inverse not defined, or 言及 for a mention. */
+  edgeLabelOf: (edge: RelationEdge) => string;
   onOpen: (referent: ReferentId) => void;
 }) {
   const marker = `relation-arrow-${createUniqueId()}`;
@@ -80,25 +82,30 @@ export function RelationMap(props: {
           <For each={props.edges}>
             {(edge) => {
               const curve = () => curveOf(at(edge.subject), at(edge.object));
-              const label = () => props.relationLabelOf(edge.relation);
+              const label = () => props.edgeLabelOf(edge);
+              const mention = edge.kind === "mention";
               return (
-                <g class="text-dim data-[undefined]:text-accent"
+                <g class="data-[mention]:opacity-60 text-dim data-[undefined]:text-accent"
                   data-testid="relation-edge"
-                  data-derived={edge.derived}
-                  data-undefined={edge.relation === undefined}
+                  data-kind={edge.kind}
+                  data-mention={mention}
+                  data-undefined={edge.kind === "derived" && edge.relation === undefined}
                   aria-label={`${props.labelOf(edge.subject)} -(${label()})-> ${props.labelOf(edge.object)}`}
                 >
                   <path
                     d={curve().path}
                     fill="none"
                     stroke="currentColor"
-                    stroke-width="1.5"
-                    stroke-dasharray={edge.derived ? "5 4" : undefined}
+                    stroke-width={mention ? 1 : 1.5}
+                    stroke-dasharray={mention ? "1 4" : edge.kind === "derived" ? "5 4" : undefined}
+                    stroke-linecap="round"
                     marker-end={`url(#${marker})`}
                   />
+                  {/* A mention says only that the two are associated, so its line carries no label. */}
                   <text
                     x={curve().middle.x}
                     y={curve().middle.y}
+                    visibility={mention ? "hidden" : undefined}
                     fill="currentColor"
                     font-size="11"
                     text-anchor="middle"

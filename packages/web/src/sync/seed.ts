@@ -72,7 +72,8 @@ const spanOf = (section: SectionId, piece: Piece, word: string): SelectedSpan =>
 /**
  * Stores sample relations in `workspace` as the user `owner`: a family and a friend, whose relations are stated in the
  * details of 太郎 and between referents, so the map draws a family tree over 血縁 and a chart of people over every
- * relation; and the OSI reference model with its layers and its field, as a map of concepts. The inverse of 構成要素 is
+ * relation; and the OSI reference model with its layers, its field, and TCP/IP, which its details mention with no
+ * relation, as a map of concepts. The inverse of 構成要素 is
  * left undefined, to show how a missing inverse is drawn.
  */
 export const seedRelations = async (server: LocalServer, owner: string, workspace: WorkspaceId): Promise<void> => {
@@ -128,15 +129,20 @@ export const seedRelations = async (server: LocalServer, owner: string, workspac
   );
   steps.push(Annotate.relate(ichiro.id, spouse, hanako.id), Annotate.relate(ichiro.id, father, grandfather.id));
 
-  const osi = topic("OSI参照モデル", "通信の機能を、アプリケーション層からトランスポート層、物理層までの7つの層に分けて考えるモデル。");
+  const osi = topic(
+    "OSI参照モデル",
+    "通信の機能を、アプリケーション層からトランスポート層、物理層までの7つの層に分けて考えるモデル。実際のネットワークでは TCP/IP が広く使われる。",
+  );
   const application = topic("アプリケーション層");
   const transport = topic("トランスポート層");
   const physical = topic("物理層");
   const network = topic("ネットワーク技術");
+  const tcpip = topic("TCP/IP");
   steps.push(
     ...Annotate.toExisting(osi.span("アプリケーション層"), application.id, undefined, part),
     ...Annotate.toExisting(osi.span("トランスポート層"), transport.id, undefined, part),
     ...Annotate.toExisting(osi.span("物理層"), physical.id, undefined, part),
+    ...Annotate.toExisting(osi.span("TCP/IP"), tcpip.id),
   );
   steps.push(Annotate.relate(osi.id, field, network.id));
 

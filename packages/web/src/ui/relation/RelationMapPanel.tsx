@@ -1,7 +1,7 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 
 import type { ReferentId, WorkspaceId } from "@/core/domain/id";
-import { RelationGraph, type RelationSelection } from "@/core/domain/readModel/RelationGraph";
+import { RelationGraph, type RelationEdge, type RelationSelection } from "@/core/domain/readModel/RelationGraph";
 import { createRevision } from "@/web/fn/createRevision";
 import { Referents } from "@/web/notes/Referents";
 import { Relations } from "@/web/notes/Relations";
@@ -14,8 +14,8 @@ const select = "px-1 bg-base border border-dim/40 rounded";
 
 /**
  * The relation map of a workspace, with the choice of what it draws: the relations, each with its sub-relations, so
- * 血縁 draws a family tree; the referent to center on and how far to go; and the layout, forces or the layers of a
- * hierarchy such as 親.
+ * 血縁 draws a family tree; the referent to center on and how far to go; whether derived inverses and mentions are
+ * drawn; and the layout, forces or the layers of a hierarchy such as 親.
  */
 export function RelationMapPanel(props: {
   session: ClientSession;
@@ -24,7 +24,8 @@ export function RelationMapPanel(props: {
   onClose: () => void;
 }) {
   const revision = createRevision((listener) => props.session.subscribe(listener));
-  const graph = useRelationGraph(() => props.workspace);
+  const [mentions, setMentions] = createSignal(true);
+  const graph = useRelationGraph(() => props.workspace, mentions);
   const [chosen, setChosen] = createSignal<readonly ReferentId[]>([]);
   const [center, setCenter] = createSignal<ReferentId>();
   const [depth, setDepth] = createSignal(2);
@@ -39,10 +40,11 @@ export function RelationMapPanel(props: {
       ...(around ? { around: { referent: around, depth: depth() } } : {}),
     };
   });
-  const selected = createMemo(() => RelationGraph.select(graph.edges(), selection(), graph.vocabulary()));
+  const selected = createMemo(() =>
+    RelationGraph.select([...graph.edges(), ...graph.mentions()], selection(), graph.vocabulary()));
   // A derived edge runs beside the edge it is derived from, so they are drawn only when asked for; the layers follow
   // them either way, as an inverse may be the only edge that places a node.
-  const edges = createMemo(() => (derived() ? selected() : selected().filter((edge) => !edge.derived)));
+  const edges = createMemo(() => (derived() ? selected() : selected().filter((edge) => edge.kind !== "derived")));
   const layout = createMemo((): MapLayout => {
     const relation = upward();
     return relation ? { kind: "layered", layers: Relations.layersOf(selected(), relation, graph.vocabulary()) } : { kind: "force" };
@@ -51,7 +53,7 @@ export function RelationMapPanel(props: {
   const toggle = (relation: ReferentId, on: boolean) =>
     setChosen((current) => (on ? [...current, relation] : current.filter((it) => it !== relation)));
   const label = (id: ReferentId) => (revision(), Referents.get(props.session, id)?.label ?? "(missing)");
-  const relationLabel = (id: ReferentId | undefined) => (revision(), Relations.labelOf(props.session, id));
+  const edgeLabel = (edge: RelationEdge) => (revision(), Relations.edgeLabelOf(props.session, edge));
 
   return (
     <section class="p-3 border border-dim/40 rounded flex flex-col gap-3"
@@ -125,13 +127,21 @@ export function RelationMapPanel(props: {
           />
           導出した逆関係も描く
         </label>
+        <label class="flex items-center gap-1">
+          <input
+            type="checkbox"
+            checked={mentions()}
+            onChange={(event) => setMentions(event.currentTarget.checked)}
+          />
+          注釈による参照も描く
+        </label>
       </div>
       <RelationMap
         edges={edges()}
         layout={layout()}
         focus={center()}
         labelOf={label}
-        relationLabelOf={relationLabel}
+        edgeLabelOf={edgeLabel}
         onOpen={props.onOpen}
       />
     </section>

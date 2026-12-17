@@ -6,7 +6,7 @@ import type { LinkEnd, LinkState } from "../link/Link";
 import { inverseOf, refersTo, relation, subRelationOf } from "../link/LinkKind";
 import type { ReferentState } from "../referent/Referent";
 import type { SectionState } from "../section/Section";
-import { RelationGraph, type RelationSources } from "./RelationGraph";
+import { RelationGraph, type RelationEdge, type RelationSources } from "./RelationGraph";
 
 const id = ReferentId.from;
 const workspace = WorkspaceId.from("w");
@@ -54,7 +54,13 @@ const sourcesOf = (links: LinkState[], deleted: string[] = []): RelationSources 
 
 /** The edges as `subject -(relation)-> object`, derived ones marked with `~`, and `?` for an undefined relation. */
 const show = (sources: RelationSources) =>
-  RelationGraph.edges(sources).map((edge) => `${edge.derived ? "~" : ""}${edge.subject}-${edge.relation ?? "?"}->${edge.object}`);
+  RelationGraph.edges(sources).map(text);
+
+/** An edge as `subject -(relation)-> object`, derived ones marked with `~`, `?` for an undefined relation, `…` for a mention. */
+const text = (edge: RelationEdge) => {
+  const relation = edge.kind === "mention" ? "…" : edge.relation ?? "?";
+  return `${edge.kind === "derived" ? "~" : ""}${edge.subject}-${relation}->${edge.object}`;
+};
 
 const family = [
   property(subRelationOf, "father", "parent"),
@@ -107,8 +113,8 @@ describe("RelationGraph", () => {
     const sources = sourcesOf(links);
     const words = RelationGraph.vocabulary(links);
     const kin = RelationGraph.select(RelationGraph.edges(sources, words), { relations: [id("kin")] }, words);
-    expect(kin.map((edge) => `${edge.subject}-${edge.relation ?? "?"}->${edge.object}`))
-      .toEqual(["a-father->b", "b-mother->g", "b-child->a", "g-child->b"]);
+    expect(kin.map(text))
+      .toEqual(["a-father->b", "b-mother->g", "~b-child->a", "~g-child->b"]);
     expect(RelationGraph.nodesOf(kin)).toEqual(["a", "b", "g"]);
   });
 
@@ -120,5 +126,23 @@ describe("RelationGraph", () => {
     expect(RelationGraph.nodesOf(near)).toEqual(["a", "b"]);
     const far = RelationGraph.select(all, { around: { referent: id("a"), depth: 2 } }, words);
     expect(RelationGraph.nodesOf(far)).toEqual(["a", "b", "c"]);
+  });
+
+  it("finds the mentions that state no relation, from the referent whose details hold the span", () => {
+    const plain = (section: string, object: string) =>
+      link(refersTo, { kind: "text", section: SectionId.from(section), start: char, end: char }, end(object));
+    const sources = sourcesOf([plain("inA", "b"), plain("inA", "c"), mention("inA", "father", "c"), plain("inPage", "d")]);
+    expect(RelationGraph.mentions(sources).map(text)).toEqual(["a-…->b"]);
+  });
+
+  it("keeps the mentions that touch a referent of the chosen relations, and every mention with none chosen", () => {
+    const plain = (object: string) =>
+      link(refersTo, { kind: "text", section: SectionId.from("inA"), start: char, end: char }, end(object));
+    const links = [...family, states("b", "father", "g"), plain("b"), plain("x")];
+    const sources = sourcesOf(links);
+    const words = RelationGraph.vocabulary(links);
+    const all = [...RelationGraph.edges(sources, words), ...RelationGraph.mentions(sources)];
+    expect(RelationGraph.select(all, { relations: [id("kin")] }, words).map(text)).toEqual(["b-father->g", "~g-child->b", "a-…->b"]);
+    expect(RelationGraph.select(all, {}, words).map(text)).toContain("a-…->x");
   });
 });

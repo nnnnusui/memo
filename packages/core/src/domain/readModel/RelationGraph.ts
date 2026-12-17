@@ -1,7 +1,7 @@
 import type { DocumentState } from "../document/Document";
 import type { DocumentId, LinkId, ReferentId, SectionId } from "../id";
 import type { LinkState } from "../link/Link";
-import { inverseOf, subRelationOf } from "../link/LinkKind";
+import { inverseOf, refersTo, subRelationOf } from "../link/LinkKind";
 import { commentKind, type ReferentState } from "../referent/Referent";
 import type { SectionState } from "../section/Section";
 
@@ -17,18 +17,20 @@ export type RelationSources = {
 };
 
 /**
- * One edge of the graph, read as "the `relation` of `subject` is `object`". A stated edge is what `link` states; a
- * derived one is its inverse, with `relation` the inverse of `stated`, or `undefined` when no inverse is defined.
- * `stated` is the relation of the link either way.
+ * One edge of the graph, from `subject` to `object`, by `link`:
+ *
+ * - `stated`: "the `relation` of `subject` is `object`", as the link states it.
+ * - `derived`: the inverse of a stated edge, with `relation` the inverse of `stated`, the relation of the link, or
+ *   `undefined` when no inverse is defined.
+ * - `mention`: the link is an annotation that states no relation: a span in the details of `subject` refers to
+ *   `object`, so the two are associated without saying how.
  */
-export type RelationEdge = {
-  subject: ReferentId;
-  object: ReferentId;
-  relation: ReferentId | undefined;
-  stated: ReferentId;
-  link: LinkId;
-  derived: boolean;
-};
+export type RelationEdge
+  = | { kind: "stated"; subject: ReferentId; object: ReferentId; relation: ReferentId; link: LinkId }
+    | { kind: "derived"; subject: ReferentId; object: ReferentId; relation: ReferentId | undefined; stated: ReferentId; link: LinkId }
+    | { kind: "mention"; subject: ReferentId; object: ReferentId; link: LinkId };
+
+type StatedEdge = Extract<RelationEdge, { kind: "stated" }>;
 
 /**
  * The properties of the relations: the inverses of each, both ways, and the relations each is a sub-relation of. Built
@@ -125,15 +127,21 @@ const superRelations = (relation: ReferentId, vocabulary: RelationVocabulary): R
 /** Whether the referent `id` is known to be deleted; a referent the sources do not hold may still exist. */
 const isDeleted = (id: ReferentId, sources: RelationSources): boolean => sources.referent(id)?.deleted === true;
 
+/** The two referents `link` links, when it has a subject and a referent target, other than itself, neither deleted. */
+const endsOf = (link: LinkState, sources: RelationSources): { subject: ReferentId; object: ReferentId } | undefined => {
+  if (link.deleted || link.target.kind !== "referent") return undefined;
+  const subject = subjectOf(link, sources);
+  const object = link.target.id;
+  if (subject === undefined || subject === object) return undefined;
+  if (isDeleted(subject, sources) || isDeleted(object, sources)) return undefined;
+  return { subject, object };
+};
+
 /** The edges the links of `sources` state: those with a relation, a referent as their target, and a subject. */
-const statedEdges = (sources: RelationSources): RelationEdge[] =>
-  sources.links.flatMap((link): RelationEdge[] => {
-    if (link.deleted || link.relation === undefined || link.target.kind !== "referent") return [];
-    const subject = subjectOf(link, sources);
-    const object = link.target.id;
-    if (subject === undefined || subject === object) return [];
-    if (isDeleted(subject, sources) || isDeleted(object, sources)) return [];
-    return [{ subject, object, relation: link.relation, stated: link.relation, link: link.id, derived: false }];
+const statedEdges = (sources: RelationSources): StatedEdge[] =>
+  sources.links.flatMap((link): StatedEdge[] => {
+    const ends = link.relation === undefined ? undefined : endsOf(link, sources);
+    return ends && link.relation ? [{ kind: "stated", ...ends, relation: link.relation, link: link.id }] : [];
   });
 
 /**
@@ -152,13 +160,32 @@ const edges = (sources: RelationSources, words: RelationVocabulary = vocabulary(
     stated.some((edge) =>
       edge.subject === subject
       && edge.object === object
-      && (relation === undefined || edge.stated === relation || superRelations(edge.stated, words).includes(relation)));
+      && (relation === undefined || edge.relation === relation || superRelations(edge.relation, words).includes(relation)));
   const derived = stated.flatMap((edge): RelationEdge[] => {
-    const relation = inverse(edge.stated, words);
+    const relation = inverse(edge.relation, words);
     if (states(edge.object, edge.subject, relation)) return [];
-    return [{ ...edge, subject: edge.object, object: edge.subject, relation, derived: true }];
+    return [{ kind: "derived", subject: edge.object, object: edge.subject, relation, stated: edge.relation, link: edge.link }];
   });
   return [...stated, ...derived];
+};
+
+/**
+ * The mentions among the links of `sources`: annotations that state no relation, from a span in the details of a
+ * referent to another. A mention between two referents that a stated edge already links, either way, is left out, as
+ * that edge says more.
+ * @example
+ *   // 「アプリケーション層」 annotated in the details of OSI参照モデル, with no relation
+ *   RelationGraph.mentions(sources); // [{ kind: "mention", subject: osi, object: application, link }]
+ */
+const mentions = (sources: RelationSources): RelationEdge[] => {
+  const stated = statedEdges(sources);
+  const linked = (a: ReferentId, b: ReferentId) =>
+    stated.some((edge) => (edge.subject === a && edge.object === b) || (edge.subject === b && edge.object === a));
+  return sources.links.flatMap((link): RelationEdge[] => {
+    if (link.kind !== refersTo || link.relation !== undefined || link.source.kind !== "text") return [];
+    const ends = endsOf(link, sources);
+    return ends && !linked(ends.subject, ends.object) ? [{ kind: "mention", ...ends, link: link.id }] : [];
+  });
 };
 
 /** Which edges a map draws: of the given relations and their sub-relations, around a referent to a depth. */
@@ -172,13 +199,20 @@ export type RelationSelection = {
 /**
  * The edges of `all` that `selection` draws. A derived edge is drawn when its relation or the relation it is derived
  * from is selected, so a family tree drawn over 血縁 shows 子 derived from 父親 even if 子 is not a sub-relation of
- * 血縁.
+ * 血縁. A mention states no relation, so with relations chosen it is kept when it touches a referent their edges draw:
+ * what the referents of a family tree mention, but not the mentions among concepts elsewhere.
  */
 const select = (all: readonly RelationEdge[], selection: RelationSelection, words: RelationVocabulary): RelationEdge[] => {
   const chosen = selection.relations && new Set(selection.relations.flatMap((relation) => subRelations(relation, words)));
-  const kept = chosen
-    ? all.filter((edge) => chosen.has(edge.stated) || (edge.relation !== undefined && chosen.has(edge.relation)))
-    : [...all];
+  const isChosen = (edge: RelationEdge): boolean => {
+    if (!chosen || edge.kind === "mention") return true;
+    const from = edge.kind === "derived" ? edge.stated : edge.relation;
+    return chosen.has(from) || (edge.relation !== undefined && chosen.has(edge.relation));
+  };
+  const related = all.filter((edge) => edge.kind !== "mention" && isChosen(edge));
+  const drawn = new Set(nodesOf(related));
+  const kept = all.filter((edge) =>
+    edge.kind === "mention" ? !chosen || drawn.has(edge.subject) || drawn.has(edge.object) : isChosen(edge));
   if (!selection.around) return kept;
   const { referent, depth } = selection.around;
   const reached = new Set<ReferentId>([referent]);
@@ -203,4 +237,6 @@ const nodesOf = (edges: readonly RelationEdge[]): ReferentId[] => [...new Set(ed
  * The relations between referents that links state, with the inverses derived from the properties of the relations.
  * Pure functions over the states of streams, so a client builds the graph from what it holds.
  */
-export const RelationGraph = { subjectOf, vocabulary, inverse, subRelations, superRelations, edges, select, nodesOf };
+export const RelationGraph = {
+  subjectOf, vocabulary, inverse, subRelations, superRelations, edges, mentions, select, nodesOf,
+};
