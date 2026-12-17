@@ -803,6 +803,6 @@ test("a relation added in the detail view shows in its list, and in the tooltip 
   await openReferent(a.root, "太郎");
   await a.detail.getByTestId("editable-text").first().locator("span[aria-expanded]").filter({ hasText: "健" }).hover();
   const relations = tooltip(page, "健").getByTestId("referent-tip-relations");
-  await expect(relations).toContainText("友人: 次郎");
-  await expect(relations).toContainText("友人: 太郎");
+  await expect(relations).toContainText("→ 友人 次郎");
+  await expect(relations).toContainText("← 友人 太郎");
 });

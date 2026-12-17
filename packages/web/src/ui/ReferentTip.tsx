@@ -19,13 +19,14 @@ import { useDetails } from "./subscription";
 const tipRelations = 5;
 
 /**
- * The relations of `referent` in its tooltip, from it to others, derived ones included: as many as `tipRelations`, and
- * how many more there are. It reads the relation graph of the referent's workspace while the tooltip is open.
+ * The relations of `referent` in its tooltip, as they are stated: `→ 父親 源一` for one from it, `← 父親 太郎` for one
+ * to it, as many as `tipRelations`, and how many more there are. Derived inverses are left out, as the arrow already
+ * reads the stated edge both ways. It reads the relation graph of the referent's workspace while the tooltip is open.
  */
 const TipRelations = (props: { session: ClientSession; referent: ReferentState }) => {
   const revision = createRevision((listener) => props.session.subscribe(listener));
   const graph = useRelationGraph(() => (props.referent.parent.kind === "workspace" ? props.referent.parent.id : undefined));
-  const edges = createMemo(() => graph.edges().filter((edge) => edge.subject === props.referent.id));
+  const edges = createMemo(() => Relations.edgesOf(props.referent.id, graph.edges().filter((edge) => edge.kind === "stated")));
   const label = (id: ReferentId) => (revision(), Referents.get(props.session, id)?.label ?? "(missing)");
   return (
     <Show when={edges().length > 0}>
@@ -33,14 +34,22 @@ const TipRelations = (props: { session: ClientSession; referent: ReferentState }
         data-testid="referent-tip-relations"
       >
         <For each={edges().slice(0, tipRelations)}>
-          {(edge) => (
-            <li class="data-[undefined]:text-accent"
-              data-undefined={edge.kind === "derived" && edge.relation === undefined}
-            >
-              <span class="text-dim">{(revision(), Relations.edgeLabelOf(props.session, edge))}:</span> {label(edge.object)}
-              <Show when={edge.kind === "derived"}><span class="text-dim"> (導出)</span></Show>
-            </li>
-          )}
+          {(edge) => {
+            const outgoing = edge.subject === props.referent.id;
+            return (
+              <li>
+                <span class="text-dim"
+                  aria-label={outgoing ? "から" : "へ"}
+                >
+                  {outgoing ? "→" : "←"}
+                </span>
+                {" "}
+                <span class="text-dim">{(revision(), Relations.edgeLabelOf(props.session, edge))}</span>
+                {" "}
+                {label(outgoing ? edge.object : edge.subject)}
+              </li>
+            );
+          }}
         </For>
         <Show when={edges().length > tipRelations}>
           <li class="text-dim">ほか {edges().length - tipRelations} 件</li>
@@ -127,15 +136,15 @@ const Item = (props: ItemProps) => {
                 </button>
               </Show>
             </div>
+            {/* Read after the details, so the many streams of the graph do not hold up the summary. */}
+            <Show when={current().kind !== commentKind && details.known()}>
+              <TipRelations session={props.session} referent={current()} />
+            </Show>
             <p class="whitespace-pre-wrap text-main/80"
               data-testid="referent-summary"
             >
               <Loading fallback="読み込み中…">{summary() === "" ? "詳細はまだありません" : summary()}</Loading>
             </p>
-            {/* Read after the details, so the many streams of the graph do not hold up the summary. */}
-            <Show when={current().kind !== commentKind && details.known()}>
-              <TipRelations session={props.session} referent={current()} />
-            </Show>
           </>
         )}
       </Show>
@@ -144,8 +153,8 @@ const Item = (props: ItemProps) => {
 };
 
 /**
- * The tooltip of an annotated span: for each referent its marks link to, its label (or that it is a comment), the
- * summary of its details and its relations, with a button that opens its detail view. The details are read only while it is open. A
+ * The tooltip of an annotated span: for each referent its marks link to, its label (or that it is a comment), its
+ * relations and the summary of its details, with a button that opens its detail view. The details are read only while it is open. A
  * mark of the client's own link says that it is being sent while it is pending; once rejected, it gives the reason and
  * the buttons to send the annotation again or discard it, above the label and the text it sent. A rejected referent
  * has no detail view to open. Details the client kept from an earlier opening show at once, with an indicator that
