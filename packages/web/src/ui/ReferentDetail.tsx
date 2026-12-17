@@ -4,7 +4,7 @@ import type { ReferentId, SectionId, WorkspaceId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/link/Link";
 import { inverseOf, relation as relationLink, subRelationOf } from "@/core/domain/link/LinkKind";
 import type { RelationEdge } from "@/core/domain/readModel/RelationGraph";
-import { commentKind, relationKind } from "@/core/domain/referent/Referent";
+import { commentKind, isRelation, topicKind, type ReferentState } from "@/core/domain/referent/Referent";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { createRevision } from "@/web/fn/createRevision";
 import { Annotate } from "@/web/notes/Annotate";
@@ -127,6 +127,52 @@ const AddRelation = (props: {
   );
 };
 
+/** What `referent` is, as its detail view names it. */
+const kindLabel = (referent: ReferentState): string => {
+  if (referent.kind === commentKind) return "コメント";
+  if (isRelation(referent)) return "トピック・関係";
+  return referent.kind === topicKind ? "トピック" : referent.kind;
+};
+
+/**
+ * The button that promotes `referent` one step, when it can be: a comment to a topic of the workspace of the document
+ * it comments on, and a topic to a relation.
+ */
+const Promote = (props: { session: ClientSession; referent: ReferentState }) => {
+  const revision = createRevision((listener) => props.session.subscribe(listener));
+  // The streams up to the workspace of a comment, so that it knows where the comment goes.
+  useAggregates(() => (revision(), Referents.referentChain(props.session, props.referent.id)));
+  const workspace = createMemo(() => (revision(), Referents.workspaceOf(props.session, props.referent.id)));
+  const send = (step: ReturnType<typeof Annotate.promote>) => props.session.submit(step.target, step.kind, step.payload);
+  const button = "px-2 py-0.5 border border-link/60 rounded text-xs text-link hover:bg-link/10";
+  return (
+    <>
+      <Show when={props.referent.kind === commentKind}>
+        <button class={button}
+          type="button"
+          disabled={workspace() === undefined}
+          title="ワークスペースのトピックとして扱えるようにする"
+          onClick={() => {
+            const id = workspace();
+            if (id) send(Annotate.promote(props.referent.id, id));
+          }}
+        >
+          トピックにする
+        </button>
+      </Show>
+      <Show when={props.referent.kind === topicKind && !isRelation(props.referent)}>
+        <button class={button}
+          type="button"
+          title="関係のラベルとしても使えるようにする"
+          onClick={() => send(Annotate.markAsRelation(props.referent.id))}
+        >
+          関係として使う
+        </button>
+      </Show>
+    </>
+  );
+};
+
 /** Whether `link` is shown among the relations rather than the other links: it states a relation, or defines one. */
 const isRelational = (link: LinkState): boolean =>
   link.kind === relationLink || link.kind === inverseOf || link.kind === subRelationOf;
@@ -177,7 +223,10 @@ export function ReferentDetail(props: {
           <>
             <header class="flex items-baseline gap-2">
               <h3 class="font-bold">{current().label}</h3>
-              <span class="text-xs text-dim">{current().kind === commentKind ? "コメント" : current().kind === relationKind ? "関係" : current().kind}</span>
+              <span class="text-xs text-dim"
+                data-testid="referent-kind"
+              >{kindLabel(current())}</span>
+              <Promote session={props.session} referent={current()} />
               <button class="ml-auto text-sm text-dim hover:text-main"
                 type="button"
                 onClick={() => props.onClose()}
@@ -214,7 +263,7 @@ export function ReferentDetail(props: {
         </ul>
       </section>
 
-      <Show when={workspace() && referent()?.kind !== relationKind}>
+      <Show when={workspace()}>
         <section>
           <div class="mb-1 flex items-center gap-2">
             <h4 class="font-bold text-sm text-dim">関係</h4>
@@ -238,7 +287,7 @@ export function ReferentDetail(props: {
         </section>
       </Show>
 
-      <Show when={referent()?.kind === relationKind ? workspace() : undefined}>
+      <Show when={referent() && isRelation(referent()!) ? workspace() : undefined}>
         {(id) => (
           <section>
             <h4 class="mb-1 font-bold text-sm text-dim">関係の性質</h4>

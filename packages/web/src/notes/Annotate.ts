@@ -1,6 +1,6 @@
 import { AliasId, DocumentId, LinkId, PieceId, ReferentId, SectionId, type WorkspaceId } from "@/core/domain/id";
 import { describedBy, inverseOf, refersTo, relation as relationLink, subRelationOf } from "@/core/domain/link/LinkKind";
-import { commentKind, relationKind, topicKind, type ReferentParent } from "@/core/domain/referent/Referent";
+import { commentKind, topicKind, type ReferentParent } from "@/core/domain/referent/Referent";
 import type { CharRef } from "@/core/domain/text/Piece";
 import type { Target } from "@/shared/core/es/runtime/Command";
 
@@ -92,11 +92,22 @@ const toNewTopic = (span: SelectedSpan, workspace: WorkspaceId, relating?: Relat
   return [...created.steps, mention(span, created.referent), ...related];
 };
 
-/** Creates a relation of `workspace` labeled `label`, such as 父親, with its details. */
+/** Creates a relation of `workspace` labeled `label`, such as 父親: a topic with its details, marked as a relation. */
 const newRelation = (label: string, workspace: WorkspaceId) => {
-  const { referent, steps } = referentWithDetails(relationKind, label, { kind: "workspace", id: workspace });
-  return { relation: referent, steps };
+  const { referent, steps } = referentWithDetails(topicKind, label, { kind: "workspace", id: workspace });
+  return { relation: referent, steps: [...steps, markAsRelation(referent)] };
 };
+
+/** Marks the topic `referent` as a relation, which links may then be labeled with. */
+const markAsRelation = (referent: ReferentId): Step =>
+  ({ target: { kind: "referent", id: referent }, kind: "markAsRelation", payload: {} });
+
+/**
+ * Promotes the comment `referent` to a topic of `workspace`, the workspace of the document it comments on. Its
+ * details and the annotation that points at it stay.
+ */
+const promote = (referent: ReferentId, workspace: WorkspaceId): Step =>
+  ({ target: { kind: "referent", id: referent }, kind: "promote", payload: { parent: { kind: "workspace", id: workspace } } });
 
 /** A link of a system kind between two referents, such as the inverse of a relation, labeled with `relation` if given. */
 const between = (kind: string, from: ReferentId, to: ReferentId, relation?: ReferentId): Step => {
@@ -140,8 +151,11 @@ const comment = (span: SelectedSpan, document: DocumentId, text: string): Step[]
   return [...created.steps, ...(text === "" ? [] : [write]), mention(span, created.referent)];
 };
 
-/** The commands of each way to annotate a span, and to define relations, in the order they are sent. */
+/**
+ * The commands of each way to annotate a span, to define relations, and to promote a referent, in the order they are
+ * sent.
+ */
 export const Annotate = {
   toExisting, toNewTopic, comment, referentWithDetails, newRelation, relate, defineInverse, defineBroader, relabel,
-  unrelate,
+  unrelate, markAsRelation, promote,
 };

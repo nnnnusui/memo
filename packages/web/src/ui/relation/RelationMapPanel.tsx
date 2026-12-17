@@ -49,7 +49,7 @@ export function RelationMapPanel(props: {
     const relation = upward();
     return relation ? { kind: "layered", layers: Relations.layersOf(selected(), relation, graph.vocabulary()) } : { kind: "force" };
   });
-  const people = createMemo(() => graph.referents().filter((it) => it.kind !== "relation"));
+  const people = graph.referents;
   const toggle = (relation: ReferentId, on: boolean) =>
     setChosen((current) => (on ? [...current, relation] : current.filter((it) => it !== relation)));
   const label = (id: ReferentId) => (revision(), Referents.get(props.session, id)?.label ?? "(missing)");

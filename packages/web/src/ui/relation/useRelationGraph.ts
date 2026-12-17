@@ -27,7 +27,7 @@ export const useRelationGraph = (workspace: () => WorkspaceId | undefined, menti
   const relations = createMemo(() => Relations.relationsOf(referents()));
   const linkIds = useWatches(() => [
     ...Relations.queriesOf(relations().map((relation) => relation.id)),
-    ...(mentions() ? Relations.mentionQueriesOf(referents().filter((it) => it.kind !== "relation").map((it) => it.id)) : []),
+    ...(mentions() ? Relations.mentionQueriesOf(referents().map((it) => it.id)) : []),
   ]);
   useAggregates(() => linkIds().map((id): Target => ({ kind: "link", id })));
   const links = createMemo(() => (revision(), Referents.linksOf(session, linkIds())));

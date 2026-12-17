@@ -23,7 +23,8 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Kind (of a referent) | | Free text that says what a referent is. The kinds that change behavior are constants; any other text is allowed | `ReferentState.kind` |
 | Topic | トピック | A referent of kind `topic`, such as a term or a subject: the kind of a new referent registered from a selected span | `topicKind` |
 | Comment | コメント | A referent of kind `comment`, labeled with the span it annotates, with its text in its details | `commentKind` |
-| Relation (vocabulary) | 関係 | A referent of kind `relation`, such as 父親 or 分野, that labels the links stating it. It is not a candidate for a span | `relationKind` |
+| Promotion | 昇格 | Turning a comment into a topic of its workspace, or marking a topic as a relation; it goes one way | `Referent.promote`, `Referent.markAsRelation` |
+| Relation (vocabulary) | 関係 | A topic marked as a relation, such as 父親 or 分野, that labels the links stating it. Being a topic, it is a candidate for a span too | `ReferentState.asRelation`, `isRelation` |
 | Alias | | Another name of a referent, with its own ID so a link can name the alias a text uses | `AliasId`, `ReferentState.aliases` |
 | Details | 詳細 | The document that describes a referent, linked from it by `describedBy` and created with it | `describedBy`, `Referents.detailsOf` |
 | Summary | | The first characters of a referent's details, shown in a tooltip | `Referents.summarize` |
@@ -37,7 +38,7 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Annotation | 注釈 | A link from a text span to a referent (`refersTo`) | `Annotate` |
 | Mention | 言及されている箇所 | An annotation seen from its referent: where the referent is referred to | `Referents.isMention`, `Referents.mentionText` |
 | Related referent | 関連する参照先 | A referent linked with another by a link that states no relation | `Referents.related` |
-| Candidate | | A referent other than a comment or a relation that a selected span may refer to, by label and alias | `Referents.candidates` |
+| Candidate | | A referent other than a comment that a selected span may refer to, by label and alias | `Referents.candidates` |
 
 ## Event Sourcing
 
@@ -111,7 +112,7 @@ The command bus asks the policy about each command before handling it. The polic
 | Text mark | A link from a span of the shown text, by the indices of its ends | `TextMark` |
 | Bubble menu | A toolbar of actions floating at the top right of selected text | `BubbleMenu` |
 | Annotate panel | The choices for annotating a selection: an existing referent found by search from the selected text, a new topic, or a comment, and a relation to state from the span's subject to the referent | `AnnotatePanel`, `ReferentSearch` |
-| Detail view | A referent's label, aliases, details, mentions, relations, the properties of a relation, and related referents | `ReferentDetail` |
+| Detail view | A referent's label, what it is, with the button to promote it, aliases, details, mentions, relations, the properties of a relation, and related referents | `ReferentDetail` |
 | Relation map | 関係性マップ | The relation edges of a workspace drawn as a graph, over chosen relations, around a referent, by forces or on the layers of a hierarchy | `RelationMap`, `RelationMapPanel` |
 | Side panel | 関係 | The relations of the referent in focus, one edge away, beside a pane's text, opened by an annotation that states a relation | `RelationSidePanel`, `RelationFocus` |
 | Access panel | The settings of the roles on the workspace and the document of a pane's section | `AccessPanel` |

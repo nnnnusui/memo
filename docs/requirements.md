@@ -21,9 +21,10 @@ A reader selects a span, such as 「Event Sourcing」, and links it to a referen
 | Annotate with an existing referent | Select a span, choose 「注釈を付ける」, pick a referent from a search by label and alias, which starts from the span. When the span reads differently from the label, such as 「ES」, optionally add it as an alias | `Link.create` (`refersTo`, span → referent), optionally `Referent.addAlias` |
 | Annotate with a new topic | Same start, then choose to register a new topic, labeled with the span | `Referent.create` (kind `topic`), `Link.create` |
 | Add a comment | Same start, then choose to write a comment | `Referent.create` (kind `comment`), `Link.create`, then the comment text in its details |
+| Promote a referent | In the detail view, make a comment a topic of the workspace, or let a topic be used as a relation too | `Referent.promote`, `Referent.markAsRelation` |
 | Glance at a referent | Hover an annotated span: a tooltip shows the label, a summary and the referent's relations, those with the referent whose details hold the span first, to be changed, removed or added to there | `Link.create` of kind `relation`, `Link.relabel`, `Link.delete` |
 | Read and edit a referent | Open the referent by its ID: label, aliases, details, where it is mentioned (backlinks), its relations, stated and derived, with a form to add one to a referent found by search, and related referents (links between referents). The details are edited in place like any text | Referent commands; text commands on the details; `Link.relabel` |
-| State a relation | While annotating a span in the details of a referent, pick a relation, or name a new one: the side panel opens on that referent with the relation drawn, and its inverse as 未定 until one is defined there | `Referent.create` (kind `relation`) when new, `Link.create` of kind `relation` unless stated already |
+| State a relation | While annotating a span in the details of a referent, pick a relation, or name a new one: the side panel opens on that referent with the relation drawn, and its inverse as 未定 until one is defined there | `Referent.create` and `Referent.markAsRelation` when new, `Link.create` of kind `relation` unless stated already |
 | Define a relation | On a relation, or for an inverse shown as 未定, pick or name its inverse, make it symmetric, or add a broader relation | `Link.create` (`inverseOf`, `subRelationOf`) |
 | Draw a relation map | Choose the relations to draw, with their sub-relations, the referent to center on and how far, and the layout: 血縁 layered by 親 draws a family tree, every relation between people a chart of who knows whom, the relations of learning notes a map of concepts | none |
 
@@ -135,7 +136,7 @@ An aggregate is the unit of ordering and consistency. Smaller aggregates process
 | Workspace | The root scope: a name |
 | Access | The roles granted on one scope, by user |
 | Document | The ordered list of section IDs, document metadata, and its parent: a workspace, or the referent it describes |
-| Referent | One referent: kind, labels, aliases, and its parent: a workspace, or for a comment the document it annotates; its details are a linked document |
+| Referent | One referent: kind, labels, aliases, whether a topic is marked as a relation, and its parent: a workspace, or for a comment the document it annotates; its details are a linked document |
 | Link | One link: a source (a span of text in a named section, or a referent), a target referent, a kind, the relation it states if it is a relation, and optionally a period of validity |
 
 Pieces are immutable values, not aggregates. Annotations, marks and referent-to-referent relations are all links, so there is one structure for them. A link anchored to text refers to characters by piece ID and offset, so it stays valid however the text is moved; its span is read in the current placement order.

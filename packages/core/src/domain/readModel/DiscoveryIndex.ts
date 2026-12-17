@@ -98,6 +98,12 @@ export const createDiscoveryIndex = (): DiscoveryIndex => {
         referentParents.set(id, parent.id);
         break;
       }
+      case "referent.promoted": {
+        const parent = payload.parent as ReferentParent;
+        add(referentsOf, parent.id, id);
+        referentParents.set(id, parent.id);
+        break;
+      }
       case "referent.deleted": {
         const workspace = referentParents.get(id);
         if (workspace) referentsOf.get(workspace)?.delete(id);

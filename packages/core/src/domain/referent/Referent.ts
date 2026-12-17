@@ -5,9 +5,14 @@ import type { AliasId, DocumentId, ReferentId, WorkspaceId } from "../id";
 /**
  * Anything a link can point at: a topic, a comment, a real thing, a point in time, a place, a tag, a style.
  *
- * `kind` is free text for now, such as `"topic"`, `"comment"`, `"relation"` or `"tag"`; whether kinds become user-defined types with
- * fields is open. Aliases have their own IDs so that a link can name the alias a text uses. Details are not part of the
- * referent: they are a document that a `describedBy` link from the referent points at, so they are text like any other.
+ * `kind` is free text for now, such as `"topic"`, `"comment"` or `"tag"`; whether kinds become user-defined types with
+ * fields is open. `asRelation` marks a topic as a relation, such as 父親 or 出身大学, which links are labeled with, so
+ * that one concept is both a topic and a relation; its properties, such as its inverse, are links of the kinds
+ * `inverseOf` and `subRelationOf` to other relations. Aliases have their own IDs so that a link can name the alias a
+ * text uses. Details are not part of the referent: they are a document that a `describedBy` link from the referent
+ * points at, so they are text like any other.
+ *
+ * A referent is promoted one way: a comment to a topic of its workspace, and a topic to a relation.
  */
 export type ReferentState = {
   id: ReferentId;
@@ -15,6 +20,7 @@ export type ReferentState = {
   label: string;
   parent: ReferentParent;
   aliases: Readonly<Record<AliasId, string>>;
+  asRelation?: true;
   deleted: boolean;
 };
 
@@ -22,23 +28,30 @@ export type ReferentState = {
 export const topicKind = "topic";
 
 /**
- * The kind of a referent that names a relation, such as 父親 or 出身大学, which links are labeled with. Its properties,
- * such as its inverse, are links of the kinds `inverseOf` and `subRelationOf` to other relations.
- */
-export const relationKind = "relation";
-
-/**
  * The kind of a referent that holds a comment in its details. Access control treats it apart: a commenter may create
  * one, and its creator may change it.
  */
 export const commentKind = "comment";
+
+/** Whether `referent` is a relation: a topic marked as one. */
+export const isRelation = (referent: Pick<ReferentState, "asRelation">): boolean => referent.asRelation === true;
 
 /** What a referent belongs to: a workspace, or for a comment, the document of the span it annotates. */
 export type ReferentParent = { kind: "workspace"; id: WorkspaceId } | { kind: "document"; id: DocumentId };
 
 type CreatePayload = { id: ReferentId; kind: string; label: string; parent: ReferentParent };
 
-export type ReferentError = { kind: "deleted" } | { kind: "emptyLabel" } | { kind: "aliasNotFound"; alias: AliasId };
+/**
+ * Why a command on a referent is refused. `notComment`: only a comment is promoted to a topic. `notTopic`: only a topic
+ * is marked as a relation. `alreadyRelation`: the topic is marked already.
+ */
+export type ReferentError
+  = | { kind: "deleted" }
+    | { kind: "emptyLabel" }
+    | { kind: "aliasNotFound"; alias: AliasId }
+    | { kind: "notComment" }
+    | { kind: "notTopic" }
+    | { kind: "alreadyRelation" };
 
 const Absent = DomainEntity.on<undefined>()(({ apply }) => ({
   created: apply<CreatePayload, ReferentState>(({ event }) => ({
@@ -63,6 +76,9 @@ const Present = DomainEntity.on<ReferentState>()(({ apply }) => ({
     const { [event.payload.alias]: _removed, ...aliases } = state.aliases;
     return { ...state, aliases };
   }),
+  promoted: apply<{ parent: { kind: "workspace"; id: WorkspaceId } }>(({ state, event }) =>
+    ({ ...state, kind: topicKind, parent: event.payload.parent })),
+  markedAsRelation: apply<Record<string, never>>(({ state }) => ({ ...state, asRelation: true })),
   deleted: apply<Record<string, never>>(({ state }) => ({ ...state, deleted: true })),
 }))((define) => ({
   rename: define.handle<{ label: string }, ["renamed"]>()<ReferentError>(({ state, command }) => {
@@ -79,6 +95,22 @@ const Present = DomainEntity.on<ReferentState>()(({ apply }) => ({
     const { alias } = command.payload;
     if (!(alias in state.aliases)) return { ok: false, error: { kind: "aliasNotFound", alias } };
     return { ok: true, events: [{ kind: "aliasRemoved", payload: command.payload }] };
+  }),
+  /**
+   * Promotes a comment to a topic of `parent`, the workspace that holds the commented document, which the policy
+   * checks. Its details, aliases and the annotation that points at it stay.
+   */
+  promote: define.handle<{ parent: { kind: "workspace"; id: WorkspaceId } }, ["promoted"]>()<ReferentError>(({ state, command }) => {
+    if (state.deleted) return { ok: false, error: { kind: "deleted" } };
+    if (state.kind !== commentKind) return { ok: false, error: { kind: "notComment" } };
+    return { ok: true, events: [{ kind: "promoted", payload: command.payload }] };
+  }),
+  /** Marks a topic as a relation, which links may then be labeled with. */
+  markAsRelation: define.handle<Record<string, never>, ["markedAsRelation"]>()<ReferentError>(({ state }) => {
+    if (state.deleted) return { ok: false, error: { kind: "deleted" } };
+    if (state.kind !== topicKind) return { ok: false, error: { kind: "notTopic" } };
+    if (state.asRelation) return { ok: false, error: { kind: "alreadyRelation" } };
+    return { ok: true, events: [{ kind: "markedAsRelation", payload: {} }] };
   }),
   delete: define.handle<Record<string, never>, ["deleted"]>()<ReferentError>(({ state }) => {
     if (state.deleted) return { ok: false, error: { kind: "deleted" } };

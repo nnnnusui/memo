@@ -14,15 +14,21 @@ import { Relations } from "./Relations";
 
 const settle = (ms = 20) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-const referentOf = (label: string, kind: string): ReferentState => ({
-  id: ReferentId.generate(), kind, label, aliases: {}, parent: { kind: "workspace", id: WorkspaceId.generate() }, deleted: false,
+const referentOf = (label: string, relation = false): ReferentState => ({
+  id: ReferentId.generate(),
+  kind: "topic",
+  label,
+  aliases: {},
+  parent: { kind: "workspace", id: WorkspaceId.generate() },
+  ...(relation ? { asRelation: true } : {}),
+  deleted: false,
 });
 
 describe("Relations.candidates", () => {
-  it("finds relations only, by label, or all of them by label for blank text", () => {
-    const father = referentOf("父親", "relation");
-    const mother = referentOf("母親", "relation");
-    const topic = referentOf("父親", "topic");
+  it("finds the topics marked as relations only, by label, or all of them by label for blank text", () => {
+    const father = referentOf("父親", true);
+    const mother = referentOf("母親", true);
+    const topic = referentOf("父親");
     expect(Relations.candidates([topic, mother, father], "父").map((it) => it.id)).toEqual([father.id]);
     const byLabel = [mother, father].sort((x, y) => x.label.localeCompare(y.label)).map((it) => it.id);
     expect(Relations.candidates([topic, mother, father], "").map((it) => it.id)).toEqual(byLabel);

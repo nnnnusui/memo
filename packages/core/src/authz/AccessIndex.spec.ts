@@ -21,6 +21,12 @@ describe("AccessIndex", () => {
     expect(AccessIndex.roleOf(withCarol, Actor.user("carol"), "cs")).toBe("commenter");
   });
 
+  it("moves a comment promoted to a topic to its workspace, where its creator is no longer an editor", () => {
+    const index = AccessIndex.apply(setup(), event("referent:c", "promoted", { parent: { kind: "workspace", id: "w" } }));
+    expect(AccessIndex.node(index, "c")).toMatchObject({ parent: "w", referentKind: "topic" });
+    expect(AccessIndex.roleOf(index, Actor.user("bob"), "cs")).toBe("commenter");
+  });
+
   it("drops the creator's rights with their role", () => {
     const index = AccessIndex.apply(setup(), event("access:w", "revoked", { user: "bob" }));
     expect(AccessIndex.roleOf(index, Actor.user("bob"), "cs")).toBeUndefined();

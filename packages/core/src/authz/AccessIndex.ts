@@ -4,7 +4,7 @@ import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
 import type { DocumentParent } from "@/core/domain/document/Document";
 import type { LinkEnd } from "@/core/domain/link/Link";
-import { commentKind, type ReferentParent } from "@/core/domain/referent/Referent";
+import { commentKind, topicKind, type ReferentParent } from "@/core/domain/referent/Referent";
 
 import { Role as Roles, type Role } from "./Role";
 
@@ -27,7 +27,8 @@ const scopeOfEnd = (end: LinkEnd): string => (end.kind === "text" ? end.section 
  *
  * - A section belongs to its document.
  * - A document belongs to its parent: a workspace, or the referent its details describe.
- * - A referent belongs to its parent: a workspace, or the document a comment annotates.
+ * - A referent belongs to its parent: a workspace, or the document a comment annotates. A comment promoted to a topic
+ *   moves to the workspace it is promoted into, so its creator no longer acts as an editor on it.
  * - A link belongs to the scope of its source: the section a text end names, or the referent or document it starts at.
  *   The scope is recorded when the link is created, and again when its source changes; moving the text later does not
  *   change it.
@@ -42,6 +43,8 @@ const relations = (event: StoredEvent) => {
       return { parent: (payload.parent as DocumentParent).id };
     case "referent.created":
       return { parent: (payload.parent as ReferentParent).id, referentKind: payload.kind as string };
+    case "referent.promoted":
+      return { parent: (payload.parent as ReferentParent).id, referentKind: topicKind };
     case "link.created":
       return { parent: scopeOfEnd(payload.source as LinkEnd), target: payload.target as LinkEnd };
     case "link.resourced":

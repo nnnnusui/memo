@@ -37,6 +37,14 @@ describe("aggregates' command validators", () => {
     ]);
   });
 
+  it("accepts promoting a comment into a workspace, and marking a topic as a relation", async () => {
+    expect(await issuesOf("referent", Command.create("promote", { parent: { kind: "workspace", id: "w" } }))).toEqual([]);
+    expect(await issuesOf("referent", Command.create("promote", { parent: { kind: "document", id: "d" } }))).toEqual([
+      expect.stringMatching(/^payload\.parent\.kind: /),
+    ]);
+    expect(await issuesOf("referent", Command.create("markAsRelation", {}))).toEqual([]);
+  });
+
   it("refuses an unknown kind with an issue at the kind alone", async () => {
     const [issue, ...rest] = await issuesOf("section", Command.create("dropTable", {}));
     expect(rest).toEqual([]);

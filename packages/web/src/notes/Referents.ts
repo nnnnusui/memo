@@ -2,7 +2,7 @@ import type { DocumentParent, DocumentState } from "@/core/domain/document/Docum
 import type { DocumentId, PieceId, ReferentId, SectionId, WorkspaceId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/link/Link";
 import { describedBy, refersTo } from "@/core/domain/link/LinkKind";
-import { commentKind, relationKind, type ReferentParent, type ReferentState } from "@/core/domain/referent/Referent";
+import { commentKind, type ReferentParent, type ReferentState } from "@/core/domain/referent/Referent";
 import type { SectionState } from "@/core/domain/section/Section";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
@@ -81,6 +81,33 @@ const placeOf = (views: Views, section: SectionId): Place | undefined => {
   return undefined;
 };
 
+/**
+ * The streams from `referent` up to its workspace, as far as they are known: the referent, and each parent after it,
+ * such as the document a comment annotates. Retaining them, until the chain stops growing, lets `workspaceOf` find it.
+ */
+const referentChain = (views: Views, referent: ReferentId): Target[] => {
+  const chain: Target[] = [{ kind: "referent", id: referent }];
+  let parent = (views.view(chain[0]!) as ReferentState | undefined)?.parent as DocumentParent | ReferentParent | undefined;
+  while (parent && parent.kind !== "workspace" && chain.length < maxDepth) {
+    const target: Target = parent;
+    chain.push(target);
+    parent = (views.view(target) as DocumentState | ReferentState | undefined)?.parent;
+  }
+  return chain;
+};
+
+/** The workspace `referent` is in, through the document of a comment. `undefined` while a stream on the way is not known. */
+const workspaceOf = (views: Views, referent: ReferentId): WorkspaceId | undefined => {
+  let parent = (views.view({ kind: "referent", id: referent }) as ReferentState | undefined)?.parent as
+    DocumentParent | ReferentParent | undefined;
+  for (let depth = 0; parent && depth < maxDepth; depth++) {
+    if (parent.kind === "workspace") return parent.id;
+    const target: Target = parent;
+    parent = (views.view(target) as DocumentState | ReferentState | undefined)?.parent;
+  }
+  return undefined;
+};
+
 const textOf = (list: readonly VisibleChar[]): string => list.map((char) => char.text).join("");
 
 /**
@@ -108,11 +135,14 @@ const summarize = (text: string, length = summaryLength): string => {
 
 const normalize = (text: string): string => text.trim().toLowerCase();
 
-/** The kinds of referent a span is not linked to as what it is about: comments, and relations, which label links. */
-const notCandidates: readonly string[] = [commentKind, relationKind];
+/**
+ * The kinds of referent a span is not linked to as what it is about: comments. A relation is a topic, so a span may
+ * be about it too.
+ */
+const notCandidates: readonly string[] = [commentKind];
 
 /**
- * The referents a span may refer to, of `kinds` or else other than comments and relations: those whose label or an
+ * The referents a span may refer to, of `kinds` or else other than comments: those whose label or an
  * alias equals the span, ignoring case, then those whose label or an alias contains it or is contained in it.
  */
 const candidates = (all: readonly ReferentState[], span: string, options: { kinds?: readonly string[] } = {}): ReferentState[] => {
@@ -132,7 +162,7 @@ export const searchLimit = 10;
 
 /**
  * The referents a search for `text` shows: the candidates for it, or with nothing typed, every referent other than
- * comments and relations by label; at most `limit`.
+ * comments by label; at most `limit`.
  * @example
  *   Referents.search(all, "");   // the first referents by label
  *   Referents.search(all, "ES"); // those whose label or alias matches, exact ones first
@@ -204,6 +234,6 @@ const marks = (
 
 /** Lookups of referents, their details and the text that mentions them, over the streams a client holds. */
 export const Referents = {
-  get, referentsOf, linksOf, chars, placeChain, placeOf, detailsOf, textOfSections, summarize, candidates, search,
+  get, referentsOf, linksOf, chars, placeChain, placeOf, referentChain, workspaceOf, detailsOf, textOfSections, summarize, candidates, search,
   isMention, mentionText, related, marks,
 };

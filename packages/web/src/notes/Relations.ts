@@ -6,7 +6,7 @@ import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
 import {
   RelationGraph, type RelationEdge, type RelationSources, type RelationVocabulary,
 } from "@/core/domain/readModel/RelationGraph";
-import { relationKind, type ReferentState } from "@/core/domain/referent/Referent";
+import { isRelation, topicKind, type ReferentState } from "@/core/domain/referent/Referent";
 import type { SectionState } from "@/core/domain/section/Section";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import type { LayerEdge } from "@/web/graph/Layout";
@@ -19,8 +19,8 @@ export const undefinedRelationLabel = "未定";
 /** The label of a mention, which states no relation: the span refers to the referent. */
 export const mentionLabel = "言及";
 
-/** The relations among `all`: the referents of kind `relation`. */
-const relationsOf = (all: readonly ReferentState[]): ReferentState[] => all.filter((it) => it.kind === relationKind);
+/** The relations among `all`: the topics marked as relations. */
+const relationsOf = (all: readonly ReferentState[]): ReferentState[] => all.filter(isRelation);
 
 /**
  * The relations among `all` a typed `text` may name, by label and alias as `Referents.candidates` matches them, or
@@ -29,7 +29,7 @@ const relationsOf = (all: readonly ReferentState[]): ReferentState[] => all.filt
 const candidates = (all: readonly ReferentState[], text: string): ReferentState[] => {
   const relations = relationsOf(all);
   if (text.trim() === "") return [...relations].sort((a, b) => a.label.localeCompare(b.label));
-  return Referents.candidates(relations, text, { kinds: [relationKind] });
+  return Referents.candidates(relations, text, { kinds: [topicKind] });
 };
 
 /**

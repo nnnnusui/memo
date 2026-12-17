@@ -70,7 +70,8 @@ describe("Annotate", () => {
   it("creates a relation with its details, and defines its inverse and a broader relation", () => {
     const workspace = WorkspaceId.generate();
     const { relation, steps } = Annotate.newRelation("父親", workspace);
-    expect(steps[0]?.payload).toMatchObject({ id: relation, kind: "relation", label: "父親" });
+    expect(steps[0]?.payload).toMatchObject({ id: relation, kind: "topic", label: "父親" });
+    expect(steps.at(-1)).toEqual({ target: { kind: "referent", id: relation }, kind: "markAsRelation", payload: {} });
     const parent = ReferentId.generate();
     const child = ReferentId.generate();
     expect(linkOf(Annotate.defineBroader(relation, parent))).toMatchObject({

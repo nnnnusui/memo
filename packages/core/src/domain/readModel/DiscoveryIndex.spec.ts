@@ -62,4 +62,12 @@ describe("DiscoveryIndex", () => {
     index.apply(event("referent:r", "deleted", {}));
     expect(index.answer({ kind: "referentsOf", workspace: "w" })).toEqual([]);
   });
+
+  it("lists a comment among the referents of the workspace once it is promoted to a topic", () => {
+    const index = sample();
+    index.apply(event("referent:c", "created", { id: "c", kind: "comment", label: "ES", parent: { kind: "document", id: "d" } }));
+    expect(index.answer({ kind: "referentsOf", workspace: "w" })).toEqual(["r"]);
+    index.apply(event("referent:c", "promoted", { parent: { kind: "workspace", id: "w" } }));
+    expect(index.answer({ kind: "referentsOf", workspace: "w" })).toEqual(["r", "c"]);
+  });
 });

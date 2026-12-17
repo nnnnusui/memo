@@ -835,3 +835,32 @@ test("the tooltip of a span edits the relations between the referent whose detai
   await expect(details).toHaveText("父は一郎、母は花子。弟に次郎がいる。大学で知り合った健とは今も付き合いがある。");
   await expect(a.detail.getByTestId("referent-relations")).toContainText("友人");
 });
+
+test("a comment promoted to a topic, then marked as a relation, labels a relation in a tooltip", async ({ page }) => {
+  const a = pane(page, "A");
+  const b = pane(page, "B");
+  await annotate(page, a.editor, "ID");
+  await a.panel.getByRole("textbox", { name: "コメント" }).fill("識別子のこと");
+  await a.panel.getByRole("button", { name: "コメントを付ける" }).click();
+  await a.marks.filter({ hasText: "ID" }).hover();
+  await tooltip(page, "識別子のこと").getByRole("button", { name: "詳細を開く" }).click();
+  const kind = a.detail.getByTestId("referent-kind");
+  await expect(kind).toHaveText("コメント");
+
+  await a.detail.getByRole("button", { name: "トピックにする" }).click();
+  await expect(kind).toHaveText("トピック", annotationArrives);
+  // Now a topic of the workspace, it is listed with the others, in the other pane too.
+  await expect(b.root.getByRole("button", { name: "ID", exact: true })).toHaveCount(1, annotationArrives);
+  await a.detail.getByRole("button", { name: "関係として使う" }).click();
+  await expect(kind).toHaveText("トピック・関係", annotationArrives);
+  await expect(a.detail.getByRole("button", { name: "関係として使う" })).toHaveCount(0);
+
+  await openReferent(a.root, "太郎");
+  await a.detail.getByTestId("editable-text").first().locator("span[aria-expanded]").filter({ hasText: "健" }).hover();
+  const pair = tooltip(page, "健").getByTestId("referent-tip-pair");
+  await pair.getByRole("button", { name: "関係を追加" }).click();
+  await pair.getByRole("textbox", { name: "追加する関係" }).fill("ID");
+  await pair.getByRole("button", { name: "ID", exact: true }).click();
+  await pair.getByRole("button", { name: "追加", exact: true }).click();
+  await expect(pair.getByRole("combobox", { name: "関係" }).locator("option:checked")).toHaveText(["友人", "ID"], annotationArrives);
+});

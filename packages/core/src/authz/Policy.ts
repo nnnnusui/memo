@@ -28,7 +28,8 @@ export type PolicyRequest = AuthorizationRequest;
 export type PolicyReason
   = | EngineReason<Role>
     | { kind: "spanNotVisible"; section: string }
-    | { kind: "needsSignIn" };
+    | { kind: "needsSignIn" }
+    | { kind: "notInScope"; id: string; scope: string };
 
 export type PolicyResult = Decision<PolicyReason>;
 
@@ -99,6 +100,16 @@ const checkSource = async (context: Context, source: LinkEnd, role: Role): Promi
   return shown ? allowed : forbidden({ kind: "spanNotVisible", section: source.section });
 };
 
+/** Whether `id` is `scope` or below it in the scope tree, as far as the index knows. */
+const isUnder = (context: Context, id: string, scope: string): boolean => {
+  const seen = new Set<string>();
+  for (let current: string | undefined = id; current !== undefined && !seen.has(current); current = context.node(current)?.parent) {
+    if (current === scope) return true;
+    seen.add(current);
+  }
+  return false;
+};
+
 /** Forbids a create whose parent is not named or not known. */
 const knownParent = (next: (context: Context, parent: string) => PolicyResult): PolicyRule => (context) => {
   const parent = parentOf(context.payload);
@@ -137,6 +148,7 @@ const changeLink: PolicyRule = async (context) => {
  * | `access.grant`, `access.revoke`, `access.grantGroup`, `access.revokeGroup`, `workspace.rename` | owner |
  * | document, section and text commands | editor; annotator for the details of a referent |
  * | `referent.create` of kind `comment` | commenter on its parent |
+ * | `referent.promote` | annotator on the workspace it names, which must hold the comment |
  * | other referent commands, link commands | annotator |
  * | a link to the actor's own comment, created or changed by the link's creator | commenter |
  * | `beginMoveOut` | the role on both the source and the target section |
@@ -187,6 +199,11 @@ const rules: Rules<Role, AccessAttributes, PolicyReason> = {
       if (!isString(context.payload.kind)) return malformed;
       return context.needs(context.payload.kind === commentKind ? "commenter" : "annotator", parent);
     }),
+    // A comment becomes a topic of the workspace, which is what creating a topic there needs.
+    promote: knownParent((context, parent) =>
+      isUnder(context, context.target.id, parent)
+        ? context.needs("annotator", parent)
+        : forbidden({ kind: "notInScope", id: context.target.id, scope: parent })),
     "*": ({ target, needs }) => needs("annotator", target.id),
   },
   link: {

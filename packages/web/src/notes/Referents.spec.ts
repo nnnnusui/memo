@@ -55,19 +55,19 @@ describe("Referents.candidates", () => {
     expect(Referents.candidates(all, " ")).toEqual([]);
   });
 
-  it("leaves out relations, unless the kinds to find are given", () => {
-    const father = referentOf("Event", "relation");
-    expect(Referents.candidates([...all, father], "Event").map((it) => it.id)).toEqual([event.id, sourcing.id]);
-    expect(Referents.candidates([...all, father], "Event", { kinds: ["relation"] }).map((it) => it.id)).toEqual([father.id]);
+  it("leaves out comments, and finds relations, which are topics, unless the kinds to find are given", () => {
+    const relation = { ...referentOf("Event Store"), asRelation: true } as const;
+    expect(Referents.candidates([...all, relation], "Event").map((it) => it.id)).toEqual([event.id, sourcing.id, relation.id]);
+    expect(Referents.candidates(all, "Event", { kinds: ["comment"] }).map((it) => it.id)).toEqual([comment.id]);
   });
 });
 
 describe("Referents.search", () => {
-  it("finds the candidates for the text, or every referent but comments and relations by label, up to the limit", () => {
+  it("finds the candidates for the text, or every referent but comments by label, up to the limit", () => {
     const b = referentOf("B");
     const a = referentOf("A", "topic", ["エー"]);
-    const all = [b, referentOf("C", "comment"), referentOf("D", "relation"), a];
-    expect(Referents.search(all, "").map((it) => it.label)).toEqual(["A", "B"]);
+    const all = [b, referentOf("C", "comment"), { ...referentOf("D"), asRelation: true } as const, a];
+    expect(Referents.search(all, "").map((it) => it.label)).toEqual(["A", "B", "D"]);
     expect(Referents.search(all, "エー").map((it) => it.label)).toEqual(["A"]);
     expect(Referents.search(all, "", 1).map((it) => it.label)).toEqual(["A"]);
   });
