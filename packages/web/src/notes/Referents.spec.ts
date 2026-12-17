@@ -54,6 +54,12 @@ describe("Referents.candidates", () => {
   it("finds nothing for a blank span", () => {
     expect(Referents.candidates(all, " ")).toEqual([]);
   });
+
+  it("leaves out relations, unless the kinds to find are given", () => {
+    const father = referentOf("Event", "relation");
+    expect(Referents.candidates([...all, father], "Event").map((it) => it.id)).toEqual([event.id, sourcing.id]);
+    expect(Referents.candidates([...all, father], "Event", { kinds: ["relation"] }).map((it) => it.id)).toEqual([father.id]);
+  });
 });
 
 describe("Referents over a client session", () => {

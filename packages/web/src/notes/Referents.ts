@@ -2,7 +2,7 @@ import type { DocumentParent, DocumentState } from "@/core/domain/document/Docum
 import type { DocumentId, PieceId, ReferentId, SectionId, WorkspaceId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/link/Link";
 import { describedBy, refersTo } from "@/core/domain/link/LinkKind";
-import { commentKind, type ReferentParent, type ReferentState } from "@/core/domain/referent/Referent";
+import { commentKind, relationKind, type ReferentParent, type ReferentState } from "@/core/domain/referent/Referent";
 import type { SectionState } from "@/core/domain/section/Section";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
@@ -108,15 +108,19 @@ const summarize = (text: string, length = summaryLength): string => {
 
 const normalize = (text: string): string => text.trim().toLowerCase();
 
+/** The kinds of referent a span is not linked to as what it is about: comments, and relations, which label links. */
+const notCandidates: readonly string[] = [commentKind, relationKind];
+
 /**
- * The referents a span may refer to, other than comments: those whose label or an alias equals the span, ignoring case,
- * then those whose label or an alias contains it or is contained in it.
+ * The referents a span may refer to, of `kinds` or else other than comments and relations: those whose label or an
+ * alias equals the span, ignoring case, then those whose label or an alias contains it or is contained in it.
  */
-const candidates = (all: readonly ReferentState[], span: string): ReferentState[] => {
+const candidates = (all: readonly ReferentState[], span: string, options: { kinds?: readonly string[] } = {}): ReferentState[] => {
   const text = normalize(span);
   if (text === "") return [];
   const names = (it: ReferentState) => [it.label, ...Object.values(it.aliases)].map(normalize).filter((n) => n !== "");
-  const referents = all.filter((it) => it.kind !== commentKind);
+  const { kinds } = options;
+  const referents = all.filter((it) => (kinds ? kinds.includes(it.kind) : !notCandidates.includes(it.kind)));
   const exact = referents.filter((it) => names(it).includes(text));
   const partial = referents.filter((it) =>
     !exact.includes(it) && names(it).some((name) => name.includes(text) || text.includes(name)));

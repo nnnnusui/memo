@@ -1,6 +1,6 @@
 import { AliasId, DocumentId, LinkId, PieceId, ReferentId, SectionId, type WorkspaceId } from "@/core/domain/id";
-import { describedBy, refersTo } from "@/core/domain/link/LinkKind";
-import { commentKind, topicKind, type ReferentParent } from "@/core/domain/referent/Referent";
+import { describedBy, inverseOf, refersTo, subRelationOf } from "@/core/domain/link/LinkKind";
+import { commentKind, relationKind, topicKind, type ReferentParent } from "@/core/domain/referent/Referent";
 import type { CharRef } from "@/core/domain/text/Piece";
 import type { Target } from "@/shared/core/es/runtime/Command";
 
@@ -42,39 +42,78 @@ const referentWithDetails = (kind: string, label: string, parent: ReferentParent
   return { referent, section, steps };
 };
 
-/** The `refersTo` link from `span` to `referent`, naming `alias` when the span reads as one. */
-const mention = (span: SelectedSpan, referent: ReferentId, alias?: AliasId): Step => {
+/**
+ * The `refersTo` link from `span` to `referent`, naming `alias` when the span reads as one, and stating `relation` from
+ * the referent whose details hold the span when it is given.
+ */
+const mention = (span: SelectedSpan, referent: ReferentId, alias?: AliasId, relation?: ReferentId): Step => {
   const id = LinkId.generate();
   const target = alias ? { kind: "referent", id: referent, alias } : { kind: "referent", id: referent };
+  const source = { kind: "text", section: span.section, start: span.start, end: span.end };
   return {
     target: { kind: "link", id },
     kind: "create",
-    payload: { id, kind: refersTo, source: { kind: "text", section: span.section, start: span.start, end: span.end }, target },
+    payload: { id, kind: refersTo, source, target, ...(relation ? { relation } : {}) },
   };
 };
 
 /**
  * Links `span` to an existing referent. `alias` names the alias the span reads as: an existing one by its ID, or
- * `{ add: text }` to add the span as a new alias first.
+ * `{ add: text }` to add the span as a new alias first. `relation` is the relation the link states.
  * @example
  *   // 「ES」 linked to the topic "Event Sourcing", adding 「ES」 as its alias
  *   Annotate.toExisting(span, topic, { add: "ES" });
+ *   // 「B」 in the details of Aさん linked to Bさん, stating that Bさん is the father of Aさん
+ *   Annotate.toExisting(span, b, undefined, father);
  */
-const toExisting = (span: SelectedSpan, referent: ReferentId, alias?: AliasId | { add: string }): Step[] => {
-  if (alias === undefined) return [mention(span, referent)];
-  if (typeof alias === "string") return [mention(span, referent, alias)];
+const toExisting = (
+  span: SelectedSpan,
+  referent: ReferentId,
+  alias?: AliasId | { add: string },
+  relation?: ReferentId,
+): Step[] => {
+  if (alias === undefined || typeof alias === "string") return [mention(span, referent, alias, relation)];
   const id = AliasId.generate();
   return [
     { target: { kind: "referent", id: referent }, kind: "addAlias", payload: { alias: id, text: alias.add } },
-    mention(span, referent, id),
+    mention(span, referent, id, relation),
   ];
 };
 
-/** Registers the span as a new topic of `workspace`, labeled with its text, and links the span to it. */
-const toNewTopic = (span: SelectedSpan, workspace: WorkspaceId, kind = topicKind): Step[] => {
-  const created = referentWithDetails(kind, span.text, { kind: "workspace", id: workspace });
-  return [...created.steps, mention(span, created.referent)];
+/**
+ * Registers the span as a new topic of `workspace`, labeled with its text, and links the span to it, stating
+ * `relation` when it is given.
+ */
+const toNewTopic = (span: SelectedSpan, workspace: WorkspaceId, relation?: ReferentId): Step[] => {
+  const created = referentWithDetails(topicKind, span.text, { kind: "workspace", id: workspace });
+  return [...created.steps, mention(span, created.referent, undefined, relation)];
 };
+
+/** Creates a relation of `workspace` labeled `label`, such as 父親, with its details. */
+const newRelation = (label: string, workspace: WorkspaceId) => {
+  const { referent, steps } = referentWithDetails(relationKind, label, { kind: "workspace", id: workspace });
+  return { relation: referent, steps };
+};
+
+/** A link of a system kind between two referents, such as the inverse of a relation. */
+const between = (kind: string, from: ReferentId, to: ReferentId): Step => {
+  const id = LinkId.generate();
+  return {
+    target: { kind: "link", id },
+    kind: "create",
+    payload: { id, kind, source: { kind: "referent", id: from }, target: { kind: "referent", id: to } },
+  };
+};
+
+/** Makes `inverse` the inverse of `relation`, both ways: `relation` itself for a symmetric one, such as 兄弟. */
+const defineInverse = (relation: ReferentId, inverse: ReferentId): Step => between(inverseOf, relation, inverse);
+
+/** Makes `relation` a sub-relation of `broader`, such as 父親 of 親. */
+const defineBroader = (relation: ReferentId, broader: ReferentId): Step => between(subRelationOf, relation, broader);
+
+/** Sets the relation `link` states, or clears it when `relation` is left out. */
+const relabel = (link: LinkId, relation?: ReferentId): Step =>
+  ({ target: { kind: "link", id: link }, kind: "relabel", payload: relation ? { relation } : {} });
 
 /**
  * Adds a comment on `span`: a referent of kind `comment` labeled with the span, with `text` written into its details.
@@ -90,5 +129,7 @@ const comment = (span: SelectedSpan, document: DocumentId, text: string): Step[]
   return [...created.steps, ...(text === "" ? [] : [write]), mention(span, created.referent)];
 };
 
-/** The commands of each way to annotate a span, in the order they are sent. */
-export const Annotate = { toExisting, toNewTopic, comment, referentWithDetails };
+/** The commands of each way to annotate a span, and to define relations, in the order they are sent. */
+export const Annotate = {
+  toExisting, toNewTopic, comment, referentWithDetails, newRelation, defineInverse, defineBroader, relabel,
+};

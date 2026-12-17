@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { AliasId, DocumentId, PieceId, ReferentId, SectionId, WorkspaceId } from "@/core/domain/id";
+import { AliasId, DocumentId, LinkId, PieceId, ReferentId, SectionId, WorkspaceId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/link/Link";
 
 import { Annotate, type SelectedSpan, type Step } from "./Annotate";
@@ -51,6 +51,35 @@ describe("Annotate", () => {
       target: { kind: "document", id: document },
     });
     expect(linkOf(steps[5]).target).toEqual({ kind: "referent", id: referent });
+  });
+
+  it("states a relation with the link to an existing referent or a new topic", () => {
+    const relation = ReferentId.generate();
+    expect(linkOf(Annotate.toExisting(span, ReferentId.generate(), undefined, relation)[0]).relation).toBe(relation);
+    expect(linkOf(Annotate.toExisting(span, ReferentId.generate(), { add: "ES" }, relation)[1]).relation).toBe(relation);
+    expect(linkOf(Annotate.toNewTopic(span, WorkspaceId.generate(), relation).at(-1)).relation).toBe(relation);
+    expect(linkOf(Annotate.toExisting(span, ReferentId.generate())[0])).not.toHaveProperty("relation");
+  });
+
+  it("creates a relation with its details, and defines its inverse and a broader relation", () => {
+    const workspace = WorkspaceId.generate();
+    const { relation, steps } = Annotate.newRelation("父親", workspace);
+    expect(steps[0]?.payload).toMatchObject({ id: relation, kind: "relation", label: "父親" });
+    const parent = ReferentId.generate();
+    const child = ReferentId.generate();
+    expect(linkOf(Annotate.defineBroader(relation, parent))).toMatchObject({
+      kind: "subRelationOf", source: { kind: "referent", id: relation }, target: { kind: "referent", id: parent },
+    });
+    expect(linkOf(Annotate.defineInverse(parent, child))).toMatchObject({
+      kind: "inverseOf", source: { kind: "referent", id: parent }, target: { kind: "referent", id: child },
+    });
+  });
+
+  it("sets or clears the relation of a link", () => {
+    const link = LinkId.generate();
+    const relation = ReferentId.generate();
+    expect(Annotate.relabel(link, relation)).toEqual({ target: { kind: "link", id: link }, kind: "relabel", payload: { relation } });
+    expect(Annotate.relabel(link).payload).toEqual({});
   });
 
   it("adds a comment labeled with the span, its text written into its details", () => {

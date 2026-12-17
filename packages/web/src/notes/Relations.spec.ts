@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+
+import { PieceId, ReferentId, WorkspaceId } from "@/core/domain/id";
+import { RelationGraph } from "@/core/domain/readModel/RelationGraph";
+import type { ReferentState } from "@/core/domain/referent/Referent";
+import { Actor } from "@/shared/core/es/Actor";
+import { Command, streamOf, type Target } from "@/shared/core/es/runtime/Command";
+import { connectClient } from "@/web/sync/ClientSession";
+import { startLocalServer } from "@/web/sync/LocalServer";
+
+import { Annotate, type SelectedSpan, type Step } from "./Annotate";
+import { Referents } from "./Referents";
+import { Relations } from "./Relations";
+
+const settle = (ms = 20) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+const referentOf = (label: string, kind: string): ReferentState => ({
+  id: ReferentId.generate(), kind, label, aliases: {}, parent: { kind: "workspace", id: WorkspaceId.generate() }, deleted: false,
+});
+
+describe("Relations.candidates", () => {
+  it("finds relations only, by label, or all of them by label for blank text", () => {
+    const father = referentOf("父親", "relation");
+    const mother = referentOf("母親", "relation");
+    const topic = referentOf("父親", "topic");
+    expect(Relations.candidates([topic, mother, father], "父").map((it) => it.id)).toEqual([father.id]);
+    const byLabel = [mother, father].sort((x, y) => x.label.localeCompare(y.label)).map((it) => it.id);
+    expect(Relations.candidates([topic, mother, father], "").map((it) => it.id)).toEqual(byLabel);
+  });
+});
+
+describe("Relations over a client session", () => {
+  it("builds the graph from an annotation in a referent's details, with the inverse it derives", async () => {
+    const server = startLocalServer();
+    const session = connectClient(server, "A", { latency: 0, grace: 0 });
+    const run = async (steps: readonly Step[]) => {
+      for (const step of steps) {
+        const result = await server.dispatch(step.target, Command.create(step.kind, step.payload), Actor.user("A"));
+        if (!result.ok) throw new Error(`${streamOf(step.target)} ${step.kind}: ${JSON.stringify(result.error)}`);
+      }
+      await settle();
+    };
+    const retain = async (targets: readonly Target[]) => {
+      for (const target of targets) session.retain(target);
+      await settle();
+    };
+    const workspace = WorkspaceId.generate();
+    await run([
+      { target: { kind: "workspace", id: workspace }, kind: "create", payload: { id: workspace, name: "W" } },
+      { target: { kind: "access", id: workspace }, kind: "open", payload: { scope: workspace, owner: "A" } },
+    ]);
+    const a = Annotate.referentWithDetails("topic", "Aさん", { kind: "workspace", id: workspace });
+    const b = Annotate.referentWithDetails("topic", "Bさん", { kind: "workspace", id: workspace });
+    const father = Annotate.newRelation("父親", workspace);
+    const parent = Annotate.newRelation("親", workspace);
+    const child = Annotate.newRelation("子", workspace);
+    const piece = { id: PieceId.generate(), text: "父はB" };
+    const span: SelectedSpan = { section: a.section, start: { piece: piece.id, offset: 2 }, end: { piece: piece.id, offset: 2 }, text: "B" };
+    await run([
+      ...a.steps, ...b.steps, ...father.steps, ...parent.steps, ...child.steps,
+      Annotate.defineBroader(father.relation, parent.relation),
+      Annotate.defineInverse(parent.relation, child.relation),
+      { target: { kind: "section", id: a.section }, kind: "writeText", payload: { piece, after: null } },
+      ...Annotate.toExisting(span, b.referent, undefined, father.relation),
+    ]);
+
+    const relations = [father.relation, parent.relation, child.relation];
+    await retain([a.referent, b.referent, ...relations].map((id): Target => ({ kind: "referent", id })));
+    for (const query of Relations.queriesOf(relations)) session.watch(query);
+    await settle();
+    const linkIds = Relations.queriesOf(relations).flatMap((query) => session.answer(query) ?? []);
+    await retain(linkIds.map((id): Target => ({ kind: "link", id })));
+    const links = Referents.linksOf(session, linkIds);
+    // The chain to the subject grows as each stream arrives: the section, then its document, then its referent.
+    for (let round = 0; round < 3; round++) await retain(Relations.subjectChain(session, links));
+
+    const edges = RelationGraph.edges(Relations.sourcesOf(session, links));
+    expect(edges.map((edge) => Relations.describe(session, edge))).toEqual(["Aさん -(父親)-> Bさん", "Bさん -(子)-> Aさん"]);
+    expect(Relations.edgesOf(b.referent, edges).map((edge) => edge.derived)).toEqual([true, false]);
+    expect(Relations.labelOf(session, undefined)).toBe("未定");
+  });
+});
