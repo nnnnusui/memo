@@ -33,6 +33,11 @@ const answers = (query: DiscoveryQuery, held: Held, stateOf: (target: Target) =>
       const end = query.kind === "linksFrom" ? link.source : link.target;
       return !link.deleted && end.kind !== "text" && end.id === query.id;
     }
+    case "linksLabeled": {
+      if (target.kind !== "link") return false;
+      const link = state as LinkState;
+      return !link.deleted && link.relation === query.relation;
+    }
     case "referentsOf": {
       if (target.kind !== "referent") return false;
       const referent = state as ReferentState;
@@ -51,6 +56,8 @@ const subjectOf = (query: DiscoveryQuery): string | undefined => {
     case "linksFrom":
     case "linksTo":
       return query.id;
+    case "linksLabeled":
+      return query.relation;
     case "referentsOf":
       return query.workspace;
     case "sectionsOfPiece":

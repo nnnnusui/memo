@@ -9,6 +9,7 @@ import type { Span } from "../text/Piece";
  *
  * - `linksOfSection`: the links whose text source starts in a piece that `section` places.
  * - `linksFrom`, `linksTo`: the links from or to the referent or document `id`.
+ * - `linksLabeled`: the links labeled with the relation `relation`.
  * - `referentsOf`: the referents whose parent is `workspace`, which leaves out comments.
  * - `sectionsOfPiece`: the sections that place `piece`.
  */
@@ -16,6 +17,7 @@ export type DiscoveryQuery
   = | { kind: "linksOfSection"; section: string }
     | { kind: "linksFrom"; id: string }
     | { kind: "linksTo"; id: string }
+    | { kind: "linksLabeled"; relation: string }
     | { kind: "referentsOf"; workspace: string }
     | { kind: "sectionsOfPiece"; piece: string };
 
@@ -26,7 +28,7 @@ export type DiscoveryIndex = {
   answer: (query: DiscoveryQuery) => string[];
 };
 
-type LinkEntry = { source: LinkEnd; target: LinkEnd; deleted: boolean };
+type LinkEntry = { source: LinkEnd; target: LinkEnd; relation: string | undefined; deleted: boolean };
 
 const kindOf = (stream: string): string => stream.slice(0, stream.indexOf(":"));
 const idOf = (stream: string): string => stream.slice(stream.indexOf(":") + 1);
@@ -70,15 +72,22 @@ export const createDiscoveryIndex = (): DiscoveryIndex => {
         for (const span of payload.spans as Span[]) place(id, span.piece);
         break;
       case "link.created":
-        links.set(id, { source: payload.source as LinkEnd, target: payload.target as LinkEnd, deleted: false });
+        links.set(id, {
+          source: payload.source as LinkEnd,
+          target: payload.target as LinkEnd,
+          relation: payload.relation as string | undefined,
+          deleted: false,
+        });
         break;
       case "link.resourced":
       case "link.retargeted":
+      case "link.relabeled":
       case "link.deleted": {
         const link = links.get(id);
         if (!link) break;
         if (event.kind === "resourced") link.source = payload.source as LinkEnd;
         if (event.kind === "retargeted") link.target = payload.target as LinkEnd;
+        if (event.kind === "relabeled") link.relation = payload.relation as string | undefined;
         if (event.kind === "deleted") link.deleted = true;
         break;
       }
@@ -111,6 +120,8 @@ export const createDiscoveryIndex = (): DiscoveryIndex => {
         return linksWhere((link) => link.source.kind !== "text" && link.source.id === query.id);
       case "linksTo":
         return linksWhere((link) => link.target.kind !== "text" && link.target.id === query.id);
+      case "linksLabeled":
+        return linksWhere((link) => link.relation === query.relation);
       case "referentsOf":
         return [...(referentsOf.get(query.workspace) ?? [])];
       case "sectionsOfPiece":

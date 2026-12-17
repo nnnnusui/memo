@@ -31,6 +31,8 @@ describe("LocalAnswers", () => {
     expect(LocalAnswers.of({ kind: "linksFrom", id: "r" }, [], [details, referent], stateOf)).toEqual(["d"]);
     expect(LocalAnswers.of({ kind: "linksTo", id: "x" }, [], [details], stateOf)).toEqual(["d"]);
     expect(LocalAnswers.of({ kind: "referentsOf", workspace: "w" }, [], [details, referent], stateOf)).toEqual(["r"]);
+    const labeled = [link("f", { relation: "father" }), link("g"), link("h", { relation: "father", deleted: true })];
+    expect(LocalAnswers.of({ kind: "linksLabeled", relation: "father" }, [], labeled, stateOf)).toEqual(["f"]);
     expect(LocalAnswers.of({ kind: "sectionsOfPiece", piece: "p" }, [], [{ target: { kind: "section", id: "s" }, state: section }], stateOf))
       .toEqual(["s"]);
   });

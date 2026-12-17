@@ -43,6 +43,19 @@ describe("DiscoveryIndex", () => {
     expect(index.answer({ kind: "linksTo", id: "c" })).toEqual([]);
   });
 
+  it("finds the links labeled with a relation, following relabels and deletes", () => {
+    const index = sample();
+    const end = (id: string) => ({ kind: "referent", id });
+    index.apply(event("link:f", "created", { id: "f", kind: "relation", source: end("a"), target: end("b"), relation: "father" }));
+    index.apply(event("link:g", "created", { id: "g", kind: "relation", source: end("b"), target: end("c") }));
+    expect(index.answer({ kind: "linksLabeled", relation: "father" })).toEqual(["f"]);
+    index.apply(event("link:g", "relabeled", { relation: "father" }));
+    index.apply(event("link:f", "relabeled", {}));
+    expect(index.answer({ kind: "linksLabeled", relation: "father" })).toEqual(["g"]);
+    index.apply(event("link:g", "deleted", {}));
+    expect(index.answer({ kind: "linksLabeled", relation: "father" })).toEqual([]);
+  });
+
   it("lists the referents of a workspace, without comments, and drops deleted ones", () => {
     const index = sample();
     expect(index.answer({ kind: "referentsOf", workspace: "w" })).toEqual(["r"]);
