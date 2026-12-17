@@ -31,20 +31,17 @@ const fit = (positions: Map<string, Point>): Layout => {
 };
 
 /**
- * A force-directed layout (Fruchterman–Reingold): nodes push each other apart and edges pull their ends together, for a
- * fixed number of rounds that cool down. It starts from a circle in the order of `nodes`, so it is the same for the
- * same input.
- * @example
- *   Layout.force(["a", "b", "c"], [{ from: "a", to: "b" }]).positions.get("a"); // { x: …, y: … }
+ * A force-directed layout of one connected group (Fruchterman–Reingold): nodes push each other apart and edges pull
+ * their ends together, for a fixed number of rounds that cool down. It starts from a circle in the order of `nodes`,
+ * so it is the same for the same input. The positions are around the origin.
  */
-const force = (nodes: readonly string[], edges: readonly LayoutEdge[], rounds = 300): Layout => {
+const forceGroup = (nodes: readonly string[], edges: readonly LayoutEdge[], rounds: number): Map<string, Point> => {
   const ideal = gap.x;
-  const radius = (ideal * Math.max(nodes.length, 1)) / (2 * Math.PI);
+  const radius = (ideal * nodes.length) / (2 * Math.PI);
   const at = new Map(nodes.map((key, index): [string, Point] => {
-    const angle = (2 * Math.PI * index) / Math.max(nodes.length, 1);
+    const angle = (2 * Math.PI * index) / nodes.length;
     return [key, { x: radius * Math.cos(angle), y: radius * Math.sin(angle) }];
   }));
-  const links = edges.filter((edge) => edge.from !== edge.to && at.has(edge.from) && at.has(edge.to));
   for (let round = 0; round < rounds; round++) {
     const limit = ideal * (1 - round / rounds) + 1;
     const moves = new Map(nodes.map((key): [string, Point] => [key, { x: 0, y: 0 }]));
@@ -59,13 +56,12 @@ const force = (nodes: readonly string[], edges: readonly LayoutEdge[], rounds = 
         const b = at.get(nodes[j]!)!;
         const dx = a.x - b.x || 0.01;
         const dy = a.y - b.y;
-        const distance = Math.hypot(dx, dy);
-        const strength = (ideal * ideal) / distance / distance;
+        const strength = (ideal * ideal) / (dx * dx + dy * dy);
         push(nodes[i]!, dx * strength, dy * strength);
         push(nodes[j]!, -dx * strength, -dy * strength);
       }
     }
-    for (const { from, to } of links) {
+    for (const { from, to } of edges) {
       const a = at.get(from)!;
       const b = at.get(to)!;
       const dx = a.x - b.x;
@@ -82,46 +78,90 @@ const force = (nodes: readonly string[], edges: readonly LayoutEdge[], rounds = 
       at.set(key, { x: point.x + move.x * step, y: point.y + move.y * step });
     }
   }
-  return fit(at);
+  return at;
+};
+
+/** The connected groups of `nodes` through `edges`, each in the order of `nodes`, in the order of their first node. */
+const groupsOf = (nodes: readonly string[], edges: readonly LayoutEdge[]): string[][] => {
+  const root = new Map(nodes.map((key) => [key, key]));
+  const find = (key: string): string => {
+    const up = root.get(key)!;
+    if (up === key) return key;
+    const top = find(up);
+    root.set(key, top);
+    return top;
+  };
+  for (const { from, to } of edges) root.set(find(from), find(to));
+  const groups = new Map<string, string[]>();
+  for (const key of nodes) groups.set(find(key), [...(groups.get(find(key)) ?? []), key]);
+  return [...groups.values()];
 };
 
 /**
- * The layer of each node: an `above` edge puts its lower end at least one layer below its upper end, along the
- * longest path, and a node with no such edge takes the layer of a node it is `same` with, or the top one. An edge
- * that would close a cycle is left out, so a cycle ends.
+ * A force-directed layout: each connected group laid out on its own by `forceGroup`, then the groups placed in rows,
+ * the largest first, so groups that share no edge sit side by side instead of being pushed apart.
+ * @example
+ *   Layout.force(["a", "b", "c"], [{ from: "a", to: "b" }]).positions.get("a"); // { x: …, y: … }
+ */
+const force = (nodes: readonly string[], edges: readonly LayoutEdge[], rounds = 300): Layout => {
+  const known = new Set(nodes);
+  const links = edges.filter((edge) => edge.from !== edge.to && known.has(edge.from) && known.has(edge.to));
+  const boxes = groupsOf(nodes, links)
+    .map((group) => {
+      const inGroup = new Set(group);
+      const at = forceGroup(group, links.filter((edge) => inGroup.has(edge.from)), rounds);
+      const points = [...at.values()];
+      const left = Math.min(...points.map((point) => point.x));
+      const top = Math.min(...points.map((point) => point.y));
+      const width = Math.max(...points.map((point) => point.x)) - left;
+      const height = Math.max(...points.map((point) => point.y)) - top;
+      return { at, left, top, width, height, size: group.length };
+    })
+    .sort((a, b) => b.size - a.size);
+  const area = boxes.reduce((sum, box) => sum + (box.width + gap.x) * (box.height + gap.y), 0);
+  const row = Math.max(...boxes.map((box) => box.width), Math.sqrt(area) * 1.3);
+  const positions = new Map<string, Point>();
+  let x = 0;
+  let y = 0;
+  let tallest = 0;
+  for (const box of boxes) {
+    if (x > 0 && x + box.width > row) {
+      x = 0;
+      y += tallest + gap.y;
+      tallest = 0;
+    }
+    for (const [key, point] of box.at) positions.set(key, { x: point.x - box.left + x, y: point.y - box.top + y });
+    x += box.width + gap.x;
+    tallest = Math.max(tallest, box.height);
+  }
+  return fit(positions);
+};
+
+/**
+ * The layer of each node: an `above` edge puts its lower end at least one layer below its upper end, and the ends of a
+ * `same` edge share the lower of their layers, so a spouse of a parent is on the parent's layer. Layers only move
+ * down, from the top one, for as many rounds as there are nodes, so a cycle ends.
  */
 const ranks = (nodes: readonly string[], edges: readonly LayerEdge[]): Map<string, number> => {
-  const uppers = new Map<string, string[]>();
-  for (const edge of edges) {
-    if (edge.kind !== "above" || edge.upper === edge.lower) continue;
-    uppers.set(edge.lower, [...(uppers.get(edge.lower) ?? []), edge.upper]);
-  }
-  const rank = new Map<string, number>();
-  const visiting = new Set<string>();
-  const rankOf = (key: string): number => {
-    const known = rank.get(key);
-    if (known !== undefined) return known;
-    visiting.add(key);
-    const above = (uppers.get(key) ?? []).filter((upper) => !visiting.has(upper)).map(rankOf);
-    visiting.delete(key);
-    const value = above.length === 0 ? 0 : Math.max(...above) + 1;
+  const rank = new Map(nodes.map((key) => [key, 0]));
+  const lower = (key: string, value: number): boolean => {
+    if (!rank.has(key) || rank.get(key)! >= value) return false;
     rank.set(key, value);
-    return value;
+    return true;
   };
-  const constrained = new Set(edges.flatMap((edge) => (edge.kind === "above" ? [edge.upper, edge.lower] : [])));
-  for (const key of nodes) if (constrained.has(key)) rankOf(key);
-  const same = edges.filter((edge) => edge.kind === "same");
-  for (let changed = true; changed;) {
-    changed = false;
-    for (const edge of same) {
-      const [ranked, other] = rank.has(edge.from) ? [edge.from, edge.to] : [edge.to, edge.from];
-      if (rank.has(ranked) && !rank.has(other)) {
-        rank.set(other, rank.get(ranked)!);
-        changed = true;
+  for (let round = 0; round <= nodes.length; round++) {
+    let changed = false;
+    for (const edge of edges) {
+      if (edge.kind === "above") {
+        if (edge.upper !== edge.lower && rank.has(edge.upper)) changed = lower(edge.lower, rank.get(edge.upper)! + 1) || changed;
+      } else if (rank.has(edge.from) && rank.has(edge.to)) {
+        const shared = Math.max(rank.get(edge.from)!, rank.get(edge.to)!);
+        changed = lower(edge.from, shared) || changed;
+        changed = lower(edge.to, shared) || changed;
       }
     }
+    if (!changed) break;
   }
-  for (const key of nodes) if (!rank.has(key)) rank.set(key, 0);
   return rank;
 };
 

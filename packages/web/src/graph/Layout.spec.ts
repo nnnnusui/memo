@@ -13,9 +13,13 @@ describe("Layout.ranks", () => {
     expect(Object.fromEntries(rank)).toEqual({ grandfather: 0, father: 1, mother: 0, child: 2 });
   });
 
-  it("gives a node with no upper or lower the layer of the node it is on one layer with, or the top one", () => {
+  it("puts the ends of a same edge on the lower of their layers, and a node with no edges on the top one", () => {
     const rank = Layout.ranks(["a", "b", "sibling", "alone"], [above("a", "b"), same("b", "sibling")]);
     expect(Object.fromEntries(rank)).toEqual({ a: 0, b: 1, sibling: 1, alone: 0 });
+    const family = Layout.ranks(["grandfather", "father", "mother", "child"], [
+      above("grandfather", "father"), above("mother", "child"), above("father", "child"), same("father", "mother"),
+    ]);
+    expect(Object.fromEntries(family)).toEqual({ grandfather: 0, father: 1, mother: 1, child: 2 });
   });
 
   it("ends on a cycle", () => {
@@ -57,6 +61,11 @@ describe("Layout.force", () => {
       for (const b of points.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(40);
     }
     expect(Layout.force(nodes, edges)).toEqual(layout);
+  });
+
+  it("keeps groups that share no edge near each other", () => {
+    const layout = Layout.force(["a", "b", "c", "d"], [{ from: "a", to: "b" }, { from: "c", to: "d" }]);
+    expect(Math.max(layout.width, layout.height)).toBeLessThan(600);
   });
 
   it("lays out nothing as an empty canvas", () => {
