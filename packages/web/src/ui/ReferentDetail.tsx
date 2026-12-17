@@ -1,13 +1,20 @@
 import { createMemo, For, Show } from "solid-js";
 
-import type { ReferentId, SectionId } from "@/core/domain/id";
+import type { ReferentId, SectionId, WorkspaceId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/link/Link";
-import { commentKind } from "@/core/domain/referent/Referent";
+import { inverseOf, subRelationOf } from "@/core/domain/link/LinkKind";
+import type { RelationEdge } from "@/core/domain/readModel/RelationGraph";
+import { commentKind, relationKind } from "@/core/domain/referent/Referent";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { createRevision } from "@/web/fn/createRevision";
+import { Annotate } from "@/web/notes/Annotate";
 import { Referents } from "@/web/notes/Referents";
+import { Relations } from "@/web/notes/Relations";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
+import { useRelationFocus } from "./relation/RelationFocus";
+import { RelationProperties } from "./relation/RelationProperties";
+import { useRelationGraph, type RelationGraphReader } from "./relation/useRelationGraph";
 import { SectionView } from "./SectionView";
 import { useAggregate, useAggregates, useDetails, useWatch } from "./subscription";
 
@@ -25,8 +32,63 @@ const Mention = (props: { session: ClientSession; link: LinkState }) => {
 };
 
 /**
+ * One relation of the referent, stated or derived. The relation a link states can be changed or cleared here; a
+ * derived one changes with the relation it is derived from.
+ */
+const RelationItem = (props: {
+  session: ClientSession;
+  edge: RelationEdge;
+  graph: RelationGraphReader;
+  onOpen: (referent: ReferentId) => void;
+}) => {
+  const revision = createRevision((listener) => props.session.subscribe(listener));
+  const label = (id: ReferentId) => (revision(), Referents.get(props.session, id)?.label ?? "(missing)");
+  return (
+    <li class="flex flex-wrap items-center gap-2 data-[undefined]:text-accent"
+      data-undefined={props.edge.relation === undefined}
+    >
+      <button class="text-link hover:underline"
+        type="button"
+        onClick={() => props.onOpen(props.edge.subject)}
+      >
+        {label(props.edge.subject)}
+      </button>
+      <Show
+        when={!props.edge.derived}
+        fallback={<span>-({(revision(), Relations.labelOf(props.session, props.edge.relation))})-&gt; <span class="text-xs text-dim">(導出)</span></span>}
+      >
+        <select class="px-1 bg-base border border-dim/40 rounded"
+          aria-label="関係"
+          onChange={(event) => {
+            const value = event.currentTarget.value as ReferentId | "";
+            const step = Annotate.relabel(props.edge.link, value === "" ? undefined : value);
+            props.session.submit(step.target, step.kind, step.payload);
+          }}
+        >
+          <option value="">(関係なし)</option>
+          <For each={props.graph.relations()}>
+            {(relation) => <option value={relation.id} selected={relation.id === props.edge.relation}>{relation.label}</option>}
+          </For>
+        </select>
+      </Show>
+      <button class="text-link hover:underline"
+        type="button"
+        onClick={() => props.onOpen(props.edge.object)}
+      >
+        {label(props.edge.object)}
+      </button>
+    </li>
+  );
+};
+
+/** Whether `link` is shown among the relations rather than the other links: it states a relation, or defines one. */
+const isRelational = (link: LinkState): boolean =>
+  link.relation !== undefined || link.kind === inverseOf || link.kind === subRelationOf;
+
+/**
  * The detail view of a referent: its label, kind and aliases, its details as editable sections, the spans that mention
- * it, and the referents it is linked with. It reads all of these while it is open.
+ * it, its relations, stated and derived, the properties of a relation, and the other referents it is linked with. It
+ * reads all of these while it is open.
  */
 export function ReferentDetail(props: {
   session: ClientSession;
@@ -42,7 +104,15 @@ export function ReferentDetail(props: {
   useAggregates(() => (incomingIds() ?? []).map((id): Target => ({ kind: "link", id })));
   const incoming = createMemo(() => (revision(), Referents.linksOf(props.session, incomingIds() ?? [])));
   const mentions = createMemo(() => incoming().filter(Referents.isMention));
-  const relations = createMemo(() => Referents.related(props.referent, [...details.links(), ...incoming()]));
+  const relations = createMemo(() =>
+    Referents.related(props.referent, [...details.links(), ...incoming()]).filter((relation) => !isRelational(relation.link)));
+  const workspace = createMemo((): WorkspaceId | undefined => {
+    const parent = referent()?.parent;
+    return parent?.kind === "workspace" ? parent.id : undefined;
+  });
+  const graph = useRelationGraph(workspace);
+  const focus = useRelationFocus();
+  const edges = createMemo(() => Relations.edgesOf(props.referent, graph.edges()));
   useAggregates(() => relations().map((relation): Target => ({ kind: "referent", id: relation.other })));
   const related = createMemo(() => {
     revision();
@@ -61,7 +131,7 @@ export function ReferentDetail(props: {
           <>
             <header class="flex items-baseline gap-2">
               <h3 class="font-bold">{current().label}</h3>
-              <span class="text-xs text-dim">{current().kind === commentKind ? "コメント" : current().kind}</span>
+              <span class="text-xs text-dim">{current().kind === commentKind ? "コメント" : current().kind === relationKind ? "関係" : current().kind}</span>
               <button class="ml-auto text-sm text-dim hover:text-main"
                 type="button"
                 onClick={() => props.onClose()}
@@ -97,6 +167,36 @@ export function ReferentDetail(props: {
           </For>
         </ul>
       </section>
+
+      <Show when={workspace() && referent()?.kind !== relationKind}>
+        <section>
+          <div class="mb-1 flex items-center gap-2">
+            <h4 class="font-bold text-sm text-dim">関係</h4>
+            <button class="px-2 py-0.5 border border-dim/40 rounded text-xs text-dim hover:text-main"
+              type="button"
+              onClick={() => focus.focus(props.referent)}
+            >
+              横に表示
+            </button>
+          </div>
+          <ul class="flex flex-col gap-1 text-sm"
+            data-testid="referent-relations"
+          >
+            <For each={edges()} fallback={<li class="text-dim">なし</li>}>
+              {(edge) => <RelationItem session={props.session} edge={edge} graph={graph} onOpen={props.onOpen} />}
+            </For>
+          </ul>
+        </section>
+      </Show>
+
+      <Show when={referent()?.kind === relationKind ? workspace() : undefined}>
+        {(id) => (
+          <section>
+            <h4 class="mb-1 font-bold text-sm text-dim">関係の性質</h4>
+            <RelationProperties session={props.session} workspace={id()} relation={props.referent} graph={graph} />
+          </section>
+        )}
+      </Show>
 
       <Show when={related().length > 0}>
         <section>

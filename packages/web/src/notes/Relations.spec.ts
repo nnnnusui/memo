@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PieceId, ReferentId, WorkspaceId } from "@/core/domain/id";
+import { LinkId, PieceId, ReferentId, WorkspaceId } from "@/core/domain/id";
 import { RelationGraph } from "@/core/domain/readModel/RelationGraph";
 import type { ReferentState } from "@/core/domain/referent/Referent";
 import { Actor } from "@/shared/core/es/Actor";
@@ -26,6 +26,28 @@ describe("Relations.candidates", () => {
     expect(Relations.candidates([topic, mother, father], "父").map((it) => it.id)).toEqual([father.id]);
     const byLabel = [mother, father].sort((x, y) => x.label.localeCompare(y.label)).map((it) => it.id);
     expect(Relations.candidates([topic, mother, father], "").map((it) => it.id)).toEqual(byLabel);
+  });
+});
+
+describe("Relations.layersOf", () => {
+  it("puts the object of an upward relation above its subject, the subject of its inverse above, and symmetric ends on one layer", () => {
+    const [a, b, c, s] = ["a", "b", "c", "s"].map(ReferentId.from) as [ReferentId, ReferentId, ReferentId, ReferentId];
+    const [father, parent, child, sibling] = ["father", "parent", "child", "sibling"].map(ReferentId.from) as ReferentId[];
+    const end = (id: ReferentId) => ({ kind: "referent", id }) as const;
+    const property = (kind: string, from: ReferentId, to: ReferentId) =>
+      ({ id: LinkId.generate(), kind, source: end(from), target: end(to), deleted: false });
+    const words = RelationGraph.vocabulary([
+      property("subRelationOf", father!, parent!), property("inverseOf", parent!, child!), property("inverseOf", sibling!, sibling!),
+    ]);
+    const edge = (subject: ReferentId, relation: ReferentId | undefined, object: ReferentId) =>
+      ({ subject, relation, object, stated: relation ?? father!, link: LinkId.generate(), derived: false });
+    expect(Relations.layersOf([
+      edge(a, father, b), edge(b, child, c), edge(a, sibling, s), edge(c, undefined, a),
+    ], parent!, words)).toEqual([
+      { kind: "above", upper: b, lower: a },
+      { kind: "above", upper: b, lower: c },
+      { kind: "same", from: a, to: s },
+    ]);
   });
 });
 
@@ -78,5 +100,6 @@ describe("Relations over a client session", () => {
     expect(edges.map((edge) => Relations.describe(session, edge))).toEqual(["Aさん -(父親)-> Bさん", "Bさん -(子)-> Aさん"]);
     expect(Relations.edgesOf(b.referent, edges).map((edge) => edge.derived)).toEqual([true, false]);
     expect(Relations.labelOf(session, undefined)).toBe("未定");
+    expect(Relations.subjectOfSection(session, a.section)).toBe(a.referent);
   });
 });

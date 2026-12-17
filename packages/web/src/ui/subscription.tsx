@@ -79,6 +79,38 @@ export const useWatch = (query: () => DiscoveryQuery | undefined): (() => readon
 };
 
 /**
+ * Watches every query of `queries` while the calling component lives, and gives the IDs of their answers, each once,
+ * in the order of the queries: those answered so far. When `queries` changes, the new ones are watched before the
+ * dropped ones are stopped.
+ */
+export const useWatches = (queries: () => readonly DiscoveryQuery[]): (() => readonly string[]) => {
+  const session = useSubscriptions();
+  const revision = createRevision((listener) => session.subscribe(listener));
+  const keys = createMemo(() => [...new Set(queries().map((query) => JSON.stringify(query)))].join("\n"));
+  const held = new Map<string, () => void>();
+  createEffect(keys, (joined) => {
+    const next = new Set(joined === "" ? [] : joined.split("\n"));
+    for (const key of next) if (!held.has(key)) held.set(key, session.watch(JSON.parse(key) as DiscoveryQuery));
+    for (const [key, stop] of held) {
+      if (next.has(key)) continue;
+      stop();
+      held.delete(key);
+    }
+  });
+  onCleanup(() => {
+    for (const stop of held.values()) stop();
+    held.clear();
+  });
+  return createMemo(() => {
+    revision();
+    const joined = keys();
+    if (joined === "") return [];
+    const ids = joined.split("\n").flatMap((key) => session.answer(JSON.parse(key) as DiscoveryQuery) ?? []);
+    return [...new Set(ids)];
+  });
+};
+
+/**
  * Reads the details of `referent` while the calling component lives: the links from it, the document they describe it
  * by, and that document's sections. `document` is `undefined` while the details are not known yet, or when there are
  * none; `known` tells the two apart, and holds once the document and every section of it have arrived, from the

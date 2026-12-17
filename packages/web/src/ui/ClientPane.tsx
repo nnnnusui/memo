@@ -11,6 +11,9 @@ import type { ClientSession } from "@/web/sync/ClientSession";
 import { AccessPanel } from "./AccessPanel";
 import { describeRejection } from "./describeRejection";
 import { ReferentDetail } from "./ReferentDetail";
+import { RelationFocusProvider, useRelationFocus } from "./relation/RelationFocus";
+import { RelationMapPanel } from "./relation/RelationMapPanel";
+import { RelationSidePanel } from "./relation/RelationSidePanel";
 import { SectionView } from "./SectionView";
 import { useAggregate, useAggregates, useWatch } from "./subscription";
 import { cn } from "@/web/fn/cn";
@@ -19,7 +22,8 @@ const latencies = [0, 300, 1500];
 
 /**
  * One client: its connection controls, its role on the section, the section to edit and annotate, its referents, the
- * detail view of the referent opened from the list or from a tooltip, and the settings of the roles. An owner sets
+ * relation map of the workspace, the detail view of the referent opened from the list or from a tooltip, the side
+ * panel of the relations in focus, and the settings of the roles. An owner sets
  * the roles of the others there, as switching who is signed in would. It reads what it shows, inside a
  * `SubscriptionProvider` of its session. Signing in or out is asked of the owner of the session, which replaces it.
  */
@@ -34,6 +38,7 @@ export function ClientPane(props: {
   const [signInName, setSignInName] = createSignal("");
   const [opened, setOpened] = createSignal<ReferentId>();
   const [settings, setSettings] = createSignal(false);
+  const [map, setMap] = createSignal(false);
 
   useAggregate(() => ({ kind: "access", id: props.workspace }));
   const document = createMemo(() => {
@@ -70,114 +75,148 @@ export function ClientPane(props: {
   });
 
   return (
-    <section class="flex-1 min-w-0 md:min-w-96 p-4 bg-panel rounded-lg flex flex-col gap-3">
-      <header class="flex flex-wrap items-center gap-3">
-        <h2 class="font-bold text-lg">Client {props.session.name ?? "(anonymous)"}</h2>
-        <Show when={props.session.actor.kind === "anonymous" ? props.session.actor.id : undefined}>
-          {(guest) => <span class="text-sm text-dim">ゲスト {guest()}</span>}
-        </Show>
-        <Show
-          when={props.session.name !== undefined}
-          fallback={(
-            <form class="flex items-center gap-1 text-sm"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const name = signInName().trim();
-                if (name !== "") props.onSignAs(name);
-              }}
-            >
-              <input class="w-20 px-1 bg-base border border-dim/40 rounded"
-                aria-label="ログインする名前"
-                placeholder="名前"
-                value={signInName()}
-                onInput={(event) => setSignInName(event.currentTarget.value)}
-              />
-              <button class="px-2 py-0.5 border border-dim/40 rounded text-dim hover:text-main"
-                type="submit"
-              >ログイン</button>
-            </form>
-          )}
-        >
-          <button class="px-2 py-0.5 border border-dim/40 rounded text-sm text-dim hover:text-main"
-            type="button"
-            onClick={() => props.onSignAs(undefined)}
-          >
-            ログアウト
-          </button>
-        </Show>
-        <button
-          class={cn(
-            "px-2 py-0.5 bg-accent/20 data-[online]:bg-link/20 rounded",
-            "text-sm text-accent data-[online]:text-link",
-          )}
-          type="button"
-          data-online={status().online}
-          onClick={() => props.session.setOnline(!props.session.online())}
-        >
-          {status().online ? "online" : "offline"}
-        </button>
-        <label class="flex items-center gap-1 text-sm text-dim">
-          latency
-          <select class="px-1 bg-base border border-dim/40 rounded"
-            onChange={(event) => props.session.setLatency(Number(event.currentTarget.value))}
-          >
-            <For each={latencies}>
-              {(ms) => <option value={ms} selected={ms === status().latency}>{ms} ms</option>}
-            </For>
-          </select>
-        </label>
-        <span class="ml-auto text-sm text-dim"
-          data-testid="streams"
-          title={status().streams.join("\n")}
-        >
-          streams {status().streams.length}
-        </span>
-        <span class="text-sm text-dim">
-          pending {status().pending}
-          <Show when={status().rejections > 0}> / rejected {status().rejections} ({status().lastRejection})</Show>
-        </span>
-      </header>
-
-      <div class="flex flex-wrap items-center gap-3 text-sm text-dim">
-        <span data-testid="role">role <span class="font-bold text-main">{role() ?? "none"}</span></span>
-        <button class="px-2 py-0.5 border border-dim/40 rounded hover:text-main"
-          type="button"
-          aria-expanded={settings() ? "true" : "false"}
-          onClick={() => setSettings(!settings())}
-        >
-          権限設定
-        </button>
-      </div>
-
-      <Show when={settings()}>
-        <AccessPanel session={props.session} workspace={props.workspace} section={props.section} onClose={() => setSettings(false)} />
-      </Show>
-
-      <SectionView session={props.session} section={props.section} onOpen={setOpened} />
-
-      <div>
-        <h3 class="mb-1 font-bold text-sm text-dim">Referents</h3>
-        <ul class="flex flex-wrap gap-2 text-sm">
-          <For each={referents()} fallback={<li class="text-dim">none</li>}>
-            {(referent) => (
-              <li>
-                <button class="px-2 py-0.5 bg-link/15 hover:bg-link/25 rounded text-link"
-                  type="button"
-                  onClick={() => setOpened(referent.id)}
-                >
-                  {referent.label}
-                </button>
-              </li>
+    <RelationFocusProvider>
+      <section class="flex-1 min-w-0 md:min-w-96 p-4 bg-panel rounded-lg flex flex-col gap-3">
+        <header class="flex flex-wrap items-center gap-3">
+          <h2 class="font-bold text-lg">Client {props.session.name ?? "(anonymous)"}</h2>
+          <Show when={props.session.actor.kind === "anonymous" ? props.session.actor.id : undefined}>
+            {(guest) => <span class="text-sm text-dim">ゲスト {guest()}</span>}
+          </Show>
+          <Show
+            when={props.session.name !== undefined}
+            fallback={(
+              <form class="flex items-center gap-1 text-sm"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const name = signInName().trim();
+                  if (name !== "") props.onSignAs(name);
+                }}
+              >
+                <input class="w-20 px-1 bg-base border border-dim/40 rounded"
+                  aria-label="ログインする名前"
+                  placeholder="名前"
+                  value={signInName()}
+                  onInput={(event) => setSignInName(event.currentTarget.value)}
+                />
+                <button class="px-2 py-0.5 border border-dim/40 rounded text-dim hover:text-main"
+                  type="submit"
+                >ログイン</button>
+              </form>
             )}
-          </For>
-        </ul>
-      </div>
+          >
+            <button class="px-2 py-0.5 border border-dim/40 rounded text-sm text-dim hover:text-main"
+              type="button"
+              onClick={() => props.onSignAs(undefined)}
+            >
+              ログアウト
+            </button>
+          </Show>
+          <button
+            class={cn(
+              "px-2 py-0.5 bg-accent/20 data-[online]:bg-link/20 rounded",
+              "text-sm text-accent data-[online]:text-link",
+            )}
+            type="button"
+            data-online={status().online}
+            onClick={() => props.session.setOnline(!props.session.online())}
+          >
+            {status().online ? "online" : "offline"}
+          </button>
+          <label class="flex items-center gap-1 text-sm text-dim">
+            latency
+            <select class="px-1 bg-base border border-dim/40 rounded"
+              onChange={(event) => props.session.setLatency(Number(event.currentTarget.value))}
+            >
+              <For each={latencies}>
+                {(ms) => <option value={ms} selected={ms === status().latency}>{ms} ms</option>}
+              </For>
+            </select>
+          </label>
+          <span class="ml-auto text-sm text-dim"
+            data-testid="streams"
+            title={status().streams.join("\n")}
+          >
+            streams {status().streams.length}
+          </span>
+          <span class="text-sm text-dim">
+            pending {status().pending}
+            <Show when={status().rejections > 0}> / rejected {status().rejections} ({status().lastRejection})</Show>
+          </span>
+        </header>
 
-      <Show when={opened()} keyed>
-        {(referent) => (
-          <ReferentDetail session={props.session} referent={referent} onOpen={setOpened} onClose={() => setOpened(undefined)} />
-        )}
-      </Show>
-    </section>
+        <div class="flex flex-wrap items-center gap-3 text-sm text-dim">
+          <span data-testid="role">role <span class="font-bold text-main">{role() ?? "none"}</span></span>
+          <button class="px-2 py-0.5 border border-dim/40 rounded hover:text-main"
+            type="button"
+            aria-expanded={settings() ? "true" : "false"}
+            onClick={() => setSettings(!settings())}
+          >
+            権限設定
+          </button>
+        </div>
+
+        <Show when={settings()}>
+          <AccessPanel session={props.session} workspace={props.workspace} section={props.section} onClose={() => setSettings(false)} />
+        </Show>
+
+        <div class="flex flex-wrap items-start gap-3">
+          <div class="flex-1 min-w-80 flex flex-col gap-3">
+            <SectionView session={props.session} section={props.section} onOpen={setOpened} />
+
+            <div>
+              <div class="mb-1 flex items-center gap-2">
+                <h3 class="font-bold text-sm text-dim">Referents</h3>
+                <button class="px-2 py-0.5 border border-dim/40 rounded text-sm text-dim hover:text-main"
+                  type="button"
+                  aria-expanded={map() ? "true" : "false"}
+                  onClick={() => setMap(!map())}
+                >
+                  関係性マップ
+                </button>
+              </div>
+              <ul class="flex flex-wrap gap-2 text-sm">
+                <For each={referents()} fallback={<li class="text-dim">none</li>}>
+                  {(referent) => (
+                    <li>
+                      <button class="px-2 py-0.5 bg-link/15 hover:bg-link/25 rounded text-link"
+                        type="button"
+                        onClick={() => setOpened(referent.id)}
+                      >
+                        {referent.label}
+                      </button>
+                    </li>
+                  )}
+                </For>
+              </ul>
+            </div>
+
+            <Show when={map()}>
+              <RelationMapPanel session={props.session} workspace={props.workspace} onOpen={setOpened} onClose={() => setMap(false)} />
+            </Show>
+
+            <Show when={opened()} keyed>
+              {(referent) => (
+                <ReferentDetail session={props.session} referent={referent} onOpen={setOpened} onClose={() => setOpened(undefined)} />
+              )}
+            </Show>
+          </div>
+          <FocusedRelations session={props.session} workspace={props.workspace} onOpen={setOpened} />
+        </div>
+      </section>
+    </RelationFocusProvider>
+  );
+}
+
+/** The side panel of the pane, while a referent's relations are in focus. */
+function FocusedRelations(props: { session: ClientSession; workspace: WorkspaceId; onOpen: (referent: ReferentId) => void }) {
+  const focus = useRelationFocus();
+  return (
+    <Show when={focus.referent()} keyed>
+      {(referent) => (
+        <div class="shrink-0 w-full lg:w-80">
+          <RelationSidePanel session={props.session} workspace={props.workspace} referent={referent} onOpen={props.onOpen} />
+        </div>
+      )}
+    </Show>
   );
 }

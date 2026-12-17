@@ -2,10 +2,13 @@ import type { DocumentState } from "@/core/domain/document/Document";
 import type { DocumentId, ReferentId, SectionId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/link/Link";
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
-import type { RelationEdge, RelationSources } from "@/core/domain/readModel/RelationGraph";
+import {
+  RelationGraph, type RelationEdge, type RelationSources, type RelationVocabulary,
+} from "@/core/domain/readModel/RelationGraph";
 import { relationKind, type ReferentState } from "@/core/domain/referent/Referent";
 import type { SectionState } from "@/core/domain/section/Section";
 import type { Target } from "@/shared/core/es/runtime/Command";
+import type { LayerEdge } from "@/web/graph/Layout";
 
 import { Referents, type Views } from "./Referents";
 
@@ -74,7 +77,38 @@ const edgesOf = (referent: ReferentId, edges: readonly RelationEdge[]): Relation
   ...edges.filter((edge) => edge.object === referent && edge.subject !== referent),
 ];
 
+/**
+ * The referent a relation stated in `section` is from: the one whose details the section is in, as far as the
+ * streams up to it are known. `undefined` for a section of a page of the workspace, or of a comment's details.
+ */
+const subjectOfSection = (views: Views, section: SectionId): ReferentId | undefined => {
+  const state = views.view({ kind: "section", id: section }) as SectionState | undefined;
+  const document = state && (views.view({ kind: "document", id: state.document }) as DocumentState | undefined);
+  if (document?.parent.kind !== "referent") return undefined;
+  const subject = views.view({ kind: "referent", id: document.parent.id }) as ReferentState | undefined;
+  return subject && subject.kind !== "comment" ? subject.id : undefined;
+};
+
+/**
+ * The layers of a map drawn as a hierarchy of `upward`, such as 親 for a family tree: the object of an edge of `upward`
+ * or a sub-relation of it is drawn above its subject, as Bさん above Aさん for Aさん -(父親)-> Bさん; the subject of an
+ * edge of its inverse, above its object; and the ends of an edge of a symmetric relation, such as 兄弟, on one layer.
+ */
+const layersOf = (edges: readonly RelationEdge[], upward: ReferentId, words: RelationVocabulary): LayerEdge[] => {
+  const up = new Set(RelationGraph.subRelations(upward, words));
+  const inverse = RelationGraph.inverse(upward, words);
+  const down = new Set(inverse === undefined ? [] : RelationGraph.subRelations(inverse, words));
+  return edges.flatMap((edge): LayerEdge[] => {
+    const { relation, subject, object } = edge;
+    if (relation === undefined) return [];
+    if (words.inverses.get(relation)?.includes(relation)) return [{ kind: "same", from: subject, to: object }];
+    if (up.has(relation)) return [{ kind: "above", upper: object, lower: subject }];
+    if (down.has(relation)) return [{ kind: "above", upper: subject, lower: object }];
+    return [];
+  });
+};
+
 /** Lookups of relations and the graph they make, over the streams a client holds. */
 export const Relations = {
-  relationsOf, candidates, queriesOf, subjectChain, sourcesOf, labelOf, describe, edgesOf,
+  relationsOf, candidates, queriesOf, subjectChain, sourcesOf, labelOf, describe, edgesOf, subjectOfSection, layersOf,
 };

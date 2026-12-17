@@ -676,3 +676,70 @@ test("a rejected annotation shows in the text, to be sent again with its whole f
   await expect(b.marks).toHaveCount(2);
   await expect(b.root.getByText(/rejected/)).toHaveCount(0);
 });
+
+/** Sets the latency of the pane `root` to 0 ms, so a test of many streams does not wait for each to arrive. */
+const noLatency = (root: Locator) => root.getByLabel("latency").selectOption("0");
+
+/** Adds the sample relations to the workspace, from the button below the panes. */
+const seedRelations = (page: Page) => page.getByRole("button", { name: "関係のサンプルを追加" }).click();
+
+/** Opens the detail view of the referent `label` from the pane's list of referents. */
+const openReferent = (root: Locator, label: string) => root.getByRole("button", { name: label, exact: true }).first().click();
+
+test("a relation stated by an annotation opens the side panel, which defines the inverse it lacks", async ({ page }) => {
+  const a = pane(page, "A");
+  const b = pane(page, "B");
+  await noLatency(a.root);
+  await noLatency(b.root);
+  await seedRelations(page);
+  await openReferent(a.root, "一郎");
+  const details = a.detail.getByTestId("editable-text").first();
+  await details.click();
+  await page.keyboard.type("同僚の健");
+  await details.blur();
+
+  await annotate(page, details, "健");
+  await a.panel.getByRole("textbox", { name: "関係" }).fill("同僚");
+  await a.panel.getByRole("button", { name: "新しい関係「同僚」" }).click();
+  await expect(a.panel.getByTestId("chosen-relation")).toHaveText("同僚 (新規)");
+  await a.panel.getByRole("button", { name: "関連付ける", exact: true }).click();
+
+  const side = a.root.getByRole("complementary", { name: "関係" });
+  await expect(side.getByRole("heading")).toHaveText("「一郎」の関係");
+  const list = side.getByTestId("relation-list");
+  await expect(list).toContainText("一郎 -(同僚)-> 健", annotationArrives);
+  await expect(list).toContainText("健 -(未定)-> 一郎");
+  await expect(side.getByTestId("relation-map").locator('[data-testid="relation-edge"][data-undefined]')).toHaveCount(1);
+
+  await openReferent(b.root, "健");
+  await b.detail.getByRole("button", { name: "横に表示" }).click();
+  const other = b.root.getByRole("complementary", { name: "関係" });
+  await expect(other.getByTestId("relation-list")).toContainText("健 -(未定)-> 一郎", annotationArrives);
+
+  await side.getByRole("button", { name: "対称な関係にする" }).click();
+  await expect(list).toContainText("健 -(同僚)-> 一郎", annotationArrives);
+  await expect(other.getByTestId("relation-list")).toContainText("健 -(同僚)-> 一郎", annotationArrives);
+});
+
+test("the map of the workspace over blood relations, layered by 親, draws the seeded family as a tree", async ({ page }) => {
+  const a = pane(page, "A");
+  await noLatency(a.root);
+  await seedRelations(page);
+  await a.root.getByRole("button", { name: "関係性マップ" }).click();
+  const map = a.root.getByRole("region", { name: "関係性マップ" });
+  await map.getByLabel("血縁").check();
+  await map.getByLabel("配置").selectOption({ label: "階層: 「親」を上に" });
+
+  const node = (label: string) => map.getByTestId("relation-node").filter({ has: page.locator(`text=${label}`) });
+  const y = async (label: string) => Number(await node(label).locator("circle").getAttribute("cy"));
+  await expect(node("源一")).toHaveCount(1, annotationArrives);
+  await expect(node("次郎")).toHaveCount(1, annotationArrives);
+  // Friends are not blood relations.
+  await expect(node("健")).toHaveCount(0);
+  expect(await y("源一")).toBeLessThan(await y("一郎"));
+  expect(await y("一郎")).toBeLessThan(await y("太郎"));
+  expect(await y("太郎")).toBe(await y("次郎"));
+
+  await node("太郎").click();
+  await expect(a.detail.getByRole("heading", { name: "太郎" })).toBeVisible();
+});
