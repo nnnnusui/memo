@@ -11,6 +11,14 @@ These instructions cover what formatters and linters cannot enforce; for the res
 
 install overwrites the generated instruction blocks, so propose a new guideline to the user instead of editing them.
 
+### Requirement Integrity
+
+Do not blindly implement requested requirements. If a requirement conflicts with project rules, existing implementations, or logical consistency, stop and report the issue instead of attempting to force an implementation.
+
+- Identify the source of the conflict or contradiction.
+- Explain why the requirement is problematic.
+- Request clarification or propose an alternative before proceeding.
+
 ## Documentation
 
 Write all documentation in {{project.documentation_language}} unless explicitly specified otherwise. For the structure of Markdown documents, follow the Documentation Structure instructions.
