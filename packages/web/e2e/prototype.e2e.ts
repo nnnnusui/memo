@@ -853,7 +853,12 @@ test("a comment promoted to a topic, then marked as a relation, labels a relatio
   await expect(b.root.getByRole("button", { name: "ID", exact: true })).toHaveCount(1, annotationArrives);
   await a.detail.getByRole("button", { name: "関係として使う" }).click();
   await expect(kind).toHaveText("トピック・関係", annotationArrives);
-  await expect(a.detail.getByRole("button", { name: "関係として使う" })).toHaveCount(0);
+  await expect(a.detail.getByRole("button", { name: "関係として使う", exact: true })).toHaveCount(0);
+  // Used nowhere yet, it is unmarked at once, and marked again.
+  await a.detail.getByRole("button", { name: "関係として使うのをやめる" }).click();
+  await expect(kind).toHaveText("トピック", annotationArrives);
+  await a.detail.getByRole("button", { name: "関係として使う", exact: true }).click();
+  await expect(kind).toHaveText("トピック・関係", annotationArrives);
 
   await openReferent(a.root, "太郎");
   await a.detail.getByTestId("editable-text").first().locator("span[aria-expanded]").filter({ hasText: "健" }).hover();
@@ -863,4 +868,23 @@ test("a comment promoted to a topic, then marked as a relation, labels a relatio
   await pair.getByRole("button", { name: "ID", exact: true }).click();
   await pair.getByRole("button", { name: "追加", exact: true }).click();
   await expect(pair.getByRole("combobox", { name: "関係" }).locator("option:checked")).toHaveText(["友人", "ID"], annotationArrives);
+});
+
+test("a relation in use is unmarked only once the links that use it, listed in a dialog, are removed", async ({ page }) => {
+  const a = pane(page, "A");
+  await openReferent(a.root, "分野");
+  const kind = a.detail.getByTestId("referent-kind");
+  await expect(kind).toHaveText("トピック・関係");
+  await a.detail.getByRole("button", { name: "関係として使うのをやめる" }).click();
+
+  const dialog = page.getByRole("dialog", { name: "関係の解除" });
+  const uses = dialog.getByTestId("relation-uses");
+  await expect(uses).toContainText("OSI参照モデル -(分野)-> ネットワーク技術");
+  const unmark = dialog.getByRole("button", { name: "関係として使うのをやめる" });
+  await expect(unmark).toBeDisabled();
+  await uses.getByRole("button", { name: "削除" }).click();
+  await expect(unmark).toBeEnabled(annotationArrives);
+  await unmark.click();
+  await expect(dialog).toBeHidden();
+  await expect(kind).toHaveText("トピック", annotationArrives);
 });

@@ -16,6 +16,7 @@ import { useRelationFocus } from "./relation/RelationFocus";
 import { RelationPicker, resolveChoice, type RelationChoice } from "./relation/RelationPicker";
 import { RelationProperties } from "./relation/RelationProperties";
 import { StatedRelationEdit } from "./relation/StatedRelationEdit";
+import { UnmarkRelation } from "./relation/UnmarkRelation";
 import { ReferentSearch } from "./ReferentSearch";
 import { useRelationGraph, type RelationGraphReader } from "./relation/useRelationGraph";
 import { SectionView } from "./SectionView";
@@ -135,8 +136,8 @@ const kindLabel = (referent: ReferentState): string => {
 };
 
 /**
- * The button that promotes `referent` one step, when it can be: a comment to a topic of the workspace of the document
- * it comments on, and a topic to a relation.
+ * The buttons that change what `referent` is, when it can: promote a comment to a topic of the workspace of the
+ * document it comments on, and mark a topic as a relation, or take the mark off again.
  */
 const Promote = (props: { session: ClientSession; referent: ReferentState }) => {
   const revision = createRevision((listener) => props.session.subscribe(listener));
@@ -168,6 +169,9 @@ const Promote = (props: { session: ClientSession; referent: ReferentState }) => 
         >
           関係として使う
         </button>
+      </Show>
+      <Show when={isRelation(props.referent)}>
+        <UnmarkRelation session={props.session} relation={props.referent} />
       </Show>
     </>
   );

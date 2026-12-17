@@ -43,6 +43,14 @@ describe("Referent", () => {
     expect(run(created(commentKind), "markAsRelation", {})).toEqual({ error: { kind: "notTopic" } });
   });
 
+  it("takes the relation mark off, and refuses a referent that has none", () => {
+    const relation = run(created(topicKind), "markAsRelation", {}).state;
+    const topic = run(relation, "unmarkAsRelation", {}).state;
+    expect(topic).not.toHaveProperty("asRelation");
+    expect(run(topic, "unmarkAsRelation", {})).toEqual({ error: { kind: "notRelation" } });
+    expect(run(topic, "markAsRelation", {}).state).toMatchObject({ asRelation: true });
+  });
+
   it("refuses to promote or mark a deleted referent", () => {
     expect(run(run(created(commentKind), "delete", {}).state, "promote", { parent: workspace })).toEqual({ error: { kind: "deleted" } });
     expect(run(run(created(topicKind), "delete", {}).state, "markAsRelation", {})).toEqual({ error: { kind: "deleted" } });

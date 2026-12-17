@@ -1,7 +1,7 @@
 import type { DocumentState } from "@/core/domain/document/Document";
 import type { DocumentId, ReferentId, SectionId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/link/Link";
-import { relation as relationLink } from "@/core/domain/link/LinkKind";
+import { inverseOf, relation as relationLink, subRelationOf } from "@/core/domain/link/LinkKind";
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
 import {
   RelationGraph, type RelationEdge, type RelationSources, type RelationVocabulary,
@@ -80,6 +80,21 @@ const states = (links: readonly LinkState[], subject: ReferentId, relation: Refe
     && link.source.kind === "referent" && link.source.id === subject
     && link.target.kind === "referent" && link.target.id === object);
 
+/**
+ * The links among `links` that use `relation`: those labeled with it, and those that define its properties, its
+ * inverse or a broader or narrower relation. A topic is unmarked as a relation only once none is left, so no link is
+ * labeled with a referent that is not a relation.
+ */
+const usesOf = (relation: ReferentId, links: readonly LinkState[]): { labeled: LinkState[]; properties: LinkState[] } => {
+  const live = links.filter((link) => !link.deleted);
+  const touches = (link: LinkState) =>
+    (link.source.kind === "referent" && link.source.id === relation) || (link.target.kind === "referent" && link.target.id === relation);
+  return {
+    labeled: live.filter((link) => link.kind === relationLink && link.relation === relation),
+    properties: live.filter((link) => (link.kind === inverseOf || link.kind === subRelationOf) && touches(link)),
+  };
+};
+
 /** The label of `relation`, or `undefinedRelationLabel` when it is not defined or not known. */
 const labelOf = (views: Views, relation: ReferentId | undefined): string =>
   (relation === undefined ? undefined : Referents.get(views, relation)?.label) ?? undefinedRelationLabel;
@@ -137,6 +152,6 @@ const layersOf = (edges: readonly RelationEdge[], upward: ReferentId, words: Rel
 
 /** Lookups of relations and the graph they make, over the streams a client holds. */
 export const Relations = {
-  relationsOf, candidates, queriesOf, mentionQueriesOf, subjectChain, sourcesOf, states, labelOf, edgeLabelOf, describe, edgesOf,
+  relationsOf, candidates, queriesOf, mentionQueriesOf, subjectChain, sourcesOf, states, usesOf, labelOf, edgeLabelOf, describe, edgesOf,
   subjectOfSection, layersOf,
 };

@@ -23,7 +23,7 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Kind (of a referent) | | Free text that says what a referent is. The kinds that change behavior are constants; any other text is allowed | `ReferentState.kind` |
 | Topic | トピック | A referent of kind `topic`, such as a term or a subject: the kind of a new referent registered from a selected span | `topicKind` |
 | Comment | コメント | A referent of kind `comment`, labeled with the span it annotates, with its text in its details | `commentKind` |
-| Promotion | 昇格 | Turning a comment into a topic of its workspace, or marking a topic as a relation; it goes one way | `Referent.promote`, `Referent.markAsRelation` |
+| Promotion | 昇格 | Turning a comment into a topic of its workspace, which goes one way, or marking a topic as a relation, which is taken off again once no link uses it | `Referent.promote`, `Referent.markAsRelation`, `Referent.unmarkAsRelation` |
 | Relation (vocabulary) | 関係 | A topic marked as a relation, such as 父親 or 分野, that labels the links stating it. Being a topic, it is a candidate for a span too | `ReferentState.asRelation`, `isRelation` |
 | Alias | | Another name of a referent, with its own ID so a link can name the alias a text uses | `AliasId`, `ReferentState.aliases` |
 | Details | 詳細 | The document that describes a referent, linked from it by `describedBy` and created with it | `describedBy`, `Referents.detailsOf` |

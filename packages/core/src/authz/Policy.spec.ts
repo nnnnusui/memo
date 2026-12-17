@@ -93,6 +93,7 @@ const cases: Case[] = [
   ["alice", "referent:c", "promote", { parent: { kind: "workspace", id: "v" } }, "notInScope"],
   ["carol", "referent:t", "markAsRelation", {}, "ok"],
   ["bob", "referent:t", "markAsRelation", {}, "needsRole"],
+  ["carol", "referent:t", "unmarkAsRelation", {}, "ok"],
   ["bob", "link:n", "create", { id: "n", kind: "refersTo", source: text(), target: { kind: "referent", id: "c" } }, "ok"],
   ["bob", "link:n", "create", { id: "n", kind: "refersTo", source: text(), target: { kind: "referent", id: "t" } }, "needsRole"],
   ["carol", "link:n", "create", { id: "n", kind: "refersTo", source: text(), target: { kind: "referent", id: "t" } }, "ok"],

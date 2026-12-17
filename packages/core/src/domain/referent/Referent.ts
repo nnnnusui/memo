@@ -12,7 +12,8 @@ import type { AliasId, DocumentId, ReferentId, WorkspaceId } from "../id";
  * text uses. Details are not part of the referent: they are a document that a `describedBy` link from the referent
  * points at, so they are text like any other.
  *
- * A referent is promoted one way: a comment to a topic of its workspace, and a topic to a relation.
+ * A comment is promoted one way, to a topic of its workspace. A topic is marked as a relation, and unmarked again: the
+ * links labeled with it are not checked here, so the client unmarks one only once none use it.
  */
 export type ReferentState = {
   id: ReferentId;
@@ -43,7 +44,7 @@ type CreatePayload = { id: ReferentId; kind: string; label: string; parent: Refe
 
 /**
  * Why a command on a referent is refused. `notComment`: only a comment is promoted to a topic. `notTopic`: only a topic
- * is marked as a relation. `alreadyRelation`: the topic is marked already.
+ * is marked as a relation. `alreadyRelation`: the topic is marked already. `notRelation`: the referent is not marked.
  */
 export type ReferentError
   = | { kind: "deleted" }
@@ -51,7 +52,8 @@ export type ReferentError
     | { kind: "aliasNotFound"; alias: AliasId }
     | { kind: "notComment" }
     | { kind: "notTopic" }
-    | { kind: "alreadyRelation" };
+    | { kind: "alreadyRelation" }
+    | { kind: "notRelation" };
 
 const Absent = DomainEntity.on<undefined>()(({ apply }) => ({
   created: apply<CreatePayload, ReferentState>(({ event }) => ({
@@ -79,6 +81,10 @@ const Present = DomainEntity.on<ReferentState>()(({ apply }) => ({
   promoted: apply<{ parent: { kind: "workspace"; id: WorkspaceId } }>(({ state, event }) =>
     ({ ...state, kind: topicKind, parent: event.payload.parent })),
   markedAsRelation: apply<Record<string, never>>(({ state }) => ({ ...state, asRelation: true })),
+  unmarkedAsRelation: apply<Record<string, never>>(({ state }) => {
+    const { asRelation: _mark, ...rest } = state;
+    return rest;
+  }),
   deleted: apply<Record<string, never>>(({ state }) => ({ ...state, deleted: true })),
 }))((define) => ({
   rename: define.handle<{ label: string }, ["renamed"]>()<ReferentError>(({ state, command }) => {
@@ -111,6 +117,12 @@ const Present = DomainEntity.on<ReferentState>()(({ apply }) => ({
     if (state.kind !== topicKind) return { ok: false, error: { kind: "notTopic" } };
     if (state.asRelation) return { ok: false, error: { kind: "alreadyRelation" } };
     return { ok: true, events: [{ kind: "markedAsRelation", payload: {} }] };
+  }),
+  /** Takes the relation mark off a topic, which is then a topic only. */
+  unmarkAsRelation: define.handle<Record<string, never>, ["unmarkedAsRelation"]>()<ReferentError>(({ state }) => {
+    if (state.deleted) return { ok: false, error: { kind: "deleted" } };
+    if (!state.asRelation) return { ok: false, error: { kind: "notRelation" } };
+    return { ok: true, events: [{ kind: "unmarkedAsRelation", payload: {} }] };
   }),
   delete: define.handle<Record<string, never>, ["deleted"]>()<ReferentError>(({ state }) => {
     if (state.deleted) return { ok: false, error: { kind: "deleted" } };

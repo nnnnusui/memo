@@ -102,6 +102,13 @@ const newRelation = (label: string, workspace: WorkspaceId) => {
 const markAsRelation = (referent: ReferentId): Step =>
   ({ target: { kind: "referent", id: referent }, kind: "markAsRelation", payload: {} });
 
+/** Takes the relation mark off `referent`, once no link uses it. */
+const unmarkAsRelation = (referent: ReferentId): Step =>
+  ({ target: { kind: "referent", id: referent }, kind: "unmarkAsRelation", payload: {} });
+
+/** Removes a property of a relation, such as its inverse or a broader relation, by deleting its link. */
+const undefine = (link: LinkId): Step => ({ target: { kind: "link", id: link }, kind: "delete", payload: {} });
+
 /**
  * Promotes the comment `referent` to a topic of `workspace`, the workspace of the document it comments on. Its
  * details and the annotation that points at it stay.
@@ -157,5 +164,5 @@ const comment = (span: SelectedSpan, document: DocumentId, text: string): Step[]
  */
 export const Annotate = {
   toExisting, toNewTopic, comment, referentWithDetails, newRelation, relate, defineInverse, defineBroader, relabel,
-  unrelate, markAsRelation, promote,
+  unrelate, markAsRelation, unmarkAsRelation, undefine, promote,
 };
