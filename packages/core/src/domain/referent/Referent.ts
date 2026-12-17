@@ -5,7 +5,7 @@ import type { AliasId, DocumentId, ReferentId, WorkspaceId } from "../id";
 /**
  * Anything a link can point at: a topic, a comment, a real thing, a point in time, a place, a tag, a style.
  *
- * `kind` is free text for now, such as `"topic"`, `"comment"` or `"tag"`; whether kinds become user-defined types with
+ * `kind` is free text for now, such as `"topic"`, `"comment"`, `"relation"` or `"tag"`; whether kinds become user-defined types with
  * fields is open. Aliases have their own IDs so that a link can name the alias a text uses. Details are not part of the
  * referent: they are a document that a `describedBy` link from the referent points at, so they are text like any other.
  */
@@ -20,6 +20,12 @@ export type ReferentState = {
 
 /** The kind of a referent that a span is about, such as a term or a subject. */
 export const topicKind = "topic";
+
+/**
+ * The kind of a referent that names a relation, such as 父親 or 出身大学, which links are labeled with. Its properties,
+ * such as its inverse, are links of the kinds `inverseOf` and `subRelationOf` to other relations.
+ */
+export const relationKind = "relation";
 
 /**
  * The kind of a referent that holds a comment in its details. Access control treats it apart: a commenter may create

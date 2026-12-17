@@ -1,4 +1,5 @@
 import { AliasId, DocumentId, LinkId, PieceId, ReferentId, SectionId, type WorkspaceId } from "@/core/domain/id";
+import { describedBy, refersTo } from "@/core/domain/link/LinkKind";
 import { commentKind, topicKind, type ReferentParent } from "@/core/domain/referent/Referent";
 import type { CharRef } from "@/core/domain/text/Piece";
 import type { Target } from "@/shared/core/es/runtime/Command";
@@ -11,11 +12,6 @@ export type Step = { target: Target; kind: string; payload: unknown };
  * and its text.
  */
 export type SelectedSpan = { section: SectionId; start: CharRef; end: CharRef; text: string };
-
-/** The kind of a link from a referent to the document of its details. */
-export const describedBy = "describedBy";
-/** The kind of a link from a span of text to the referent it is about. */
-export const refersTo = "refersTo";
 
 /**
  * Creates a referent with its details: the referent, a document titled with its label, the document's first section, and

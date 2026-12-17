@@ -26,6 +26,17 @@ describe("aggregates' command validators", () => {
     expect(await issuesOf("section", write({ piece, after: { piece: piece.id, offset: 1 } }))).toEqual([]);
   });
 
+  it("accepts a link labeled with a relation, and relabeling it", async () => {
+    const end = { kind: "referent", id: "a" };
+    const create = Command.create("create", { id: "l", kind: "relation", source: end, target: end, relation: "r" });
+    expect(await issuesOf("link", create)).toEqual([]);
+    expect(await issuesOf("link", Command.create("relabel", { relation: "r" }))).toEqual([]);
+    expect(await issuesOf("link", Command.create("relabel", {}))).toEqual([]);
+    expect(await issuesOf("link", Command.create("relabel", { relation: 1 }))).toEqual([
+      expect.stringMatching(/^payload\.relation: /),
+    ]);
+  });
+
   it("refuses an unknown kind with an issue at the kind alone", async () => {
     const [issue, ...rest] = await issuesOf("section", Command.create("dropTable", {}));
     expect(rest).toEqual([]);
