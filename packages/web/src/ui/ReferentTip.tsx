@@ -1,9 +1,11 @@
-import { createMemo, For, Loading, Show } from "solid-js";
+import { createMemo, createSignal, For, Loading, Show } from "solid-js";
 
-import type { ReferentId } from "@/core/domain/id";
+import type { ReferentId, WorkspaceId } from "@/core/domain/id";
+import type { RelationEdge } from "@/core/domain/readModel/RelationGraph";
 import { commentKind, type ReferentState } from "@/core/domain/referent/Referent";
 import { createRevision } from "@/web/fn/createRevision";
 import { createSteady } from "@/web/fn/steady";
+import { Annotate } from "@/web/notes/Annotate";
 import { Referents, type TextMark } from "@/web/notes/Referents";
 import { Relations } from "@/web/notes/Relations";
 import { shownThrough, type ClientSession } from "@/web/sync/ClientSession";
@@ -12,50 +14,154 @@ import { describeRejection } from "./describeRejection";
 import { Icon } from "@/web/ui/icon";
 import { refreshingIcon } from "@/web/ui/icon/names";
 import { RejectionActions, type StatusActions } from "./RejectionActions";
-import { useRelationGraph } from "./relation/useRelationGraph";
-import { useDetails } from "./subscription";
+import { RelationPicker, resolveChoice, type RelationChoice } from "./relation/RelationPicker";
+import { StatedRelationEdit } from "./relation/StatedRelationEdit";
+import { useRelationGraph, type RelationGraphReader } from "./relation/useRelationGraph";
+import { useAggregates, useDetails } from "./subscription";
 
-/** How many relations a tooltip lists at most. */
+/** How many relations a tooltip lists at most, besides those with the subject of its mark. */
 const tipRelations = 5;
+
+type StatedEdge = Extract<RelationEdge, { kind: "stated" }>;
+
+/**
+ * The form to state a relation from `subject` to `object`, opened by a button so that the tooltip stays small: a
+ * relation, an existing one or a new one, then a button that states it, unless it is stated already.
+ */
+const AddPairRelation = (props: {
+  session: ClientSession;
+  workspace: WorkspaceId;
+  subject: ReferentId;
+  object: ReferentId;
+  graph: RelationGraphReader;
+}) => {
+  const [opened, setOpened] = createSignal(false);
+  const [relation, setRelation] = createSignal<RelationChoice>();
+  const add = () => {
+    const choice = relation();
+    if (!choice) return;
+    const resolved = resolveChoice(choice, props.workspace);
+    if (!Relations.states(props.graph.links(), props.subject, resolved.relation, props.object)) {
+      props.session.submitFlow([...resolved.steps, Annotate.relate(props.subject, resolved.relation, props.object)]);
+    }
+    setRelation(undefined);
+    setOpened(false);
+  };
+  const button = "px-2 py-0.5 hover:bg-link/10 border border-link/60 rounded text-xs text-link";
+  return (
+    <Show
+      when={opened()}
+      fallback={(
+        <div>
+          <button class={button}
+            type="button"
+            onClick={() => setOpened(true)}
+          >
+            関係を追加
+          </button>
+        </div>
+      )}
+    >
+      <div class="flex flex-col gap-1">
+        <RelationPicker relations={props.graph.relations()} value={relation()} onChange={setRelation} label="追加する関係" />
+        <div class="flex gap-1">
+          <button class={button}
+            type="button"
+            disabled={relation() === undefined}
+            onClick={add}
+          >
+            追加
+          </button>
+          <button class="px-2 py-0.5 text-xs text-dim hover:text-main"
+            type="button"
+            onClick={() => {
+              setRelation(undefined);
+              setOpened(false);
+            }}
+          >
+            やめる
+          </button>
+        </div>
+      </div>
+    </Show>
+  );
+};
 
 /**
  * The relations of `referent` in its tooltip, as they are stated: `→ 父親 源一` for one from it, `← 父親 太郎` for one
- * to it, as many as `tipRelations`, and how many more there are. Derived inverses are left out, as the arrow already
- * reads the stated edge both ways. It reads the relation graph of the referent's workspace while the tooltip is open.
+ * to it. Derived inverses are left out, as the arrow already reads the stated edge both ways. With a `subject`, the
+ * referent whose details hold the mark, the relations between the two come first, each to be changed or removed, with
+ * a form to add one from the subject; the others follow, as many as `tipRelations`, and how many more there are. It
+ * reads the relation graph of the referent's workspace while the tooltip is open.
  */
-const TipRelations = (props: { session: ClientSession; referent: ReferentState }) => {
+const TipRelations = (props: { session: ClientSession; referent: ReferentState; subject: ReferentId | undefined }) => {
   const revision = createRevision((listener) => props.session.subscribe(listener));
-  const graph = useRelationGraph(() => (props.referent.parent.kind === "workspace" ? props.referent.parent.id : undefined));
-  const edges = createMemo(() => Relations.edgesOf(props.referent.id, graph.edges().filter((edge) => edge.kind === "stated")));
+  const workspace = () => (props.referent.parent.kind === "workspace" ? props.referent.parent.id : undefined);
+  const graph = useRelationGraph(workspace);
+  const stated = createMemo(() =>
+    Relations.edgesOf(props.referent.id, graph.edges().filter((edge): edge is StatedEdge => edge.kind === "stated")) as StatedEdge[]);
+  const withSubject = (edge: StatedEdge) => props.subject !== undefined && (edge.subject === props.subject || edge.object === props.subject);
+  const pair = createMemo(() => stated().filter(withSubject));
+  const others = createMemo(() => stated().filter((edge) => !withSubject(edge)));
   const label = (id: ReferentId) => (revision(), Referents.get(props.session, id)?.label ?? "(missing)");
-  return (
-    <Show when={edges().length > 0}>
-      <ul class="flex flex-col text-xs"
-        data-testid="referent-tip-relations"
+  const arrow = (edge: StatedEdge) => {
+    const outgoing = edge.subject === props.referent.id;
+    return (
+      <span class="text-dim"
+        aria-label={outgoing ? "から" : "へ"}
       >
-        <For each={edges().slice(0, tipRelations)}>
-          {(edge) => {
-            const outgoing = edge.subject === props.referent.id;
-            return (
+        {outgoing ? "→" : "←"}
+      </span>
+    );
+  };
+  return (
+    <>
+      <Show when={props.subject !== undefined && props.subject !== props.referent.id ? props.subject : undefined}>
+        {(subject) => (
+          <section class="py-1 border-y border-main/15 flex flex-col gap-1 text-xs"
+            aria-label={`「${label(subject())}」との関係`}
+            data-testid="referent-tip-pair"
+          >
+            <span class="text-dim">「{label(subject())}」との関係</span>
+            <ul class="flex flex-col gap-0.5">
+              <For each={pair()} fallback={<li class="text-dim">まだありません</li>}>
+                {(edge) => (
+                  <li class="flex flex-wrap items-center gap-1">
+                    {arrow(edge)}
+                    <StatedRelationEdit session={props.session} edge={edge} relations={graph.relations()}>
+                      {label(edge.subject === props.referent.id ? edge.object : edge.subject)}
+                    </StatedRelationEdit>
+                  </li>
+                )}
+              </For>
+            </ul>
+            <Show when={workspace()}>
+              {(id) => <AddPairRelation session={props.session} workspace={id()} subject={subject()} object={props.referent.id} graph={graph} />}
+            </Show>
+          </section>
+        )}
+      </Show>
+      <Show when={others().length > 0}>
+        <ul class="flex flex-col text-xs"
+          data-testid="referent-tip-relations"
+        >
+          <For each={others().slice(0, tipRelations)}>
+            {(edge) => (
               <li>
-                <span class="text-dim"
-                  aria-label={outgoing ? "から" : "へ"}
-                >
-                  {outgoing ? "→" : "←"}
-                </span>
+                {arrow(edge)}
                 {" "}
                 <span class="text-dim">{(revision(), Relations.edgeLabelOf(props.session, edge))}</span>
                 {" "}
-                {label(outgoing ? edge.object : edge.subject)}
+                {label(edge.subject === props.referent.id ? edge.object : edge.subject)}
               </li>
-            );
-          }}
-        </For>
-        <Show when={edges().length > tipRelations}>
-          <li class="text-dim">ほか {edges().length - tipRelations} 件</li>
-        </Show>
-      </ul>
-    </Show>
+            )}
+          </For>
+          <Show when={others().length > tipRelations}>
+            <li class="text-dim">ほか {others().length - tipRelations} 件</li>
+          </Show>
+        </ul>
+      </Show>
+    </>
   );
 };
 
@@ -74,6 +180,17 @@ const Item = (props: ItemProps) => {
     return props.mark.referent ? Referents.get(views(), props.mark.referent) : undefined;
   });
   const details = useDetails(() => props.mark.referent, through);
+  // The streams up to the referent whose details hold the mark, the subject of the relations it is shown with.
+  const section = () => (props.mark.link.source.kind === "text" ? props.mark.link.source.section : undefined);
+  useAggregates(() => {
+    const id = section();
+    return id ? (revision(), Referents.placeChain(props.session, id)) : [];
+  });
+  const subject = createMemo(() => {
+    revision();
+    const id = section();
+    return id && !props.mark.status ? Relations.subjectOfSection(props.session, id) : undefined;
+  });
   // Pending until the details are known, so `<Loading>` shows that they are loading rather than that they are empty.
   const summary = createMemo<string>(() => {
     revision();
@@ -138,7 +255,7 @@ const Item = (props: ItemProps) => {
             </div>
             {/* Read after the details, so the many streams of the graph do not hold up the summary. */}
             <Show when={current().kind !== commentKind && details.known()}>
-              <TipRelations session={props.session} referent={current()} />
+              <TipRelations session={props.session} referent={current()} subject={subject()} />
             </Show>
             <p class="whitespace-pre-wrap text-main/80"
               data-testid="referent-summary"
@@ -154,7 +271,7 @@ const Item = (props: ItemProps) => {
 
 /**
  * The tooltip of an annotated span: for each referent its marks link to, its label (or that it is a comment), its
- * relations and the summary of its details, with a button that opens its detail view. The details are read only while it is open. A
+ * relations, those with the referent whose details hold the span first and editable, and the summary of its details, with a button that opens its detail view. The details are read only while it is open. A
  * mark of the client's own link says that it is being sent while it is pending; once rejected, it gives the reason and
  * the buttons to send the annotation again or discard it, above the label and the text it sent. A rejected referent
  * has no detail view to open. Details the client kept from an earlier opening show at once, with an indicator that

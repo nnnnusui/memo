@@ -1,4 +1,4 @@
-import { For } from "solid-js";
+import { For, type ParentProps } from "solid-js";
 
 import type { ReferentId } from "@/core/domain/id";
 import type { RelationEdge } from "@/core/domain/readModel/RelationGraph";
@@ -7,14 +7,14 @@ import { Annotate } from "@/web/notes/Annotate";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
 /**
- * The controls of a stated relation: a select of `relations` that changes the relation its link states, and a button
- * that removes the relation by deleting the link.
+ * The controls of a stated relation: a select of `relations` that changes the relation its link states, then the
+ * children, such as the other end, and a button that removes the relation by deleting the link.
  */
-export const StatedRelationEdit = (props: {
+export const StatedRelationEdit = (props: ParentProps<{
   session: ClientSession;
   edge: Extract<RelationEdge, { kind: "stated" }>;
   relations: readonly ReferentState[];
-}) => {
+}>) => {
   const send = (step: ReturnType<typeof Annotate.relabel>) => props.session.submit(step.target, step.kind, step.payload);
   return (
     <>
@@ -26,7 +26,8 @@ export const StatedRelationEdit = (props: {
           {(relation) => <option value={relation.id} selected={relation.id === props.edge.relation}>{relation.label}</option>}
         </For>
       </select>
-      <button class="px-1 text-xs text-dim hover:text-accent"
+      {props.children}
+      <button class="ml-auto px-1 text-xs text-dim hover:text-accent"
         type="button"
         aria-label="関係を削除"
         onClick={() => send(Annotate.unrelate(props.edge.link))}

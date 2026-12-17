@@ -333,6 +333,12 @@ export function EditableText(props: {
     setResync((n) => n + 1);
   };
 
+  /**
+   * Whether `event` comes from the text itself. Solid hands the events of a portal to the elements around where it is
+   * rendered, so those of a tooltip of a mark, such as typing in an input in it, would otherwise reach the text.
+   */
+  const own = (event: Event) => event.target instanceof Node && element?.contains(event.target) === true;
+
   const scheduleCommit = () => {
     clearTimeout(timer);
     timer = setTimeout(commit, idleCommitMs);
@@ -352,23 +358,29 @@ export function EditableText(props: {
         spellcheck={false}
         data-testid="editable-text"
         onBeforeInput={(event: InputEvent) => {
+          if (!own(event)) return;
           if (event.inputType === "historyUndo" || event.inputType === "historyRedo") event.preventDefault();
         }}
-        onInput={() => {
+        onInput={(event: Event) => {
+          if (!own(event)) return;
           base ??= shown().chars;
           if (!composing) scheduleCommit();
         }}
-        onCompositionStart={() => {
+        onCompositionStart={(event: CompositionEvent) => {
+          if (!own(event)) return;
           composing = true;
           clearTimeout(timer);
         }}
-        onCompositionEnd={() => {
+        onCompositionEnd={(event: CompositionEvent) => {
+          if (!own(event)) return;
           composing = false;
           scheduleCommit();
         }}
-        onPointerUp={commit}
+        onPointerUp={(event: PointerEvent) => {
+          if (own(event)) commit();
+        }}
         onKeyDown={(event: KeyboardEvent) => {
-          if (navigationKeys.has(event.key)) commit();
+          if (own(event) && navigationKeys.has(event.key)) commit();
         }}
         onBlur={commit}
       />

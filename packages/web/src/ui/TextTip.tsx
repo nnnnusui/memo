@@ -14,7 +14,9 @@ const leaveDelayMs = 150;
  * click that ends selecting text does not pin it. The tooltip can hold buttons and selectable text.
  *
  * With `pinnable={false}`, as in text being edited where a click places the caret and keys edit, the text shows the
- * tooltip only while hovered, and takes no focus, clicks or keys of its own. `compact` drops the arrow and the padding
+ * tooltip only while hovered, and takes no focus, clicks or keys of its own. Either way the tooltip stays open while
+ * the focus is inside it, so that a select or an input in it can be used once the pointer leaves, as it does to a
+ * select's options. `compact` drops the arrow and the padding
  * and rounds the corners more, for a tooltip of icon buttons that fill it, as the toolbar on a selection does.
  * @example
  * ```tsx
@@ -32,6 +34,8 @@ export const TextTip = (p: ParentProps<{
   const pinnable = () => p.pinnable ?? true;
   const [pinned, setPinned] = createSignal(false, { ownedWrite: true });
   const [hovered, setHovered] = createSignal(false, { ownedWrite: true });
+  const [focused, setFocused] = createSignal(false, { ownedWrite: true });
+  const open = () => pinned() || hovered() || focused();
   const [anchor, setAnchor] = createSignal<HTMLElement | undefined>(undefined, { ownedWrite: true });
   let leaveTimer: ReturnType<typeof setTimeout> | undefined;
   const enter = () => {
@@ -47,13 +51,14 @@ export const TextTip = (p: ParentProps<{
 
   return (
     <Popover
-      open={pinned() || hovered()}
+      open={open()}
       onOpenChange={(opened) => {
         // Closed by a press outside or Escape.
         if (opened) return;
         clearTimeout(leaveTimer);
         setPinned(false);
         setHovered(false);
+        setFocused(false);
       }}
     >
       <span
@@ -63,7 +68,7 @@ export const TextTip = (p: ParentProps<{
         class={cn("data-[pinnable]:cursor-help", p.class)}
         data-pinnable={pinnable()}
         tabindex={pinnable() ? 0 : undefined}
-        aria-expanded={pinned() || hovered() ? "true" : "false"}
+        aria-expanded={open() ? "true" : "false"}
         data-pinned={pinned()}
         data-state={p.state}
         onPointerEnter={enter}
@@ -97,6 +102,11 @@ export const TextTip = (p: ParentProps<{
         role="tooltip"
         onPointerEnter={enter}
         onPointerLeave={leave}
+        onFocusIn={() => setFocused(true)}
+        onFocusOut={(event: FocusEvent) => {
+          const next = event.relatedTarget;
+          if (!(next instanceof Node && event.currentTarget instanceof Node && event.currentTarget.contains(next))) setFocused(false);
+        }}
       >
         <Show when={!p.compact}>
           <Popover.Arrow class={cn(

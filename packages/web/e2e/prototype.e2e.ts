@@ -802,7 +802,36 @@ test("a relation added in the detail view shows in its list, and in the tooltip 
 
   await openReferent(a.root, "太郎");
   await a.detail.getByTestId("editable-text").first().locator("span[aria-expanded]").filter({ hasText: "健" }).hover();
-  const relations = tooltip(page, "健").getByTestId("referent-tip-relations");
-  await expect(relations).toContainText("→ 友人 次郎");
-  await expect(relations).toContainText("← 友人 太郎");
+  const tip = tooltip(page, "健");
+  await expect(tip.getByTestId("referent-tip-relations")).toContainText("→ 友人 次郎");
+  const pair = tip.getByTestId("referent-tip-pair");
+  await expect(pair.getByRole("listitem")).toContainText("←");
+  await expect(pair.getByRole("combobox", { name: "関係" }).locator("option:checked")).toHaveText("友人");
+  await expect(pair.getByRole("listitem")).toContainText("太郎");
+});
+
+test("the tooltip of a span edits the relations between the referent whose details hold it and the one it refers to", async ({ page }) => {
+  const a = pane(page, "A");
+  await openReferent(a.root, "太郎");
+  const details = a.detail.getByTestId("editable-text").first();
+  await details.locator("span[aria-expanded]").filter({ hasText: "健" }).hover();
+  const pair = tooltip(page, "健").getByTestId("referent-tip-pair");
+  await expect(pair).toContainText("「太郎」との関係");
+  const relation = pair.getByRole("combobox", { name: "関係" });
+  await expect(relation).toHaveCount(1, annotationArrives);
+  await expect(relation.locator("option:checked")).toHaveText("友人");
+
+  await relation.selectOption({ label: "兄弟" });
+  await expect(relation.locator("option:checked")).toHaveText("兄弟", annotationArrives);
+  await pair.getByRole("button", { name: "関係を削除" }).click();
+  await expect(pair).toContainText("まだありません", annotationArrives);
+
+  // Typing in the tooltip does not reach the text it belongs to.
+  await pair.getByRole("button", { name: "関係を追加" }).click();
+  await pair.getByRole("textbox", { name: "追加する関係" }).fill("友人");
+  await pair.getByRole("button", { name: "友人", exact: true }).click();
+  await pair.getByRole("button", { name: "追加", exact: true }).click();
+  await expect(relation.locator("option:checked")).toHaveText("友人", annotationArrives);
+  await expect(details).toHaveText("父は一郎、母は花子。弟に次郎がいる。大学で知り合った健とは今も付き合いがある。");
+  await expect(a.detail.getByTestId("referent-relations")).toContainText("友人");
 });

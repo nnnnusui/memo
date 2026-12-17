@@ -46,6 +46,14 @@ const RelationItem = (props: {
 }) => {
   const revision = createRevision((listener) => props.session.subscribe(listener));
   const label = (id: ReferentId) => (revision(), Referents.get(props.session, id)?.label ?? "(missing)");
+  const object = () => (
+    <button class="text-link hover:underline"
+      type="button"
+      onClick={() => props.onOpen(props.edge.object)}
+    >
+      {label(props.edge.object)}
+    </button>
+  );
   return (
     <li class="flex flex-wrap items-center gap-2 data-[undefined]:text-accent"
       data-undefined={props.edge.kind === "derived" && props.edge.relation === undefined}
@@ -58,16 +66,19 @@ const RelationItem = (props: {
       </button>
       <Show
         when={props.edge.kind === "stated" ? props.edge : undefined}
-        fallback={<span>-({(revision(), Relations.edgeLabelOf(props.session, props.edge))})-&gt; <span class="text-xs text-dim">(導出)</span></span>}
+        fallback={(
+          <>
+            <span>-({(revision(), Relations.edgeLabelOf(props.session, props.edge))})-&gt; <span class="text-xs text-dim">(導出)</span></span>
+            {object()}
+          </>
+        )}
       >
-        {(stated) => <StatedRelationEdit session={props.session} edge={stated()} relations={props.graph.relations()} />}
+        {(stated) => (
+          <StatedRelationEdit session={props.session} edge={stated()} relations={props.graph.relations()}>
+            {object()}
+          </StatedRelationEdit>
+        )}
       </Show>
-      <button class="text-link hover:underline"
-        type="button"
-        onClick={() => props.onOpen(props.edge.object)}
-      >
-        {label(props.edge.object)}
-      </button>
     </li>
   );
 };
