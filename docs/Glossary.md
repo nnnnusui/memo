@@ -29,11 +29,11 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Summary | | The first characters of a referent's details, shown in a tooltip | `Referents.summarize` |
 | Link | | A typed link from a source to a target, each a text span, a referent or a document: the one structure for annotations, marks, tags and relations. A text span names the section it was selected in | `Link` aggregate, `LinkEnd` |
 | Link kind | | Free text that says what a link means, such as `refersTo`, `describedBy`, `tag`, `sameAs`. The kinds the system gives a meaning to are constants | `LinkState.kind`, `LinkKind` |
-| Relation label | 関係 | The relation a link states, by the ID of a relation referent, apart from its kind so a user's vocabulary cannot break the system's meanings | `LinkState.relation`, `Link.relabel` |
-| Subject | 主語 | The referent a link states its relation from: its source referent, or for a span, the referent whose details hold it. A span in a workspace's page or a comment has none | `RelationGraph.subjectOf` |
+| Relation label | 関係 | The relation a `relation` link states, by the ID of a relation referent, apart from its kind so a user's vocabulary cannot break the system's meanings. No other kind of link has one | `LinkState.relation`, `Link.relabel` |
+| Subject | 主語 | The referent a link starts from: its source referent, or for a span, the referent whose details hold it, which a relation stated while annotating the span is from. A span in a workspace's page or a comment has none | `RelationGraph.subjectOf` |
 | Inverse | 逆関係 | The relation an `inverseOf` link pairs a relation with, both ways; a symmetric relation is its own inverse. Found through broader relations when a relation has none of its own | `inverseOf`, `RelationGraph.inverse` |
 | Sub-relation | 上位関係 | A relation that a `subRelationOf` link makes narrower than another, such as 父親 of 親; a map drawn over a relation includes its sub-relations | `subRelationOf`, `RelationGraph.subRelations` |
-| Relation edge | | An edge of the relation graph: "the relation of the subject is the object", stated by a link or derived as the inverse of a stated one, a derived edge with no inverse found showing as 未定; or a mention, an annotation that states no relation | `RelationEdge` |
+| Relation edge | | An edge of the relation graph: "the relation of the subject is the object", stated by a `relation` link or derived as the inverse of a stated one, a derived edge with no inverse found showing as 未定; or a mention, an annotation between two referents no stated edge links | `RelationEdge` |
 | Annotation | 注釈 | A link from a text span to a referent (`refersTo`) | `Annotate` |
 | Mention | 言及されている箇所 | An annotation seen from its referent: where the referent is referred to | `Referents.isMention`, `Referents.mentionText` |
 | Related referent | 関連する参照先 | A referent linked with another by a link that states no relation | `Referents.related` |
@@ -110,7 +110,7 @@ The command bus asks the policy about each command before handling it. The polic
 | Status-only | What the text shows for an edit's status alone, such as a rejected write: not editable and not part of the text | `data-status-only` |
 | Text mark | A link from a span of the shown text, by the indices of its ends | `TextMark` |
 | Bubble menu | A toolbar of actions floating at the top right of selected text | `BubbleMenu` |
-| Annotate panel | The choices for annotating a selection: an existing referent found by search from the selected text, a new topic, or a comment, and the relation a link states | `AnnotatePanel`, `ReferentSearch` |
+| Annotate panel | The choices for annotating a selection: an existing referent found by search from the selected text, a new topic, or a comment, and a relation to state from the span's subject to the referent | `AnnotatePanel`, `ReferentSearch` |
 | Detail view | A referent's label, aliases, details, mentions, relations, the properties of a relation, and related referents | `ReferentDetail` |
 | Relation map | 関係性マップ | The relation edges of a workspace drawn as a graph, over chosen relations, around a referent, by forces or on the layers of a hierarchy | `RelationMap`, `RelationMapPanel` |
 | Side panel | 関係 | The relations of the referent in focus, one edge away, beside a pane's text, opened by an annotation that states a relation | `RelationSidePanel`, `RelationFocus` |

@@ -6,10 +6,13 @@
 /** A link from a referent to the document of its details. */
 export const describedBy = "describedBy";
 
-/** A link from a span of text to the referent it is about. With a relation, it also states the relation from its subject. */
+/** A link from a span of text to the referent it is about. It states no relation: a `relation` link does. */
 export const refersTo = "refersTo";
 
-/** A link between two referents that states the relation it is labeled with, from its source to its target. */
+/**
+ * A link between two referents that states the relation it is labeled with, from its source to its target: the one
+ * place the relations of a pair are held. Only a link of this kind has a relation.
+ */
 export const relation = "relation";
 
 /**

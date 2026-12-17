@@ -1,7 +1,7 @@
 import type { DocumentState } from "../document/Document";
 import type { DocumentId, LinkId, ReferentId, SectionId } from "../id";
 import type { LinkState } from "../link/Link";
-import { inverseOf, refersTo, subRelationOf } from "../link/LinkKind";
+import { inverseOf, refersTo, relation as relationKind, subRelationOf } from "../link/LinkKind";
 import { commentKind, type ReferentState } from "../referent/Referent";
 import type { SectionState } from "../section/Section";
 
@@ -19,11 +19,12 @@ export type RelationSources = {
 /**
  * One edge of the graph, from `subject` to `object`, by `link`:
  *
- * - `stated`: "the `relation` of `subject` is `object`", as the link states it.
+ * - `stated`: "the `relation` of `subject` is `object`", as a link of kind `relation` states it; one edge per
+ *   subject, relation and object, the first link's, when two clients state the same at once.
  * - `derived`: the inverse of a stated edge, with `relation` the inverse of `stated`, the relation of the link, or
  *   `undefined` when no inverse is defined.
- * - `mention`: the link is an annotation that states no relation: a span in the details of `subject` refers to
- *   `object`, so the two are associated without saying how.
+ * - `mention`: the link is an annotation: a span in the details of `subject` refers to `object`, so the two are
+ *   associated without saying how.
  */
 export type RelationEdge
   = | { kind: "stated"; subject: ReferentId; object: ReferentId; relation: ReferentId; link: LinkId }
@@ -137,19 +138,25 @@ const endsOf = (link: LinkState, sources: RelationSources): { subject: ReferentI
   return { subject, object };
 };
 
-/** The edges the links of `sources` state: those with a relation, a referent as their target, and a subject. */
-const statedEdges = (sources: RelationSources): StatedEdge[] =>
-  sources.links.flatMap((link): StatedEdge[] => {
-    const ends = link.relation === undefined ? undefined : endsOf(link, sources);
-    return ends && link.relation ? [{ kind: "stated", ...ends, relation: link.relation, link: link.id }] : [];
+/** The edges the links of kind `relation` among `sources` state between two referents, one per triple. */
+const statedEdges = (sources: RelationSources): StatedEdge[] => {
+  const seen = new Set<string>();
+  return sources.links.flatMap((link): StatedEdge[] => {
+    if (link.kind !== relationKind || link.relation === undefined || link.source.kind !== "referent") return [];
+    const ends = endsOf(link, sources);
+    const key = ends && JSON.stringify([ends.subject, link.relation, ends.object]);
+    if (!ends || key === undefined || seen.has(key)) return [];
+    seen.add(key);
+    return [{ kind: "stated", ...ends, relation: link.relation, link: link.id }];
   });
+};
 
 /**
  * The stated edges of `sources`, then the inverse of each that no stated edge already gives, by its relation or a
  * narrower one: Aさん -(父親)-> Bさん already gives Aさん -(親)-> Bさん. An inverse with no relation is left out when any
  * stated edge links its ends the same way, as that edge already says how they relate.
  * @example
- *   // In the details of Aさん, 「B」 linked to Bさん with 父親; 父親 ⊂ 親, and 親 is the inverse of 子
+ *   // Aさん -(父親)-> Bさん, by a link of kind relation; 父親 ⊂ 親, and 親 is the inverse of 子
  *   RelationGraph.edges(sources);
  *   // [{ subject: a, relation: father, object: b, derived: false }, { subject: b, relation: child, object: a, derived: true }]
  */
@@ -170,8 +177,7 @@ const edges = (sources: RelationSources, words: RelationVocabulary = vocabulary(
 };
 
 /**
- * The mentions among the links of `sources`: annotations that state no relation, from a span in the details of a
- * referent to another. A mention between two referents that a stated edge already links, either way, is left out, as
+ * The mentions among the links of `sources`: annotations from a span in the details of a referent to another. A mention between two referents that a stated edge already links, either way, is left out, as
  * that edge says more.
  * @example
  *   // 「アプリケーション層」 annotated in the details of OSI参照モデル, with no relation
@@ -182,7 +188,7 @@ const mentions = (sources: RelationSources): RelationEdge[] => {
   const linked = (a: ReferentId, b: ReferentId) =>
     stated.some((edge) => (edge.subject === a && edge.object === b) || (edge.subject === b && edge.object === a));
   return sources.links.flatMap((link): RelationEdge[] => {
-    if (link.kind !== refersTo || link.relation !== undefined || link.source.kind !== "text") return [];
+    if (link.kind !== refersTo || link.source.kind !== "text") return [];
     const ends = endsOf(link, sources);
     return ends && !linked(ends.subject, ends.object) ? [{ kind: "mention", ...ends, link: link.id }] : [];
   });

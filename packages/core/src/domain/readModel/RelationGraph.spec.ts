@@ -21,9 +21,9 @@ const link = (kind: string, source: LinkEnd, target: LinkEnd, extra: Partial<Lin
 const property = (kind: string, from: string, to: string) => link(kind, end(from), end(to));
 /** A link from `subject` to `object` stating `label`. */
 const states = (subject: string, label: string, object: string) => link(relation, end(subject), end(object), { relation: id(label) });
-/** A mention in the section `section`, stating `label` of the referent its document belongs to. */
-const mention = (section: string, label: string, object: string) =>
-  link(refersTo, { kind: "text", section: SectionId.from(section), start: char, end: char }, end(object), { relation: id(label) });
+/** A mention of `object` in the section `section`. */
+const mention = (section: string, object: string, extra: Partial<LinkState> = {}) =>
+  link(refersTo, { kind: "text", section: SectionId.from(section), start: char, end: char }, end(object), extra);
 
 /**
  * The sources of `links`, where the section `inA` is in the details of Aさん, `inPage` in a page of the workspace and
@@ -70,12 +70,14 @@ const family = [
 ];
 
 describe("RelationGraph", () => {
-  it("states a relation from the referent whose details hold the span", () => {
-    expect(show(sourcesOf([...family, mention("inA", "father", "b")]))).toEqual(["a-father->b", "~b-child->a"]);
+  it("states a relation only by a link of kind relation, not by an annotation labeled with one", () => {
+    expect(show(sourcesOf([...family, states("a", "father", "b")]))).toEqual(["a-father->b", "~b-child->a"]);
+    expect(show(sourcesOf([...family, mention("inA", "b", { relation: id("father") })]))).toEqual([]);
   });
 
-  it("states nothing from a span with no subject: in a page of the workspace, or in a comment", () => {
-    expect(show(sourcesOf([mention("inPage", "father", "b"), mention("inComment", "father", "b")]))).toEqual([]);
+  it("draws one edge for a relation stated twice between the same referents", () => {
+    const twice = { ...states("a", "father", "b"), id: LinkId.from("again") };
+    expect(show(sourcesOf([...family, states("a", "father", "b"), twice]))).toEqual(["a-father->b", "~b-child->a"]);
   });
 
   it("derives an inverse through the nearest super-relation with one, or leaves it undefined", () => {
@@ -128,17 +130,15 @@ describe("RelationGraph", () => {
     expect(RelationGraph.nodesOf(far)).toEqual(["a", "b", "c"]);
   });
 
-  it("finds the mentions that state no relation, from the referent whose details hold the span", () => {
-    const plain = (section: string, object: string) =>
-      link(refersTo, { kind: "text", section: SectionId.from(section), start: char, end: char }, end(object));
-    const sources = sourcesOf([plain("inA", "b"), plain("inA", "c"), mention("inA", "father", "c"), plain("inPage", "d")]);
+  it("finds the mentions from the referent whose details hold the span, but not those of a pair a relation links", () => {
+    const sources = sourcesOf([
+      mention("inA", "b"), mention("inA", "c"), states("c", "father", "a"), mention("inPage", "d"), mention("inComment", "e"),
+    ]);
     expect(RelationGraph.mentions(sources).map(text)).toEqual(["a-…->b"]);
   });
 
   it("keeps the mentions that touch a referent of the chosen relations, and every mention with none chosen", () => {
-    const plain = (object: string) =>
-      link(refersTo, { kind: "text", section: SectionId.from("inA"), start: char, end: char }, end(object));
-    const links = [...family, states("b", "father", "g"), plain("b"), plain("x")];
+    const links = [...family, states("b", "father", "g"), mention("inA", "b"), mention("inA", "x")];
     const sources = sourcesOf(links);
     const words = RelationGraph.vocabulary(links);
     const all = [...RelationGraph.edges(sources, words), ...RelationGraph.mentions(sources)];

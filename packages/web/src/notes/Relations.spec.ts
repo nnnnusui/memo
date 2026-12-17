@@ -86,7 +86,7 @@ describe("Relations over a client session", () => {
       Annotate.defineBroader(father.relation, parent.relation),
       Annotate.defineInverse(parent.relation, child.relation),
       { target: { kind: "section", id: a.section }, kind: "writeText", payload: { piece, after: null } },
-      ...Annotate.toExisting(at(2, "B"), b.referent, undefined, father.relation),
+      ...Annotate.toExisting(at(2, "B"), b.referent, undefined, { subject: a.referent, relation: father.relation }),
       ...Annotate.toExisting(at(6, "C"), c.referent),
     ]);
 
@@ -108,5 +108,7 @@ describe("Relations over a client session", () => {
     const mentions = RelationGraph.mentions(Relations.sourcesOf(session, links));
     expect(mentions.map((edge) => Relations.describe(session, edge))).toEqual(["Aさん -(言及)-> Cさん"]);
     expect(Relations.subjectOfSection(session, a.section)).toBe(a.referent);
+    expect(Relations.states(links, a.referent, father.relation, b.referent)).toBe(true);
+    expect(Relations.states(links, b.referent, father.relation, a.referent)).toBe(false);
   });
 });

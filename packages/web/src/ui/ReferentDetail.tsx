@@ -2,7 +2,7 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 
 import type { ReferentId, SectionId, WorkspaceId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/link/Link";
-import { inverseOf, subRelationOf } from "@/core/domain/link/LinkKind";
+import { inverseOf, relation as relationLink, subRelationOf } from "@/core/domain/link/LinkKind";
 import type { RelationEdge } from "@/core/domain/readModel/RelationGraph";
 import { commentKind, relationKind } from "@/core/domain/referent/Referent";
 import type { Target } from "@/shared/core/es/runtime/Command";
@@ -15,6 +15,7 @@ import type { ClientSession } from "@/web/sync/ClientSession";
 import { useRelationFocus } from "./relation/RelationFocus";
 import { RelationPicker, resolveChoice, type RelationChoice } from "./relation/RelationPicker";
 import { RelationProperties } from "./relation/RelationProperties";
+import { StatedRelationEdit } from "./relation/StatedRelationEdit";
 import { ReferentSearch } from "./ReferentSearch";
 import { useRelationGraph, type RelationGraphReader } from "./relation/useRelationGraph";
 import { SectionView } from "./SectionView";
@@ -34,8 +35,8 @@ const Mention = (props: { session: ClientSession; link: LinkState }) => {
 };
 
 /**
- * One relation of the referent, stated or derived. The relation a link states can be changed or cleared here; a
- * derived one changes with the relation it is derived from.
+ * One relation of the referent, stated or derived. A stated relation can be changed or removed here; a derived one
+ * changes with the relation it is derived from.
  */
 const RelationItem = (props: {
   session: ClientSession;
@@ -56,22 +57,10 @@ const RelationItem = (props: {
         {label(props.edge.subject)}
       </button>
       <Show
-        when={props.edge.kind === "stated" ? props.edge.relation : undefined}
+        when={props.edge.kind === "stated" ? props.edge : undefined}
         fallback={<span>-({(revision(), Relations.edgeLabelOf(props.session, props.edge))})-&gt; <span class="text-xs text-dim">(導出)</span></span>}
       >
-        <select class="px-1 bg-base border border-dim/40 rounded"
-          aria-label="関係"
-          onChange={(event) => {
-            const value = event.currentTarget.value as ReferentId | "";
-            const step = Annotate.relabel(props.edge.link, value === "" ? undefined : value);
-            props.session.submit(step.target, step.kind, step.payload);
-          }}
-        >
-          <option value="">(関係なし)</option>
-          <For each={props.graph.relations()}>
-            {(relation) => <option value={relation.id} selected={props.edge.kind === "stated" && relation.id === props.edge.relation}>{relation.label}</option>}
-          </For>
-        </select>
+        {(stated) => <StatedRelationEdit session={props.session} edge={stated()} relations={props.graph.relations()} />}
       </Show>
       <button class="text-link hover:underline"
         type="button"
@@ -99,7 +88,9 @@ const AddRelation = (props: {
     const choice = relation();
     if (!choice) return;
     const resolved = resolveChoice(choice, props.workspace);
-    props.session.submitFlow([...resolved.steps, Annotate.relate(props.subject, resolved.relation, object)]);
+    if (!Relations.states(props.graph.links(), props.subject, resolved.relation, object)) {
+      props.session.submitFlow([...resolved.steps, Annotate.relate(props.subject, resolved.relation, object)]);
+    }
     setRelation(undefined);
   };
   return (
@@ -127,7 +118,7 @@ const AddRelation = (props: {
 
 /** Whether `link` is shown among the relations rather than the other links: it states a relation, or defines one. */
 const isRelational = (link: LinkState): boolean =>
-  link.relation !== undefined || link.kind === inverseOf || link.kind === subRelationOf;
+  link.kind === relationLink || link.kind === inverseOf || link.kind === subRelationOf;
 
 /**
  * The detail view of a referent: its label, kind and aliases, its details as editable sections, the spans that mention

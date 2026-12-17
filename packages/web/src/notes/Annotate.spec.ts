@@ -53,12 +53,18 @@ describe("Annotate", () => {
     expect(linkOf(steps[5]).target).toEqual({ kind: "referent", id: referent });
   });
 
-  it("states a relation with the link to an existing referent or a new topic", () => {
-    const relation = ReferentId.generate();
-    expect(linkOf(Annotate.toExisting(span, ReferentId.generate(), undefined, relation)[0]).relation).toBe(relation);
-    expect(linkOf(Annotate.toExisting(span, ReferentId.generate(), { add: "ES" }, relation)[1]).relation).toBe(relation);
-    expect(linkOf(Annotate.toNewTopic(span, WorkspaceId.generate(), relation).at(-1)).relation).toBe(relation);
-    expect(linkOf(Annotate.toExisting(span, ReferentId.generate())[0])).not.toHaveProperty("relation");
+  it("states a relation by a link from the subject besides the mention, which states none", () => {
+    const [subject, relation, referent] = [ReferentId.generate(), ReferentId.generate(), ReferentId.generate()];
+    const relating = { subject, relation };
+    const relates = { kind: "relation", source: { kind: "referent", id: subject }, relation };
+    const existing = Annotate.toExisting(span, referent, undefined, relating);
+    expect(existing.map(linkOf).map((link) => link.kind)).toEqual(["refersTo", "relation"]);
+    expect(linkOf(existing[0])).not.toHaveProperty("relation");
+    expect(linkOf(existing[1])).toMatchObject({ ...relates, target: { kind: "referent", id: referent } });
+    expect(linkOf(Annotate.toExisting(span, referent, { add: "ES" }, relating)[2])).toMatchObject(relates);
+    const created = Annotate.toNewTopic(span, WorkspaceId.generate(), relating);
+    expect(linkOf(created.at(-1))).toMatchObject({ ...relates, target: linkOf(created.at(-2)).target });
+    expect(Annotate.toExisting(span, referent)).toHaveLength(1);
   });
 
   it("creates a relation with its details, and defines its inverse and a broader relation", () => {
@@ -82,11 +88,11 @@ describe("Annotate", () => {
     });
   });
 
-  it("sets or clears the relation of a link", () => {
+  it("changes or removes the relation of a link", () => {
     const link = LinkId.generate();
     const relation = ReferentId.generate();
     expect(Annotate.relabel(link, relation)).toEqual({ target: { kind: "link", id: link }, kind: "relabel", payload: { relation } });
-    expect(Annotate.relabel(link).payload).toEqual({});
+    expect(Annotate.unrelate(link)).toEqual({ target: { kind: "link", id: link }, kind: "delete", payload: {} });
   });
 
   it("adds a comment labeled with the span, its text written into its details", () => {

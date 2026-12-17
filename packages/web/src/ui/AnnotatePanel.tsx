@@ -3,7 +3,7 @@ import { createMemo, createSignal, Show } from "solid-js";
 import type { AliasId, ReferentId } from "@/core/domain/id";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { createRevision } from "@/web/fn/createRevision";
-import { Annotate, type SelectedSpan, type Step } from "@/web/notes/Annotate";
+import { Annotate, type Relating, type SelectedSpan, type Step } from "@/web/notes/Annotate";
 import { Referents } from "@/web/notes/Referents";
 import { Relations } from "@/web/notes/Relations";
 import type { ClientSession } from "@/web/sync/ClientSession";
@@ -18,9 +18,9 @@ const button = "rounded border border-link/60 px-2 py-0.5 text-sm text-link hove
 
 /**
  * The choices for annotating `span`: link it to a candidate referent (adding the span as an alias when it reads
- * otherwise), register it as a new topic, or add a comment. A link to a referent may state a relation from the
- * referent whose details hold the span, an existing one or a new one; once it is sent, the side panel opens on that
- * referent. `onDone` is called once the commands are submitted, or when the panel is closed.
+ * otherwise), register it as a new topic, or add a comment. Linking may also state a relation, an existing one or a
+ * new one, from the referent whose details hold the span to the referent, by a link between the two unless it is
+ * stated already; once it is sent, the side panel opens on the referent whose details hold the span. `onDone` is called once the commands are submitted, or when the panel is closed.
  */
 export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpan; onDone: () => void }) {
   const revision = createRevision((listener) => props.session.subscribe(listener));
@@ -44,18 +44,30 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
   const [relation, setRelation] = createSignal<RelationChoice>();
   const relations = createMemo(() => Relations.relationsOf(referents()));
   const subject = createMemo(() => (revision(), Relations.subjectOfSection(props.session, props.span.section)));
-  /** Sends the commands `build` gives for the chosen relation, after those that create it when it is new. */
-  const submitLink = (build: (relation?: ReferentId) => Step[]) => {
+  // The relations already stated from the subject, so that one is not stated twice.
+  const statedIds = useWatch(() => {
+    const from = subject();
+    return from ? { kind: "linksFrom", id: from } : undefined;
+  });
+  useAggregates(() => (statedIds() ?? []).map((id): Target => ({ kind: "link", id })));
+  const stated = createMemo(() => (revision(), Referents.linksOf(props.session, statedIds() ?? [])));
+  /**
+   * Sends the commands `build` gives for the chosen relation, after those that create it when it is new. `target` is
+   * the referent the span is linked to, when it exists already: the relation is left out when the subject already
+   * states it to that referent.
+   */
+  const submitLink = (build: (relating?: Relating) => Step[], target?: ReferentId) => {
     const choice = relation();
     const current = place();
-    if (!choice || !current) {
+    const from = subject();
+    if (!choice || !current || !from) {
       submit(build());
       return;
     }
     const resolved = resolveChoice(choice, current.workspace);
-    submit([...resolved.steps, ...build(resolved.relation)]);
-    const from = subject();
-    if (from) focus.focus(from);
+    const again = target !== undefined && Relations.states(stated(), from, resolved.relation, target);
+    submit(again ? build() : [...resolved.steps, ...build({ subject: from, relation: resolved.relation })]);
+    focus.focus(from);
   };
 
   const sameText = (text: string) => text.trim().toLowerCase() === props.span.text.trim().toLowerCase();
@@ -98,7 +110,10 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
               fallback={(
                 <button class={button}
                   type="button"
-                  onClick={() => submitLink((id) => Annotate.toExisting(props.span, referent.id, aliasOf(referent.aliases), id))}
+                  onClick={() => submitLink(
+                    (relating) => Annotate.toExisting(props.span, referent.id, aliasOf(referent.aliases), relating),
+                    referent.id,
+                  )}
                 >
                   関連付ける
                 </button>
@@ -106,13 +121,16 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
             >
               <button class={button}
                 type="button"
-                onClick={() => submitLink((id) => Annotate.toExisting(props.span, referent.id, undefined, id))}
+                onClick={() => submitLink((relating) => Annotate.toExisting(props.span, referent.id, undefined, relating), referent.id)}
               >
                 関連付ける
               </button>
               <button class={button}
                 type="button"
-                onClick={() => submitLink((id) => Annotate.toExisting(props.span, referent.id, { add: props.span.text }, id))}
+                onClick={() => submitLink(
+                  (relating) => Annotate.toExisting(props.span, referent.id, { add: props.span.text }, relating),
+                  referent.id,
+                )}
               >
                 別名に追加して関連付ける
               </button>
@@ -129,7 +147,7 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
             disabled={place() === undefined}
             onClick={() => {
               const current = place();
-              if (current) submitLink((id) => Annotate.toNewTopic(props.span, current.workspace, id));
+              if (current) submitLink((relating) => Annotate.toNewTopic(props.span, current.workspace, relating));
             }}
           >
             「{props.span.text}」を登録

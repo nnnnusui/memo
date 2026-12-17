@@ -23,7 +23,7 @@ A reader selects a span, such as 「Event Sourcing」, and links it to a referen
 | Add a comment | Same start, then choose to write a comment | `Referent.create` (kind `comment`), `Link.create`, then the comment text in its details |
 | Glance at a referent | Hover an annotated span: a tooltip shows the label, a summary and the referent's relations | none |
 | Read and edit a referent | Open the referent by its ID: label, aliases, details, where it is mentioned (backlinks), its relations, stated and derived, with a form to add one to a referent found by search, and related referents (links between referents). The details are edited in place like any text | Referent commands; text commands on the details; `Link.relabel` |
-| State a relation | While annotating a span in the details of a referent, pick a relation, or name a new one: the side panel opens on that referent with the relation drawn, and its inverse as 未定 until one is defined there | `Referent.create` (kind `relation`) when new, `Link.create` with `relation` |
+| State a relation | While annotating a span in the details of a referent, pick a relation, or name a new one: the side panel opens on that referent with the relation drawn, and its inverse as 未定 until one is defined there | `Referent.create` (kind `relation`) when new, `Link.create` of kind `relation` unless stated already |
 | Define a relation | On a relation, or for an inverse shown as 未定, pick or name its inverse, make it symmetric, or add a broader relation | `Link.create` (`inverseOf`, `subRelationOf`) |
 | Draw a relation map | Choose the relations to draw, with their sub-relations, the referent to center on and how far, and the layout: 血縁 layered by 親 draws a family tree, every relation between people a chart of who knows whom, the relations of learning notes a map of concepts | none |
 
@@ -39,7 +39,7 @@ Text ──(span: start id .. end id)──▶ Referent ──(relation)──�
 
 - **Text**: the body of a document, split into sections. Every character has a stable ID, so positions survive edits.
 - **Referent**: anything a link can point at: a topic such as a term, a comment, a real thing, a point in time, a place, a tag, a style.
-- **Link**: a span of text pointing at a referent (an annotation), or a referent pointing at another referent (a relation). Links have their own IDs, so they can be annotated and can have a period of validity. A link may be labeled with the relation it states, itself a referent, such as 父親: 「B」 annotated as Bさん with 父親 in the details of Aさん states Aさん -(父親)-> Bさん.
+- **Link**: a span of text pointing at a referent (an annotation), or a referent pointing at another referent (a relation). Links have their own IDs, so they can be annotated and can have a period of validity. A link between two referents is labeled with the relation it states, itself a referent, such as 父親: annotating 「B」 as Bさん with 父親 in the details of Aさん mentions Bさん and states Aさん -(父親)-> Bさん by a link from Aさん to Bさん.
 
 Examples:
 
@@ -136,7 +136,7 @@ An aggregate is the unit of ordering and consistency. Smaller aggregates process
 | Access | The roles granted on one scope, by user |
 | Document | The ordered list of section IDs, document metadata, and its parent: a workspace, or the referent it describes |
 | Referent | One referent: kind, labels, aliases, and its parent: a workspace, or for a comment the document it annotates; its details are a linked document |
-| Link | One link: a source (a span of text in a named section, or a referent), a target referent, a kind, the relation it states if any, and optionally a period of validity |
+| Link | One link: a source (a span of text in a named section, or a referent), a target referent, a kind, the relation it states if it is a relation, and optionally a period of validity |
 
 Pieces are immutable values, not aggregates. Annotations, marks and referent-to-referent relations are all links, so there is one structure for them. A link anchored to text refers to characters by piece ID and offset, so it stays valid however the text is moved; its span is read in the current placement order.
 
@@ -154,7 +154,7 @@ Checking a read model inside a command handler is only a hint for the user inter
 
 ### Read Models
 
-Backlinks (where a referent is mentioned), the tag hierarchy, search and timelines are projections built asynchronously from events. The relation graph is built the same way, from the links that state relations and the `inverseOf` and `subRelationOf` links between relations; inverses are derived, never stored, so a relation and its inverse cannot disagree. Side effects stay in projections and adapters, outside `handle` and `apply`.
+Backlinks (where a referent is mentioned), the tag hierarchy, search and timelines are projections built asynchronously from events. The relation graph is built the same way, from the `relation` links and the `inverseOf` and `subRelationOf` links between relations; inverses are derived, never stored, so a relation and its inverse cannot disagree. Side effects stay in projections and adapters, outside `handle` and `apply`.
 
 ### Data Store and Hosting
 

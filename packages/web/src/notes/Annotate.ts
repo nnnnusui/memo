@@ -42,51 +42,54 @@ const referentWithDetails = (kind: string, label: string, parent: ReferentParent
   return { referent, section, steps };
 };
 
-/**
- * The `refersTo` link from `span` to `referent`, naming `alias` when the span reads as one, and stating `relation` from
- * the referent whose details hold the span when it is given.
- */
-const mention = (span: SelectedSpan, referent: ReferentId, alias?: AliasId, relation?: ReferentId): Step => {
+/** The `refersTo` link from `span` to `referent`, naming `alias` when the span reads as one. */
+const mention = (span: SelectedSpan, referent: ReferentId, alias?: AliasId): Step => {
   const id = LinkId.generate();
   const target = alias ? { kind: "referent", id: referent, alias } : { kind: "referent", id: referent };
   const source = { kind: "text", section: span.section, start: span.start, end: span.end };
-  return {
-    target: { kind: "link", id },
-    kind: "create",
-    payload: { id, kind: refersTo, source, target, ...(relation ? { relation } : {}) },
-  };
+  return { target: { kind: "link", id }, kind: "create", payload: { id, kind: refersTo, source, target } };
 };
 
 /**
+ * A relation an annotation also states, from `subject`, the referent whose details hold the span, to the referent the
+ * span is linked to. It is stated by a link between the two, not by the mention, so the relations of a pair stay in
+ * one place however many spans mention one from the other.
+ */
+export type Relating = { subject: ReferentId; relation: ReferentId };
+
+/**
  * Links `span` to an existing referent. `alias` names the alias the span reads as: an existing one by its ID, or
- * `{ add: text }` to add the span as a new alias first. `relation` is the relation the link states.
+ * `{ add: text }` to add the span as a new alias first. `relating` also states a relation to the referent.
  * @example
  *   // 「ES」 linked to the topic "Event Sourcing", adding 「ES」 as its alias
  *   Annotate.toExisting(span, topic, { add: "ES" });
- *   // 「B」 in the details of Aさん linked to Bさん, stating that Bさん is the father of Aさん
- *   Annotate.toExisting(span, b, undefined, father);
+ *   // 「B」 in the details of Aさん linked to Bさん, also stating that Bさん is the father of Aさん
+ *   Annotate.toExisting(span, b, undefined, { subject: a, relation: father });
  */
 const toExisting = (
   span: SelectedSpan,
   referent: ReferentId,
   alias?: AliasId | { add: string },
-  relation?: ReferentId,
+  relating?: Relating,
 ): Step[] => {
-  if (alias === undefined || typeof alias === "string") return [mention(span, referent, alias, relation)];
+  const related = relating ? [relate(relating.subject, relating.relation, referent)] : [];
+  if (alias === undefined || typeof alias === "string") return [mention(span, referent, alias), ...related];
   const id = AliasId.generate();
   return [
     { target: { kind: "referent", id: referent }, kind: "addAlias", payload: { alias: id, text: alias.add } },
-    mention(span, referent, id, relation),
+    mention(span, referent, id),
+    ...related,
   ];
 };
 
 /**
- * Registers the span as a new topic of `workspace`, labeled with its text, and links the span to it, stating
- * `relation` when it is given.
+ * Registers the span as a new topic of `workspace`, labeled with its text, and links the span to it, also stating
+ * the relation of `relating` to it when it is given.
  */
-const toNewTopic = (span: SelectedSpan, workspace: WorkspaceId, relation?: ReferentId): Step[] => {
+const toNewTopic = (span: SelectedSpan, workspace: WorkspaceId, relating?: Relating): Step[] => {
   const created = referentWithDetails(topicKind, span.text, { kind: "workspace", id: workspace });
-  return [...created.steps, mention(span, created.referent, undefined, relation)];
+  const related = relating ? [relate(relating.subject, relating.relation, created.referent)] : [];
+  return [...created.steps, mention(span, created.referent), ...related];
 };
 
 /** Creates a relation of `workspace` labeled `label`, such as 父親, with its details. */
@@ -103,8 +106,7 @@ const between = (kind: string, from: ReferentId, to: ReferentId, relation?: Refe
 };
 
 /**
- * States `relation` from `subject` to `object` with a link between the two, for a relation no text states, or whose
- * subject is not the referent whose details state it.
+ * States `relation` from `subject` to `object` with a link between the two.
  * @example
  *   Annotate.relate(ichiro, spouse, hanako); // 一郎 -(配偶者)-> 花子
  */
@@ -117,9 +119,12 @@ const defineInverse = (relation: ReferentId, inverse: ReferentId): Step => betwe
 /** Makes `relation` a sub-relation of `broader`, such as 父親 of 親. */
 const defineBroader = (relation: ReferentId, broader: ReferentId): Step => between(subRelationOf, relation, broader);
 
-/** Sets the relation `link` states, or clears it when `relation` is left out. */
-const relabel = (link: LinkId, relation?: ReferentId): Step =>
-  ({ target: { kind: "link", id: link }, kind: "relabel", payload: relation ? { relation } : {} });
+/** Changes the relation a link of kind `relation` states. */
+const relabel = (link: LinkId, relation: ReferentId): Step =>
+  ({ target: { kind: "link", id: link }, kind: "relabel", payload: { relation } });
+
+/** Removes the relation a link of kind `relation` states, by deleting the link. */
+const unrelate = (link: LinkId): Step => ({ target: { kind: "link", id: link }, kind: "delete", payload: {} });
 
 /**
  * Adds a comment on `span`: a referent of kind `comment` labeled with the span, with `text` written into its details.
@@ -138,4 +143,5 @@ const comment = (span: SelectedSpan, document: DocumentId, text: string): Step[]
 /** The commands of each way to annotate a span, and to define relations, in the order they are sent. */
 export const Annotate = {
   toExisting, toNewTopic, comment, referentWithDetails, newRelation, relate, defineInverse, defineBroader, relabel,
+  unrelate,
 };

@@ -70,8 +70,8 @@ const spanOf = (section: SectionId, piece: Piece, word: string): SelectedSpan =>
 };
 
 /**
- * Stores sample relations in `workspace` as the user `owner`: a family and a friend, whose relations are stated in the
- * details of 太郎 and between referents, so the map draws a family tree over 血縁 and a chart of people over every
+ * Stores sample relations in `workspace` as the user `owner`: a family and a friend, whose relations are stated as
+ * the details of 太郎 are annotated and between other referents, so the map draws a family tree over 血縁 and a chart of people over every
  * relation; and the OSI reference model with its layers, its field, and TCP/IP, which its details mention with no
  * relation, as a map of concepts. The layers are 部分 of the model, whose inverse is 全体; the inverse of 分野 is left
  * undefined, to show how a missing inverse is drawn.
@@ -124,10 +124,10 @@ export const seedRelations = async (server: LocalServer, owner: string, workspac
   const ken = topic("健");
   const grandfather = topic("源一");
   steps.push(
-    ...Annotate.toExisting(taro.span("一郎"), ichiro.id, undefined, father),
-    ...Annotate.toExisting(taro.span("花子"), hanako.id, undefined, mother),
-    ...Annotate.toExisting(taro.span("次郎"), jiro.id, undefined, sibling),
-    ...Annotate.toExisting(taro.span("健"), ken.id, undefined, friend),
+    ...Annotate.toExisting(taro.span("一郎"), ichiro.id, undefined, { subject: taro.id, relation: father }),
+    ...Annotate.toExisting(taro.span("花子"), hanako.id, undefined, { subject: taro.id, relation: mother }),
+    ...Annotate.toExisting(taro.span("次郎"), jiro.id, undefined, { subject: taro.id, relation: sibling }),
+    ...Annotate.toExisting(taro.span("健"), ken.id, undefined, { subject: taro.id, relation: friend }),
   );
   steps.push(Annotate.relate(ichiro.id, spouse, hanako.id), Annotate.relate(ichiro.id, father, grandfather.id));
 
@@ -141,9 +141,9 @@ export const seedRelations = async (server: LocalServer, owner: string, workspac
   const network = topic("ネットワーク技術");
   const tcpip = topic("TCP/IP");
   steps.push(
-    ...Annotate.toExisting(osi.span("アプリケーション層"), application.id, undefined, part),
-    ...Annotate.toExisting(osi.span("トランスポート層"), transport.id, undefined, part),
-    ...Annotate.toExisting(osi.span("物理層"), physical.id, undefined, part),
+    ...Annotate.toExisting(osi.span("アプリケーション層"), application.id, undefined, { subject: osi.id, relation: part }),
+    ...Annotate.toExisting(osi.span("トランスポート層"), transport.id, undefined, { subject: osi.id, relation: part }),
+    ...Annotate.toExisting(osi.span("物理層"), physical.id, undefined, { subject: osi.id, relation: part }),
     ...Annotate.toExisting(osi.span("TCP/IP"), tcpip.id),
   );
   steps.push(Annotate.relate(osi.id, field, network.id));

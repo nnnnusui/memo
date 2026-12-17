@@ -1,6 +1,7 @@
 import type { DocumentState } from "@/core/domain/document/Document";
 import type { DocumentId, ReferentId, SectionId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/link/Link";
+import { relation as relationLink } from "@/core/domain/link/LinkKind";
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
 import {
   RelationGraph, type RelationEdge, type RelationSources, type RelationVocabulary,
@@ -67,6 +68,18 @@ const sourcesOf = (views: Views, links: readonly LinkState[]): RelationSources =
   document: (id: DocumentId) => views.view({ kind: "document", id }) as DocumentState | undefined,
 });
 
+/**
+ * Whether a link among `links` already states `relation` from `subject` to `object`, so that stating it again would
+ * only add a duplicate.
+ */
+const states = (links: readonly LinkState[], subject: ReferentId, relation: ReferentId, object: ReferentId): boolean =>
+  links.some((link) =>
+    !link.deleted
+    && link.kind === relationLink
+    && link.relation === relation
+    && link.source.kind === "referent" && link.source.id === subject
+    && link.target.kind === "referent" && link.target.id === object);
+
 /** The label of `relation`, or `undefinedRelationLabel` when it is not defined or not known. */
 const labelOf = (views: Views, relation: ReferentId | undefined): string =>
   (relation === undefined ? undefined : Referents.get(views, relation)?.label) ?? undefinedRelationLabel;
@@ -124,6 +137,6 @@ const layersOf = (edges: readonly RelationEdge[], upward: ReferentId, words: Rel
 
 /** Lookups of relations and the graph they make, over the streams a client holds. */
 export const Relations = {
-  relationsOf, candidates, queriesOf, mentionQueriesOf, subjectChain, sourcesOf, labelOf, edgeLabelOf, describe, edgesOf,
+  relationsOf, candidates, queriesOf, mentionQueriesOf, subjectChain, sourcesOf, states, labelOf, edgeLabelOf, describe, edgesOf,
   subjectOfSection, layersOf,
 };

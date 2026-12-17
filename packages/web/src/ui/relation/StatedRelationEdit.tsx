@@ -1,0 +1,38 @@
+import { For } from "solid-js";
+
+import type { ReferentId } from "@/core/domain/id";
+import type { RelationEdge } from "@/core/domain/readModel/RelationGraph";
+import type { ReferentState } from "@/core/domain/referent/Referent";
+import { Annotate } from "@/web/notes/Annotate";
+import type { ClientSession } from "@/web/sync/ClientSession";
+
+/**
+ * The controls of a stated relation: a select of `relations` that changes the relation its link states, and a button
+ * that removes the relation by deleting the link.
+ */
+export const StatedRelationEdit = (props: {
+  session: ClientSession;
+  edge: Extract<RelationEdge, { kind: "stated" }>;
+  relations: readonly ReferentState[];
+}) => {
+  const send = (step: ReturnType<typeof Annotate.relabel>) => props.session.submit(step.target, step.kind, step.payload);
+  return (
+    <>
+      <select class="px-1 bg-base border border-dim/40 rounded"
+        aria-label="関係"
+        onChange={(event) => send(Annotate.relabel(props.edge.link, event.currentTarget.value as ReferentId))}
+      >
+        <For each={props.relations}>
+          {(relation) => <option value={relation.id} selected={relation.id === props.edge.relation}>{relation.label}</option>}
+        </For>
+      </select>
+      <button class="px-1 text-xs text-dim hover:text-accent"
+        type="button"
+        aria-label="関係を削除"
+        onClick={() => send(Annotate.unrelate(props.edge.link))}
+      >
+        削除
+      </button>
+    </>
+  );
+};

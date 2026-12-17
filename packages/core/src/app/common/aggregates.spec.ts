@@ -31,7 +31,7 @@ describe("aggregates' command validators", () => {
     const create = Command.create("create", { id: "l", kind: "relation", source: end, target: end, relation: "r" });
     expect(await issuesOf("link", create)).toEqual([]);
     expect(await issuesOf("link", Command.create("relabel", { relation: "r" }))).toEqual([]);
-    expect(await issuesOf("link", Command.create("relabel", {}))).toEqual([]);
+    expect(await issuesOf("link", Command.create("relabel", {}))).toEqual([expect.stringMatching(/^payload\.relation: /)]);
     expect(await issuesOf("link", Command.create("relabel", { relation: 1 }))).toEqual([
       expect.stringMatching(/^payload\.relation: /),
     ]);
