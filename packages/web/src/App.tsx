@@ -23,11 +23,11 @@ const connectPane = (server: LocalServer, slot: number, name: string | undefined
   session: connectClient(server, name, { guestToken: localGuestToken(`memo.guestToken.${slot}`) }),
 });
 
-/** Starts the in-page server with a sample note. */
+/** Starts the in-page server with a sample note, and sample relations after it. */
 const startDemo = (): Demo => {
   const server = startLocalServer();
   const { workspace, section, stored } = seedNote(server, "A", { B: "editor" });
-  stored.catch((error: unknown) => console.error(error));
+  stored.then(() => seedRelations(server, "A", workspace)).catch((error: unknown) => console.error(error));
   return { server, workspace, section };
 };
 
@@ -40,7 +40,6 @@ const startDemo = (): Demo => {
 export default function App() {
   const [demo, setDemo] = createSignal<Demo>();
   const [panes, setPanes] = createSignal<readonly Pane[]>([]);
-  const [relationsSeeded, setRelationsSeeded] = createSignal(false);
   onSettled(() => {
     const started = startDemo();
     setDemo(started);
@@ -80,25 +79,12 @@ export default function App() {
                 )}
               </For>
             </div>
-            <div class="flex flex-wrap gap-2">
-              <button class="px-2 py-0.5 border border-dim/40 rounded text-sm text-dim hover:text-main"
-                type="button"
-                onClick={() => setPanes([...panes(), connectPane(current().server, panes().length, undefined)])}
-              >
-                クライアントを追加
-              </button>
-              {/* Added on request, as their many streams would slow down every pane once it is given a latency. */}
-              <button class="px-2 py-0.5 disabled:opacity-50 border border-dim/40 rounded text-sm text-dim hover:text-main"
-                type="button"
-                disabled={relationsSeeded()}
-                onClick={() => {
-                  setRelationsSeeded(true);
-                  seedRelations(current().server, "A", current().workspace).catch((error: unknown) => console.error(error));
-                }}
-              >
-                関係のサンプルを追加
-              </button>
-            </div>
+            <button class="self-start px-2 py-0.5 border border-dim/40 rounded text-sm text-dim hover:text-main"
+              type="button"
+              onClick={() => setPanes([...panes(), connectPane(current().server, panes().length, undefined)])}
+            >
+              クライアントを追加
+            </button>
             <ServerPane server={current().server} />
           </>
         )}

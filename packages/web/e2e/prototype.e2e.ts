@@ -29,10 +29,24 @@ const grantIn = async (access: Locator, user: string, role: string) => {
 };
 
 /**
- * Sets the latency of the pane `root`, one way, for a test of what shows while a message is on its way. Panes start at
- * 0 ms, so other tests do not wait for the network.
+ * Runs `steps` with the panes of `roots` at a latency of `ms`, one way, and puts them back to 0 ms after, so only the
+ * steps about what shows while a message is on its way wait for the network. Panes start at 0 ms.
+ * @example
+ *   await withLatency(a.root, 300, async () => {
+ *     await comment(page, a, "ID", "送信中のコメント");
+ *     await expect(a.editor.locator('[data-state="pending"]')).toHaveText("ID");
+ *   });
  */
-const withLatency = (root: Locator, ms: 300 | 1500) => root.getByLabel("latency").selectOption(String(ms));
+const withLatency = async (roots: Locator | readonly Locator[], ms: 300 | 1500, steps: () => Promise<void>) => {
+  const all = Array.isArray(roots) ? roots : [roots];
+  const set = (value: number) => Promise.all(all.map((root) => root.getByLabel("latency").selectOption(String(value))));
+  await set(ms);
+  try {
+    await steps();
+  } finally {
+    await set(0);
+  }
+};
 
 /** How many streams the pane is subscribed to, as its header shows. */
 const streamsOf = async (streams: Locator) => Number((await streams.textContent())?.match(/\d+/)?.[0]);
@@ -108,16 +122,15 @@ test("an edit in one pane shows in the other", async ({ page }) => {
 test("the caret stays after the same character when another pane's edit arrives", async ({ page }) => {
   const a = pane(page, "A");
   const b = pane(page, "B");
-  await withLatency(a.root, 300);
-  await withLatency(b.root, 300);
-  await select(a.editor, 0);
-  await page.keyboard.type("X");
-  await a.editor.blur();
-
-  // A page holds one selection, so the caret is put in B once A's edit is committed and still on its way to B.
   const caret = (await textOf(b.editor)).indexOf("コマンド");
-  await select(b.editor, caret);
-  await expectText(b.editor, /^X/);
+  await withLatency([a.root, b.root], 300, async () => {
+    await select(a.editor, 0);
+    await page.keyboard.type("X");
+    await a.editor.blur();
+    // A page holds one selection, so the caret is put in B once A's edit is committed and still on its way to B.
+    await select(b.editor, caret);
+    await expectText(b.editor, /^X/);
+  });
   expect(await caretOf(b.editor)).toBe(caret + 1);
 });
 
@@ -219,9 +232,11 @@ test("the summary of a tooltip shows that it is loading until the details arrive
       }
     }).observe(document.body, { subtree: true, childList: true, characterData: true });
   });
-  await withLatency(pane(page, "A").root, 300);
-  await pane(page, "A").marks.first().hover();
-  await expect(tooltip(page, "Event Sourcing").getByTestId("referent-summary")).toHaveText(/^アプリケーションの状態を/);
+  const a = pane(page, "A");
+  await withLatency(a.root, 300, async () => {
+    await a.marks.first().hover();
+    await expect(tooltip(page, "Event Sourcing").getByTestId("referent-summary")).toHaveText(/^アプリケーションの状態を/);
+  });
   const seen = await page.evaluate(() => (window as unknown as { summaries: string[] }).summaries);
   expect(seen[0]).toBe("読み込み中…");
   expect(seen).not.toContain("詳細はまだありません");
@@ -237,7 +252,6 @@ test("a tooltip opened again after the grace period shows the kept details at on
   await expect(tooltip(page, "Event Sourcing")).toHaveCount(0);
   await expect.poll(() => streamsOf(a.streams), { timeout: 10_000 }).toBe(shown);
 
-  await withLatency(a.root, 1500);
   await page.evaluate(() => {
     const seen: string[] = [];
     (window as unknown as { summaries: string[] }).summaries = seen;
@@ -248,11 +262,13 @@ test("a tooltip opened again after the grace period shows the kept details at on
       }
     }).observe(document.body, { subtree: true, childList: true, characterData: true });
   });
-  await a.marks.first().hover();
   const refreshing = tooltip(page, "Event Sourcing").getByTestId("referent-refreshing");
-  await expect(summary).toHaveText(/^アプリケーションの状態を/, { timeout: 500 });
-  await expect(refreshing).toHaveAttribute("data-shown", "", { timeout: 1000 });
-  await expect(refreshing).not.toHaveAttribute("data-shown", { timeout: 10_000 });
+  await withLatency(a.root, 1500, async () => {
+    await a.marks.first().hover();
+    await expect(summary).toHaveText(/^アプリケーションの状態を/, { timeout: 500 });
+    await expect(refreshing).toHaveAttribute("data-shown", "", { timeout: 1000 });
+    await expect(refreshing).not.toHaveAttribute("data-shown", { timeout: 10_000 });
+  });
   const seen = await page.evaluate(() => (window as unknown as { summaries: string[] }).summaries);
   expect(seen).not.toContain("読み込み中…");
 });
@@ -544,21 +560,24 @@ test("a guest comments when everyone may, and stays the same guest after signing
 
 test("a pending write shows faded and a pending removal struck through, until the server accepts them", async ({ page }) => {
   const a = pane(page, "A");
-  await withLatency(a.root, 1500);
-  await a.editor.click();
-  await page.keyboard.press("ControlOrMeta+End");
-  await page.keyboard.type("！");
-  await a.editor.blur();
-  await expect(a.editor.locator('[data-status="pending"]')).toHaveText("！");
-  await expect(a.editor.locator('[data-status="pending"]')).toHaveCount(0, annotationArrives);
+  await withLatency(a.root, 1500, async () => {
+    await a.editor.click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type("！");
+    await a.editor.blur();
+    await expect(a.editor.locator('[data-status="pending"]')).toHaveText("！");
+    await expect(a.editor.locator('[data-status="pending"]')).toHaveCount(0, annotationArrives);
+  });
 
-  await a.editor.click();
-  await page.keyboard.press("ControlOrMeta+End");
-  await page.keyboard.press("Backspace");
-  await a.editor.blur();
-  await expect(a.editor.locator("s[data-status-only]")).toHaveText("！");
-  await expectText(a.editor, /変わらない。$/);
-  await expect(a.editor.locator("s[data-status-only]")).toHaveCount(0, annotationArrives);
+  await withLatency(a.root, 1500, async () => {
+    await a.editor.click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.press("Backspace");
+    await a.editor.blur();
+    await expect(a.editor.locator("s[data-status-only]")).toHaveText("！");
+    await expectText(a.editor, /変わらない。$/);
+    await expect(a.editor.locator("s[data-status-only]")).toHaveCount(0, annotationArrives);
+  });
 });
 
 /** Types `text` at the end of `editor` and commits it. */
@@ -640,17 +659,18 @@ const comment = async (page: Page, target: ReturnType<typeof pane>, span: string
 
 test("an annotation shows as pending from when it is sent until the server accepts it", async ({ page }) => {
   const a = pane(page, "A");
-  await withLatency(a.root, 300);
-  // The seven commands of a comment take a round trip each, so the link stays pending for a few seconds.
-  await comment(page, a, "ID", "送信中のコメント");
   const pending = a.editor.locator('[data-state="pending"]');
-  await expect(pending).toHaveText("ID");
-  await pending.hover();
-  const tip = tooltip(page, "送信中");
-  await expect(tip.getByTestId("annotation-status")).toHaveText("送信中");
-  // The comment's text shows from what the pane sent, before the server has stored it.
-  await expect(tip.getByTestId("referent-summary")).toHaveText("送信中のコメント");
-  await expect(pending).toHaveCount(0, annotationArrives);
+  await withLatency(a.root, 300, async () => {
+    // The seven commands of a comment take a round trip each, so the link stays pending for a few seconds.
+    await comment(page, a, "ID", "送信中のコメント");
+    await expect(pending).toHaveText("ID");
+    await pending.hover();
+    const tip = tooltip(page, "送信中");
+    await expect(tip.getByTestId("annotation-status")).toHaveText("送信中");
+    // The comment's text shows from what the pane sent, before the server has stored it.
+    await expect(tip.getByTestId("referent-summary")).toHaveText("送信中のコメント");
+    await expect(pending).toHaveCount(0, annotationArrives);
+  });
   await expect(a.marks).toHaveCount(2);
 });
 
@@ -688,16 +708,12 @@ test("a rejected annotation shows in the text, to be sent again with its whole f
   await expect(b.root.getByText(/rejected/)).toHaveCount(0);
 });
 
-/** Adds the sample relations to the workspace, from the button below the panes. */
-const seedRelations = (page: Page) => page.getByRole("button", { name: "関係のサンプルを追加" }).click();
-
 /** Opens the detail view of the referent `label` from the pane's list of referents. */
 const openReferent = (root: Locator, label: string) => root.getByRole("button", { name: label, exact: true }).first().click();
 
 test("a relation stated by an annotation opens the side panel, which defines the inverse it lacks", async ({ page }) => {
   const a = pane(page, "A");
   const b = pane(page, "B");
-  await seedRelations(page);
   await openReferent(a.root, "一郎");
   const details = a.detail.getByTestId("editable-text").first();
   await details.click();
@@ -729,7 +745,6 @@ test("a relation stated by an annotation opens the side panel, which defines the
 
 test("the map of the workspace over blood relations, layered by 親, draws the seeded family as a tree", async ({ page }) => {
   const a = pane(page, "A");
-  await seedRelations(page);
   await a.root.getByRole("button", { name: "関係性マップ" }).click();
   const map = a.root.getByRole("region", { name: "関係性マップ" });
   await map.getByLabel("血縁").check();
