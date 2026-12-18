@@ -23,6 +23,7 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Kind (of a referent) | | Free text that says what a referent is. The kinds that change behavior are constants; any other text is allowed | `ReferentState.kind` |
 | Topic | トピック | A referent of kind `topic`, such as a term or a subject: the kind of a new referent registered from a selected span | `topicKind` |
 | Comment | コメント | A referent of kind `comment`, labeled with the span it annotates, with its text in its details | `commentKind` |
+| Memo | メモ | A referent of kind `memo`, a page of its workspace: its label is its title and its details are its text, which editors write. The subject of the spans in its text, but states no relation | `memoKind`, `Annotate.newMemo` |
 | Promotion | 昇格 | Turning a comment into a topic of its workspace, which goes one way, or marking a topic as a relation, which is taken off again once no link uses it | `Referent.promote`, `Referent.markAsRelation`, `Referent.unmarkAsRelation` |
 | Relation (vocabulary) | 関係 | A topic marked as a relation, such as 父親 or 分野, that labels the links stating it. Being a topic, it is a candidate for a span too | `ReferentState.asRelation`, `isRelation` |
 | Alias | | Another name of a referent, with its own ID so a link can name the alias a text uses | `AliasId`, `ReferentState.aliases` |
@@ -31,14 +32,14 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Link | | A typed link from a source to a target, each a text span, a referent or a document: the one structure for annotations, marks, tags and relations. A text span names the section it was selected in | `Link` aggregate, `LinkEnd` |
 | Link kind | | Free text that says what a link means, such as `refersTo`, `describedBy`, `tag`, `sameAs`. The kinds the system gives a meaning to are constants | `LinkState.kind`, `LinkKind` |
 | Relation label | 関係 | The relation a `relation` link states, by the ID of a relation referent, apart from its kind so a user's vocabulary cannot break the system's meanings. No other kind of link has one | `LinkState.relation`, `Link.relabel` |
-| Subject | 主語 | The referent a link starts from: its source referent, or for a span, the referent whose details hold it, which a relation stated while annotating the span is from. A span in a workspace's page or a comment has none | `RelationGraph.subjectOf` |
+| Subject | 主語 | The referent a link starts from: its source referent, or for a span, the referent whose details hold it, which a relation stated while annotating the span is from. A span in a comment has none, and no relation is stated from a span in a memo | `RelationGraph.subjectOf` |
 | Inverse | 逆関係 | The relation an `inverseOf` link pairs a relation with, both ways; a symmetric relation is its own inverse. Found through broader relations when a relation has none of its own | `inverseOf`, `RelationGraph.inverse` |
 | Sub-relation | 上位関係 | A relation that a `subRelationOf` link makes narrower than another, such as 父親 of 親; a map drawn over a relation includes its sub-relations | `subRelationOf`, `RelationGraph.subRelations` |
 | Relation edge | | An edge of the relation graph: "the relation of the subject is the object", stated by a `relation` link or derived as the inverse of a stated one, a derived edge with no inverse found showing as 未定; or a mention, an annotation between two referents no stated edge links | `RelationEdge` |
 | Annotation | 注釈 | A link from a text span to a referent (`refersTo`) | `Annotate` |
 | Mention | 言及されている箇所 | An annotation seen from its referent: where the referent is referred to | `Referents.isMention`, `Referents.mentionText` |
 | Related referent | 関連する参照先 | A referent linked with another by a link that states no relation | `Referents.related` |
-| Candidate | | A referent other than a comment that a selected span may refer to, by label and alias | `Referents.candidates` |
+| Candidate | | A referent other than a comment or a memo, by default, that a selected span may refer to, by label and alias | `Referents.candidates` |
 
 ## Event Sourcing
 
@@ -82,14 +83,14 @@ The command bus asks the policy about each command before handling it. The polic
 | Guest | An anonymous actor, named by the ID the server issued with a secret token; a client that presents the token again is the same guest | `Actor.anonymous`, `createGuestRegistry` |
 | Workspace | The root scope: the referents and documents of a group of people | `Workspace` aggregate, `WorkspaceId` |
 | Scope | Something roles are granted on: a workspace or a document for now, any ID later | `Access` stream ID |
-| Parent | What a document or referent belongs to: a workspace; for details, the referent they describe; for a comment, the document it annotates | `DocumentParent`, `ReferentParent` |
+| Parent | What a document or referent belongs to: for a document, the referent its details describe; for a referent, a workspace, or for a comment, the document it annotates | `DocumentParent`, `ReferentParent` |
 | Scope tree | Which scope an ID belongs to: a section to its document, a document or a referent to its parent, a link to the scope of its source. A read model built from events. Pieces have no scope of their own | `AccessIndex`, on `createScopeIndex` |
 | Creator | The actor of an ID's first event | `AccessNode.creator` |
 | Role | What an actor may do in a scope, each including the ones before it: viewer, commenter, annotator, editor, owner | `Role`, a `RoleLadder` |
 | Viewer | Reads | `"viewer"` |
 | Commenter | An annotator limited to the kind `comment`: creates comments and their annotations, and changes or removes their own, with their details | `"commenter"` |
-| Annotator | Creates and changes annotations and referents of any kind, with their details | `"annotator"` |
-| Editor | Edits the text of documents | `"editor"` |
+| Annotator | Creates and changes annotations and referents of any kind but memos, with their details | `"annotator"` |
+| Editor | Edits the text of documents, and creates and writes memos | `"editor"` |
 | Owner | Grants and revokes roles | `"owner"` |
 | Grant | A role given to a user or a group on a scope, held by the scope's access aggregate, which always keeps an owner | `Access`, made by `createAccess` |
 | Group | Who a role can be granted to besides a named user: everyone, readers who are not signed in included, or every signed-in user. Never an owner | `Group`: `"everyone"`, `"signedIn"` |
@@ -115,7 +116,9 @@ The command bus asks the policy about each command before handling it. The polic
 | Bubble menu | A toolbar of actions floating above selected text, centered on where it ends | `BubbleMenu` |
 | Annotate panel | The choices for annotating a selection: an existing referent found by search from the selected text, a new topic, or a comment, and a relation to state from the span's subject to the referent | `AnnotatePanel`, `ReferentSearch` |
 | Detail view | A referent's label, what it is, with the button to promote it, aliases, details, mentions, relations, the properties of a relation, and related referents | `ReferentDetail` |
-| Relation map | 関係性マップ | The relation edges of a workspace drawn as a graph, over chosen relations, around a referent, by forces or on the layers of a hierarchy | `RelationMap`, `RelationMapPanel` |
+| Relation map | 関係性マップ | The relation edges of a workspace drawn as a graph, over chosen relations, around a referent, by forces or on the layers of a hierarchy; memos only when asked for | `RelationMap`, `RelationMapPanel` |
+| Notebook | メモ帳 | The top page: the memos and topics of a workspace on the left, the opened memo in the middle, and a topic's detail view or the relation map on the right | `NotebookView`, `MemoEditor` |
+| Prototype | prototype | The page at `#/prototype`: clients side by side over the same section, each signing in and out, with the server's event log | `Prototype`, `ClientPane` |
 | Side panel | 関係 | The relations of the referent in focus, one edge away, beside a pane's text, opened by an annotation that states a relation | `RelationSidePanel`, `RelationFocus` |
 | Read-only mode | A pane, or a part of it, shown without the means of editing it (閲覧モード): the text is not editable, and the controls that change state are not drawn, or disabled where they stay. Each pane switches to it with a pen and a check, as its selection menu does, and a user who holds no role above viewer is always in it | `ReadOnly`, `useReadOnly`, `ButtonMutation`, `EditMode`, `EditToggle` |
 | Edit scope | A part read by default and edited on its own, whatever the mode around it, such as the detail view of a referent or the relations of the pair in a tooltip | `EditMode`, `EditScope`, `Editable` |

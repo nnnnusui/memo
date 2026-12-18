@@ -20,6 +20,7 @@ A reader selects a span, such as 「Event Sourcing」, and links it to a referen
 | --- | --- | --- |
 | Annotate with an existing referent | Select a span, choose 「注釈を付ける」, pick a referent from a search by label and alias, which starts from the span. When the span reads differently from the label, such as 「ES」, optionally add it as an alias | `Link.create` (`refersTo`, span → referent), optionally `Referent.addAlias` |
 | Annotate with a new topic | Same start, then choose to register a new topic, labeled with the span | `Referent.create` (kind `topic`), `Link.create` |
+| Write a memo | In the notebook, add a memo, give it a title, and write its text, annotated like any other; no relation is stated from a memo | `Referent.create` (kind `memo`) with its details, `Referent.rename`, text commands |
 | Add a comment | Same start, then choose to write a comment | `Referent.create` (kind `comment`), `Link.create`, then the comment text in its details |
 | Promote a referent | In the detail view, make a comment a topic of the workspace, or let a topic be used as a relation too, or no longer: a relation in use lists its uses in a dialog, to be removed first | `Referent.promote`, `Referent.markAsRelation`, `Referent.unmarkAsRelation` |
 | Glance at a referent | Hover an annotated span: a tooltip shows the label, a summary and the referent's relations, those with the referent whose details hold the span first, to be changed, removed or added to there | `Link.create` of kind `relation`, `Link.relabel`, `Link.delete` |
@@ -135,7 +136,7 @@ An aggregate is the unit of ordering and consistency. Smaller aggregates process
 | Section | The placement of one section |
 | Workspace | The root scope: a name |
 | Access | The roles granted on one scope, by user |
-| Document | The ordered list of section IDs, document metadata, and its parent: a workspace, or the referent it describes |
+| Document | The ordered list of section IDs, document metadata, and its parent: the referent it describes, a memo's text included |
 | Referent | One referent: kind, labels, aliases, whether a topic is marked as a relation, and its parent: a workspace, or for a comment the document it annotates; its details are a linked document |
 | Link | One link: a source (a span of text in a named section, or a referent), a target referent, a kind, the relation it states if it is a relation, and optionally a period of validity |
 

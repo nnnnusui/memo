@@ -5,6 +5,9 @@ Remaining work, grouped by area: features, UX, infrastructure, and the server.
 ## Feature
 
 - Deleting an annotation.
+- Sharing one memo: roles are granted on documents, while the label of a memo, as of any referent, is in its workspace's scope, so a reader granted only its text does not see the memo in the list. Grant roles on a referent, as on any ID.
+- Mentions that name where they are, such as the memo a topic is mentioned in, besides the text of the span.
+- Filters of the candidates of a span and of the lists by kind, replacing the default kinds left out.
 - Relations composed of others, such as 叔母 as a sister of a parent, and the transitive closure of a relation, such as 祖先.
 - Qualifiers on aliases (language, abbreviation, full name) and on relations, such as a period of validity, with a link as a link end.
 - Saving a relation map's choices as a view of its own.
