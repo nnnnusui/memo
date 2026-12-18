@@ -5,6 +5,8 @@ import { RelationGraph } from "@/core/domain/readModel/RelationGraph";
 import { Annotate } from "@/web/notes/Annotate";
 import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
+import { useReadOnly } from "@/web/fn/context/ReadOnly";
+import { ButtonMutation } from "@/web/ui/ButtonMutation";
 
 import { OperationNote, useOperation } from "../operation";
 import type { RelationGraphReader } from "./useRelationGraph";
@@ -15,7 +17,7 @@ const button = "rounded border border-link/60 px-2 py-0.5 text-sm text-link hove
 /**
  * The properties of the relation `relation`: its inverse, found through its broader relations when it has none of its
  * own, and the relations it is a sub-relation of, with the forms to define them. `compact` shows only the form for the
- * inverse, as the side panel does for an inverse that is not defined.
+ * inverse, as the side panel does for an inverse that is not defined. The forms are not drawn while `useReadOnly()` is.
  */
 export function RelationProperties(props: {
   session: ClientSession;
@@ -32,6 +34,7 @@ export function RelationProperties(props: {
   const supers = createMemo(() => RelationGraph.superRelations(props.relation, props.graph.vocabulary()));
 
   const operation = useOperation(props.session);
+  const readOnly = useReadOnly();
   const defineInverse = (choice: RelationChoice) => {
     const { relation, steps } = resolveChoice(choice, props.workspace);
     operation.send([...steps, Annotate.defineInverse(props.relation, relation)]);
@@ -54,7 +57,7 @@ export function RelationProperties(props: {
             {(id) => (
               <span>
                 {id() === props.relation ? `${label(id())} (対称)` : label(id())}
-                <Show when={own() === undefined}><span class="text-dim"> (上位関係から)</span></Show>
+                <Show when={!readOnly() && own() === undefined}><span class="text-dim"> (上位関係から)</span></Show>
               </span>
             )}
           </Show>
@@ -69,26 +72,24 @@ export function RelationProperties(props: {
           <span class="text-xs text-dim">「{label(props.relation)}」の逆関係を定める</span>
           <RelationPicker relations={props.graph.relations()} value={inverse()} onChange={setInverse} label="逆関係" />
           <div class="flex flex-wrap gap-1">
-            <button class={button}
-              type="button"
+            <ButtonMutation class={button}
               disabled={inverse() === undefined}
-              onClick={() => {
+              onApply={() => {
                 const choice = inverse();
                 if (choice) defineInverse(choice);
               }}
             >
               逆関係にする
-            </button>
-            <button class={button}
-              type="button"
-              onClick={() => defineInverse({ kind: "existing", id: props.relation, label: label(props.relation) })}
+            </ButtonMutation>
+            <ButtonMutation class={button}
+              onApply={() => defineInverse({ kind: "existing", id: props.relation, label: label(props.relation) })}
             >
               対称な関係にする
-            </button>
+            </ButtonMutation>
           </div>
         </div>
       </Show>
-      <Show when={!props.compact}>
+      <Show when={!readOnly() && !props.compact}>
         <div class="flex flex-col gap-1">
           <span class="text-xs text-dim">上位関係を加える</span>
           <RelationPicker
@@ -99,16 +100,15 @@ export function RelationProperties(props: {
             exclude={[props.relation]}
           />
           <div>
-            <button class={button}
-              type="button"
+            <ButtonMutation class={button}
               disabled={broader() === undefined}
-              onClick={() => {
+              onApply={() => {
                 const choice = broader();
                 if (choice) defineBroader(choice);
               }}
             >
               上位関係にする
-            </button>
+            </ButtonMutation>
           </div>
         </div>
       </Show>

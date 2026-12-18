@@ -13,6 +13,7 @@ import { useRelationFocus } from "./relation/RelationFocus";
 import { RelationPicker, resolveChoice, type RelationChoice } from "./relation/RelationPicker";
 import { useAggregates, useWatch } from "./subscription";
 import { cn } from "@/web/fn/cn";
+import { ButtonMutation } from "@/web/ui/ButtonMutation";
 
 const button = "rounded border border-link/60 px-2 py-0.5 text-sm text-link hover:bg-link/10";
 
@@ -108,32 +109,29 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
             <Show
               when={!sameText(referent.label) && aliasOf(referent.aliases) === undefined}
               fallback={(
-                <button class={button}
-                  type="button"
-                  onClick={() => submitLink(
+                <ButtonMutation class={button}
+                  onApply={() => submitLink(
                     (relating) => Annotate.toExisting(props.span, referent.id, aliasOf(referent.aliases), relating),
                     referent.id,
                   )}
                 >
                   関連付ける
-                </button>
+                </ButtonMutation>
               )}
             >
-              <button class={button}
-                type="button"
-                onClick={() => submitLink((relating) => Annotate.toExisting(props.span, referent.id, undefined, relating), referent.id)}
+              <ButtonMutation class={button}
+                onApply={() => submitLink((relating) => Annotate.toExisting(props.span, referent.id, undefined, relating), referent.id)}
               >
                 関連付ける
-              </button>
-              <button class={button}
-                type="button"
-                onClick={() => submitLink(
+              </ButtonMutation>
+              <ButtonMutation class={button}
+                onApply={() => submitLink(
                   (relating) => Annotate.toExisting(props.span, referent.id, { add: props.span.text }, relating),
                   referent.id,
                 )}
               >
                 別名に追加して関連付ける
-              </button>
+              </ButtonMutation>
             </Show>
           )}
         </ReferentSearch>
@@ -142,16 +140,15 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
       <section class="flex flex-col gap-1">
         <h4 class="text-xs text-dim">新しいトピックとして登録する</h4>
         <div>
-          <button class={button}
-            type="button"
+          <ButtonMutation class={button}
             disabled={place() === undefined}
-            onClick={() => {
+            onApply={() => {
               const current = place();
               if (current) submitLink((relating) => Annotate.toNewTopic(props.span, current.workspace, relating));
             }}
           >
             「{props.span.text}」を登録
-          </button>
+          </ButtonMutation>
         </div>
       </section>
 
@@ -169,16 +166,15 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
           onInput={(event) => setComment(event.currentTarget.value)}
         />
         <div>
-          <button class={button}
-            type="button"
+          <ButtonMutation class={button}
             disabled={comment().trim() === "" || place() === undefined}
-            onClick={() => {
+            onApply={() => {
               const current = place();
               if (current) submit(Annotate.comment(props.span, current.document, comment()));
             }}
           >
             コメントを付ける
-          </button>
+          </ButtonMutation>
         </div>
       </section>
     </div>

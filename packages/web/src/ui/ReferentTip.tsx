@@ -18,6 +18,9 @@ import { RelationPicker, resolveChoice, type RelationChoice } from "./relation/R
 import { StatedRelationEdit } from "./relation/StatedRelationEdit";
 import { useRelationGraph, type RelationGraphReader } from "./relation/useRelationGraph";
 import { OperationNote, useOperation, type Operation } from "./operation";
+import { ButtonMutation } from "./ButtonMutation";
+import { Editable, EditScope } from "./EditScope";
+import { mayWrite, useRole } from "./role";
 import { useAggregates, useDetails } from "./subscription";
 
 /** How many relations a tooltip lists at most, besides those with the subject of its mark. */
@@ -52,13 +55,12 @@ const AddPairRelation = (props: {
     <div class="flex flex-col gap-1">
       <RelationPicker relations={props.graph.relations()} value={relation()} onChange={setRelation} label="追加する関係" />
       <div class="flex gap-1">
-        <button class="px-2 py-0.5 hover:bg-link/10 border border-link/60 rounded text-xs text-link"
-          type="button"
+        <ButtonMutation class="px-2 py-0.5 hover:bg-link/10 disabled:opacity-50 border border-link/60 rounded text-xs text-link"
           disabled={relation() === undefined}
-          onClick={add}
+          onApply={add}
         >
           追加
-        </button>
+        </ButtonMutation>
         <button class="px-2 py-0.5 text-xs text-dim hover:text-main"
           type="button"
           onClick={() => props.onDone()}
@@ -75,7 +77,8 @@ const AddPairRelation = (props: {
  * to it. Derived inverses are left out, as the arrow already reads the stated edge both ways. With a `subject`, the
  * referent whose details hold the mark, the relations between the two come first, as `← 父親` with neither end named,
  * as both are plain where the tooltip is opened: each with a select to change it and an icon button to remove it, and
- * the last with one to add a relation from the subject, alone when there is none. The others follow, as many as
+ * the last with one to add a relation from the subject, alone when there is none. They are read, with the name of each
+ * relation in place of its select, until they are edited on their own, by a user who may write on the workspace. The others follow, as many as
  * `tipRelations`, and how many more there are. It reads the relation graph of the referent's workspace while the
  * tooltip is open.
  */
@@ -92,6 +95,10 @@ const TipRelations = (props: { session: ClientSession; referent: ReferentState; 
   const others = createMemo(() => stated().filter((edge) => !withSubject(edge)));
   const label = (id: ReferentId) => (revision(), Referents.get(props.session, id)?.label ?? "(missing)");
   const [adding, setAdding] = createSignal(false);
+  const role = useRole(() => props.session, () => {
+    const id = workspace();
+    return id ? [id] : [];
+  });
   const addButton = () => (
     <Show when={workspace() && !adding()}>
       <button class="px-1 text-dim hover:text-link"
@@ -122,20 +129,22 @@ const TipRelations = (props: { session: ClientSession; referent: ReferentState; 
             aria-label={`「${label(subject())}」との関係`}
             data-testid="referent-tip-pair"
           >
+            <EditScope label="関係" writable={mayWrite(role())}>
             <ul class="flex flex-col gap-0.5">
               <For each={pair()}>
                 {(edge) => (
                   <li class="flex items-center gap-1">
                     {arrow(edge)}
                     <StatedRelationEdit session={props.session} edge={edge} relations={graph.relations()} operation={operation} />
-                    <Show when={pair().at(-1) === edge}>{addButton()}</Show>
+                    <Show when={pair().at(-1) === edge}><Editable>{addButton()}</Editable></Show>
                   </li>
                 )}
               </For>
               <Show when={pair().length === 0}>
-                <li class="flex items-center">{addButton()}</li>
+                <Editable><li class="flex items-center">{addButton()}</li></Editable>
               </Show>
             </ul>
+            <Editable>
             <Show when={adding() ? workspace() : undefined}>
               {(id) => (
                 <AddPairRelation session={props.session}
@@ -148,7 +157,9 @@ const TipRelations = (props: { session: ClientSession; referent: ReferentState; 
                 />
               )}
             </Show>
+            </Editable>
             <OperationNote session={props.session} operation={operation} />
+            </EditScope>
           </section>
         )}
       </Show>

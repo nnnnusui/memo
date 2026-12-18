@@ -11,6 +11,12 @@ import { Annotate, type Step } from "@/web/notes/Annotate";
 import { Referents } from "@/web/notes/Referents";
 import { Relations } from "@/web/notes/Relations";
 import type { ClientSession } from "@/web/sync/ClientSession";
+import type { SectionState } from "@/core/domain/section/Section";
+import { useReadOnly } from "@/web/fn/context/ReadOnly";
+import { ButtonMutation } from "@/web/ui/ButtonMutation";
+
+import { EditScope } from "./EditScope";
+import { mayWrite, useRole } from "./role";
 
 import { useRelationFocus } from "./relation/RelationFocus";
 import { RelationPicker, resolveChoice, type RelationChoice } from "./relation/RelationPicker";
@@ -118,16 +124,42 @@ const AddRelation = (props: {
       <Show when={relation()}>
         <ReferentSearch referents={others()} label="関係の相手を検索">
           {(object) => (
-            <button class="px-2 py-0.5 hover:bg-link/10 border border-link/60 rounded text-sm text-link"
-              type="button"
-              onClick={() => add(object.id)}
+            <ButtonMutation class="px-2 py-0.5 hover:bg-link/10 border border-link/60 rounded text-sm text-link"
+              onApply={() => add(object.id)}
             >
               追加
-            </button>
+            </ButtonMutation>
           )}
         </ReferentSearch>
       </Show>
     </div>
+  );
+};
+
+/**
+ * A section of the details, read by default and edited on its own, by a user who may write on its workspace or its
+ * document. It reads the access of the document while it is shown.
+ */
+const DetailSection = (props: {
+  session: ClientSession;
+  workspace: WorkspaceId | undefined;
+  section: SectionId;
+  onOpen: (referent: ReferentId) => void;
+}) => {
+  const revision = createRevision((listener) => props.session.subscribe(listener));
+  const document = createMemo(() => {
+    revision();
+    return (props.session.view({ kind: "section", id: props.section }) as SectionState | undefined)?.document;
+  });
+  useAggregate(() => {
+    const id = document();
+    return id ? { kind: "access", id } : undefined;
+  });
+  const role = useRole(() => props.session, () => [props.workspace, document()].filter((id) => id !== undefined));
+  return (
+    <EditScope label="詳細" writable={mayWrite(role())}>
+      <SectionView session={props.session} section={props.section} onOpen={props.onOpen} />
+    </EditScope>
   );
 };
 
@@ -141,7 +173,8 @@ const kindLabel = (referent: ReferentState): string => {
 /**
  * The buttons that change what `referent` is, when it can: promote a comment to a topic of the workspace of the
  * document it comments on, and mark a topic as a relation, or take the mark off again. Where the last of these
- * operations stands shows beside them, as the button that sent it is replaced as its result is predicted.
+ * operations stands shows beside them, as the button that sent it is replaced as its result is predicted. They are
+ * not drawn while `useReadOnly()` is.
  */
 const Promote = (props: { session: ClientSession; referent: ReferentState }) => {
   const revision = createRevision((listener) => props.session.subscribe(listener));
@@ -150,32 +183,31 @@ const Promote = (props: { session: ClientSession; referent: ReferentState }) => 
   const workspace = createMemo(() => (revision(), Referents.workspaceOf(props.session, props.referent.id)));
   const operation = useOperation(props.session);
   const send = (step: Step) => operation.send([step]);
-  const button = "px-2 py-0.5 border border-link/60 rounded text-xs text-link hover:bg-link/10";
+  const readOnly = useReadOnly();
+  const button = "px-2 py-0.5 border border-link/60 rounded text-xs text-link hover:bg-link/10 disabled:opacity-50";
   return (
     <>
-      <Show when={props.referent.kind === commentKind}>
-        <button class={button}
-          type="button"
+      <Show when={!readOnly() && props.referent.kind === commentKind}>
+        <ButtonMutation class={button}
           disabled={workspace() === undefined}
           title="ワークスペースのトピックとして扱えるようにする"
-          onClick={() => {
+          onApply={() => {
             const id = workspace();
             if (id) send(Annotate.promote(props.referent.id, id));
           }}
         >
           トピックにする
-        </button>
+        </ButtonMutation>
       </Show>
-      <Show when={props.referent.kind === topicKind && !isRelation(props.referent)}>
-        <button class={button}
-          type="button"
+      <Show when={!readOnly() && props.referent.kind === topicKind && !isRelation(props.referent)}>
+        <ButtonMutation class={button}
           title="関係のラベルとしても使えるようにする"
-          onClick={() => send(Annotate.markAsRelation(props.referent.id))}
+          onApply={() => send(Annotate.markAsRelation(props.referent.id))}
         >
           関係として使う
-        </button>
+        </ButtonMutation>
       </Show>
-      <Show when={isRelation(props.referent)}>
+      <Show when={!readOnly() && isRelation(props.referent)}>
         <UnmarkRelation session={props.session} relation={props.referent} onUnmark={send} />
       </Show>
       <OperationNote class="order-last basis-full"
@@ -193,7 +225,8 @@ const isRelational = (link: LinkState): boolean =>
 /**
  * The detail view of a referent: its label, kind and aliases, its details as editable sections, the spans that mention
  * it, its relations, stated and derived, the properties of a relation, and the other referents it is linked with. It
- * reads all of these while it is open.
+ * reads all of these while it is open. Each section of the details is read until it is edited on its own; the rest
+ * follows the mode around it, and its means of editing are not drawn while it is read-only.
  */
 export function ReferentDetail(props: {
   session: ClientSession;
@@ -216,6 +249,7 @@ export function ReferentDetail(props: {
     return parent?.kind === "workspace" ? parent.id : undefined;
   });
   const graph = useRelationGraph(workspace);
+  const readOnly = useReadOnly();
   // Changing, removing and adding the referent's relations, which shows below its list.
   const relationOperation = useOperation(props.session);
   const focus = useRelationFocus();
@@ -265,7 +299,7 @@ export function ReferentDetail(props: {
       <section class="flex flex-col gap-2">
         <h4 class="font-bold text-sm text-dim">詳細</h4>
         <For each={details.sections()} fallback={<p class="text-sm text-dim">詳細の Document がありません</p>}>
-          {(section) => <SectionView session={props.session} section={section} onOpen={props.onOpen} />}
+          {(section) => <DetailSection session={props.session} workspace={workspace()} section={section} onOpen={props.onOpen} />}
         </For>
       </section>
 
@@ -297,7 +331,7 @@ export function ReferentDetail(props: {
             </For>
           </ul>
           <OperationNote session={props.session} operation={relationOperation} />
-          <Show when={workspace()}>
+          <Show when={readOnly() ? undefined : workspace()}>
             {(id) => <AddRelation session={props.session} workspace={id()} subject={props.referent} graph={graph} operation={relationOperation} />}
           </Show>
         </section>

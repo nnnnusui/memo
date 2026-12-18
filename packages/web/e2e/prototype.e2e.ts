@@ -16,6 +16,7 @@ const pane = (page: Page, name: string) => {
     role: root.getByTestId("role"),
     streams: root.getByTestId("streams"),
     settings: root.getByRole("button", { name: "権限設定" }),
+    reading: root.getByRole("button", { name: "閲覧モード" }),
     workspaceAccess: root.getByRole("region", { name: /^ワークスペース「.*」 の権限$/ }),
     documentAccess: root.getByRole("region", { name: /^ドキュメント「.*」 の権限$/ }),
   };
@@ -302,6 +303,7 @@ test("a new topic is highlighted in both panes, and its details edited in one sh
   await expect(tooltip(page, "詳細はまだありません")).toBeVisible();
   await tooltip(page, "コマンド").getByRole("button", { name: "詳細を開く" }).click();
   const details = a.detail.getByTestId("editable-text").first();
+  await a.detail.getByRole("button", { name: "詳細を編集" }).first().click();
   await details.click();
   await page.keyboard.type("集約に送る操作の要求");
   await details.blur();
@@ -678,10 +680,18 @@ test("a rejected annotation shows in the text, to be sent again with its whole f
   const a = pane(page, "A");
   const b = pane(page, "B");
   await a.settings.click();
-  await a.workspaceAccess.getByLabel("role of B").selectOption("viewer");
-  await expect(b.role).toHaveText("role viewer");
+  // A viewer only reads, so the comment is sent while offline and arrives after the role is lowered.
+  const commentAsViewer = async (text: string) => {
+    await annotate(page, b.editor, "ID");
+    await b.panel.getByRole("textbox", { name: "コメント" }).fill(text);
+    await b.toggle.click();
+    await b.panel.getByRole("button", { name: "コメントを付ける" }).click();
+    await a.workspaceAccess.getByLabel("role of B").selectOption("viewer");
+    await b.toggle.click();
+    await expect(b.role).toHaveText("role viewer");
+  };
 
-  await comment(page, b, "ID", "却下されるコメント");
+  await commentAsViewer("却下されるコメント");
   const rejected = b.editor.locator('[data-state="rejected"]');
   await expect(rejected).toHaveText("ID", annotationArrives);
   await rejected.hover();
@@ -696,7 +706,9 @@ test("a rejected annotation shows in the text, to be sent again with its whole f
   await expect(rejected).toHaveCount(0);
   await expect(b.root.getByText(/rejected/)).toHaveCount(0);
 
-  await comment(page, b, "ID", "送り直すコメント");
+  await a.workspaceAccess.getByLabel("role of B").selectOption("editor");
+  await expect(b.role).toHaveText("role editor");
+  await commentAsViewer("送り直すコメント");
   await expect(rejected).toHaveText("ID", annotationArrives);
   await a.workspaceAccess.getByLabel("role of B").selectOption("commenter");
   await expect(b.role).toHaveText("role commenter");
@@ -716,6 +728,7 @@ test("a relation stated by an annotation opens the side panel, which defines the
   const b = pane(page, "B");
   await openReferent(a.root, "一郎");
   const details = a.detail.getByTestId("editable-text").first();
+  await a.detail.getByRole("button", { name: "詳細を編集" }).first().click();
   await details.click();
   await page.keyboard.type("同僚の健");
   await details.blur();
@@ -806,6 +819,10 @@ test("a relation added in the detail view shows in its list, and in the tooltip 
   await expect(tip.getByTestId("referent-tip-relations")).toContainText("→ 友人 次郎");
   const pair = tip.getByTestId("referent-tip-pair");
   await expect(pair.getByRole("listitem")).toContainText("←");
+  // Read until edited, it names the relation in place of its select.
+  await expect(pair.getByTestId("relation-name")).toHaveText("友人");
+  await expect(pair.getByRole("combobox", { name: "関係" })).toHaveCount(0);
+  await pair.getByRole("button", { name: "関係を編集" }).click();
   await expect(pair.getByRole("combobox", { name: "関係" }).locator("option:checked")).toHaveText("友人");
   // Neither end is named: the tooltip is of 健, opened in the details of 太郎.
   await expect(pair.getByRole("listitem")).not.toContainText("太郎");
@@ -818,6 +835,7 @@ test("the tooltip of a span edits the relations between the referent whose detai
   await details.locator("span[aria-expanded]").filter({ hasText: "健" }).hover();
   const pair = tooltip(page, "健").getByTestId("referent-tip-pair");
   await expect(page.getByRole("region", { name: "「太郎」との関係" })).toHaveCount(1);
+  await pair.getByRole("button", { name: "関係を編集" }).click();
   const relation = pair.getByRole("combobox", { name: "関係" });
   await expect(relation).toHaveCount(1, annotationArrives);
   await expect(relation.locator("option:checked")).toHaveText("友人");
@@ -865,6 +883,7 @@ test("a comment promoted to a topic, then marked as a relation, labels a relatio
   await openReferent(a.root, "太郎");
   await a.detail.getByTestId("editable-text").first().locator("span[aria-expanded]").filter({ hasText: "健" }).hover();
   const pair = tooltip(page, "健").getByTestId("referent-tip-pair");
+  await pair.getByRole("button", { name: "関係を編集" }).click();
   await pair.getByRole("button", { name: "関係を追加" }).click();
   await pair.getByRole("textbox", { name: "追加する関係" }).fill("ID");
   await pair.getByRole("button", { name: "ID", exact: true }).click();
@@ -964,4 +983,51 @@ test("toasts stack beside the notice icon, spread once clicked, and are put away
   await stack.getByRole("button", { name: "取り消し" }).first().click();
   await expect(icon).toHaveAccessibleName("通知");
   await expect(stack).toHaveCount(0);
+});
+
+test("a pane switched to reading hides the means of editing, while a section of the details is still edited on its own", async ({ page }) => {
+  const a = pane(page, "A");
+  await openReferent(a.root, "太郎");
+  await expect(a.detail.getByRole("button", { name: "関係として使う", exact: true })).toBeVisible();
+  await expect(a.detail.getByRole("group", { name: "関係を追加" })).toBeVisible();
+
+  await a.reading.click();
+  await expect(a.reading).toHaveAttribute("aria-pressed", "true");
+  await expect(a.editor).toHaveAttribute("contenteditable", "false");
+  await selectText(a.editor, "ID");
+  await expect(menuOf(page)).toHaveCount(0);
+  await expect(a.detail.getByRole("button", { name: "関係として使う", exact: true })).toHaveCount(0);
+  await expect(a.detail.getByRole("group", { name: "関係を追加" })).toHaveCount(0);
+  await expect(a.detail.getByTestId("referent-relations").getByRole("combobox")).toHaveCount(0);
+
+  // A section of the details is read by default, and edited on its own whatever the mode of the pane.
+  const details = a.detail.getByTestId("editable-text").first();
+  await expect(details).toHaveAttribute("contenteditable", "false");
+  await a.detail.getByRole("button", { name: "詳細を編集" }).first().click();
+  await expect(details).toHaveAttribute("contenteditable", "plaintext-only");
+  await a.detail.getByRole("button", { name: "詳細の編集を終える" }).first().click();
+  await expect(details).toHaveAttribute("contenteditable", "false");
+
+  await a.reading.click();
+  await expect(a.editor).toHaveAttribute("contenteditable", "plaintext-only");
+  await expect(details).toHaveAttribute("contenteditable", "false");
+});
+
+test("a viewer only reads: the pane cannot be switched to editing, and no part offers to be edited", async ({ page }) => {
+  const a = pane(page, "A");
+  const b = pane(page, "B");
+  await a.settings.click();
+  await a.workspaceAccess.getByLabel("role of B").selectOption("viewer");
+  await expect(b.role).toHaveText("role viewer");
+
+  await expect(b.reading).toBeDisabled();
+  await expect(b.reading).toHaveAttribute("aria-pressed", "true");
+  await expect(b.editor).toHaveAttribute("contenteditable", "false");
+  await openReferent(b.root, "太郎");
+  await expect(b.detail.getByTestId("editable-text").first()).toHaveAttribute("contenteditable", "false");
+  await expect(b.detail.getByRole("button", { name: "詳細を編集" })).toHaveCount(0);
+  await b.detail.getByTestId("editable-text").first().locator("span[aria-expanded]").filter({ hasText: "健" }).hover();
+  const pair = tooltip(page, "健").getByTestId("referent-tip-pair");
+  await expect(pair.getByTestId("relation-name")).toHaveText("友人");
+  await expect(pair.getByRole("button", { name: "関係を編集" })).toHaveCount(0);
 });

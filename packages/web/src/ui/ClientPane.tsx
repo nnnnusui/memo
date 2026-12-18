@@ -4,7 +4,7 @@ import type { ReferentId, SectionId, WorkspaceId } from "@/core/domain/id";
 import type { SectionState } from "@/core/domain/section/Section";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { createRevision } from "@/web/fn/createRevision";
-import { Grants } from "@/web/notes/Grants";
+import { ReadOnly } from "@/web/fn/context/ReadOnly";
 import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
@@ -16,15 +16,20 @@ import { RelationFocusProvider, useRelationFocus } from "./relation/RelationFocu
 import { RelationMapPanel } from "./relation/RelationMapPanel";
 import { RelationSidePanel } from "./relation/RelationSidePanel";
 import { SectionView } from "./SectionView";
+import { mayWrite, useRole } from "./role";
 import { useAggregate, useAggregates, useWatch } from "./subscription";
 import { cn } from "@/web/fn/cn";
+import { Icon } from "@/web/ui/icon";
+import { editIcon, readModeIcon } from "@/web/ui/icon/names";
 
 const latencies = [0, 300, 1500];
 
 /**
  * One client: its connection controls, its role on the section, the section to edit and annotate, its referents, the
  * relation map of the workspace, the detail view of the referent opened from the list or from a tooltip, the side
- * panel of the relations in focus, and the settings of the roles. An owner sets
+ * panel of the relations in focus, and the settings of the roles. A switch makes the pane read-only, as it always is for
+ * a user who may not write, which hides the means of editing; the parts that are read by default are edited on their
+ * own, through `EditScope`, either way. The settings of the roles are not content, and stay. An owner sets
  * the roles of the others there, as switching who is signed in would. It reads what it shows, inside a
  * `SubscriptionProvider` of its session. Signing in or out is asked of the owner of the session, which replaces it.
  */
@@ -70,14 +75,18 @@ export function ClientPane(props: {
   });
 
   // The role on the section: the strongest one granted on its workspace or its document.
-  const role = createMemo(() => {
-    revision();
+  const role = useRole(() => props.session, () => {
     const id = document();
-    return Grants.roleOf(props.session, id ? [props.workspace, id] : [props.workspace], props.session.name);
+    return id ? [props.workspace, id] : [props.workspace];
   });
+  // The pane is edited until it is switched to reading, and only read by a user who may not write.
+  const [reading, setReading] = createSignal(false);
+  const writable = () => mayWrite(role());
+  const readOnly = () => reading() || !writable();
 
   return (
     <RelationFocusProvider>
+      <ReadOnly value={readOnly}>
       <section class="flex-1 min-w-0 md:min-w-96 p-4 bg-panel rounded-lg flex flex-col gap-3">
         <header class="flex flex-wrap items-center gap-3">
           <h2 class="font-bold text-lg">Client {props.session.name ?? "(anonymous)"}</h2>
@@ -155,6 +164,21 @@ export function ClientPane(props: {
           >
             権限設定
           </button>
+          <button
+            class={cn(
+              "px-2 py-0.5 disabled:opacity-50 border border-dim/40 aria-pressed:border-link/60 rounded",
+              "flex items-center gap-1",
+              "aria-pressed:text-link hover:text-main",
+            )}
+            type="button"
+            aria-pressed={readOnly() ? "true" : "false"}
+            disabled={!writable()}
+            title={writable() ? "閲覧モードと編集モードを切り替える" : "この権限では閲覧のみできます"}
+            onClick={() => setReading(!reading())}
+          >
+            <Icon icon={readOnly() ? readModeIcon : editIcon} />
+            閲覧モード
+          </button>
         </div>
 
         <Show when={settings()}>
@@ -205,6 +229,7 @@ export function ClientPane(props: {
           <FocusedRelations session={props.session} workspace={props.workspace} onOpen={setOpened} />
         </div>
       </section>
+      </ReadOnly>
     </RelationFocusProvider>
   );
 }

@@ -2,6 +2,7 @@ import { render, type JSX } from "@solidjs/web";
 import { createEffect, createSignal, For, getOwner, Match, onSettled, runWithOwner, Show, Switch, type Accessor, type ParentProps } from "solid-js";
 
 import { cn } from "@/web/fn/cn";
+import { useReadOnly } from "@/web/fn/context/ReadOnly";
 import type { TextMark } from "@/web/notes/Referents";
 import type { CharStatus, EditStatus, RejectedEdit, StatusOnly } from "@/web/text/EditStatus";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
@@ -250,7 +251,8 @@ const Runs = (p: {
  * Hovering an annotated span shows `tip` of its marks, built once per span and given the marks as they change, so a
  * tooltip keeps its state while the text around it updates; selecting text shows a toolbar whose button passes the
  * first and last characters of the selection to `onAnnotate`. The browser's own undo is off, as it would replay edits
- * on rebuilt nodes.
+ * on rebuilt nodes. While `useReadOnly()` is, the text is not editable and the toolbar does not show; a draft is
+ * committed as it becomes read-only.
  */
 export function EditableText(props: {
   chars: readonly VisibleChar[];
@@ -275,6 +277,7 @@ export function EditableText(props: {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const [shown, setShown] = createSignal<Shown>({ chars: [], marks: [], status: noStatus });
   const [resync, setResync] = createSignal(0);
+  const readOnly = useReadOnly();
 
   const owner = getOwner();
   /**
@@ -339,6 +342,11 @@ export function EditableText(props: {
    */
   const own = (event: Event) => event.target instanceof Node && element?.contains(event.target) === true;
 
+  // A draft is committed as the text becomes read-only, so that what was typed is kept.
+  createEffect(readOnly, (read) => {
+    if (read) commit();
+  });
+
   const scheduleCommit = () => {
     clearTimeout(timer);
     timer = setTimeout(commit, idleCommitMs);
@@ -349,12 +357,13 @@ export function EditableText(props: {
       <Polymorphic
         class={cn(
           "min-h-12 leading-relaxed",
-          "p-2 bg-base/60 rounded outline-none focus:ring-1 focus:ring-link/60",
+          "p-2 bg-base/60 data-[read-only]:bg-transparent rounded outline-none focus:ring-1 focus:ring-link/60",
           "whitespace-pre-wrap",
         )}
         as={[BubbleMenu.Target, "div"]}
         ref={(it: HTMLElement) => (element = it)}
-        contenteditable="plaintext-only"
+        contenteditable={readOnly() ? "false" : "plaintext-only"}
+        data-read-only={readOnly() ? "" : undefined}
         spellcheck={false}
         data-testid="editable-text"
         onBeforeInput={(event: InputEvent) => {
@@ -384,6 +393,7 @@ export function EditableText(props: {
         }}
         onBlur={commit}
       />
+      <Show when={!readOnly()}>
       <BubbleMenu.Content
         // Inverted colors and a short pop-in, so that the menu is noticed when it appears over the text.
         class={cn(
@@ -406,6 +416,7 @@ export function EditableText(props: {
           <Icon icon={annotateIcon} />
         </BubbleMenu.Item>
       </BubbleMenu.Content>
+      </Show>
     </BubbleMenu>
   );
 }

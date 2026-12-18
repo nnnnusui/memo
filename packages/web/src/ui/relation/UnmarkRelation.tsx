@@ -6,6 +6,7 @@ import { inverseOf } from "@/core/domain/link/LinkKind";
 import type { ReferentState } from "@/core/domain/referent/Referent";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { cn } from "@/web/fn/cn";
+import { ButtonMutation } from "@/web/ui/ButtonMutation";
 import { createRevision } from "@/web/fn/createRevision";
 import { Annotate, type Step } from "@/web/notes/Annotate";
 import { Referents } from "@/web/notes/Referents";
@@ -62,25 +63,23 @@ export const UnmarkRelation = (props: { session: ClientSession; relation: Refere
   const Item = (item: { link: LinkState; text: string; remove: (link: LinkId) => Step }) => (
     <li class="flex items-center gap-2">
       <span>{item.text}</span>
-      <button class="ml-auto px-1 text-xs text-dim hover:text-accent"
-        type="button"
-        onClick={() => removal.send([item.remove(item.link.id)])}
+      <ButtonMutation class="ml-auto px-1 text-xs text-dim hover:text-accent"
+        onApply={() => removal.send([item.remove(item.link.id)])}
       >
         削除
-      </button>
+      </ButtonMutation>
     </li>
   );
 
   return (
     <>
-      <button class={button}
-        type="button"
+      <ButtonMutation class={button}
         disabled={!known()}
         title="関係のラベルとしては使わず、トピックとしてだけ扱う"
-        onClick={() => (used() ? setOpen(true) : unmark())}
+        onApply={() => (used() ? setOpen(true) : unmark())}
       >
         関係として使うのをやめる
-      </button>
+      </ButtonMutation>
       <dialog
         class={cn(
           "max-w-md",
@@ -135,13 +134,12 @@ export const UnmarkRelation = (props: { session: ClientSession; relation: Refere
           </Show>
           <OperationNote session={props.session} operation={removal} />
           <div class="flex justify-end gap-2">
-            <button class={button}
-              type="button"
+            <ButtonMutation class={button}
               disabled={used()}
-              onClick={unmark}
+              onApply={unmark}
             >
               関係として使うのをやめる
-            </button>
+            </ButtonMutation>
             <button class="px-2 py-0.5 text-xs text-dim hover:text-main"
               type="button"
               onClick={() => setOpen(false)}
