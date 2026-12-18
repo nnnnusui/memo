@@ -153,7 +153,7 @@ export const ToastProvider = (props: ParentProps) => {
               class={cn(
                 "relative data-[expanded]:max-h-[60vh]",
                 "outline-none",
-                "flex flex-col gap-1 data-[folded]:overflow-visible",
+                "flex flex-col gap-1 data-[folded]:overflow-visible overscroll-contain",
               )}
               as="ul"
               ref={(element) => (stack = element)}
