@@ -12,7 +12,7 @@ import { shownThrough, type ClientSession } from "@/web/sync/ClientSession";
 
 import { describeRejection } from "./describeRejection";
 import { Icon } from "@/web/ui/icon";
-import { addIcon, refreshingIcon } from "@/web/ui/icon/names";
+import { addIcon, openDetailIcon, refreshingIcon } from "@/web/ui/icon/names";
 import { RejectionActions, type StatusActions } from "./RejectionActions";
 import { RelationPicker, resolveChoice, type RelationChoice } from "./relation/RelationPicker";
 import { StatedRelationEdit } from "./relation/StatedRelationEdit";
@@ -237,8 +237,9 @@ const Item = (props: ItemProps) => {
       <Show when={referent()} fallback={<span class="text-dim">(missing)</span>}>
         {(current) => (
           <>
-            <div class="flex items-center gap-2">
-              <span class="font-bold">{current().kind === commentKind ? "コメント" : current().label}</span>
+            {/* The icon's bottom is on the label's. */}
+            <div class="flex items-end gap-2">
+              <span class="mt-1 font-bold">{current().kind === commentKind ? "コメント" : current().label}</span>
               {/* Always there, so its icon is loaded before it shows; it fades in and out instead. */}
               <span class="opacity-0 data-[shown]:opacity-100 transition-opacity duration-300 text-xs text-dim"
                 role="status"
@@ -250,11 +251,13 @@ const Item = (props: ItemProps) => {
                 <Icon icon={refreshingIcon} />
               </span>
               <Show when={!rejection()}>
-                <button class="ml-auto text-xs text-link hover:underline"
+                <button class="h-full ml-auto mb-0.5 px-1 text-link hover:text-main"
                   type="button"
+                  aria-label="詳細を開く"
+                  title="詳細を開く"
                   onClick={() => props.onOpen(current().id)}
                 >
-                  詳細を開く
+                  <Icon icon={openDetailIcon} />
                 </button>
               </Show>
             </div>
@@ -285,7 +288,7 @@ const Item = (props: ItemProps) => {
  */
 export function ReferentTip(props: { session: ClientSession; marks: readonly TextMark[]; onOpen: (referent: ReferentId) => void }) {
   return (
-    <ul class="py-1 flex flex-col gap-2">
+    <ul class="pb-1 flex flex-col gap-2">
       <For each={props.marks} keyed={(mark) => mark.link.id}>
         {(mark) => <Item session={props.session} mark={mark()} onOpen={props.onOpen} />}
       </For>
