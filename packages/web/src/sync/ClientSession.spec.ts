@@ -183,6 +183,32 @@ describe("client sessions on a local server", () => {
     c.disconnect();
   });
 
+  it("tell where an operation stands, and each rejection once as it arrives", async () => {
+    const { server, workspace, section, a } = await setup();
+    const c = connectClient(server, "C", { latency: 0, grace: 0 });
+    const told: string[] = [];
+    const stop = c.onRejected((rejection) => told.push(rejection.id));
+    const target = { kind: "section", id: section };
+    const flow = c.submitFlow([{ target, kind: "writeText", payload: { piece: { id: PieceId.generate(), text: "C" }, after: null } }]);
+    expect(c.statusOf(flow)).toEqual({ kind: "pending" });
+    await settle();
+    const status = c.statusOf(flow);
+    expect(status.kind).toBe("rejected");
+    const rejected = status.kind === "rejected" ? status.rejection.id : undefined;
+    expect(told).toEqual([rejected]);
+    expect(c.statusOf(rejected!)).toEqual(status);
+
+    a.submit({ kind: "access", id: workspace }, "grant", { user: "C", role: "editor" });
+    await settle();
+    c.resend(rejected!);
+    expect(c.statusOf(flow)).toEqual({ kind: "pending" });
+    await settle();
+    expect(c.statusOf(flow)).toEqual({ kind: "done" });
+    expect(told).toHaveLength(1);
+    stop();
+    c.disconnect();
+  });
+
   it("send the rejected commands of a flow again together, in the order they were sent", async () => {
     const { server, workspace, section, a } = await setup();
     const c = connectClient(server, "C", { latency: 0, grace: 0 });

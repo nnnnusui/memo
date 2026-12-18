@@ -20,6 +20,12 @@ import type { LocalServer } from "./LocalServer";
 export type Rejection = { id: string; target: Target; command: AnyCommand; error: unknown; flow?: string };
 
 /**
+ * Where an operation, a command or a flow, stands: on its way while one of its commands is, `rejected` while one is,
+ * with the rejection that tells why, and `done` otherwise, once accepted or discarded.
+ */
+export type OperationStatus = { kind: "pending" } | { kind: "rejected"; rejection: Rejection } | { kind: "done" };
+
+/**
  * The lookups of `session` through every layer, the rejected commands included, for what is only shown, such as the
  * label of a rejected referent.
  */
@@ -88,8 +94,11 @@ export type ClientSession = {
   answerOrigin: (query: DiscoveryQuery) => { kind: "fresh" | "cache" } | undefined;
   /** The streams this client is subscribed to now. */
   subscribed: () => readonly string[];
-  /** Predicts and queues a command; `payload` follows the command `kind` of the aggregate of `target`. */
-  submit: (target: Target, kind: string, payload: unknown) => void;
+  /**
+   * Predicts and queues a command; `payload` follows the command `kind` of the aggregate of `target`. Returns the
+   * command's ID.
+   */
+  submit: (target: Target, kind: string, payload: unknown) => string;
   /**
    * Submits `steps` in order as one flow, such as the commands of one annotation: they share a correlation ID, and a
    * rejection of one of them is sent again or discarded with the other rejected commands of the flow. Returns the flow.
@@ -109,6 +118,17 @@ export type ClientSession = {
    * referent a rejected link links to, or its own when it was sent alone. `undefined` when it is not rejected.
    */
   rejectionOf: (id: string) => Rejection | undefined;
+  /**
+   * Where the operation `id` stands: a command by its ID, or a flow by the ID `submitFlow` returned. A rejected command
+   * sent again is a new command with a new ID, but stays in its flow, so an operation to follow through its resending
+   * is sent as a flow, even of one command.
+   */
+  statusOf: (id: string) => OperationStatus;
+  /**
+   * Calls `listener` with each command the server rejects, once, as the rejection arrives, so that it can be told,
+   * such as in a toast. Returns the function that stops it.
+   */
+  onRejected: (listener: (rejection: Rejection) => void) => () => void;
   online: () => boolean;
   setOnline: (online: boolean) => void;
   latency: () => number;
@@ -159,6 +179,7 @@ export const connectClient = (
   const inbox: ServerMessage[] = [];
   let rejections: readonly Rejection[] = [];
   const listeners = new Set<() => void>();
+  const rejectionListeners = new Set<(rejection: Rejection) => void>();
   let online = true;
   let latency = options.latency ?? 0;
   let sending = false;
@@ -324,9 +345,11 @@ export const connectClient = (
           replicas.set(stream, Replica.reject(replicas.get(stream) ?? Replica.empty, next.command.metadata.id));
           const flow = next.command.metadata.correlationId;
           const rejection = { id: next.command.metadata.id, target: next.target, command: next.command, error: result.error };
-          rejections = [...rejections, flow === undefined ? rejection : { ...rejection, flow }];
+          const recorded: Rejection = flow === undefined ? rejection : { ...rejection, flow };
+          rejections = [...rejections, recorded];
           settledPending(stream);
           changed();
+          for (const listener of rejectionListeners) listener(recorded);
         }
       }
     } finally {
@@ -405,6 +428,14 @@ export const connectClient = (
     outbox.push({ target, command });
     changed();
     void pump();
+    return command.metadata.id;
+  };
+
+  const statusOf = (id: string): OperationStatus => {
+    const rejection = rejections.find((it) => it.id === id || it.flow === id);
+    if (rejection) return { kind: "rejected", rejection: flowOf(rejection.id)[0] ?? rejection };
+    const pending = outbox.some(({ command }) => command.metadata.id === id || command.metadata.correlationId === id);
+    return pending ? { kind: "pending" } : { kind: "done" };
   };
 
   return {
@@ -495,6 +526,11 @@ export const connectClient = (
       if (drop(id).length > 0) changed();
     },
     rejectionOf: (id) => flowOf(id)[0],
+    statusOf,
+    onRejected: (listener) => {
+      rejectionListeners.add(listener);
+      return () => rejectionListeners.delete(listener);
+    },
     pendingCount: () => [...replicas.values()].reduce((count, replica) => count + replica.pending.length, 0),
     rejections: () => rejections,
     online: () => online,
@@ -519,6 +555,7 @@ export const connectClient = (
       clearTimeout(transitTimer);
       for (const timer of lingering.values()) clearTimeout(timer);
       listeners.clear();
+      rejectionListeners.clear();
     },
   };
 };
