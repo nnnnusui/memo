@@ -915,7 +915,7 @@ test("an operation rejected from its button shows beside it and in a toast, and 
   await note.getByRole("button", { name: "再送" }).click();
   await expect(kind).toHaveText("トピック・関係", annotationArrives);
   await expect(note).toHaveCount(0);
-  await toast.getByRole("button", { name: "通知を閉じる" }).click();
+  await toast.getByRole("button", { name: "取り消し" }).click();
   await expect(toast).toHaveCount(0);
 });
 
@@ -957,8 +957,8 @@ test("toasts stack beside the notice icon, spread once clicked, and are put away
   await expect(stack).toHaveCount(0);
   await icon.click();
   await stack.click({ position: { x: 20, y: 10 } });
-  await stack.getByRole("button", { name: "通知を閉じる" }).first().click();
-  await stack.getByRole("button", { name: "通知を閉じる" }).first().click();
+  await stack.getByRole("button", { name: "取り消し" }).first().click();
+  await stack.getByRole("button", { name: "取り消し" }).first().click();
   await expect(icon).toHaveAccessibleName("通知");
   await expect(stack).toHaveCount(0);
 });

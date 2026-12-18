@@ -64,8 +64,8 @@ export const OperationNote = (props: { session: ClientSession; operation: Operat
           >
             <span>「{describeOperation(rejected(), link())}」が却下されました</span>
             <span class="text-dim">{describeRejection(rejected().error)}</span>
-            <span class="border border-main/30 rounded-lg overflow-hidden">
-              <RejectionActions
+            <span>
+              <RejectionActions small
                 rejection={rejected()}
                 label="却下された操作"
                 actions={{

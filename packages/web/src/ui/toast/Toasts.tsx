@@ -15,16 +15,17 @@ const stackDepth = 2;
 const stackShift = 3;
 
 /** The surface of a toast, a step lighter than the panes it lies over. */
-const surface = "bg-[color-mix(in_srgb,var(--color-panel),var(--color-main)_8%)] rounded shadow-lg shadow-black/60";
+const surface = "bg-[color-mix(in_srgb,var(--color-panel),var(--color-main)_8%)] rounded";
 
 /** The surface of a card behind the front toast, lighter again, so its shifted edge shows beside the front one. */
-const cardSurface = "bg-[color-mix(in_srgb,var(--color-panel),var(--color-main)_18%)] rounded shadow-lg shadow-black/60";
+const cardSurface = "bg-[color-mix(in_srgb,var(--color-panel),var(--color-main)_18%)] rounded";
 
 /**
- * One notice: `title`, such as the client it is about, and `body`, rendered while the toast shows, so it can hold
- * buttons that follow what it tells of.
+ * One notice: `title`, such as the client it is about, `body`, and `actions`, small buttons at its top right, rendered
+ * while the toast shows, so they follow what it tells of. A toast has no close button of its own: one of its actions
+ * closes it, with the function `show` gave, such as discarding the rejected operation it tells of.
  */
-export type Toast = { title: string; body: () => JSX.Element };
+export type Toast = { title: string; body: () => JSX.Element; actions: () => JSX.Element };
 
 /** Shows a toast and gives the function that closes it. */
 export type Toasts = { show: (toast: Toast) => () => void };
@@ -44,7 +45,7 @@ type Shown = Toast & { id: number };
  * rather than what is to be noticed. A toast `folded` behind the newest is not drawn; it stays in the page, so that
  * the newest is the same element folded and spread, and a press on it that spreads the stack still reaches it.
  */
-const ToastItem = (props: { toast: Shown; folded: boolean; onClose: () => void }) => (
+const ToastItem = (props: { toast: Shown; folded: boolean }) => (
   <li
     class={cn(
       "relative w-56",
@@ -60,13 +61,7 @@ const ToastItem = (props: { toast: Shown; folded: boolean; onClose: () => void }
   >
     <div class="flex items-center gap-2">
       <span class="font-bold">{props.toast.title}</span>
-      <button class="ml-auto text-dim hover:text-main"
-        type="button"
-        aria-label="通知を閉じる"
-        onClick={() => props.onClose()}
-      >
-        ✕
-      </button>
+      <span class="ml-auto">{props.toast.actions()}</span>
     </div>
     {props.toast.body()}
   </li>
@@ -167,7 +162,7 @@ export const ToastProvider = (props: ParentProps) => {
             </Show>
             <For each={toasts()} keyed={(toast) => toast.id}>
               {(toast) => (
-                <ToastItem toast={toast()} folded={!expanded() && toast() !== newest()} onClose={() => close(toast().id)} />
+                <ToastItem toast={toast()} folded={!expanded() && toast() !== newest()} />
               )}
             </For>
           </ul>

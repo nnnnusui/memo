@@ -229,8 +229,8 @@ const Item = (props: ItemProps) => {
           >
             <span class="text-accent">却下された注釈</span>
             <span class="text-xs text-dim">{describeRejection(rejected().error)}</span>
-            <span class="ml-auto border border-main/30 rounded-lg overflow-hidden">
-              <RejectionActions rejection={rejected()} actions={actions} label="却下された注釈" />
+            <span class="ml-auto">
+              <RejectionActions rejection={rejected()} actions={actions} label="却下された注釈" small />
             </span>
           </div>
         )}

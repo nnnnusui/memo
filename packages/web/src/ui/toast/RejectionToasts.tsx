@@ -6,6 +6,8 @@ import type { ClientSession, Rejection } from "@/web/sync/ClientSession";
 
 import { describeOperation } from "../describeOperation";
 import { describeRejection } from "../describeRejection";
+import { Icon } from "../icon";
+import { discardIcon } from "../icon/names";
 import { RejectionActions } from "../RejectionActions";
 import { useToasts } from "./Toasts";
 
@@ -16,41 +18,54 @@ export const clientName = (session: ClientSession): string => `Client ${session.
 const linkOf = (session: ClientSession, rejection: Rejection): LinkState | undefined =>
   (rejection.target.kind === "link" ? session.read(rejection.target)?.value as LinkState | undefined : undefined);
 
+/** The body of the toast of a rejected operation: what it tried, and why it was rejected. */
+const RejectionToast = (props: { session: ClientSession; rejection: Rejection }) => (
+  <div class="flex flex-col"
+    data-testid="rejection-toast"
+  >
+    <span>「{describeOperation(props.rejection, linkOf(props.session, props.rejection))}」が却下されました</span>
+    <span class="text-dim">{describeRejection(props.rejection.error)}</span>
+  </div>
+);
+
 /**
- * The body of the toast of a rejected operation: what it tried, why it was rejected, and while it still is, the buttons
- * to send it again or discard it, which close the toast.
+ * The buttons at the top right of the toast of a rejected operation: while it is still rejected, to send it again or
+ * discard it, either of which closes the toast; once it is not, as it was sent again or discarded elsewhere, the
+ * discard button only closes the toast.
  */
-const RejectionToast = (props: { session: ClientSession; rejection: Rejection; onClose: () => void }) => {
+const RejectionToastActions = (props: { session: ClientSession; rejection: Rejection; onClose: () => void }) => {
   const revision = createRevision((listener) => props.session.subscribe(listener));
   const rejected = createMemo(() => (revision(), props.session.statusOf(props.rejection.id).kind === "rejected"));
   return (
-    <div class="flex items-center gap-2"
-      data-testid="rejection-toast"
+    <Show
+      when={rejected()}
+      fallback={(
+        <button class="p-0.5 hover:bg-main/15 rounded text-xs/none text-dim hover:text-main"
+          type="button"
+          aria-label="取り消し"
+          title="通知を閉じる"
+          onClick={() => props.onClose()}
+        >
+          <Icon icon={discardIcon} />
+        </button>
+      )}
     >
-      <div class="flex flex-col">
-        <span>「{describeOperation(props.rejection, linkOf(props.session, props.rejection))}」が却下されました</span>
-        <span class="text-dim">{describeRejection(props.rejection.error)}</span>
-      </div>
-      <Show when={rejected()}>
-        <span class="ml-auto border border-main/30 rounded-lg overflow-hidden">
-          <RejectionActions class="text-xs/none"
-            rejection={props.rejection}
-            label="却下された操作"
-            actions={{
-              resend: (id) => {
-                props.session.resend(id);
-                props.onClose();
-              },
-              discard: (id) => {
-                props.session.discard(id);
-                props.onClose();
-              },
-              describe: describeRejection,
-            }}
-          />
-        </span>
-      </Show>
-    </div>
+      <RejectionActions small
+        rejection={props.rejection}
+        label="却下された操作"
+        actions={{
+          resend: (id) => {
+            props.session.resend(id);
+            props.onClose();
+          },
+          discard: (id) => {
+            props.session.discard(id);
+            props.onClose();
+          },
+          describe: describeRejection,
+        }}
+      />
+    </Show>
   );
 };
 
@@ -67,7 +82,8 @@ export const useRejectionToasts = (session: () => ClientSession) => {
       let close = () => {};
       close = toasts.show({
         title: clientName(current),
-        body: () => <RejectionToast session={current} rejection={rejection} onClose={() => close()} />,
+        body: () => <RejectionToast session={current} rejection={rejection} />,
+        actions: () => <RejectionToastActions session={current} rejection={rejection} onClose={() => close()} />,
       });
     }));
 };
