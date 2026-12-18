@@ -98,6 +98,7 @@ A pnpm monorepo of three packages: `@/shared` for what knows nothing of this pro
 | `ui/popover`, `TextTip` | The popover of legacity_util `shared-web`, with an anchor that may be a selected range and a choice of placement function, and a tooltip on a span of text made from its `InfoTip`, which stays open while the focus is inside it |
 | `ui/bubbleMenu` | `BubbleMenu`, a headless toolbar of actions on selected text: `BubbleMenu.Target` is given to any element through `as`, `BubbleMenu.Content` floats at the top right of the selection, and each `BubbleMenu.Item` gets the selection as its range, text and code point offsets in the target |
 | `ui/render/Polymorphic`, `ui/Button` | `as` composition and the button, from legacity_util `shared-web` |
+| `ui/scroll`, `fn/createElementSize` | The `Scroll` of legacity_util `shared-web`: a viewport with its own scrollbar, a track and a thumb in its parts, for where the browser's scrollbar is too heavy |
 | `ui/icon` | The `Icon` of legacity_util `shared-web`, by Iconify name. Each icon is fetched once from the Iconify API instead of bundled, since the page runs in a browser; the icon sets are neither installed nor deployed, and an icon-only button keeps its own label for when an icon cannot be loaded |
 
 The stack follows the NUI packages of legacity_util: Solid 2, Vite with `@solidjs/vite-plugin` in client mode (`src/App.tsx` in `src/Document.tsx`, built to a static `dist/client`), and Tailwind CSS 4 with `clsx` and `tailwind-merge`.
