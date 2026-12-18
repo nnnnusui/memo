@@ -11,11 +11,10 @@ import { Annotate, type Step } from "@/web/notes/Annotate";
 import { Referents } from "@/web/notes/Referents";
 import { Relations } from "@/web/notes/Relations";
 import type { ClientSession } from "@/web/sync/ClientSession";
-import type { SectionState } from "@/core/domain/section/Section";
 import { useReadOnly } from "@/web/fn/context/ReadOnly";
 import { ButtonMutation } from "@/web/ui/ButtonMutation";
 
-import { EditScope } from "./EditScope";
+import { EditMode, EditToggle } from "./EditScope";
 import { mayWrite, useRole } from "./role";
 
 import { useRelationFocus } from "./relation/RelationFocus";
@@ -136,33 +135,6 @@ const AddRelation = (props: {
   );
 };
 
-/**
- * A section of the details, read by default and edited on its own, by a user who may write on its workspace or its
- * document. It reads the access of the document while it is shown.
- */
-const DetailSection = (props: {
-  session: ClientSession;
-  workspace: WorkspaceId | undefined;
-  section: SectionId;
-  onOpen: (referent: ReferentId) => void;
-}) => {
-  const revision = createRevision((listener) => props.session.subscribe(listener));
-  const document = createMemo(() => {
-    revision();
-    return (props.session.view({ kind: "section", id: props.section }) as SectionState | undefined)?.document;
-  });
-  useAggregate(() => {
-    const id = document();
-    return id ? { kind: "access", id } : undefined;
-  });
-  const role = useRole(() => props.session, () => [props.workspace, document()].filter((id) => id !== undefined));
-  return (
-    <EditScope label="詳細" writable={mayWrite(role())}>
-      <SectionView session={props.session} section={props.section} onOpen={props.onOpen} />
-    </EditScope>
-  );
-};
-
 /** What `referent` is, as its detail view names it. */
 const kindLabel = (referent: ReferentState): string => {
   if (referent.kind === commentKind) return "コメント";
@@ -223,12 +195,37 @@ const isRelational = (link: LinkState): boolean =>
   link.kind === relationLink || link.kind === inverseOf || link.kind === subRelationOf;
 
 /**
- * The detail view of a referent: its label, kind and aliases, its details as editable sections, the spans that mention
- * it, its relations, stated and derived, the properties of a relation, and the other referents it is linked with. It
- * reads all of these while it is open. Each section of the details is read until it is edited on its own; the rest
- * follows the mode around it, and its means of editing are not drawn while it is read-only.
+ * The detail view of `referent`, read until the icon button beside its label starts editing it, whatever the mode of
+ * the pane, by a user who may write on the scopes it is in: its workspace, and the document of a comment.
  */
 export function ReferentDetail(props: {
+  session: ClientSession;
+  referent: ReferentId;
+  onOpen: (referent: ReferentId) => void;
+  onClose: () => void;
+}) {
+  const revision = createRevision((listener) => props.session.subscribe(listener));
+  const scopes = createMemo((): string[] => {
+    revision();
+    const workspace = Referents.workspaceOf(props.session, props.referent);
+    const parents = Referents.referentChain(props.session, props.referent).slice(1).map((target) => target.id).reverse();
+    return workspace ? [workspace, ...parents] : parents;
+  });
+  useAggregates(() => scopes().map((id): Target => ({ kind: "access", id })));
+  const role = useRole(() => props.session, scopes);
+  return (
+    <EditMode label="参照先" writable={mayWrite(role())}>
+      <DetailBody {...props} />
+    </EditMode>
+  );
+}
+
+/**
+ * The detail view of a referent: its label, kind and aliases, its details as editable sections, the spans that mention
+ * it, its relations, stated and derived, the properties of a relation, and the other referents it is linked with. It
+ * reads all of these while it is open. Its means of editing are not drawn while it is read-only.
+ */
+function DetailBody(props: {
   session: ClientSession;
   referent: ReferentId;
   onOpen: (referent: ReferentId) => void;
@@ -272,6 +269,7 @@ export function ReferentDetail(props: {
           <>
             <header class="flex flex-wrap items-baseline gap-2">
               <h3 class="font-bold">{current().label}</h3>
+              <EditToggle class="self-center" />
               <span class="text-xs text-dim"
                 data-testid="referent-kind"
               >{kindLabel(current())}</span>
@@ -299,7 +297,7 @@ export function ReferentDetail(props: {
       <section class="flex flex-col gap-2">
         <h4 class="font-bold text-sm text-dim">詳細</h4>
         <For each={details.sections()} fallback={<p class="text-sm text-dim">詳細の Document がありません</p>}>
-          {(section) => <DetailSection session={props.session} workspace={workspace()} section={section} onOpen={props.onOpen} />}
+          {(section) => <SectionView session={props.session} section={section} onOpen={props.onOpen} />}
         </For>
       </section>
 

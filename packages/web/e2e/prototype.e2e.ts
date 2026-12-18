@@ -303,7 +303,7 @@ test("a new topic is highlighted in both panes, and its details edited in one sh
   await expect(tooltip(page, "詳細はまだありません")).toBeVisible();
   await tooltip(page, "コマンド").getByRole("button", { name: "詳細を開く" }).click();
   const details = a.detail.getByTestId("editable-text").first();
-  await a.detail.getByRole("button", { name: "詳細を編集" }).first().click();
+  await a.detail.getByRole("button", { name: "参照先を編集" }).click();
   await details.click();
   await page.keyboard.type("集約に送る操作の要求");
   await details.blur();
@@ -728,7 +728,7 @@ test("a relation stated by an annotation opens the side panel, which defines the
   const b = pane(page, "B");
   await openReferent(a.root, "一郎");
   const details = a.detail.getByTestId("editable-text").first();
-  await a.detail.getByRole("button", { name: "詳細を編集" }).first().click();
+  await a.detail.getByRole("button", { name: "参照先を編集" }).click();
   await details.click();
   await page.keyboard.type("同僚の健");
   await details.blur();
@@ -806,6 +806,7 @@ test("the annotate panel searches every referent, starting from the selected tex
 test("a relation added in the detail view shows in its list, and in the tooltip of a span that refers to it", async ({ page }) => {
   const a = pane(page, "A");
   await openReferent(a.root, "健");
+  await a.detail.getByRole("button", { name: "参照先を編集" }).click();
   const form = a.detail.getByRole("group", { name: "関係を追加" });
   await form.getByRole("textbox", { name: "追加する関係" }).fill("友人");
   await form.getByRole("button", { name: "友人", exact: true }).click();
@@ -867,6 +868,7 @@ test("a comment promoted to a topic, then marked as a relation, labels a relatio
   const kind = a.detail.getByTestId("referent-kind");
   await expect(kind).toHaveText("コメント");
 
+  await a.detail.getByRole("button", { name: "参照先を編集" }).click();
   await a.detail.getByRole("button", { name: "トピックにする" }).click();
   await expect(kind).toHaveText("トピック", annotationArrives);
   // Now a topic of the workspace, it is listed with the others, in the other pane too.
@@ -894,6 +896,7 @@ test("a comment promoted to a topic, then marked as a relation, labels a relatio
 test("a relation in use is unmarked only once the links that use it, listed in a dialog, are removed", async ({ page }) => {
   const a = pane(page, "A");
   await openReferent(a.root, "分野");
+  await a.detail.getByRole("button", { name: "参照先を編集" }).click();
   const kind = a.detail.getByTestId("referent-kind");
   await expect(kind).toHaveText("トピック・関係");
   await a.detail.getByRole("button", { name: "関係として使うのをやめる" }).click();
@@ -918,6 +921,7 @@ test("an operation rejected from its button shows beside it and in a toast, and 
   await expect(b.role).toHaveText("role commenter");
 
   await openReferent(b.root, "健");
+  await b.detail.getByRole("button", { name: "参照先を編集" }).click();
   const kind = b.detail.getByTestId("referent-kind");
   await b.detail.getByRole("button", { name: "関係として使う", exact: true }).click();
   const note = b.detail.getByTestId("operation-rejected");
@@ -950,6 +954,7 @@ test("toasts stack beside the notice icon, spread once clicked, and are put away
   await expect(b.role).toHaveText("role commenter");
   for (const name of ["健", "次郎"]) {
     await openReferent(b.root, name);
+    await b.detail.getByRole("button", { name: "参照先を編集" }).click();
     await b.detail.getByRole("button", { name: "関係として使う", exact: true }).click();
     await expect(b.detail.getByTestId("operation-rejected")).toHaveCount(1, annotationArrives);
   }
@@ -985,30 +990,32 @@ test("toasts stack beside the notice icon, spread once clicked, and are put away
   await expect(stack).toHaveCount(0);
 });
 
-test("a pane switched to reading hides the means of editing, while a section of the details is still edited on its own", async ({ page }) => {
+test("a pane switched to reading hides the means of editing, while the detail view is edited on its own", async ({ page }) => {
   const a = pane(page, "A");
   await openReferent(a.root, "太郎");
-  await expect(a.detail.getByRole("button", { name: "関係として使う", exact: true })).toBeVisible();
-  await expect(a.detail.getByRole("group", { name: "関係を追加" })).toBeVisible();
+  // The detail view is read until it is edited, whatever the mode of the pane.
+  const details = a.detail.getByTestId("editable-text").first();
+  await expect(details).toHaveAttribute("contenteditable", "false");
+  await expect(a.detail.getByRole("button", { name: "関係として使う", exact: true })).toHaveCount(0);
+  await expect(a.detail.getByRole("group", { name: "関係を追加" })).toHaveCount(0);
+  await expect(a.detail.getByTestId("referent-relations").getByRole("combobox")).toHaveCount(0);
 
   await expect(a.editToggle).toHaveAccessibleName("ペインの編集を終える");
   await a.editToggle.click();
   await expect(a.editToggle).toHaveAccessibleName("ペインを編集");
   await expect(a.editToggle).toHaveAttribute("aria-pressed", "false");
   await expect(a.editor).toHaveAttribute("contenteditable", "false");
-  await expect(a.detail.getByRole("button", { name: "関係として使う", exact: true })).toHaveCount(0);
-  await expect(a.detail.getByRole("group", { name: "関係を追加" })).toHaveCount(0);
-  await expect(a.detail.getByTestId("referent-relations").getByRole("combobox")).toHaveCount(0);
 
-  // A section of the details is read by default, and edited on its own whatever the mode of the pane.
-  const details = a.detail.getByTestId("editable-text").first();
-  await expect(details).toHaveAttribute("contenteditable", "false");
-  await a.detail.getByRole("button", { name: "詳細を編集" }).first().click();
+  await a.detail.getByRole("button", { name: "参照先を編集" }).click();
   await expect(details).toHaveAttribute("contenteditable", "plaintext-only");
-  await a.detail.getByRole("button", { name: "詳細の編集を終える" }).first().click();
+  await expect(a.detail.getByRole("button", { name: "関係として使う", exact: true })).toBeVisible();
+  await expect(a.detail.getByRole("group", { name: "関係を追加" })).toBeVisible();
+  await expect(a.detail.getByTestId("referent-relations").getByRole("combobox").first()).toBeVisible();
+  await a.detail.getByRole("button", { name: "参照先の編集を終える" }).click();
   await expect(details).toHaveAttribute("contenteditable", "false");
+  await expect(a.detail.getByRole("group", { name: "関係を追加" })).toHaveCount(0);
 
-  // The selection menu of a text being read still annotates, and switches the mode of its text.
+  // The selection menu of a text being read still annotates, and switches the mode of what the text is in.
   await annotate(page, a.editor, "ID");
   await expect(a.panel.getByRole("button", { name: "「ID」を登録" })).toBeEnabled();
   await a.panel.getByRole("button", { name: "閉じる" }).click();
@@ -1017,7 +1024,7 @@ test("a pane switched to reading hides the means of editing, while a section of 
   await expect(a.editor).toHaveAttribute("contenteditable", "plaintext-only");
   await expect(details).toHaveAttribute("contenteditable", "false");
   await selectText(details, "健");
-  await menuOf(page).getByRole("button", { name: "詳細を編集" }).click();
+  await menuOf(page).getByRole("button", { name: "参照先を編集" }).click();
   await expect(details).toHaveAttribute("contenteditable", "plaintext-only");
 });
 
@@ -1034,7 +1041,7 @@ test("a viewer only reads: the pane cannot be switched to editing, and no part o
   await expect(menuOf(page)).toHaveCount(0);
   await openReferent(b.root, "太郎");
   await expect(b.detail.getByTestId("editable-text").first()).toHaveAttribute("contenteditable", "false");
-  await expect(b.detail.getByRole("button", { name: "詳細を編集" })).toHaveCount(0);
+  await expect(b.detail.getByRole("button", { name: "参照先を編集" })).toHaveCount(0);
   await b.detail.getByTestId("editable-text").first().locator("span[aria-expanded]").filter({ hasText: "健" }).hover();
   const pair = tooltip(page, "健").getByTestId("referent-tip-pair");
   await expect(pair.getByTestId("relation-name")).toHaveText("友人");
