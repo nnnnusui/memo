@@ -918,3 +918,39 @@ test("an operation rejected from its button shows beside it and in a toast, and 
   await toast.getByRole("button", { name: "通知を閉じる" }).click();
   await expect(toast).toHaveCount(0);
 });
+
+test("toasts stack, spread while hovered, and are put away behind a badge once their one period ends", async ({ page }) => {
+  await page.clock.install();
+  const a = pane(page, "A");
+  const b = pane(page, "B");
+  await a.settings.click();
+  await a.workspaceAccess.getByLabel("role of B").selectOption("commenter");
+  await expect(b.role).toHaveText("role commenter");
+  for (const name of ["健", "次郎"]) {
+    await openReferent(b.root, name);
+    await b.detail.getByRole("button", { name: "関係として使う", exact: true }).click();
+    await expect(b.detail.getByTestId("operation-rejected")).toHaveCount(1, annotationArrives);
+  }
+
+  const notices = page.getByRole("region", { name: "通知" });
+  const stack = notices.getByTestId("toast-stack");
+  await page.mouse.move(0, 0);
+  // Stacked, only the newest is read out; spread, both are.
+  await expect(stack).not.toHaveAttribute("data-expanded");
+  await expect(stack.getByRole("status")).toHaveCount(1);
+  await stack.hover();
+  await expect(stack).toHaveAttribute("data-expanded");
+  await expect(stack.getByRole("status")).toHaveCount(2);
+
+  await page.mouse.move(0, 0);
+  await page.clock.fastForward(9000);
+  await expect(stack).toHaveCount(0);
+  const badge = notices.getByRole("button", { name: "通知があります (2 件)" });
+  await expect(badge).toBeVisible();
+  await badge.click();
+  await expect(stack).toBeVisible();
+  await stack.hover();
+  await stack.getByRole("button", { name: "通知を閉じる" }).first().click();
+  await stack.getByRole("button", { name: "通知を閉じる" }).first().click();
+  await expect(notices.getByRole("button")).toHaveCount(0);
+});

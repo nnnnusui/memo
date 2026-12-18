@@ -18,3 +18,6 @@ export const addIcon = "mdi:plus";
 
 /** The icon of opening the detail view of a referent, such as from its tooltip: expanding the summary into it. */
 export const openDetailIcon = "lucide:maximize-2";
+
+/** The icon of the notices kept once their toasts are put away. */
+export const notificationIcon = "mdi:bell-outline";
