@@ -22,11 +22,8 @@ export const openDetailIcon = "lucide:maximize-2";
 /** The icon of the notices kept once their toasts are put away. */
 export const notificationIcon = "mdi:bell-outline";
 
-/** The icon of starting to edit a part that is read by default. */
+/** The icon of starting to edit a pane or a part of it, which is read until then. */
 export const editIcon = "mdi:pencil-outline";
 
-/** The icon of ending the editing of a part, which is read again. */
+/** The icon of ending the editing of a pane or a part of it, which is read again. */
 export const editDoneIcon = "mdi:check";
-
-/** The icon of a pane being read, on the switch between reading and editing. */
-export const readModeIcon = "mdi:eye-outline";

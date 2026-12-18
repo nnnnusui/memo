@@ -8,7 +8,8 @@ import type { CharStatus, EditStatus, RejectedEdit, StatusOnly } from "@/web/tex
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 import { BubbleMenu } from "@/web/ui/bubbleMenu";
 import { Icon } from "@/web/ui/icon";
-import { annotateIcon } from "@/web/ui/icon/names";
+import { annotateIcon, editDoneIcon, editIcon } from "@/web/ui/icon/names";
+import { editToggleLabel, useEditMode } from "@/web/ui/EditScope";
 import { Polymorphic } from "@/web/ui/render/Polymorphic";
 import { RejectionActions, type StatusActions } from "@/web/ui/RejectionActions";
 import { TextTip } from "@/web/ui/TextTip";
@@ -251,8 +252,9 @@ const Runs = (p: {
  * Hovering an annotated span shows `tip` of its marks, built once per span and given the marks as they change, so a
  * tooltip keeps its state while the text around it updates; selecting text shows a toolbar whose button passes the
  * first and last characters of the selection to `onAnnotate`. The browser's own undo is off, as it would replay edits
- * on rebuilt nodes. While `useReadOnly()` is, the text is not editable and the toolbar does not show; a draft is
- * committed as it becomes read-only.
+ * on rebuilt nodes. While `useReadOnly()` is, the text is not editable; a draft is committed as it becomes read-only.
+ * The toolbar shows whenever the user of the nearest `EditMode` may write, with a button that switches it, a pen or a
+ * check, after the one that annotates.
  */
 export function EditableText(props: {
   chars: readonly VisibleChar[];
@@ -278,6 +280,9 @@ export function EditableText(props: {
   const [shown, setShown] = createSignal<Shown>({ chars: [], marks: [], status: noStatus });
   const [resync, setResync] = createSignal(0);
   const readOnly = useReadOnly();
+  const mode = useEditMode();
+  // Annotating changes the text's links rather than the text, so it is offered whenever the user may write.
+  const mayAnnotate = () => (mode ? mode.writable() : !readOnly());
 
   const owner = getOwner();
   /**
@@ -393,7 +398,7 @@ export function EditableText(props: {
         }}
         onBlur={commit}
       />
-      <Show when={!readOnly()}>
+      <Show when={mayAnnotate()}>
       <BubbleMenu.Content
         // Inverted colors and a short pop-in, so that the menu is noticed when it appears over the text.
         class={cn(
@@ -415,6 +420,17 @@ export function EditableText(props: {
         >
           <Icon icon={annotateIcon} />
         </BubbleMenu.Item>
+        <Show when={mode?.writable() ? mode : undefined}>
+          {(current) => (
+            <BubbleMenu.Item class="p-2 focus-visible:bg-base/15 hover:bg-base/15 rounded-md text-lg/none"
+              aria-label={editToggleLabel(current())}
+              title={current().editing() ? "編集を終える" : "編集する"}
+              onApply={() => current().setEditing(!current().editing())}
+            >
+              <Icon icon={current().editing() ? editDoneIcon : editIcon} />
+            </BubbleMenu.Item>
+          )}
+        </Show>
       </BubbleMenu.Content>
       </Show>
     </BubbleMenu>

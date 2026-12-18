@@ -17,6 +17,8 @@ import { describeRejection } from "./describeRejection";
 import { EditableText } from "./editable/EditableText";
 import type { StatusActions } from "./RejectionActions";
 import { useAggregate, useAggregates, useWatch } from "./subscription";
+import { useEditMode } from "./EditScope";
+import { ReadOnly, useReadOnly } from "@/web/fn/context/ReadOnly";
 
 const pendingMark: MarkStatus = { kind: "pending" };
 
@@ -31,12 +33,16 @@ const markStatusOf = (session: ClientSession, link: LinkState): MarkStatus | und
 
 /**
  * One section to edit and annotate: its text, edited in place with tooltips on its annotated spans, and below it the
- * annotate panel for a selection. The client's own pending and rejected edits are shown in the text. The main text and the details of a referent are both shown this way. It reads the
+ * annotate panel for a selection, which works while the text is read as long as the user may write. The client's own pending and rejected edits are shown in the text. The main text and the details of a referent are both shown this way. It reads the
  * section, the links on it, and the referents of its marks, while it is shown.
  */
 export function SectionView(props: { session: ClientSession; section: SectionId; onOpen: (referent: ReferentId) => void }) {
   const revision = createRevision((listener) => props.session.subscribe(listener));
   const [span, setSpan] = createSignal<SelectedSpan>();
+  const mode = useEditMode();
+  const readOnly = useReadOnly();
+  // The annotate panel is not read-only while the text is, as annotating is offered whenever the user may write.
+  const annotateReadOnly = () => (mode ? !mode.writable() : readOnly());
 
   useAggregate(() => ({ kind: "section", id: props.section }));
   // The answer has the client's own links too, pending or rejected, read through every layer.
@@ -93,7 +99,11 @@ export function SectionView(props: { session: ClientSession; section: SectionId;
         onAnnotate={select}
       />
       <Show when={span()}>
-        {(current) => <AnnotatePanel session={props.session} span={current()} onDone={() => setSpan(undefined)} />}
+        {(current) => (
+          <ReadOnly value={annotateReadOnly}>
+            <AnnotatePanel session={props.session} span={current()} onDone={() => setSpan(undefined)} />
+          </ReadOnly>
+        )}
       </Show>
     </div>
   );

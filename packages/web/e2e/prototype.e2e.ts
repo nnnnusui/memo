@@ -16,7 +16,7 @@ const pane = (page: Page, name: string) => {
     role: root.getByTestId("role"),
     streams: root.getByTestId("streams"),
     settings: root.getByRole("button", { name: "権限設定" }),
-    reading: root.getByRole("button", { name: "閲覧モード" }),
+    editToggle: root.getByRole("button", { name: /^ペイン(を編集|の編集を終える)$/ }),
     workspaceAccess: root.getByRole("region", { name: /^ワークスペース「.*」 の権限$/ }),
     documentAccess: root.getByRole("region", { name: /^ドキュメント「.*」 の権限$/ }),
   };
@@ -991,11 +991,11 @@ test("a pane switched to reading hides the means of editing, while a section of 
   await expect(a.detail.getByRole("button", { name: "関係として使う", exact: true })).toBeVisible();
   await expect(a.detail.getByRole("group", { name: "関係を追加" })).toBeVisible();
 
-  await a.reading.click();
-  await expect(a.reading).toHaveAttribute("aria-pressed", "true");
+  await expect(a.editToggle).toHaveAccessibleName("ペインの編集を終える");
+  await a.editToggle.click();
+  await expect(a.editToggle).toHaveAccessibleName("ペインを編集");
+  await expect(a.editToggle).toHaveAttribute("aria-pressed", "false");
   await expect(a.editor).toHaveAttribute("contenteditable", "false");
-  await selectText(a.editor, "ID");
-  await expect(menuOf(page)).toHaveCount(0);
   await expect(a.detail.getByRole("button", { name: "関係として使う", exact: true })).toHaveCount(0);
   await expect(a.detail.getByRole("group", { name: "関係を追加" })).toHaveCount(0);
   await expect(a.detail.getByTestId("referent-relations").getByRole("combobox")).toHaveCount(0);
@@ -1008,9 +1008,17 @@ test("a pane switched to reading hides the means of editing, while a section of 
   await a.detail.getByRole("button", { name: "詳細の編集を終える" }).first().click();
   await expect(details).toHaveAttribute("contenteditable", "false");
 
-  await a.reading.click();
+  // The selection menu of a text being read still annotates, and switches the mode of its text.
+  await annotate(page, a.editor, "ID");
+  await expect(a.panel.getByRole("button", { name: "「ID」を登録" })).toBeEnabled();
+  await a.panel.getByRole("button", { name: "閉じる" }).click();
+  await selectText(a.editor, "ID");
+  await menuOf(page).getByRole("button", { name: "ペインを編集" }).click();
   await expect(a.editor).toHaveAttribute("contenteditable", "plaintext-only");
   await expect(details).toHaveAttribute("contenteditable", "false");
+  await selectText(details, "健");
+  await menuOf(page).getByRole("button", { name: "詳細を編集" }).click();
+  await expect(details).toHaveAttribute("contenteditable", "plaintext-only");
 });
 
 test("a viewer only reads: the pane cannot be switched to editing, and no part offers to be edited", async ({ page }) => {
@@ -1020,9 +1028,10 @@ test("a viewer only reads: the pane cannot be switched to editing, and no part o
   await a.workspaceAccess.getByLabel("role of B").selectOption("viewer");
   await expect(b.role).toHaveText("role viewer");
 
-  await expect(b.reading).toBeDisabled();
-  await expect(b.reading).toHaveAttribute("aria-pressed", "true");
+  await expect(b.editToggle).toHaveCount(0);
   await expect(b.editor).toHaveAttribute("contenteditable", "false");
+  await selectText(b.editor, "ID");
+  await expect(menuOf(page)).toHaveCount(0);
   await openReferent(b.root, "太郎");
   await expect(b.detail.getByTestId("editable-text").first()).toHaveAttribute("contenteditable", "false");
   await expect(b.detail.getByRole("button", { name: "詳細を編集" })).toHaveCount(0);
