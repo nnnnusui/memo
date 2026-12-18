@@ -6,7 +6,7 @@ import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
 import {
   RelationGraph, type RelationEdge, type RelationSources, type RelationVocabulary,
 } from "@/core/domain/readModel/RelationGraph";
-import { isRelation, topicKind, type ReferentState } from "@/core/domain/referent/Referent";
+import { commentKind, isRelation, memoKind, topicKind, type ReferentState } from "@/core/domain/referent/Referent";
 import type { SectionState } from "@/core/domain/section/Section";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import type { LayerEdge } from "@/web/graph/Layout";
@@ -119,16 +119,20 @@ const edgesOf = (referent: ReferentId, edges: readonly RelationEdge[]): Relation
   ...edges.filter((edge) => edge.object === referent && edge.subject !== referent),
 ];
 
+/** The kinds of referent no relation is stated from, by the text of their details. */
+const noRelationFrom: readonly string[] = [commentKind, memoKind];
+
 /**
  * The referent a relation stated in `section` is from: the one whose details the section is in, as far as the
- * streams up to it are known. `undefined` for a section of a page of the workspace, or of a comment's details.
+ * streams up to it are known. `undefined` for a section of a memo or of a comment's details: a memo is the subject of
+ * its mentions, but states no relation.
  */
 const subjectOfSection = (views: Views, section: SectionId): ReferentId | undefined => {
   const state = views.view({ kind: "section", id: section }) as SectionState | undefined;
   const document = state && (views.view({ kind: "document", id: state.document }) as DocumentState | undefined);
   if (document?.parent.kind !== "referent") return undefined;
   const subject = views.view({ kind: "referent", id: document.parent.id }) as ReferentState | undefined;
-  return subject && subject.kind !== "comment" ? subject.id : undefined;
+  return subject && !noRelationFrom.includes(subject.kind) ? subject.id : undefined;
 };
 
 /**

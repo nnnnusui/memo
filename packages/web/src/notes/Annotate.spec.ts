@@ -53,6 +53,18 @@ describe("Annotate", () => {
     expect(linkOf(steps[5]).target).toEqual({ kind: "referent", id: referent });
   });
 
+  it("creates a memo of the workspace with its details, writing its text only when there is some", () => {
+    const workspace = WorkspaceId.generate();
+    const { memo, document, section: text, steps } = Annotate.newMemo("買い物", workspace, "牛乳と卵");
+    expect(summaryOf(steps)).toEqual([
+      "referent.create", "document.create", "section.create", "document.addSection", "link.create", "section.writeText",
+    ]);
+    expect(steps[0]?.payload).toEqual({ id: memo, kind: "memo", label: "買い物", parent: { kind: "workspace", id: workspace } });
+    expect(steps[1]?.payload).toMatchObject({ id: document, parent: { kind: "referent", id: memo } });
+    expect(steps[5]).toMatchObject({ target: { kind: "section", id: text }, payload: { piece: { text: "牛乳と卵" }, after: null } });
+    expect(summaryOf(Annotate.newMemo("空", workspace).steps)).not.toContain("section.writeText");
+  });
+
   it("states a relation by a link from the subject besides the mention, which states none", () => {
     const [subject, relation, referent] = [ReferentId.generate(), ReferentId.generate(), ReferentId.generate()];
     const relating = { subject, relation };

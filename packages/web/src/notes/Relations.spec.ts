@@ -126,6 +126,10 @@ describe("Relations over a client session", () => {
     const mentions = RelationGraph.mentions(Relations.sourcesOf(session, links));
     expect(mentions.map((edge) => Relations.describe(session, edge))).toEqual(["Aさん -(言及)-> Cさん"]);
     expect(Relations.subjectOfSection(session, a.section)).toBe(a.referent);
+    const memo = Annotate.newMemo("メモ", workspace);
+    await run(memo.steps);
+    await retain([{ kind: "section", id: memo.section }, { kind: "document", id: memo.document }, { kind: "referent", id: memo.memo }]);
+    expect(Relations.subjectOfSection(session, memo.section)).toBeUndefined();
     expect(Relations.states(links, a.referent, father.relation, b.referent)).toBe(true);
     expect(Relations.states(links, b.referent, father.relation, a.referent)).toBe(false);
   });

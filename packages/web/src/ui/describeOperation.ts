@@ -1,6 +1,6 @@
 import type { LinkState } from "@/core/domain/link/Link";
 import { describedBy, inverseOf, refersTo, relation, subRelationOf } from "@/core/domain/link/LinkKind";
-import { commentKind } from "@/core/domain/referent/Referent";
+import { commentKind, memoKind } from "@/core/domain/referent/Referent";
 import type { Rejection } from "@/web/sync/ClientSession";
 
 /** The names of commands by `aggregate.kind`, for those named by the command alone. */
@@ -50,7 +50,9 @@ export const describeOperation = (rejection: Rejection, link?: LinkState): strin
   const { target, command } = rejection;
   const key = `${target.kind}.${command.kind}`;
   if (key === "referent.create") {
-    return (command.payload as { kind?: string }).kind === commentKind ? "コメントの追加" : "参照先の作成";
+    const kind = (command.payload as { kind?: string }).kind;
+    if (kind === memoKind) return "メモの作成";
+    return kind === commentKind ? "コメントの追加" : "参照先の作成";
   }
   if (target.kind === "link" && (command.kind === "create" || command.kind === "delete")) {
     const kind = command.kind === "create" ? (command.payload as { kind?: string }).kind : link?.kind;

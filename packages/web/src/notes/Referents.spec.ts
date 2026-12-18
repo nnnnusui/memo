@@ -38,10 +38,11 @@ describe("Referents.candidates", () => {
   const sourcing = referentOf("Event Sourcing", "topic", ["ES"]);
   const event = referentOf("Event");
   const comment = referentOf("Event Sourcing", "comment");
+  const memo = referentOf("Event Sourcing", "memo");
   const unrelated = referentOf("CQRS");
-  const all = [event, comment, unrelated, sourcing];
+  const all = [event, comment, memo, unrelated, sourcing];
 
-  it("puts exact matches of a label or an alias first, ignoring case, and leaves out comments", () => {
+  it("puts exact matches of a label or an alias first, ignoring case, and leaves out comments and memos", () => {
     expect(Referents.candidates(all, "event sourcing").map((it) => it.id)).toEqual([sourcing.id, event.id]);
     expect(Referents.candidates(all, "es").map((it) => it.id)).toEqual([sourcing.id]);
   });
@@ -55,18 +56,19 @@ describe("Referents.candidates", () => {
     expect(Referents.candidates(all, " ")).toEqual([]);
   });
 
-  it("leaves out comments, and finds relations, which are topics, unless the kinds to find are given", () => {
+  it("leaves out comments and memos, and finds relations, which are topics, unless the kinds to find are given", () => {
     const relation = { ...referentOf("Event Store"), asRelation: true } as const;
     expect(Referents.candidates([...all, relation], "Event").map((it) => it.id)).toEqual([event.id, sourcing.id, relation.id]);
     expect(Referents.candidates(all, "Event", { kinds: ["comment"] }).map((it) => it.id)).toEqual([comment.id]);
+    expect(Referents.candidates(all, "Event", { kinds: ["memo"] }).map((it) => it.id)).toEqual([memo.id]);
   });
 });
 
 describe("Referents.search", () => {
-  it("finds the candidates for the text, or every referent but comments by label, up to the limit", () => {
+  it("finds the candidates for the text, or every referent but comments and memos by label, up to the limit", () => {
     const b = referentOf("B");
     const a = referentOf("A", "topic", ["エー"]);
-    const all = [b, referentOf("C", "comment"), { ...referentOf("D"), asRelation: true } as const, a];
+    const all = [b, referentOf("C", "comment"), referentOf("E", "memo"), { ...referentOf("D"), asRelation: true } as const, a];
     expect(Referents.search(all, "").map((it) => it.label)).toEqual(["A", "B", "D"]);
     expect(Referents.search(all, "エー").map((it) => it.label)).toEqual(["A"]);
     expect(Referents.search(all, "", 1).map((it) => it.label)).toEqual(["A"]);

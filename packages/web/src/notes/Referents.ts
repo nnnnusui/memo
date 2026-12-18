@@ -2,7 +2,7 @@ import type { DocumentParent, DocumentState } from "@/core/domain/document/Docum
 import type { DocumentId, PieceId, ReferentId, SectionId, WorkspaceId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/link/Link";
 import { describedBy, refersTo } from "@/core/domain/link/LinkKind";
-import { commentKind, type ReferentParent, type ReferentState } from "@/core/domain/referent/Referent";
+import { commentKind, memoKind, type ReferentParent, type ReferentState } from "@/core/domain/referent/Referent";
 import type { SectionState } from "@/core/domain/section/Section";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
@@ -136,13 +136,14 @@ const summarize = (text: string, length = summaryLength): string => {
 const normalize = (text: string): string => text.trim().toLowerCase();
 
 /**
- * The kinds of referent a span is not linked to as what it is about: comments. A relation is a topic, so a span may
- * be about it too.
+ * The kinds of referent a span is not linked to by default, as what it is about: comments, and memos, which are pages
+ * rather than what a text is about. A filter of the candidates replaces this list by passing `kinds`; the domain allows
+ * a link to either. A relation is a topic, so a span may be about it too.
  */
-const notCandidates: readonly string[] = [commentKind];
+const notCandidates: readonly string[] = [commentKind, memoKind];
 
 /**
- * The referents a span may refer to, of `kinds` or else other than comments: those whose label or an
+ * The referents a span may refer to, of `kinds` or else other than those of `notCandidates`: those whose label or an
  * alias equals the span, ignoring case, then those whose label or an alias contains it or is contained in it.
  */
 const candidates = (all: readonly ReferentState[], span: string, options: { kinds?: readonly string[] } = {}): ReferentState[] => {
@@ -162,7 +163,7 @@ export const searchLimit = 10;
 
 /**
  * The referents a search for `text` shows: the candidates for it, or with nothing typed, every referent other than
- * comments by label; at most `limit`.
+ * comments and memos by label; at most `limit`.
  * @example
  *   Referents.search(all, "");   // the first referents by label
  *   Referents.search(all, "ES"); // those whose label or alias matches, exact ones first

@@ -4,7 +4,7 @@ import type { ReferentId, SectionId, WorkspaceId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/link/Link";
 import { inverseOf, relation as relationLink, subRelationOf } from "@/core/domain/link/LinkKind";
 import type { RelationEdge } from "@/core/domain/readModel/RelationGraph";
-import { commentKind, isRelation, topicKind, type ReferentState } from "@/core/domain/referent/Referent";
+import { commentKind, isRelation, memoKind, topicKind, type ReferentState } from "@/core/domain/referent/Referent";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { createRevision } from "@/web/fn/createRevision";
 import { Annotate, type Step } from "@/web/notes/Annotate";
@@ -138,6 +138,7 @@ const AddRelation = (props: {
 /** What `referent` is, as its detail view names it. */
 const kindLabel = (referent: ReferentState): string => {
   if (referent.kind === commentKind) return "コメント";
+  if (referent.kind === memoKind) return "メモ";
   if (isRelation(referent)) return "トピック・関係";
   return referent.kind === topicKind ? "トピック" : referent.kind;
 };
