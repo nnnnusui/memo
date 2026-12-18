@@ -150,8 +150,17 @@ const layersOf = (edges: readonly RelationEdge[], upward: ReferentId, words: Rel
   });
 };
 
+/**
+ * `edges` without those that touch a referent of one of `kinds` among `referents`, such as the mentions a memo makes,
+ * which a map leaves out unless asked for.
+ */
+const withoutKinds = (edges: readonly RelationEdge[], referents: readonly ReferentState[], kinds: readonly string[]): RelationEdge[] => {
+  const out = new Set(referents.filter((referent) => kinds.includes(referent.kind)).map((referent) => referent.id));
+  return edges.filter((edge) => !out.has(edge.subject) && !out.has(edge.object));
+};
+
 /** Lookups of relations and the graph they make, over the streams a client holds. */
 export const Relations = {
   relationsOf, candidates, queriesOf, mentionQueriesOf, subjectChain, sourcesOf, states, usesOf, labelOf, edgeLabelOf, describe, edgesOf,
-  subjectOfSection, layersOf,
+  subjectOfSection, layersOf, withoutKinds,
 };

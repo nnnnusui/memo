@@ -790,6 +790,20 @@ test("the map draws a mention that states no relation as a faint arrow, and leav
   await expect(map.getByTestId("relation-node").filter({ has: page.locator("text=TCP/IP") })).toHaveCount(0);
 });
 
+test("the map leaves out the mentions a memo makes, and draws them when asked", async ({ page }) => {
+  const a = pane(page, "A");
+  await a.root.getByRole("button", { name: "関係性マップ" }).click();
+  const map = a.root.getByRole("region", { name: "関係性マップ" });
+  const mention = map.locator('[data-testid="relation-edge"][data-kind="mention"]');
+  await expect(mention).toHaveCount(1, annotationArrives);
+
+  await map.getByLabel("メモも描く").check();
+  await expect(mention).toHaveCount(2);
+  await expect(map.getByLabel("Learning notes -(言及)-> Event Sourcing")).toHaveCount(1);
+  await map.getByLabel("メモも描く").uncheck();
+  await expect(mention).toHaveCount(1);
+});
+
 test("the annotate panel searches every referent, starting from the selected text", async ({ page }) => {
   const a = pane(page, "A");
   await annotate(page, a.editor, "コマンド");
