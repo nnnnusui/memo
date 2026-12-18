@@ -93,7 +93,7 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
 
       <section class="flex flex-col gap-1">
         <h4 class="text-xs text-dim">
-          <Show when={subject()} fallback="関係 (この場所には主語となる参照先がないため、関係は示されません)">
+          <Show when={subject()} fallback="関係 (メモやコメントの本文からは、関係は示されません)">
             {(from) => <>関係 (任意): 「{Referents.get(props.session, from())?.label}」の何か</>}
           </Show>
         </h4>
