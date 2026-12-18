@@ -890,3 +890,31 @@ test("a relation in use is unmarked only once the links that use it, listed in a
   await expect(dialog).toBeHidden();
   await expect(kind).toHaveText("トピック", annotationArrives);
 });
+
+test("an operation rejected from its button shows beside it and in a toast, and succeeds once sent again", async ({ page }) => {
+  const a = pane(page, "A");
+  const b = pane(page, "B");
+  await a.settings.click();
+  await a.workspaceAccess.getByLabel("role of B").selectOption("commenter");
+  await expect(b.role).toHaveText("role commenter");
+
+  await openReferent(b.root, "健");
+  const kind = b.detail.getByTestId("referent-kind");
+  await b.detail.getByRole("button", { name: "関係として使う", exact: true }).click();
+  const note = b.detail.getByTestId("operation-rejected");
+  await expect(note).toContainText("「関係として使う」が却下されました", annotationArrives);
+  await expect(note).toContainText("needs annotator");
+  await expect(kind).toHaveText("トピック");
+
+  const toast = page.getByRole("region", { name: "通知" }).getByRole("status").filter({ hasText: "Client B" });
+  await expect(toast).toContainText("「関係として使う」が却下されました");
+  await expect(toast).toContainText("needs annotator");
+
+  await a.workspaceAccess.getByLabel("role of B").selectOption("editor");
+  await expect(b.role).toHaveText("role editor");
+  await note.getByRole("button", { name: "再送" }).click();
+  await expect(kind).toHaveText("トピック・関係", annotationArrives);
+  await expect(note).toHaveCount(0);
+  await toast.getByRole("button", { name: "通知を閉じる" }).click();
+  await expect(toast).toHaveCount(0);
+});

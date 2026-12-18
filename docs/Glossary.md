@@ -67,6 +67,8 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Prediction | Showing a command's result at once by handling it on the client | `Replica.submit` |
 | Resend, discard (a rejection) | Submitting a rejected command again as a new command with the same payload, with the other rejected commands of its flow; dropping them | `ClientSession.resend`, `ClientSession.discard` |
 | Flow | The commands of one operation, such as an annotation, submitted together under one correlation ID | `ClientSession.submitFlow` |
+| Operation status | Where a command or a flow stands: pending while a command of it is on its way, rejected while one is, and done otherwise | `ClientSession.statusOf`, `OperationStatus` |
+| Toast | A notice at the edge of the screen, such as of a rejected operation, which closes by itself after a while unless hovered | `ToastProvider`, `useRejectionToasts` |
 | Draft | Text being typed, not yet a command | `EditableText` |
 | Commit (a draft) | Turning a draft into commands, on idle, on blur, when the caret moves, never during IME composition | `EditableText` |
 

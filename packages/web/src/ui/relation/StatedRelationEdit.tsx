@@ -3,10 +3,12 @@ import { For, type ParentProps } from "solid-js";
 import type { ReferentId } from "@/core/domain/id";
 import type { RelationEdge } from "@/core/domain/readModel/RelationGraph";
 import type { ReferentState } from "@/core/domain/referent/Referent";
-import { Annotate } from "@/web/notes/Annotate";
+import { Annotate, type Step } from "@/web/notes/Annotate";
 import type { ClientSession } from "@/web/sync/ClientSession";
 import { Icon } from "@/web/ui/icon";
 import { removeIcon } from "@/web/ui/icon/names";
+
+import type { Operation } from "../operation";
 
 /**
  * The controls of a stated relation: a select of `relations` that changes the relation its link states, then the
@@ -16,8 +18,10 @@ export const StatedRelationEdit = (props: ParentProps<{
   session: ClientSession;
   edge: Extract<RelationEdge, { kind: "stated" }>;
   relations: readonly ReferentState[];
+  /** The operation of the list it is in, which shows where a change stands, as the row is rebuilt with the graph. */
+  operation: Operation;
 }>) => {
-  const send = (step: ReturnType<typeof Annotate.relabel>) => props.session.submit(step.target, step.kind, step.payload);
+  const send = (step: Step) => props.operation.send([step]);
   return (
     <>
       <select class="px-1 bg-base border border-dim/40 rounded"

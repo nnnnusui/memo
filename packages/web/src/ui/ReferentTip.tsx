@@ -17,6 +17,7 @@ import { RejectionActions, type StatusActions } from "./RejectionActions";
 import { RelationPicker, resolveChoice, type RelationChoice } from "./relation/RelationPicker";
 import { StatedRelationEdit } from "./relation/StatedRelationEdit";
 import { useRelationGraph, type RelationGraphReader } from "./relation/useRelationGraph";
+import { OperationNote, useOperation, type Operation } from "./operation";
 import { useAggregates, useDetails } from "./subscription";
 
 /** How many relations a tooltip lists at most, besides those with the subject of its mark. */
@@ -34,6 +35,7 @@ const AddPairRelation = (props: {
   subject: ReferentId;
   object: ReferentId;
   graph: RelationGraphReader;
+  operation: Operation;
   onDone: () => void;
 }) => {
   const [relation, setRelation] = createSignal<RelationChoice>();
@@ -42,7 +44,7 @@ const AddPairRelation = (props: {
     if (!choice) return;
     const resolved = resolveChoice(choice, props.workspace);
     if (!Relations.states(props.graph.links(), props.subject, resolved.relation, props.object)) {
-      props.session.submitFlow([...resolved.steps, Annotate.relate(props.subject, resolved.relation, props.object)]);
+      props.operation.send([...resolved.steps, Annotate.relate(props.subject, resolved.relation, props.object)]);
     }
     props.onDone();
   };
@@ -81,6 +83,8 @@ const TipRelations = (props: { session: ClientSession; referent: ReferentState; 
   const revision = createRevision((listener) => props.session.subscribe(listener));
   const workspace = () => (props.referent.parent.kind === "workspace" ? props.referent.parent.id : undefined);
   const graph = useRelationGraph(workspace);
+  // Changing, removing and adding the relations with the subject, which shows below them.
+  const operation = useOperation(props.session);
   const stated = createMemo(() =>
     Relations.edgesOf(props.referent.id, graph.edges().filter((edge): edge is StatedEdge => edge.kind === "stated")) as StatedEdge[]);
   const withSubject = (edge: StatedEdge) => props.subject !== undefined && (edge.subject === props.subject || edge.object === props.subject);
@@ -123,7 +127,7 @@ const TipRelations = (props: { session: ClientSession; referent: ReferentState; 
                 {(edge) => (
                   <li class="flex items-center gap-1">
                     {arrow(edge)}
-                    <StatedRelationEdit session={props.session} edge={edge} relations={graph.relations()} />
+                    <StatedRelationEdit session={props.session} edge={edge} relations={graph.relations()} operation={operation} />
                     <Show when={pair().at(-1) === edge}>{addButton()}</Show>
                   </li>
                 )}
@@ -135,6 +139,7 @@ const TipRelations = (props: { session: ClientSession; referent: ReferentState; 
             <Show when={adding() ? workspace() : undefined}>
               {(id) => (
                 <AddPairRelation session={props.session}
+                  operation={operation}
                   workspace={id()}
                   subject={subject()}
                   object={props.referent.id}
@@ -143,6 +148,7 @@ const TipRelations = (props: { session: ClientSession; referent: ReferentState; 
                 />
               )}
             </Show>
+            <OperationNote session={props.session} operation={operation} />
           </section>
         )}
       </Show>

@@ -6,6 +6,7 @@ import { Annotate } from "@/web/notes/Annotate";
 import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
+import { OperationNote, useOperation } from "../operation";
 import type { RelationGraphReader } from "./useRelationGraph";
 import { RelationPicker, resolveChoice, type RelationChoice } from "./RelationPicker";
 
@@ -30,14 +31,15 @@ export function RelationProperties(props: {
   const found = createMemo(() => RelationGraph.inverse(props.relation, props.graph.vocabulary()));
   const supers = createMemo(() => RelationGraph.superRelations(props.relation, props.graph.vocabulary()));
 
+  const operation = useOperation(props.session);
   const defineInverse = (choice: RelationChoice) => {
     const { relation, steps } = resolveChoice(choice, props.workspace);
-    props.session.submitFlow([...steps, Annotate.defineInverse(props.relation, relation)]);
+    operation.send([...steps, Annotate.defineInverse(props.relation, relation)]);
     setInverse(undefined);
   };
   const defineBroader = (choice: RelationChoice) => {
     const { relation, steps } = resolveChoice(choice, props.workspace);
-    props.session.submitFlow([...steps, Annotate.defineBroader(props.relation, relation)]);
+    operation.send([...steps, Annotate.defineBroader(props.relation, relation)]);
     setBroader(undefined);
   };
 
@@ -110,6 +112,7 @@ export function RelationProperties(props: {
           </div>
         </div>
       </Show>
+      <OperationNote session={props.session} operation={operation} />
     </div>
   );
 }

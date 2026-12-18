@@ -12,6 +12,7 @@ import { Referents } from "@/web/notes/Referents";
 import { Relations } from "@/web/notes/Relations";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
+import { OperationNote, useOperation } from "../operation";
 import { useAggregates, useWatch } from "../subscription";
 
 const button = "px-2 py-0.5 border border-link/60 rounded text-xs text-link hover:bg-link/10 disabled:opacity-50";
@@ -22,9 +23,11 @@ const referentAt = (end: LinkState["source"]): ReferentId | undefined => (end.ki
 /**
  * The button that takes the relation mark off `relation`. When no link uses it, it does so at once; otherwise it
  * opens a dialog listing the links that do, each to be removed there, and unmarks it once none is left. It waits until
- * the links to and from the relation, and those labeled with it, are known, so that it never unmarks one in use.
+ * the links to and from the relation, and those labeled with it, are known, so that it never unmarks one in use. It
+ * unmarks it through `onUnmark`, so the buttons it sits among show where that stands; removing a use shows in the
+ * dialog, which covers the page.
  */
-export const UnmarkRelation = (props: { session: ClientSession; relation: ReferentState }) => {
+export const UnmarkRelation = (props: { session: ClientSession; relation: ReferentState; onUnmark: (step: Step) => void }) => {
   const revision = createRevision((listener) => props.session.subscribe(listener));
   const labeled = useWatch(() => ({ kind: "linksLabeled", relation: props.relation.id }));
   const from = useWatch(() => ({ kind: "linksFrom", id: props.relation.id }));
@@ -44,7 +47,7 @@ export const UnmarkRelation = (props: { session: ClientSession; relation: Refere
     return (id && Referents.get(props.session, id)?.label) ?? "(missing)";
   };
 
-  const send = (step: Step) => props.session.submit(step.target, step.kind, step.payload);
+  const removal = useOperation(props.session);
   const [open, setOpen] = createSignal(false);
   let dialog: HTMLDialogElement | undefined;
   createEffect(open, (shown) => {
@@ -52,7 +55,7 @@ export const UnmarkRelation = (props: { session: ClientSession; relation: Refere
     if (!shown && dialog?.open) dialog.close();
   });
   const unmark = () => {
-    send(Annotate.unmarkAsRelation(props.relation.id));
+    props.onUnmark(Annotate.unmarkAsRelation(props.relation.id));
     setOpen(false);
   };
 
@@ -61,7 +64,7 @@ export const UnmarkRelation = (props: { session: ClientSession; relation: Refere
       <span>{item.text}</span>
       <button class="ml-auto px-1 text-xs text-dim hover:text-accent"
         type="button"
-        onClick={() => send(item.remove(item.link.id))}
+        onClick={() => removal.send([item.remove(item.link.id)])}
       >
         削除
       </button>
@@ -130,6 +133,7 @@ export const UnmarkRelation = (props: { session: ClientSession; relation: Refere
               </section>
             </Show>
           </Show>
+          <OperationNote session={props.session} operation={removal} />
           <div class="flex justify-end gap-2">
             <button class={button}
               type="button"

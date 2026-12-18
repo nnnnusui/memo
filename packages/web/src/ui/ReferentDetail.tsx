@@ -7,7 +7,7 @@ import type { RelationEdge } from "@/core/domain/readModel/RelationGraph";
 import { commentKind, isRelation, topicKind, type ReferentState } from "@/core/domain/referent/Referent";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { createRevision } from "@/web/fn/createRevision";
-import { Annotate } from "@/web/notes/Annotate";
+import { Annotate, type Step } from "@/web/notes/Annotate";
 import { Referents } from "@/web/notes/Referents";
 import { Relations } from "@/web/notes/Relations";
 import type { ClientSession } from "@/web/sync/ClientSession";
@@ -19,6 +19,7 @@ import { StatedRelationEdit } from "./relation/StatedRelationEdit";
 import { UnmarkRelation } from "./relation/UnmarkRelation";
 import { ReferentSearch } from "./ReferentSearch";
 import { useRelationGraph, type RelationGraphReader } from "./relation/useRelationGraph";
+import { OperationNote, useOperation, type Operation } from "./operation";
 import { SectionView } from "./SectionView";
 import { useAggregate, useAggregates, useDetails, useWatch } from "./subscription";
 
@@ -41,6 +42,7 @@ const Mention = (props: { session: ClientSession; link: LinkState }) => {
  */
 const RelationItem = (props: {
   session: ClientSession;
+  operation: Operation;
   edge: RelationEdge;
   graph: RelationGraphReader;
   onOpen: (referent: ReferentId) => void;
@@ -75,7 +77,7 @@ const RelationItem = (props: {
         )}
       >
         {(stated) => (
-          <StatedRelationEdit session={props.session} edge={stated()} relations={props.graph.relations()}>
+          <StatedRelationEdit session={props.session} edge={stated()} relations={props.graph.relations()} operation={props.operation}>
             {object()}
           </StatedRelationEdit>
         )}
@@ -93,6 +95,7 @@ const AddRelation = (props: {
   workspace: WorkspaceId;
   subject: ReferentId;
   graph: RelationGraphReader;
+  operation: Operation;
 }) => {
   const [relation, setRelation] = createSignal<RelationChoice>();
   const others = createMemo(() => props.graph.referents().filter((it) => it.id !== props.subject));
@@ -101,7 +104,7 @@ const AddRelation = (props: {
     if (!choice) return;
     const resolved = resolveChoice(choice, props.workspace);
     if (!Relations.states(props.graph.links(), props.subject, resolved.relation, object)) {
-      props.session.submitFlow([...resolved.steps, Annotate.relate(props.subject, resolved.relation, object)]);
+      props.operation.send([...resolved.steps, Annotate.relate(props.subject, resolved.relation, object)]);
     }
     setRelation(undefined);
   };
@@ -137,14 +140,16 @@ const kindLabel = (referent: ReferentState): string => {
 
 /**
  * The buttons that change what `referent` is, when it can: promote a comment to a topic of the workspace of the
- * document it comments on, and mark a topic as a relation, or take the mark off again.
+ * document it comments on, and mark a topic as a relation, or take the mark off again. Where the last of these
+ * operations stands shows beside them, as the button that sent it is replaced as its result is predicted.
  */
 const Promote = (props: { session: ClientSession; referent: ReferentState }) => {
   const revision = createRevision((listener) => props.session.subscribe(listener));
   // The streams up to the workspace of a comment, so that it knows where the comment goes.
   useAggregates(() => (revision(), Referents.referentChain(props.session, props.referent.id)));
   const workspace = createMemo(() => (revision(), Referents.workspaceOf(props.session, props.referent.id)));
-  const send = (step: ReturnType<typeof Annotate.promote>) => props.session.submit(step.target, step.kind, step.payload);
+  const operation = useOperation(props.session);
+  const send = (step: Step) => operation.send([step]);
   const button = "px-2 py-0.5 border border-link/60 rounded text-xs text-link hover:bg-link/10";
   return (
     <>
@@ -171,8 +176,12 @@ const Promote = (props: { session: ClientSession; referent: ReferentState }) => 
         </button>
       </Show>
       <Show when={isRelation(props.referent)}>
-        <UnmarkRelation session={props.session} relation={props.referent} />
+        <UnmarkRelation session={props.session} relation={props.referent} onUnmark={send} />
       </Show>
+      <OperationNote class="order-last basis-full"
+        session={props.session}
+        operation={operation}
+      />
     </>
   );
 };
@@ -207,6 +216,8 @@ export function ReferentDetail(props: {
     return parent?.kind === "workspace" ? parent.id : undefined;
   });
   const graph = useRelationGraph(workspace);
+  // Changing, removing and adding the referent's relations, which shows below its list.
+  const relationOperation = useOperation(props.session);
   const focus = useRelationFocus();
   const edges = createMemo(() => Relations.edgesOf(props.referent, graph.edges()));
   useAggregates(() => relations().map((relation): Target => ({ kind: "referent", id: relation.other })));
@@ -225,7 +236,7 @@ export function ReferentDetail(props: {
       <Show when={referent()} fallback={<p class="text-sm text-dim">この参照先は見つかりません</p>}>
         {(current) => (
           <>
-            <header class="flex items-baseline gap-2">
+            <header class="flex flex-wrap items-baseline gap-2">
               <h3 class="font-bold">{current().label}</h3>
               <span class="text-xs text-dim"
                 data-testid="referent-kind"
@@ -282,11 +293,12 @@ export function ReferentDetail(props: {
             data-testid="referent-relations"
           >
             <For each={edges()} fallback={<li class="text-dim">なし</li>}>
-              {(edge) => <RelationItem session={props.session} edge={edge} graph={graph} onOpen={props.onOpen} />}
+              {(edge) => <RelationItem session={props.session} operation={relationOperation} edge={edge} graph={graph} onOpen={props.onOpen} />}
             </For>
           </ul>
+          <OperationNote session={props.session} operation={relationOperation} />
           <Show when={workspace()}>
-            {(id) => <AddRelation session={props.session} workspace={id()} subject={props.referent} graph={graph} />}
+            {(id) => <AddRelation session={props.session} workspace={id()} subject={props.referent} graph={graph} operation={relationOperation} />}
           </Show>
         </section>
       </Show>
