@@ -12,8 +12,9 @@ export { event };
 export const indexOf = (events: readonly StoredEvent[]) => events.reduce(AccessIndex.apply, AccessIndex.empty);
 
 /**
- * A workspace `w` that alice owns, where bob is a commenter, with a document `d` and its section `s`. Bob comments on
- * `d`: the comment `c`, its details `cd` with the section `cs`, and the link `l` from the text of `s` to `c`.
+ * A workspace `w` that alice owns, where bob is a commenter, with a memo `m` whose text is the document `d` and its
+ * section `s`. Bob comments on `d`: the comment `c`, its details `cd` with the section `cs`, and the link `l` from the
+ * text of `s` to `c`.
  */
 export const sampleIndex = () => {
   resetVersions();
@@ -22,7 +23,8 @@ export const sampleIndex = () => {
     event("workspace:w", "created", { id: "w", name: "W" }),
     event("access:w", "opened", { scope: "w", owner: "alice" }),
     event("access:w", "granted", { user: "bob", role: "commenter" }),
-    event("document:d", "created", { id: "d", title: "D", parent: { kind: "workspace", id: "w" } }),
+    event("referent:m", "created", { id: "m", kind: "memo", label: "D", parent: { kind: "workspace", id: "w" } }),
+    event("document:d", "created", { id: "d", title: "D", parent: { kind: "referent", id: "m" } }),
     event("section:s", "created", { id: "s", document: "d" }),
     event("section:s", "textWritten", { piece: { id: "p", text: "ES" }, after: null }),
     event("referent:c", "created", { id: "c", kind: "comment", label: "ES", parent: { kind: "document", id: "d" } }, bob),

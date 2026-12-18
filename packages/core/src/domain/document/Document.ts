@@ -1,6 +1,6 @@
 import { DomainEntity } from "@/shared/core/es/DomainEntity";
 
-import type { DocumentId, ReferentId, SectionId, WorkspaceId } from "../id";
+import type { DocumentId, ReferentId, SectionId } from "../id";
 
 /**
  * A document: a title and the order of its sections. Section text lives in each section aggregate, so a reader loads
@@ -13,8 +13,11 @@ export type DocumentState = {
   sections: readonly SectionId[];
 };
 
-/** What a document belongs to: a workspace, or for the details of a referent, that referent. */
-export type DocumentParent = { kind: "workspace"; id: WorkspaceId } | { kind: "referent"; id: ReferentId };
+/**
+ * What a document belongs to: the referent its text describes. Every document is the details of a referent, a memo's
+ * included, so a workspace holds documents through its referents.
+ */
+export type DocumentParent = { kind: "referent"; id: ReferentId };
 
 type CreatePayload = { id: DocumentId; title: string; parent: DocumentParent };
 

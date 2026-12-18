@@ -1,6 +1,6 @@
 import { AliasId, DocumentId, LinkId, PieceId, ReferentId, SectionId, type WorkspaceId } from "@/core/domain/id";
 import { describedBy, inverseOf, refersTo, relation as relationLink, subRelationOf } from "@/core/domain/link/LinkKind";
-import { commentKind, topicKind, type ReferentParent } from "@/core/domain/referent/Referent";
+import { commentKind, memoKind, topicKind, type ReferentParent } from "@/core/domain/referent/Referent";
 import type { CharRef } from "@/core/domain/text/Piece";
 import type { Target } from "@/shared/core/es/runtime/Command";
 
@@ -39,7 +39,7 @@ const referentWithDetails = (kind: string, label: string, parent: ReferentParent
       payload: { id: link, kind: describedBy, source: { kind: "referent", id: referent }, target: { kind: "document", id: document } },
     },
   ];
-  return { referent, section, steps };
+  return { referent, document, section, steps };
 };
 
 /** The `refersTo` link from `span` to `referent`, naming `alias` when the span reads as one. */
@@ -96,6 +96,22 @@ const toNewTopic = (span: SelectedSpan, workspace: WorkspaceId, relating?: Relat
 const newRelation = (label: string, workspace: WorkspaceId) => {
   const { referent, steps } = referentWithDetails(topicKind, label, { kind: "workspace", id: workspace });
   return { relation: referent, steps: [...steps, markAsRelation(referent)] };
+};
+
+/**
+ * Creates a memo of `workspace` titled `title`: a referent of kind `memo` with its details, which are its text, and
+ * `text` written into them when it is not empty.
+ * @example
+ *   const { memo, section, steps } = Annotate.newMemo("買い物", workspace, "牛乳と卵");
+ */
+const newMemo = (title: string, workspace: WorkspaceId, text = "") => {
+  const { referent, document, section, steps } = referentWithDetails(memoKind, title, { kind: "workspace", id: workspace });
+  const write: Step = {
+    target: { kind: "section", id: section },
+    kind: "writeText",
+    payload: { piece: { id: PieceId.generate(), text }, after: null },
+  };
+  return { memo: referent, document, section, steps: text === "" ? steps : [...steps, write] };
 };
 
 /** Marks the topic `referent` as a relation, which links may then be labeled with. */
@@ -163,6 +179,6 @@ const comment = (span: SelectedSpan, document: DocumentId, text: string): Step[]
  * sent.
  */
 export const Annotate = {
-  toExisting, toNewTopic, comment, referentWithDetails, newRelation, relate, defineInverse, defineBroader, relabel,
+  toExisting, toNewTopic, comment, referentWithDetails, newMemo, newRelation, relate, defineInverse, defineBroader, relabel,
   unrelate, markAsRelation, unmarkAsRelation, undefine, promote,
 };

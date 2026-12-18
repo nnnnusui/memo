@@ -10,10 +10,10 @@ import { AccessIndex } from "./AccessIndex";
 import { canRead, createPolicy } from "./Policy";
 
 /**
- * The sample tree of `sampleIndex`, where alice owns `w` and bob is a commenter who commented on `d` (comment `c`, its
- * details section `cs`, link `l`), with carol as annotator, dave as editor, eve with no role, a topic `t` that alice
- * created, and a section `x` in another workspace `v` that only alice can write in, which everyone, guests included, may
- * comment on. The guest `guest-1` commented on `e` (comment `g`, its details section `gs`). A name that starts with
+ * The sample tree of `sampleIndex`, where alice owns `w` and bob is a commenter who commented on `d`, the text of the
+ * memo `m` (comment `c`, its details section `cs`, link `l`), with carol as annotator, dave as editor, eve with no
+ * role, a topic `t` that alice created with its details section `ts`, and a section `x` in the text of the memo `o` of
+ * another workspace `v` that only alice can write in, which everyone, guests included, may comment on. The guest `guest-1` commented on `e` (comment `g`, its details section `gs`). A name that starts with
  * `guest-` names a guest; `user:guest-1` is a signed-in user who happens to have the same name.
  */
 const base = sampleIndex();
@@ -24,7 +24,10 @@ const index = [
   event("referent:t", "created", { id: "t", kind: "topic", label: "ES", parent: { kind: "workspace", id: "w" } }),
   event("workspace:v", "created", { id: "v", name: "V" }),
   event("access:v", "opened", { scope: "v", owner: "alice" }),
-  event("document:e", "created", { id: "e", title: "E", parent: { kind: "workspace", id: "v" } }),
+  event("referent:o", "created", { id: "o", kind: "memo", label: "E", parent: { kind: "workspace", id: "v" } }),
+  event("document:e", "created", { id: "e", title: "E", parent: { kind: "referent", id: "o" } }),
+  event("document:td", "created", { id: "td", title: "ES", parent: { kind: "referent", id: "t" } }),
+  event("section:ts", "created", { id: "ts", document: "td" }),
   event("section:x", "created", { id: "x", document: "e" }),
   event("section:x", "textWritten", { piece: { id: "q", text: "CQRS" }, after: null }),
   event("access:v", "groupGranted", { group: "everyone", role: "commenter" }),
@@ -79,8 +82,15 @@ const cases: Case[] = [
   ["dave", "section:new", "create", { id: "new", document: "missing" }, "unknownScope"],
   ["dave", "section:s", "beginMoveOut", { target: "x" }, "needsRole"],
   ["alice", "section:s", "beginMoveOut", { target: "x" }, "ok"],
-  ["dave", "document:n", "create", { id: "n", title: "N", parent: { kind: "workspace", id: "w" } }, "ok"],
-  ["bob", "document:n", "create", { id: "n", title: "N", parent: { kind: "workspace", id: "w" } }, "needsRole"],
+  ["carol", "section:ts", "writeText", write, "ok"],
+  ["bob", "section:ts", "writeText", write, "needsRole"],
+  ["dave", "document:n", "create", { id: "n", title: "N", parent: { kind: "referent", id: "m" } }, "ok"],
+  ["carol", "document:n", "create", { id: "n", title: "N", parent: { kind: "referent", id: "m" } }, "needsRole"],
+  ["carol", "document:n", "create", { id: "n", title: "N", parent: { kind: "referent", id: "t" } }, "ok"],
+  ["dave", "document:n", "create", { id: "n", title: "N", parent: { kind: "workspace", id: "w" } }, "malformed"],
+  ["dave", "referent:n", "create", { id: "n", kind: "memo", label: "N", parent: { kind: "workspace", id: "w" } }, "ok"],
+  ["carol", "referent:n", "create", { id: "n", kind: "memo", label: "N", parent: { kind: "workspace", id: "w" } }, "needsRole"],
+  ["carol", "referent:m", "rename", { label: "D2" }, "ok"],
   ["bob", "document:n", "create", { id: "n", title: "N", parent: { kind: "referent", id: "c" } }, "ok"],
   ["bob", "referent:n", "create", { id: "n", kind: "comment", label: "ES", parent: { kind: "document", id: "d" } }, "ok"],
   ["bob", "referent:n", "create", { id: "n", kind: "topic", label: "ES", parent: { kind: "workspace", id: "w" } }, "needsRole"],

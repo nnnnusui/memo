@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
 import type { ReferentState } from "@/core/domain/referent/Referent";
-import { AliasId, DocumentId, PieceId, ReferentId, SectionId, WorkspaceId } from "@/core/domain/id";
+import { AliasId, PieceId, ReferentId, SectionId, WorkspaceId } from "@/core/domain/id";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, streamOf, type Target } from "@/shared/core/es/runtime/Command";
 import { startLocalServer } from "@/web/sync/LocalServer";
@@ -97,14 +97,12 @@ describe("Referents over a client session", () => {
       return session.answer(query) ?? [];
     };
     const workspace = WorkspaceId.generate();
-    const document = DocumentId.generate();
-    const section = SectionId.generate();
+    const { document, section, steps: memo } = Annotate.newMemo("D", workspace);
     const piece = { id: PieceId.generate(), text: "ES では状態をイベントから組み立てる" };
     await send({ kind: "workspace", id: workspace }, "create", { id: workspace, name: "W" });
     await send({ kind: "access", id: workspace }, "open", { scope: workspace, owner: "A" });
     const parent = { kind: "workspace", id: workspace };
-    await send({ kind: "document", id: document }, "create", { id: document, title: "D", parent });
-    await send({ kind: "section", id: section }, "create", { id: section, document });
+    for (const step of memo) await send(step.target, step.kind, step.payload);
     await send({ kind: "section", id: section }, "writeText", { piece, after: null });
     const span: SelectedSpan = {
       section, start: { piece: piece.id, offset: 0 }, end: { piece: piece.id, offset: 1 }, text: "ES",

@@ -34,6 +34,12 @@ export const topicKind = "topic";
  */
 export const commentKind = "comment";
 
+/**
+ * The kind of a referent that is a page of its workspace, a memo: its label is its title and its details are its text.
+ * Its text is written as editors write a document, and the spans in it state no relation from it.
+ */
+export const memoKind = "memo";
+
 /** Whether `referent` is a relation: a topic marked as one. */
 export const isRelation = (referent: Pick<ReferentState, "asRelation">): boolean => referent.asRelation === true;
 

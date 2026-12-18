@@ -51,7 +51,7 @@ const push = <K, V>(map: Map<K, V[]>, key: K, value: V) => {
 
 /**
  * The referent a link states its relation from: its source referent, or for a span of text, the referent whose
- * details hold the span. A span in a document of a workspace, or in a comment's details, has none.
+ * details hold the span, a memo's text included. A span in a comment's details has none.
  */
 const subjectOf = (link: LinkState, sources: RelationSources): ReferentId | undefined => {
   const { source } = link;

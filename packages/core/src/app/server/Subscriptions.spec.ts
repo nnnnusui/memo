@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { canRead } from "@/core/authz/Policy";
 import { aggregates } from "@/core/app/common/aggregates";
-import { DocumentId, LinkId, MoveId, PieceId, SectionId, WorkspaceId } from "@/core/domain/id";
+import { DocumentId, LinkId, MoveId, PieceId, ReferentId, SectionId, WorkspaceId } from "@/core/domain/id";
 import { CrossSectionMove } from "@/core/domain/move/CrossSectionMove";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, type Target } from "@/shared/core/es/runtime/Command";
@@ -29,13 +29,15 @@ const setup = async () => {
     if (!result.ok) throw new Error(JSON.stringify(result.error));
   };
   const workspace = WorkspaceId.generate();
+  const memo = ReferentId.generate();
   const document = DocumentId.generate();
   const s = SectionId.generate();
   const t = SectionId.generate();
   const piece = { id: PieceId.generate(), text: "Hello" };
   await send({ kind: "workspace", id: workspace }, "create", { id: workspace, name: "W" });
   await send({ kind: "access", id: workspace }, "open", { scope: workspace, owner: "alice" });
-  await send({ kind: "document", id: document }, "create", { id: document, title: "D", parent: { kind: "workspace", id: workspace } });
+  await send({ kind: "referent", id: memo }, "create", { id: memo, kind: "memo", label: "D", parent: { kind: "workspace", id: workspace } });
+  await send({ kind: "document", id: document }, "create", { id: document, title: "D", parent: { kind: "referent", id: memo } });
   await send({ kind: "section", id: s }, "create", { id: s, document });
   await send({ kind: "section", id: s }, "writeText", { piece, after: null });
   await send({ kind: "section", id: t }, "create", { id: t, document });

@@ -13,7 +13,7 @@ import {
 } from "@/shared/core/authz/Authorizer";
 
 import type { LinkEnd } from "@/core/domain/link/Link";
-import { commentKind } from "@/core/domain/referent/Referent";
+import { commentKind, memoKind } from "@/core/domain/referent/Referent";
 import type { SectionState } from "@/core/domain/section/Section";
 import type { CharRef } from "@/core/domain/text/Piece";
 import { Placement } from "@/core/domain/text/Placement";
@@ -66,10 +66,23 @@ const endOf = (value: unknown): LinkEnd | undefined => {
 const parentOf = (payload: Readonly<Record<string, unknown>>): string | undefined =>
   isRecord(payload.parent) && isString(payload.parent.id) ? payload.parent.id : undefined;
 
-/** The role that writing in `document` needs: annotator for the details of a referent, editor otherwise. */
-const writeRole = ({ node }: Context, document: string): Role => {
-  const parent = node(document)?.parent;
-  return parent !== undefined && node(parent)?.kind === "referent" ? "annotator" : "editor";
+/**
+ * The role that writing in the details of `referent` needs: editor for a memo, whose text is a page of its workspace,
+ * annotator for any other referent, whose details describe it.
+ */
+const detailsRole = ({ node }: Context, referent: string): Role =>
+  node(referent)?.referentKind === memoKind ? "editor" : "annotator";
+
+/** The role that writing in `document` needs: that of the details of its referent, or editor when it is not known. */
+const writeRole = (context: Context, document: string): Role => {
+  const parent = context.node(document)?.parent;
+  return parent !== undefined && context.node(parent)?.kind === "referent" ? detailsRole(context, parent) : "editor";
+};
+
+/** The role that creating a referent of `kind` needs: commenter for a comment, editor for a memo, annotator otherwise. */
+const createRole = (kind: string): Role => {
+  if (kind === commentKind) return "commenter";
+  return kind === memoKind ? "editor" : "annotator";
 };
 
 /** The role on `section` for writing in it, which must be known. */
@@ -146,8 +159,10 @@ const changeLink: PolicyRule = async (context) => {
  * | `workspace.create` | any signed-in user |
  * | `access.open` with the actor as owner | a signed-in user: the creator of the workspace, or an owner of the scope |
  * | `access.grant`, `access.revoke`, `access.grantGroup`, `access.revokeGroup`, `workspace.rename` | owner |
- * | document, section and text commands | editor; annotator for the details of a referent |
+ * | document, section and text commands | annotator, on the details of a referent; editor on those of a memo |
+ * | `document.create` | the role of writing in the details of the referent it names as its parent |
  * | `referent.create` of kind `comment` | commenter on its parent |
+ * | `referent.create` of kind `memo` | editor on its parent |
  * | `referent.promote` | annotator on the workspace it names, which must hold the comment |
  * | other referent commands, link commands | annotator |
  * | a link to the actor's own comment, created or changed by the link's creator | commenter |
@@ -177,7 +192,7 @@ const rules: Rules<Role, AccessAttributes, PolicyReason> = {
   document: {
     create: knownParent((context, parent) => {
       const parentKind = isRecord(context.payload.parent) ? context.payload.parent.kind : undefined;
-      return context.needs(parentKind === "referent" ? "annotator" : "editor", parent);
+      return parentKind === "referent" ? context.needs(detailsRole(context, parent), parent) : malformed;
     }),
     "*": (context) => context.needs(writeRole(context, context.target.id), context.target.id),
   },
@@ -197,7 +212,7 @@ const rules: Rules<Role, AccessAttributes, PolicyReason> = {
   referent: {
     create: knownParent((context, parent) => {
       if (!isString(context.payload.kind)) return malformed;
-      return context.needs(context.payload.kind === commentKind ? "commenter" : "annotator", parent);
+      return context.needs(createRole(context.payload.kind), parent);
     }),
     // A comment becomes a topic of the workspace, which is what creating a topic there needs.
     promote: knownParent((context, parent) =>

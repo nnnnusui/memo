@@ -26,8 +26,8 @@ const mention = (section: string, object: string, extra: Partial<LinkState> = {}
   link(refersTo, { kind: "text", section: SectionId.from(section), start: char, end: char }, end(object), extra);
 
 /**
- * The sources of `links`, where the section `inA` is in the details of Aさん, `inPage` in a page of the workspace and
- * `inComment` in the details of a comment.
+ * The sources of `links`, where the section `inA` is in the details of Aさん, `inPage` in the text of the memo `memo`
+ * and `inComment` in the details of a comment.
  */
 const sourcesOf = (links: LinkState[], deleted: string[] = []): RelationSources => {
   const referent = (key: string, kind = "topic"): ReferentState =>
@@ -35,12 +35,12 @@ const sourcesOf = (links: LinkState[], deleted: string[] = []): RelationSources 
   const sections: Record<string, string> = { inA: "detailsOfA", inPage: "page", inComment: "detailsOfComment" };
   const documents: Record<string, DocumentState["parent"]> = {
     detailsOfA: { kind: "referent", id: id("a") },
-    page: { kind: "workspace", id: workspace },
+    page: { kind: "referent", id: id("memo") },
     detailsOfComment: { kind: "referent", id: id("comment") },
   };
   return {
     links,
-    referent: (key) => (key === "comment" ? referent(key, "comment") : referent(key)),
+    referent: (key) => (key === "comment" || key === "memo" ? referent(key, key) : referent(key)),
     section: (key): SectionState | undefined => {
       const document = sections[key];
       return document ? { id: key, document: DocumentId.from(document), placement: [] } : undefined;
@@ -130,11 +130,11 @@ describe("RelationGraph", () => {
     expect(RelationGraph.nodesOf(far)).toEqual(["a", "b", "c"]);
   });
 
-  it("finds the mentions from the referent whose details hold the span, but not those of a pair a relation links", () => {
+  it("finds the mentions from the referent whose details hold the span, a memo's included, but not those of a pair a relation links", () => {
     const sources = sourcesOf([
       mention("inA", "b"), mention("inA", "c"), states("c", "father", "a"), mention("inPage", "d"), mention("inComment", "e"),
     ]);
-    expect(RelationGraph.mentions(sources).map(text)).toEqual(["a-…->b"]);
+    expect(RelationGraph.mentions(sources).map(text)).toEqual(["a-…->b", "memo-…->d"]);
   });
 
   it("keeps the mentions that touch a referent of the chosen relations, and every mention with none chosen", () => {

@@ -320,6 +320,7 @@ describe("access control", () => {
     const asBob = send(bob);
 
     const workspace = WorkspaceId.generate();
+    const memo = ReferentId.generate();
     const document = DocumentId.generate();
     const section = SectionId.generate();
     const piece = { id: PieceId.generate(), text: "ESでは状態をイベントから組み立てる" };
@@ -327,7 +328,8 @@ describe("access control", () => {
       [{ kind: "workspace", id: workspace }, "create", { id: workspace, name: "Learning" }],
       [{ kind: "access", id: workspace }, "open", { scope: workspace, owner: "alice" }],
       [{ kind: "access", id: workspace }, "grant", { user: "bob", role: "commenter" }],
-      [{ kind: "document", id: document }, "create", { id: document, title: "Notes", parent: { kind: "workspace", id: workspace } }],
+      [{ kind: "referent", id: memo }, "create", { id: memo, kind: "memo", label: "Notes", parent: { kind: "workspace", id: workspace } }],
+      [{ kind: "document", id: document }, "create", { id: document, title: "Notes", parent: { kind: "referent", id: memo } }],
       [{ kind: "section", id: section }, "create", { id: section, document }],
       [{ kind: "section", id: section }, "writeText", { piece, after: null }],
     ] as const) expect(await asAlice(target, kind, payload)).toMatchObject({ ok: true });
