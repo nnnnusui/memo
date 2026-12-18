@@ -8,8 +8,17 @@ import { notificationIcon } from "@/web/ui/icon/names";
 /** How long the toasts stay out, once the last arrives or they are left, before they are put away behind the icon. */
 const toastMs = 8000;
 
-/** How many toasts show in the stack, the newest in front, the others behind it to the left, until it is expanded. */
-const stackDepth = 3;
+/** How many cards are drawn behind the front toast at most, to show that there are more. */
+const stackDepth = 2;
+
+/** How far each card behind is shifted up and to the left, in pixels: just enough to show its edge. */
+const stackShift = 3;
+
+/** The surface of a toast, a step lighter than the panes it lies over. */
+const surface = "bg-[color-mix(in_srgb,var(--color-panel),var(--color-main)_8%)] rounded shadow-lg shadow-black/60";
+
+/** The surface of a card behind the front toast, lighter again, so its shifted edge shows beside the front one. */
+const cardSurface = "bg-[color-mix(in_srgb,var(--color-panel),var(--color-main)_18%)] rounded shadow-lg shadow-black/60";
 
 /**
  * One notice: `title`, such as the client it is about, and `body`, rendered while the toast shows, so it can hold
@@ -31,54 +40,61 @@ export const useToasts = (): Toasts => useContext(ToastContext) ?? none;
 type Shown = Toast & { id: number };
 
 /**
- * One toast of the stack, `depth` behind the newest: a toast behind is drawn further left, at its own size, and one
- * deeper than `stackDepth` is not drawn, until the stack is expanded.
+ * One toast, small and quiet, as toasts are easily missed: they are where the notices missed are picked up in the end,
+ * rather than what is to be noticed. A toast `folded` behind the newest is not drawn; it stays in the page, so that
+ * the newest is the same element folded and spread, and a press on it that spreads the stack still reaches it.
  */
-const ToastItem = (props: { toast: Shown; depth: number; expanded: boolean; onClose: () => void }) => {
-  const style = () => {
-    if (props.expanded) return {};
-    return {
-      transform: `translateX(${-props.depth * 12}px)`,
-      "z-index": `${stackDepth - props.depth}`,
-    };
-  };
-  return (
-    <li
-      class={cn(
-        "data-[stacked]:[grid-area:1/1]",
-        "data-[hidden]:invisible data-[stacked]:self-end w-80",
-        "p-3 bg-base shadow-xl border border-accent/60 rounded transition-transform duration-200",
-        "motion-safe:animate-pop-in",
-        "flex flex-col gap-1",
-        "text-sm text-main",
-      )}
-      style={style()}
-      role="status"
-      aria-hidden={!props.expanded && props.depth > 0 ? "true" : undefined}
-      data-stacked={!props.expanded}
-      data-hidden={!props.expanded && props.depth >= stackDepth}
-    >
-      <div class="flex items-center gap-2">
-        <span class="font-bold">{props.toast.title}</span>
-        <button class="ml-auto text-xs text-dim hover:text-main"
-          type="button"
-          aria-label="通知を閉じる"
-          onClick={() => props.onClose()}
-        >
-          ✕
-        </button>
-      </div>
-      {props.toast.body()}
-    </li>
-  );
-};
+const ToastItem = (props: { toast: Shown; folded: boolean; onClose: () => void }) => (
+  <li
+    class={cn(
+      "relative w-56",
+      "p-2",
+      "data-[folded]:hidden",
+      surface,
+      "motion-safe:animate-pop-in",
+      "flex flex-col gap-0.5",
+      "text-[0.625rem] text-main",
+    )}
+    role="status"
+    data-folded={props.folded}
+  >
+    <div class="flex items-center gap-2">
+      <span class="font-bold">{props.toast.title}</span>
+      <button class="ml-auto text-dim hover:text-main"
+        type="button"
+        aria-label="通知を閉じる"
+        onClick={() => props.onClose()}
+      >
+        ✕
+      </button>
+    </div>
+    {props.toast.body()}
+  </li>
+);
+
+/**
+ * The cards drawn behind the front toast while the stack is folded, one for each other toast up to `stackDepth`, each
+ * shifted up and to the left: cards rather than the toasts themselves, so each has the size of the front one.
+ */
+const StackCards = (props: { count: number }) => (
+  <For each={Array.from({ length: Math.min(props.count, stackDepth) }, (_, index) => Math.min(props.count, stackDepth) - index)}>
+    {(depth) => (
+      <li class={cn("absolute inset-0", cardSurface)}
+        style={{ transform: `translate(${-depth * stackShift}px, ${-depth * stackShift}px)` }}
+        aria-hidden="true"
+        data-testid="toast-stack-card"
+      />
+    )}
+  </For>
+);
 
 /**
  * Gives the components below the toasts of the page, at the bottom right of the screen, outside any pane, as the
  * panes share one screen: a notice icon, always in front, with a badge of their count, and the toasts to its left,
- * which the icon brings out and puts away. They are stacked, the newest in front, and spread into a list while the
- * focus is in them, as after a click on them; hovering them only holds them out. They stay out for one period,
- * `toastMs`, from when the last arrives, when the icon brings them out, or when they are left, and are then put away.
+ * which the icon brings out and puts away. Folded, the newest shows in front of cards that tell there are more; they
+ * spread into a list, the newest at the bottom, scrolled within a maximum height, while the focus is in them, as after
+ * a click on them; hovering them only holds them out. They stay out for one period, `toastMs`, from when the last
+ * arrives, when the icon brings them out, or when they are left, and are then put away.
  * A toast is gone only once it is closed.
  */
 export const ToastProvider = (props: ParentProps) => {
@@ -119,7 +135,7 @@ export const ToastProvider = (props: ParentProps) => {
       return () => clearTimeout(timer);
     },
   );
-  const newestFirst = () => [...toasts()].reverse();
+  const newest = () => toasts().at(-1);
   const count = () => toasts().length;
 
   return (
@@ -129,7 +145,12 @@ export const ToastProvider = (props: ParentProps) => {
         aria-label="通知"
       >
         <Show when={out() && count() > 0}>
-          <ul class="outline-none grid data-[expanded]:flex data-[expanded]:flex-col-reverse gap-2"
+          <ul
+            class={cn(
+              "relative data-[expanded]:max-h-[60vh]",
+              "outline-none",
+              "flex flex-col-reverse gap-1 data-[expanded]:overflow-y-auto",
+            )}
             tabindex="0"
             data-testid="toast-stack"
             data-expanded={expanded()}
@@ -141,9 +162,12 @@ export const ToastProvider = (props: ParentProps) => {
               if (!(to instanceof Node && event.currentTarget instanceof Node && event.currentTarget.contains(to))) setExpanded(false);
             }}
           >
-            <For each={newestFirst()} keyed={(toast) => toast.id}>
-              {(toast, index) => (
-                <ToastItem toast={toast()} depth={index()} expanded={expanded()} onClose={() => close(toast().id)} />
+            <Show when={!expanded()}>
+              <StackCards count={count() - 1} />
+            </Show>
+            <For each={toasts()} keyed={(toast) => toast.id}>
+              {(toast) => (
+                <ToastItem toast={toast()} folded={!expanded() && toast() !== newest()} onClose={() => close(toast().id)} />
               )}
             </For>
           </ul>

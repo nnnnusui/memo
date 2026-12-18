@@ -29,11 +29,11 @@ const RejectionToast = (props: { session: ClientSession; rejection: Rejection; o
     >
       <div class="flex flex-col">
         <span>「{describeOperation(props.rejection, linkOf(props.session, props.rejection))}」が却下されました</span>
-        <span class="text-xs text-dim">{describeRejection(props.rejection.error)}</span>
+        <span class="text-dim">{describeRejection(props.rejection.error)}</span>
       </div>
       <Show when={rejected()}>
         <span class="ml-auto border border-main/30 rounded-lg overflow-hidden">
-          <RejectionActions
+          <RejectionActions class="text-xs/none"
             rejection={props.rejection}
             label="却下された操作"
             actions={{
