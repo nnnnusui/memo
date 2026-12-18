@@ -919,10 +919,13 @@ test("an operation rejected from its button shows beside it and in a toast, and 
   await expect(toast).toHaveCount(0);
 });
 
-test("toasts stack, spread while hovered, and are put away behind a badge once their one period ends", async ({ page }) => {
+test("toasts stack beside the notice icon, spread once clicked, and are put away and brought out by the icon", async ({ page }) => {
   await page.clock.install();
   const a = pane(page, "A");
   const b = pane(page, "B");
+  const notices = page.getByRole("region", { name: "通知" });
+  const icon = notices.getByTestId("notification-icon");
+  await expect(icon).toHaveAccessibleName("通知");
   await a.settings.click();
   await a.workspaceAccess.getByLabel("role of B").selectOption("commenter");
   await expect(b.role).toHaveText("role commenter");
@@ -932,25 +935,30 @@ test("toasts stack, spread while hovered, and are put away behind a badge once t
     await expect(b.detail.getByTestId("operation-rejected")).toHaveCount(1, annotationArrives);
   }
 
-  const notices = page.getByRole("region", { name: "通知" });
   const stack = notices.getByTestId("toast-stack");
-  await page.mouse.move(0, 0);
-  // Stacked, only the newest is read out; spread, both are.
-  await expect(stack).not.toHaveAttribute("data-expanded");
+  await expect(icon).toHaveAccessibleName("通知があります (2 件)");
+  // Stacked, only the newest is read out; hovering keeps it stacked, and a click spreads it.
   await expect(stack.getByRole("status")).toHaveCount(1);
   await stack.hover();
+  await expect(stack).not.toHaveAttribute("data-expanded");
+  await stack.click({ position: { x: 20, y: 10 } });
   await expect(stack).toHaveAttribute("data-expanded");
   await expect(stack.getByRole("status")).toHaveCount(2);
 
+  // Left, the period starts anew and ends with the toasts put away; the icon stays.
+  await page.mouse.click(0, 0);
   await page.mouse.move(0, 0);
+  await expect(stack).not.toHaveAttribute("data-expanded");
   await page.clock.fastForward(9000);
   await expect(stack).toHaveCount(0);
-  const badge = notices.getByRole("button", { name: "通知があります (2 件)" });
-  await expect(badge).toBeVisible();
-  await badge.click();
+  await icon.click();
   await expect(stack).toBeVisible();
-  await stack.hover();
+  await icon.click();
+  await expect(stack).toHaveCount(0);
+  await icon.click();
+  await stack.click({ position: { x: 20, y: 10 } });
   await stack.getByRole("button", { name: "通知を閉じる" }).first().click();
   await stack.getByRole("button", { name: "通知を閉じる" }).first().click();
-  await expect(notices.getByRole("button")).toHaveCount(0);
+  await expect(icon).toHaveAccessibleName("通知");
+  await expect(stack).toHaveCount(0);
 });
