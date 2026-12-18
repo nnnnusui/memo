@@ -3,6 +3,7 @@ import { createContext, createEffect, createSignal, For, Show, useContext, type 
 
 import { cn } from "@/web/fn/cn";
 import { Icon } from "@/web/ui/icon";
+import { Scroll } from "@/web/ui/scroll";
 import { notificationIcon } from "@/web/ui/icon/names";
 
 /** How long the toasts stay out, once the last arrives or they are left, before they are put away behind the icon. */
@@ -14,11 +15,11 @@ const stackDepth = 2;
 /** How far each card behind is shifted up and to the left, in pixels: just enough to show its edge. */
 const stackShift = 3;
 
-/** The surface of a toast, a step lighter than the panes it lies over. */
-const surface = "bg-[color-mix(in_srgb,var(--color-panel),var(--color-main)_8%)] rounded";
+/** The surface of a toast: the background of the page. */
+const surface = "bg-base rounded";
 
-/** The surface of a card behind the front toast, lighter again, so its shifted edge shows beside the front one. */
-const cardSurface = "bg-[color-mix(in_srgb,var(--color-panel),var(--color-main)_18%)] rounded";
+/** The surface of a card behind the front toast, a step lighter, so its shifted edge shows beside the front one. */
+const cardSurface = "bg-[color-mix(in_srgb,var(--color-base),var(--color-main)_14%)] rounded";
 
 /**
  * One notice: `title`, such as the client it is about, `body`, and `actions`, small buttons at its top right, rendered
@@ -87,8 +88,8 @@ const StackCards = (props: { count: number }) => (
  * Gives the components below the toasts of the page, at the bottom right of the screen, outside any pane, as the
  * panes share one screen: a notice icon, always in front, with a badge of their count, and the toasts to its left,
  * which the icon brings out and puts away. Folded, the newest shows in front of cards that tell there are more; they
- * spread into a list, the newest at the bottom, scrolled within a maximum height, while the focus is in them, as after
- * a click on them; hovering them only holds them out. They stay out for one period, `toastMs`, from when the last
+ * spread into a list, the newest at the bottom, scrolled within a maximum height by a scrollbar of its own, while the
+ * focus is in them, as after a click on them, also as one of them is closed; hovering them only holds them out. They stay out for one period, `toastMs`, from when the last
  * arrives, when the icon brings them out, or when they are left, and are then put away.
  * A toast is gone only once it is closed.
  */
@@ -109,7 +110,10 @@ export const ToastProvider = (props: ParentProps) => {
     setHovered(false);
     setExpanded(false);
   };
+  let stack: HTMLElement | undefined;
   const close = (id: number) => {
+    // The focus moves to the stack first, so that it stays in it as the toast pressed in goes, and the stack stays spread.
+    if (stack?.contains(document.activeElement)) stack.focus();
     const rest = toasts().filter((toast) => toast.id !== id);
     setToasts(rest);
     if (rest.length === 0) putAway();
@@ -131,6 +135,10 @@ export const ToastProvider = (props: ParentProps) => {
     },
   );
   const newest = () => toasts().at(-1);
+  // Spread, the list opens at its end, where the newest is.
+  createEffect(expanded, (spread) => {
+    if (spread && stack) stack.scrollTop = stack.scrollHeight;
+  });
   const count = () => toasts().length;
 
   return (
@@ -140,32 +148,42 @@ export const ToastProvider = (props: ParentProps) => {
         aria-label="通知"
       >
         <Show when={out() && count() > 0}>
-          <ul
-            class={cn(
-              "relative data-[expanded]:max-h-[60vh]",
-              "outline-none",
-              "flex flex-col-reverse gap-1 data-[expanded]:overflow-y-auto",
-            )}
-            tabindex="0"
-            data-testid="toast-stack"
-            data-expanded={expanded()}
-            onPointerEnter={() => setHovered(true)}
-            onPointerLeave={() => setHovered(false)}
-            onFocusIn={() => setExpanded(true)}
-            onFocusOut={(event: FocusEvent) => {
-              const to = event.relatedTarget;
-              if (!(to instanceof Node && event.currentTarget instanceof Node && event.currentTarget.contains(to))) setExpanded(false);
-            }}
-          >
-            <Show when={!expanded()}>
-              <StackCards count={count() - 1} />
-            </Show>
-            <For each={toasts()} keyed={(toast) => toast.id}>
-              {(toast) => (
-                <ToastItem toast={toast()} folded={!expanded() && toast() !== newest()} />
+          <Scroll class="relative">
+            <Scroll.Viewport
+              class={cn(
+                "relative data-[expanded]:max-h-[60vh]",
+                "outline-none",
+                "flex flex-col gap-1 data-[folded]:overflow-visible",
               )}
-            </For>
-          </ul>
+              as="ul"
+              ref={(element) => (stack = element)}
+              tabindex="0"
+              data-testid="toast-stack"
+              data-expanded={expanded()}
+              data-folded={!expanded()}
+              onPointerEnter={() => setHovered(true)}
+              onPointerLeave={() => setHovered(false)}
+              onFocusIn={() => setExpanded(true)}
+              onFocusOut={(event: FocusEvent) => {
+                const to = event.relatedTarget;
+                if (!(to instanceof Node && event.currentTarget instanceof Node && event.currentTarget.contains(to))) setExpanded(false);
+              }}
+            >
+              <Show when={!expanded()}>
+                <StackCards count={count() - 1} />
+              </Show>
+              <For each={toasts()} keyed={(toast) => toast.id}>
+                {(toast) => (
+                  <ToastItem toast={toast()} folded={!expanded() && toast() !== newest()} />
+                )}
+              </For>
+            </Scroll.Viewport>
+            <Show when={expanded()}>
+              <Scroll.Track class="absolute top-0 -right-1.5 bottom-0 w-1">
+                <Scroll.Thumb class="bg-main/30 hover:bg-main/50 rounded-full" />
+              </Scroll.Track>
+            </Show>
+          </Scroll>
         </Show>
         <button
           class={cn(

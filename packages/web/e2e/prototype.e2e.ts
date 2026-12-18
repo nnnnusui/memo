@@ -958,6 +958,9 @@ test("toasts stack beside the notice icon, spread once clicked, and are put away
   await icon.click();
   await stack.click({ position: { x: 20, y: 10 } });
   await stack.getByRole("button", { name: "取り消し" }).first().click();
+  // Closing one keeps the stack spread.
+  await expect(stack).toHaveAttribute("data-expanded");
+  await expect(stack.getByRole("status")).toHaveCount(1);
   await stack.getByRole("button", { name: "取り消し" }).first().click();
   await expect(icon).toHaveAccessibleName("通知");
   await expect(stack).toHaveCount(0);
