@@ -37,10 +37,9 @@ export const placeNear = (
 };
 
 /**
- * Places a box of `size` above `anchor`, its right edge at the anchor's, like a toolbar at the end of a selected line:
+ * Places a box of `size` above `anchor`, centered on its right edge, like a toolbar over the end of a selection:
  * below it when only that fits, otherwise on the roomier side; clamped into the viewport keeping `margin` where it
- * fits. The arrow points at the middle of the span the box shares with the anchor horizontally, `arrowInset` from its
- * ends.
+ * fits. The arrow points at the anchor's right edge, `arrowInset` from the box's ends.
  */
 export const placeAboveEnd = (
   anchor: PlaceRect,
@@ -54,9 +53,8 @@ export const placeAboveEnd = (
   const below = viewport.height - margin - (anchor.bottom + gap);
   const side = size.height <= above || (size.height > below && above >= below) ? "top" : "bottom";
   const y = side === "top" ? anchor.top - gap - size.height : anchor.bottom + gap;
-  const x = clamp(anchor.right - size.width, size.width, viewport.width);
-  const shared = (Math.max(anchor.left, x) + Math.min(anchor.right, x + size.width)) / 2 - x;
-  const arrowX = Math.max(arrowInset, Math.min(shared, size.width - arrowInset));
+  const x = clamp(anchor.right - size.width / 2, size.width, viewport.width);
+  const arrowX = Math.max(arrowInset, Math.min(anchor.right - x, size.width - arrowInset));
   return { x, y: clamp(y, size.height, viewport.height), side, arrowX };
 };
 

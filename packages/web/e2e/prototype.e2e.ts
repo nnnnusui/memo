@@ -384,11 +384,11 @@ test("selecting text in the view shows a menu above its end that annotates the s
 
   const selected = await dragSelect(page, a.editor, "コマンド");
   await expect(menu).toBeVisible();
-  // Above the end of the selection, its right edge at the selection's, once it has popped in from a little lower.
+  // Above the selection, centered on its end, once it has popped in from a little lower.
   await menu.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
   const placed = (await menu.boundingBox())!;
   expect(placed.y + placed.height).toBeLessThan(selected.y2);
-  expect(Math.abs(placed.x + placed.width - (selected.x2 + 1))).toBeLessThan(2);
+  expect(Math.abs(placed.x + placed.width / 2 - (selected.x2 + 1))).toBeLessThan(2);
   await menu.getByRole("button", { name: "注釈を付ける" }).click();
   await expect(menu).toHaveCount(0);
 

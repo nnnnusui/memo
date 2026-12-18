@@ -60,15 +60,19 @@ describe("spotlightClipPath", () => {
 });
 
 describe("placeAboveEnd", () => {
-  it("places above the anchor, its right edge at the anchor's", () => {
-    expect(placeAboveEnd(rect(300, 300), size, viewport)).toEqual({ x: 200, y: 192, side: "top", arrowX: 150 });
+  it("places above the anchor, centered on its right edge", () => {
+    expect(placeAboveEnd(rect(300, 300), size, viewport)).toEqual({ x: 300, y: 192, side: "top", arrowX: 100 });
   });
 
   it("places below the anchor when only that fits", () => {
-    expect(placeAboveEnd(rect(300, 50), size, viewport)).toMatchObject({ x: 200, y: 78, side: "bottom" });
+    expect(placeAboveEnd(rect(300, 50), size, viewport)).toMatchObject({ x: 300, y: 78, side: "bottom" });
   });
 
   it("stays in the viewport when the anchor is near its left edge", () => {
-    expect(placeAboveEnd(rect(10, 300, 40), size, viewport)).toMatchObject({ x: 8, side: "top", arrowX: 22 });
+    expect(placeAboveEnd(rect(10, 300, 40), size, viewport)).toMatchObject({ x: 8, side: "top", arrowX: 42 });
+  });
+
+  it("stays in the viewport when the anchor ends near its right edge", () => {
+    expect(placeAboveEnd(rect(700, 300, 90), size, viewport)).toMatchObject({ x: 592, side: "top", arrowX: 188 });
   });
 });
