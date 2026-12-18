@@ -8,6 +8,7 @@ import { localGuestToken } from "@/web/sync/GuestToken";
 import { ClientPane } from "@/web/ui/ClientPane";
 import { ServerPane } from "@/web/ui/ServerPane";
 import { SubscriptionProvider } from "@/web/ui/subscription";
+import { ToastProvider } from "@/web/ui/toast/Toasts";
 import "./App.css";
 
 type Demo = { server: LocalServer; workspace: WorkspaceId; section: SectionId };
@@ -34,7 +35,7 @@ const startDemo = (): Demo => {
 /**
  * The prototype: clients editing the same section through a server that runs in the page, A and B to start with.
  * A pane signs in or out by replacing its session with a new one, since what it may read changes; another pane can
- * be added, signed out as a guest. Starting the demo waits until the app runs in the browser, so prerendering the shell starts
+ * be added, signed out as a guest. The toasts of every pane show at the bottom right of the screen. Starting the demo waits until the app runs in the browser, so prerendering the shell starts
  * nothing.
  */
 export default function App() {
@@ -58,37 +59,39 @@ export default function App() {
   };
 
   return (
-    <main class="max-w-7xl mx-auto p-4 flex flex-col gap-4">
-      <header>
-        <h1 class="font-bold text-xl">memo <span class="font-normal text-sm text-dim">prototype</span></h1>
-        <p class="text-sm text-dim">
-          同じ section を複数のクライアントで編集します。入力は一呼吸おくかフォーカスを外すと確定し、offline にすると送信と受信が止まります。
-        </p>
-      </header>
-      <Show when={demo()}>
-        {(current) => (
-          <>
-            <div class="flex flex-col md:flex-row md:flex-wrap gap-4">
-              <For each={panes()}>
-                {(pane) => (
-                  <SubscriptionProvider session={pane.session}>
-                    <ClientPane session={pane.session} workspace={current().workspace} section={current().section}
-                      onSignAs={(name) => signAs(current().server, pane, name)}
-                    />
-                  </SubscriptionProvider>
-                )}
-              </For>
-            </div>
-            <button class="self-start px-2 py-0.5 border border-dim/40 rounded text-sm text-dim hover:text-main"
-              type="button"
-              onClick={() => setPanes([...panes(), connectPane(current().server, panes().length, undefined)])}
-            >
-              クライアントを追加
-            </button>
-            <ServerPane server={current().server} />
-          </>
-        )}
-      </Show>
-    </main>
+    <ToastProvider>
+      <main class="max-w-7xl mx-auto p-4 flex flex-col gap-4">
+        <header>
+          <h1 class="font-bold text-xl">memo <span class="font-normal text-sm text-dim">prototype</span></h1>
+          <p class="text-sm text-dim">
+            同じ section を複数のクライアントで編集します。入力は一呼吸おくかフォーカスを外すと確定し、offline にすると送信と受信が止まります。
+          </p>
+        </header>
+        <Show when={demo()}>
+          {(current) => (
+            <>
+              <div class="flex flex-col md:flex-row md:flex-wrap gap-4">
+                <For each={panes()}>
+                  {(pane) => (
+                    <SubscriptionProvider session={pane.session}>
+                      <ClientPane session={pane.session} workspace={current().workspace} section={current().section}
+                        onSignAs={(name) => signAs(current().server, pane, name)}
+                      />
+                    </SubscriptionProvider>
+                  )}
+                </For>
+              </div>
+              <button class="self-start px-2 py-0.5 border border-dim/40 rounded text-sm text-dim hover:text-main"
+                type="button"
+                onClick={() => setPanes([...panes(), connectPane(current().server, panes().length, undefined)])}
+              >
+                クライアントを追加
+              </button>
+              <ServerPane server={current().server} />
+            </>
+          )}
+        </Show>
+      </main>
+    </ToastProvider>
   );
 }
