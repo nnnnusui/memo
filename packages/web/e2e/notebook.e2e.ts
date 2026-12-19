@@ -81,3 +81,23 @@ test("the relation map opens on the right, and a memo opened from it goes to the
   await expect(n.title).toHaveValue("Learning notes");
   await expect(map).toBeVisible();
 });
+
+test("the memos and the topics share the left column half and half, and the columns are resized by their edges", async ({ page }) => {
+  const n = notebook(page);
+  const nav = page.getByRole("navigation", { name: "メモとトピック" });
+  const heightOf = async (region: typeof n.memos) => (await region.boundingBox())!.height;
+  expect(Math.abs(await heightOf(n.memos) - await heightOf(n.topics))).toBeLessThan(2);
+
+  const split = page.getByRole("separator", { name: "メモとトピックの高さの割合" });
+  for (let step = 0; step < 4; step++) await split.press("ArrowUp");
+  expect(await heightOf(n.memos)).toBeLessThan(await heightOf(n.topics) - 100);
+
+  const width = (await nav.boundingBox())!.width;
+  await page.getByRole("separator", { name: "メモとトピックの幅" }).press("ArrowRight");
+  await expect.poll(async () => (await nav.boundingBox())!.width).toBe(width + 16);
+
+  await n.topics.getByRole("button", { name: "太郎" }).click();
+  const sideWidth = (await n.side.boundingBox())!.width;
+  await page.getByRole("separator", { name: "サイドの幅" }).press("ArrowLeft");
+  await expect.poll(async () => (await n.side.boundingBox())!.width).toBe(sideWidth + 16);
+});

@@ -1,4 +1,5 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { createMemo, createSignal, For, Show, type ParentProps } from "solid-js";
 
 import type { ReferentId, WorkspaceId } from "@/core/domain/id";
 import { memoKind, topicKind, type ReferentState } from "@/core/domain/referent/Referent";
@@ -16,7 +17,9 @@ import { ReferentDetail } from "../ReferentDetail";
 import { RelationFocusProvider, useRelationFocus } from "../relation/RelationFocus";
 import { RelationMapPanel } from "../relation/RelationMapPanel";
 import { RelationSidePanel } from "../relation/RelationSidePanel";
+import { Resizable, type ResizeEvent } from "../render/Resizable";
 import { mayWrite, useRole } from "../role";
+import { Scroll } from "../scroll";
 import { useAggregate, useAggregates, useWatch } from "../subscription";
 import { useRejectionToasts } from "../toast/RejectionToasts";
 import { MemoEditor } from "./MemoEditor";
@@ -82,30 +85,34 @@ export function NotebookView(props: { session: ClientSession; workspace: Workspa
             >プロトタイプ</a>
           </header>
           <div class="flex-1 min-h-0 flex">
-            <nav class="shrink-0 w-64 p-3 border-r border-dim/40 flex flex-col gap-4 overflow-y-auto"
-              aria-label="メモとトピック"
-            >
-              <section class="flex flex-col gap-1"
-                aria-label="メモ"
-              >
-                <div class="flex items-center gap-2">
-                  <h2 class="font-bold text-sm text-dim">メモ</h2>
-                  <ButtonMutation class="ml-auto px-2 py-0.5 border border-dim/40 rounded text-xs text-dim hover:text-main"
-                    onApply={addMemo}
-                  >
-                    新しいメモ
-                  </ButtonMutation>
-                </div>
-                <OperationNote session={props.session} operation={adding} />
-                <ReferentList referents={memos()} current={memo()} empty="メモはまだありません" onOpen={setMemo} />
-              </section>
-              <section class="flex flex-col gap-1"
-                aria-label="トピック"
-              >
-                <h2 class="font-bold text-sm text-dim">トピック</h2>
-                <ReferentList referents={topics()} current={detail()} empty="トピックはまだありません" onOpen={open} />
-              </section>
-            </nav>
+            <ListsColumn>
+              {{
+                memos: (
+                  <>
+                    <div class="flex items-center gap-2">
+                      <h2 class="font-bold text-sm text-dim">メモ</h2>
+                      <ButtonMutation class="ml-auto px-2 py-0.5 border border-dim/40 rounded text-xs text-dim hover:text-main"
+                        onApply={addMemo}
+                      >
+                        新しいメモ
+                      </ButtonMutation>
+                    </div>
+                    <OperationNote session={props.session} operation={adding} />
+                    <ListScroll>
+                      <ReferentList referents={memos()} current={memo()} empty="メモはまだありません" onOpen={setMemo} />
+                    </ListScroll>
+                  </>
+                ),
+                topics: (
+                  <>
+                    <h2 class="font-bold text-sm text-dim">トピック</h2>
+                    <ListScroll>
+                      <ReferentList referents={topics()} current={detail()} empty="トピックはまだありません" onOpen={open} />
+                    </ListScroll>
+                  </>
+                ),
+              }}
+            </ListsColumn>
             <main class="flex-1 min-w-0 p-4 overflow-y-auto">
               <Show when={memo()} keyed fallback={<p class="text-sm text-dim">メモを選んでください</p>}>
                 {(id) => <MemoEditor session={props.session} memo={id} onOpen={open} />}
@@ -116,6 +123,63 @@ export function NotebookView(props: { session: ClientSession; workspace: Workspa
         </div>
       </EditMode>
     </RelationFocusProvider>
+  );
+}
+
+/** The share of the height of the left column the memos take at most and at least; they start at half of it. */
+const memoShare = { min: 0.1, max: 0.9, initial: 0.5 };
+
+/**
+ * The left column, its width resizable by its right edge: the memos above the topics, half and half to start with,
+ * their share changed by the edge between them. The share is kept as a ratio of the column, so it follows the window.
+ */
+function ListsColumn(props: { children: { memos: JSX.Element; topics: JSX.Element } }) {
+  const [share, setShare] = createSignal(memoShare.initial);
+  let column: HTMLElement | undefined;
+  const resize = (event: ResizeEvent) => {
+    const height = column?.clientHeight ?? 0;
+    if (height > 0) setShare(Math.min(memoShare.max, Math.max(memoShare.min, event.result.height / height)));
+  };
+  return (
+    <Resizable class="shrink-0 min-w-40 w-64 max-w-[50vw] border-r border-dim/40"
+      as="nav"
+      resizable={["right"]}
+      handleLabel="メモとトピックの幅"
+      aria-label="メモとトピック"
+    >
+      <div class="h-full grid"
+        ref={(element) => (column = element)}
+        style={{ "grid-template-rows": `minmax(0, ${share()}fr) minmax(0, ${1 - share()}fr)` }}
+      >
+        {/* The track sets the height; the one the handle sets is only read, as the share of the column. */}
+        <Resizable class="min-h-0 !h-auto pt-3 pb-2 px-3 flex flex-col gap-1"
+          as="section"
+          resizable={["bottom"]}
+          handleLabel="メモとトピックの高さの割合"
+          onResize={resize}
+          aria-label="メモ"
+        >
+          {props.children.memos}
+        </Resizable>
+        <section class="min-h-0 pt-2 pb-3 px-3 border-t border-dim/40 flex flex-col gap-1"
+          aria-label="トピック"
+        >
+          {props.children.topics}
+        </section>
+      </div>
+    </Resizable>
+  );
+}
+
+/** A list that takes the rest of its section's height, scrolled with the scrollbar of `ui/scroll`. */
+function ListScroll(props: ParentProps) {
+  return (
+    <Scroll class="flex-1 relative min-h-0">
+      <Scroll.Viewport class="h-full overscroll-contain">{props.children}</Scroll.Viewport>
+      <Scroll.Track class="absolute top-0 -right-2 bottom-0 w-1">
+        <Scroll.Thumb class="bg-main/30 hover:bg-main/50 rounded-full" />
+      </Scroll.Track>
+    </Scroll>
   );
 }
 
@@ -161,9 +225,13 @@ function SideColumn(props: {
   const focus = useRelationFocus();
   return (
     <Show when={props.side !== undefined || focus.referent() !== undefined}>
-      <aside class="shrink-0 w-[28rem] p-3 border-l border-dim/40 flex flex-col gap-3 overflow-y-auto"
+      <Resizable class="shrink-0 min-w-72 w-[28rem] max-w-[60vw] border-l border-dim/40"
+        as="aside"
+        resizable={["left"]}
+        handleLabel="サイドの幅"
         aria-label="サイド"
       >
+        <div class="h-full p-3 flex flex-col gap-3 overflow-y-auto">
         <Show when={props.side?.kind === "detail" ? props.side.referent : undefined} keyed>
           {(referent) => <ReferentDetail session={props.session} referent={referent} onOpen={props.onOpen} onClose={props.onClose} />}
         </Show>
@@ -173,7 +241,8 @@ function SideColumn(props: {
         <Show when={focus.referent()} keyed>
           {(referent) => <RelationSidePanel session={props.session} workspace={props.workspace} referent={referent} onOpen={props.onOpen} />}
         </Show>
-      </aside>
+        </div>
+      </Resizable>
     </Show>
   );
 }
