@@ -1,6 +1,8 @@
-import { createStore, For, omit, ParentProps, Show } from "solid-js";
+import { createStore, For, omit, onSettled, ParentProps, Show } from "solid-js";
 
 import { cn } from "@/web/fn/cn";
+import { useIdDeclared } from "@/web/ui/id";
+import { usePersistence } from "@/web/ui/layout";
 
 import { Polymorphic, PolymorphicAs, PolymorphicProps } from "./Polymorphic";
 
@@ -21,6 +23,13 @@ export type ResizeEvent = {
 export type OnResize = (event: ResizeEvent) => void;
 
 const edges: readonly ResizableEdge[] = ["left", "right", "top", "bottom"];
+
+/** The size saved, of what of it is valid. */
+const parseSize = (value: unknown): Partial<ResizableSize> => {
+  if (typeof value !== "object" || value === null) return {};
+  const { width, height } = value as Record<string, unknown>;
+  return { ...(typeof width === "number" ? { width } : {}), ...(typeof height === "number" ? { height } : {}) };
+};
 
 const opposite: Record<ResizableEdge, ResizableEdge> = { left: "right", right: "left", top: "bottom", bottom: "top" };
 
@@ -108,7 +117,7 @@ const Resizer = <Start,>(p: {
 
 /**
  * An element resized by dragging its edges, or by the arrow keys on a focused edge, ported from legacity_util
- * `shared-web` without its saved sizes. When the opposite edge is resizable too, it grows by twice the drag, as if
+ * `shared-web`. With an `id` under a `<LayoutPersistence>`, the size is saved and restored when it mounts. When the opposite edge is resizable too, it grows by twice the drag, as if
  * anchored at its center. Only the dragged axes get a fixed size; the others keep following the element's classes
  * (e.g. `h-full`), and `min-*`/`max-*` classes still apply. `as` makes another element, or a component, the one
  * resized.
@@ -124,6 +133,11 @@ export const Resizable = <
   resizable?: readonly ResizableEdge[];
   disabled?: boolean;
   onResize?: OnResize;
+  /**
+   * Lower snake_case under the enclosing `<Id>` scopes (see `useId`), the element's id and that of its saved size;
+   * read once.
+   */
+  id?: string;
   /** Pixels an arrow key resizes by; 16 by default. */
   keyStep?: number;
   /** The `aria-label` of the handles. */
@@ -133,13 +147,22 @@ export const Resizable = <
   style?: Record<string, string>;
   ref?: (element: HTMLElement) => void;
 }>>) => {
-  const wrappedProps = omit(p, "as", "children", "resizable", "disabled", "onResize", "keyStep", "handleLabel", "class", "style", "ref");
+  const wrappedProps = omit(p, "as", "children", "resizable", "disabled", "onResize", "id", "keyStep", "handleLabel", "class", "style", "ref");
   const [state, setState] = createStore({
     size: {} as Partial<ResizableSize>,
     inAction: false,
   });
   let element: HTMLElement | undefined;
   const isResizable = (edge: ResizableEdge) => !p.resizable || p.resizable.includes(edge);
+  const id = useIdDeclared(() => p.id);
+  const persistence = usePersistence(id);
+  onSettled(() => {
+    if (!persistence) return;
+    const stored = parseSize(persistence.load());
+    setState((s) => {
+      s.size = stored;
+    });
+  });
 
   /** Measured when a drag starts, so the element keeps following its classes until it is resized. */
   const startSize = (): ResizableSize => ({
@@ -163,6 +186,8 @@ export const Resizable = <
       s.size[axis] = next[axis];
       s.inAction = event.phase !== "confirmed";
     });
+    // From the values set rather than the store, whose writes are batched.
+    if (event.phase === "confirmed") persistence?.save({ ...state.size, [axis]: next[axis] });
     p.onResize?.({
       phase: event.phase,
       result: next,
@@ -179,6 +204,7 @@ export const Resizable = <
   return (
     <Polymorphic {...wrappedProps}
       as={p.as ?? "div"}
+      id={id}
       class={cn("relative", p.class)}
       style={style()}
       ref={(ref: HTMLElement) => {

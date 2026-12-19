@@ -119,3 +119,25 @@ test("the left column is closed and opened again by the toggle in the header, ke
   await nav.getByRole("button", { name: "メモとトピックを閉じる" }).click();
   await expect(nav).toBeHidden();
 });
+
+test("the sizes of the columns and the share of the memos are restored when the page is opened again", async ({ page }) => {
+  const n = notebook(page);
+  const nav = page.getByRole("navigation", { name: "メモとトピック" });
+  await page.getByRole("separator", { name: "メモとトピックの幅" }).press("ArrowRight");
+  for (let step = 0; step < 4; step++) await page.getByRole("separator", { name: "メモとトピックの高さの割合" }).press("ArrowUp");
+  await n.topics.getByRole("button", { name: "太郎" }).click();
+  await page.getByRole("separator", { name: "サイドの幅" }).press("ArrowLeft");
+  const sizes = async () => ({
+    nav: (await nav.boundingBox())!.width,
+    memos: Math.round((await n.memos.boundingBox())!.height),
+    side: (await n.side.boundingBox())!.width,
+  });
+  const before = await sizes();
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("memo.layout:")).sort()))
+    .toEqual(["memo.layout:notebook-lists", "memo.layout:notebook-memo_share", "memo.layout:notebook-side"]);
+
+  await page.reload();
+  await expectText(n.editor, seeded);
+  await n.topics.getByRole("button", { name: "太郎" }).click();
+  await expect.poll(sizes).toEqual(before);
+});

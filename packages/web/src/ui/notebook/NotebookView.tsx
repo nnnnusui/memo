@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { createMemo, createSignal, For, Show, type ParentProps } from "solid-js";
+import { createMemo, createSignal, For, onSettled, Show, type ParentProps } from "solid-js";
 
 import type { ReferentId, WorkspaceId } from "@/core/domain/id";
 import { memoKind, topicKind, type ReferentState } from "@/core/domain/referent/Referent";
@@ -20,6 +20,8 @@ import { RelationSidePanel } from "../relation/RelationSidePanel";
 import { Resizable, type ResizeEvent } from "../render/Resizable";
 import { mayWrite, useRole } from "../role";
 import { Icon } from "../icon";
+import { useId } from "../id";
+import { usePersistence } from "../layout";
 import { closeLeftIcon, openLeftIcon } from "../icon/names";
 import { Scroll } from "../scroll";
 import { useAggregate, useAggregates, useWatch } from "../subscription";
@@ -156,17 +158,29 @@ const memoShare = { min: 0.1, max: 0.9, initial: 0.5 };
 /**
  * The left column, its width resizable by its right edge: the memos above the topics, half and half to start with,
  * their share changed by the edge between them. The share is kept as a ratio of the column, so it follows the window.
+ * Under a `<LayoutPersistence>`, its width and the share are saved, as `lists` and `memo_share` under its `<Id>`.
  */
 function ListsColumn(props: { open: boolean; children: { memos: JSX.Element; topics: JSX.Element } }) {
   const [share, setShare] = createSignal(memoShare.initial);
+  const clamp = (value: number) => Math.min(memoShare.max, Math.max(memoShare.min, value));
+  // The share is saved apart from the width of the column, which its `Resizable` saves under `lists`.
+  const persistence = usePersistence(useId("memo_share"));
+  onSettled(() => {
+    const stored = persistence?.load();
+    if (typeof stored === "number" && Number.isFinite(stored)) setShare(clamp(stored));
+  });
   let column: HTMLElement | undefined;
   const resize = (event: ResizeEvent) => {
     const height = column?.clientHeight ?? 0;
-    if (height > 0) setShare(Math.min(memoShare.max, Math.max(memoShare.min, event.result.height / height)));
+    if (height === 0) return;
+    const next = clamp(event.result.height / height);
+    setShare(next);
+    if (event.phase === "confirmed") persistence?.save(next);
   };
   return (
     <Resizable class="shrink-0 min-w-40 w-64 max-w-[50vw] border-r border-dim/40 data-[closed]:hidden"
       as="nav"
+      id="lists"
       resizable={["right"]}
       handleLabel="メモとトピックの幅"
       aria-label="メモとトピック"
@@ -252,6 +266,7 @@ function SideColumn(props: {
     <Show when={props.side !== undefined || focus.referent() !== undefined}>
       <Resizable class="shrink-0 min-w-72 w-[28rem] max-w-[60vw] border-l border-dim/40"
         as="aside"
+        id="side"
         resizable={["left"]}
         handleLabel="サイドの幅"
         aria-label="サイド"
