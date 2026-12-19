@@ -19,6 +19,8 @@ import { RelationMapPanel } from "../relation/RelationMapPanel";
 import { RelationSidePanel } from "../relation/RelationSidePanel";
 import { Resizable, type ResizeEvent } from "../render/Resizable";
 import { mayWrite, useRole } from "../role";
+import { Icon } from "../icon";
+import { closeLeftIcon, openLeftIcon } from "../icon/names";
 import { Scroll } from "../scroll";
 import { useAggregate, useAggregates, useWatch } from "../subscription";
 import { useRejectionToasts } from "../toast/RejectionToasts";
@@ -51,6 +53,8 @@ export function NotebookView(props: { session: ClientSession; workspace: Workspa
 
   const [memo, setMemo] = createSignal(props.initial);
   const [side, setSide] = createSignal<Side>();
+  // Whether the left column shows; closed, it is hidden rather than removed, so it keeps its width and its share.
+  const [lists, setLists] = createSignal(true);
   const open = (id: ReferentId) => {
     if (Referents.get(props.session, id)?.kind === memoKind) setMemo(id);
     else setSide({ kind: "detail", referent: id });
@@ -71,7 +75,19 @@ export function NotebookView(props: { session: ClientSession; workspace: Workspa
       <EditMode label="メモ帳" writable={mayWrite(role())} initial>
         <div class="h-screen flex flex-col">
           <header class="px-4 py-2 border-b border-dim/40 flex items-center gap-3">
-            <h1 class="font-bold text-lg">memo</h1>
+            <div class="flex items-center gap-1.5">
+              {/* Shown either way, as a toggle: grey while the column is open, and in the main color while it is closed. */}
+              <button class="p-1 text-base/none text-main aria-expanded:text-dim hover:text-main"
+                type="button"
+                aria-label="メモとトピック"
+                aria-expanded={lists() ? "true" : "false"}
+                title={lists() ? "メモとトピックを閉じる" : "メモとトピックを開く"}
+                onClick={() => setLists(!lists())}
+              >
+                <Icon icon={lists() ? closeLeftIcon : openLeftIcon} />
+              </button>
+              <h1 class="font-bold text-lg">memo</h1>
+            </div>
             <EditToggle class="p-1 text-base/none" />
             <button class="px-2 py-0.5 border border-dim/40 rounded text-sm text-dim hover:text-main"
               type="button"
@@ -85,7 +101,7 @@ export function NotebookView(props: { session: ClientSession; workspace: Workspa
             >プロトタイプ</a>
           </header>
           <div class="flex-1 min-h-0 flex">
-            <ListsColumn>
+            <ListsColumn open={lists()}>
               {{
                 memos: (
                   <>
@@ -96,6 +112,14 @@ export function NotebookView(props: { session: ClientSession; workspace: Workspa
                       >
                         新しいメモ
                       </ButtonMutation>
+                      <button class="p-1 text-base/none text-dim hover:text-main"
+                        type="button"
+                        aria-label="メモとトピックを閉じる"
+                        title="メモとトピックを閉じる"
+                        onClick={() => setLists(false)}
+                      >
+                        <Icon icon={closeLeftIcon} />
+                      </button>
                     </div>
                     <OperationNote session={props.session} operation={adding} />
                     <ListScroll>
@@ -133,7 +157,7 @@ const memoShare = { min: 0.1, max: 0.9, initial: 0.5 };
  * The left column, its width resizable by its right edge: the memos above the topics, half and half to start with,
  * their share changed by the edge between them. The share is kept as a ratio of the column, so it follows the window.
  */
-function ListsColumn(props: { children: { memos: JSX.Element; topics: JSX.Element } }) {
+function ListsColumn(props: { open: boolean; children: { memos: JSX.Element; topics: JSX.Element } }) {
   const [share, setShare] = createSignal(memoShare.initial);
   let column: HTMLElement | undefined;
   const resize = (event: ResizeEvent) => {
@@ -141,11 +165,12 @@ function ListsColumn(props: { children: { memos: JSX.Element; topics: JSX.Elemen
     if (height > 0) setShare(Math.min(memoShare.max, Math.max(memoShare.min, event.result.height / height)));
   };
   return (
-    <Resizable class="shrink-0 min-w-40 w-64 max-w-[50vw] border-r border-dim/40"
+    <Resizable class="shrink-0 min-w-40 w-64 max-w-[50vw] border-r border-dim/40 data-[closed]:hidden"
       as="nav"
       resizable={["right"]}
       handleLabel="メモとトピックの幅"
       aria-label="メモとトピック"
+      data-closed={!props.open}
     >
       <div class="h-full grid"
         ref={(element) => (column = element)}

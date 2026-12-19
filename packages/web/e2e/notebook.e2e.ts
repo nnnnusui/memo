@@ -101,3 +101,21 @@ test("the memos and the topics share the left column half and half, and the colu
   await page.getByRole("separator", { name: "サイドの幅" }).press("ArrowLeft");
   await expect.poll(async () => (await n.side.boundingBox())!.width).toBe(sideWidth + 16);
 });
+
+test("the left column is closed and opened again by the toggle in the header, keeping its width", async ({ page }) => {
+  const nav = page.getByRole("navigation", { name: "メモとトピック" });
+  const toggle = page.getByRole("button", { name: "メモとトピック", exact: true });
+  await page.getByRole("separator", { name: "メモとトピックの幅" }).press("ArrowRight");
+  const width = (await nav.boundingBox())!.width;
+
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await toggle.click();
+  await expect(nav).toBeHidden();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await expect(nav).toBeVisible();
+  expect((await nav.boundingBox())!.width).toBe(width);
+
+  await nav.getByRole("button", { name: "メモとトピックを閉じる" }).click();
+  await expect(nav).toBeHidden();
+});

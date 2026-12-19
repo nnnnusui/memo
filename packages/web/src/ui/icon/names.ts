@@ -27,3 +27,9 @@ export const editIcon = "mdi:pencil-outline";
 
 /** The icon of ending the editing of a pane or a part of it, which is read again. */
 export const editDoneIcon = "mdi:check";
+
+/** The icon of closing the left column of a page, such as the memos and topics of the notebook. */
+export const closeLeftIcon = "lucide:panel-left-close";
+
+/** The icon of opening the left column of a page again. */
+export const openLeftIcon = "lucide:panel-left-open";
