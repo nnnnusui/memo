@@ -2,6 +2,7 @@ import { createSignal, For, onSettled, Show } from "solid-js";
 
 import type { SectionId, WorkspaceId } from "@/core/domain/id";
 import { startLocalServer, type LocalServer } from "@/web/sync/LocalServer";
+import { pageLogger } from "@/web/logger";
 import { seedNote, seedRelations } from "@/web/sync/seed";
 import { connectClient, type ClientSession } from "@/web/sync/ClientSession";
 import { localGuestToken } from "@/web/sync/GuestToken";
@@ -27,7 +28,7 @@ const connectPane = (server: LocalServer, slot: number, name: string | undefined
 const startDemo = (): Demo => {
   const server = startLocalServer();
   const { workspace, section, stored } = seedNote(server, "A", { B: "editor" });
-  stored.then(() => seedRelations(server, "A", workspace)).catch((error: unknown) => console.error(error));
+  stored.then(() => seedRelations(server, "A", workspace)).catch((error: unknown) => pageLogger.error("Could not store the sample relations: {error}", { error }));
   return { server, workspace, section };
 };
 

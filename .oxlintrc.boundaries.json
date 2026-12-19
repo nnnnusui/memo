@@ -6,7 +6,7 @@
   "settings": {
     "import/resolver": { "typescript": { "project": ["packages/*/tsconfig.json", "packages/*/tsconfig.dev.json"], "noWarnOnMultipleProjects": true } },
     "boundaries/elements": [
-      { "type": "shared/lib", "pattern": ["packages/shared/src/fn", "packages/shared/src/type"] },
+      { "type": "shared/lib", "pattern": ["packages/shared/src/fn", "packages/shared/src/type", "packages/shared/src/logging"] },
       { "type": "shared/core/es", "pattern": "packages/shared/src/core/es" },
       { "type": "shared/core/infra", "pattern": "packages/shared/src/core/infra" },
       { "type": "shared/core/authz", "pattern": "packages/shared/src/core/authz" },

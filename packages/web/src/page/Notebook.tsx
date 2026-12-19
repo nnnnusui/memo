@@ -3,6 +3,7 @@ import { createSignal, onSettled, Show } from "solid-js";
 import type { ReferentId, WorkspaceId } from "@/core/domain/id";
 import { connectClient, type ClientSession } from "@/web/sync/ClientSession";
 import { startLocalServer } from "@/web/sync/LocalServer";
+import { pageLogger } from "@/web/logger";
 import { seedNote, seedRelations } from "@/web/sync/seed";
 import { Id } from "@/web/ui/id";
 import { LayoutPersistence } from "@/web/ui/layout";
@@ -23,7 +24,7 @@ export function Notebook() {
   onSettled(() => {
     const server = startLocalServer();
     const { workspace, memo, stored } = seedNote(server, "A");
-    stored.then(() => seedRelations(server, "A", workspace)).catch((error: unknown) => console.error(error));
+    stored.then(() => seedRelations(server, "A", workspace)).catch((error: unknown) => pageLogger.error("Could not store the sample relations: {error}", { error }));
     const session = connectClient(server, "A");
     setStarted({ session, workspace, memo });
     return () => {

@@ -9,6 +9,7 @@
     "lint:oxlint": "oxlint src --deny-warnings"
   },
   "dependencies": {
+    "@logtape/logtape": "^2.4.3",
     "hkt-core": "^1.3.5"
   }
 }

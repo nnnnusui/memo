@@ -1,6 +1,7 @@
 import { createSignal, Match, onSettled, Switch } from "solid-js";
 
 import { Notebook } from "@/web/page/Notebook";
+import { initLogging } from "@/web/logger";
 import { Prototype } from "@/web/page/Prototype";
 import "./App.css";
 
@@ -14,6 +15,8 @@ const pageOf = (hash: string): Page => (hash === "#/prototype" ? "prototype" : "
  * the hash, once the app runs in the browser; prerendering the shell shows no page and starts nothing.
  */
 export default function App() {
+  // The app is the entry the Vite plugin renders, so it configures the loggers first, before any part logs.
+  initLogging();
   const [page, setPage] = createSignal<Page>();
   onSettled(() => {
     const update = () => setPage(pageOf(window.location.hash));

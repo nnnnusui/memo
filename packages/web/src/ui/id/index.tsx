@@ -1,8 +1,12 @@
 import { createContext, createEffect, onCleanup, untrack, useContext, type ParentProps } from "solid-js";
 
+import { WebLog } from "@/web/logger";
+
 import { checkIdSegment, createIdScope, type IdScope } from "./createIdScope";
 
-const warnDuplicate = (id: string, scope: string) => console.warn(`The id ${id} is used twice in ${scope || "the root"}`);
+const logger = WebLog.getLogger(["id"]);
+
+const warnDuplicate = (id: string, scope: string) => logger.warn("The id {id} is used twice in {scope}", { id, scope: scope || "the root" });
 // `null` rather than `undefined`, which Solid takes for no default and throws for outside a provider.
 const IdContext = createContext<IdScope | null>(null);
 
