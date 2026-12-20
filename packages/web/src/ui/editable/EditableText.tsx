@@ -237,7 +237,7 @@ const Runs = (p: {
 };
 
 /**
- * The text of a section, edited in place with its annotations shown. While the draft is clean the element shows
+ * The text of a text chunk, edited in place with its annotations shown. While the draft is clean the element shows
  * `chars`; typing makes it dirty, and the browser then edits the element freely until the draft is committed: when
  * typing pauses, when the element loses focus, when the caret is moved by the pointer or a navigation key, and never
  * during IME composition. On commit, `onEdit` gets the characters the draft started from and the new text, and the

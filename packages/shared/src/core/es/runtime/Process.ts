@@ -16,7 +16,7 @@ export type ProcessInput
   = | { kind: "event"; event: DomainEvent<string, unknown> }
     | { kind: "rejected"; commandId: string; error: unknown };
 
-/** A pure process manager, such as `CrossSectionMove` in `@/core/domain`. */
+/** A pure process manager, such as `CrossChunkMove` in `@/core/domain`. */
 export type ProcessManager<State> = {
   correlate: (input: ProcessInput) => string | undefined;
   step: (state: State | undefined, input: ProcessInput) => { state: State | undefined; commands: ProcessCommand[] };

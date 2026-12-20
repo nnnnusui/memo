@@ -104,7 +104,7 @@ export const createCommandBus = (p: {
       try {
         result = aggregate.handle(state, command);
       } catch (error) {
-        // The domain throws when no handler exists for the command in the current state, such as editing a section
+        // The domain throws when no handler exists for the command in the current state, such as editing a text chunk
         // that was never created.
         const message = error instanceof Error ? error.message : String(error);
         return { ok: false, error: { kind: "unsupportedCommand", command: command.kind, message } };

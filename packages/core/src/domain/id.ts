@@ -1,8 +1,8 @@
 import { Id } from "@/shared/type/struct/Id";
 
 /** IDs of the domain. Each kind is branded, so one kind cannot be passed where another is expected. */
-export const SectionId = Id.define("SectionId");
-export type SectionId = typeof SectionId.type;
+export const TextChunkId = Id.define("TextChunkId");
+export type TextChunkId = typeof TextChunkId.type;
 
 export const DocumentId = Id.define("DocumentId");
 export type DocumentId = typeof DocumentId.type;

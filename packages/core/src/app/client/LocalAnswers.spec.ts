@@ -4,19 +4,19 @@ import type { Target } from "@/shared/core/es/runtime/Command";
 
 import { LocalAnswers, type Held } from "./LocalAnswers";
 
-const section = { id: "s", document: "d", placement: [{ span: { piece: "p", start: 0, end: 2 }, state: { kind: "visible" } }] };
-const text = { kind: "text", section: "s", start: { piece: "p", offset: 0 }, end: { piece: "p", offset: 1 } };
+const chunk = { id: "s", document: "d", placement: [{ span: { piece: "p", start: 0, end: 2 }, state: { kind: "visible" } }] };
+const text = { kind: "text", chunk: "s", start: { piece: "p", offset: 0 }, end: { piece: "p", offset: 1 } };
 const link = (id: string, extra: object = {}): Held => ({
   target: { kind: "link", id },
   state: { id, kind: "refersTo", source: text, target: { kind: "referent", id: "r" }, deleted: false, ...extra },
 });
-const stateOf = (target: Target) => (target.kind === "section" && target.id === "s" ? section : undefined);
+const stateOf = (target: Target) => (target.kind === "textChunk" && target.id === "s" ? chunk : undefined);
 
 describe("LocalAnswers", () => {
-  it("adds the client's own links from the text of a section after the server's answer", () => {
+  it("adds the client's own links from the text of a chunk after the server's answer", () => {
     const own = [link("l2"), link("l1"), link("l3", { deleted: true })];
-    expect(LocalAnswers.of({ kind: "linksOfSection", section: "s" }, ["l1"], own, stateOf)).toEqual(["l1", "l2"]);
-    expect(LocalAnswers.of({ kind: "linksOfSection", section: "other" }, [], own, stateOf)).toEqual([]);
+    expect(LocalAnswers.of({ kind: "linksOfChunk", chunk: "s" }, ["l1"], own, stateOf)).toEqual(["l1", "l2"]);
+    expect(LocalAnswers.of({ kind: "linksOfChunk", chunk: "other" }, [], own, stateOf)).toEqual([]);
   });
 
   it("answers links by their ends, and referents by their workspace", () => {
@@ -33,7 +33,7 @@ describe("LocalAnswers", () => {
     expect(LocalAnswers.of({ kind: "referentsOf", workspace: "w" }, [], [details, referent], stateOf)).toEqual(["r"]);
     const labeled = [link("f", { relation: "father" }), link("g"), link("h", { relation: "father", deleted: true })];
     expect(LocalAnswers.of({ kind: "linksLabeled", relation: "father" }, [], labeled, stateOf)).toEqual(["f"]);
-    expect(LocalAnswers.of({ kind: "sectionsOfPiece", piece: "p" }, [], [{ target: { kind: "section", id: "s" }, state: section }], stateOf))
+    expect(LocalAnswers.of({ kind: "chunksOfPiece", piece: "p" }, [], [{ target: { kind: "textChunk", id: "s" }, state: chunk }], stateOf))
       .toEqual(["s"]);
   });
 

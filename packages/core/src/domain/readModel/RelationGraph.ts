@@ -1,18 +1,18 @@
 import type { DocumentState } from "../document/Document";
-import type { DocumentId, LinkId, ReferentId, SectionId } from "../id";
+import type { DocumentId, LinkId, ReferentId, TextChunkId } from "../id";
 import type { LinkState } from "../link/Link";
 import { inverseOf, refersTo, relation as relationKind, subRelationOf } from "../link/LinkKind";
 import { commentKind, type ReferentState } from "../referent/Referent";
-import type { SectionState } from "../section/Section";
+import type { TextChunkState } from "../textChunk/TextChunk";
 
 /**
- * What the graph is built from: links, and lookups of the referents, sections and documents they name. A lookup gives
+ * What the graph is built from: links, and lookups of the referents, text chunks and documents they name. A lookup gives
  * `undefined` for a stream it does not hold.
  */
 export type RelationSources = {
   links: readonly LinkState[];
   referent: (id: ReferentId) => ReferentState | undefined;
-  section: (id: SectionId) => SectionState | undefined;
+  chunk: (id: TextChunkId) => TextChunkState | undefined;
   document: (id: DocumentId) => DocumentState | undefined;
 };
 
@@ -57,7 +57,7 @@ const subjectOf = (link: LinkState, sources: RelationSources): ReferentId | unde
   const { source } = link;
   if (source.kind === "referent") return source.id;
   if (source.kind !== "text") return undefined;
-  const document = sources.section(source.section)?.document;
+  const document = sources.chunk(source.chunk)?.document;
   const parent = document === undefined ? undefined : sources.document(document)?.parent;
   if (parent?.kind !== "referent") return undefined;
   return sources.referent(parent.id)?.kind === commentKind ? undefined : parent.id;

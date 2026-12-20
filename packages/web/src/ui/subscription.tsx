@@ -1,7 +1,7 @@
 import { createContext, createEffect, createMemo, onCleanup, useContext, type ParentProps } from "solid-js";
 
 import type { DocumentState } from "@/core/domain/document/Document";
-import type { DocumentId, ReferentId, SectionId } from "@/core/domain/id";
+import type { DocumentId, ReferentId, TextChunkId } from "@/core/domain/id";
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
 import { streamOf, type Target } from "@/shared/core/es/runtime/Command";
 import { createRevision } from "@/web/fn/createRevision";
@@ -23,7 +23,7 @@ export const useSubscriptions = (): ClientSession => {
  * @example
  * ```tsx
  * <SubscriptionProvider session={session}>
- *   <SectionView session={session} section={section} />
+ *   <TextChunkView session={session} chunk={chunk} />
  * </SubscriptionProvider>
  * ```
  */
@@ -112,8 +112,8 @@ export const useWatches = (queries: () => readonly DiscoveryQuery[]): (() => rea
 
 /**
  * Reads the details of `referent` while the calling component lives: the links from it, the document they describe it
- * by, and that document's sections. `document` is `undefined` while the details are not known yet, or when there are
- * none; `known` tells the two apart, and holds once the document and every section of it have arrived, from the
+ * by, and that document's text chunks. `document` is `undefined` while the details are not known yet, or when there are
+ * none; `known` tells the two apart, and holds once the document and every text chunk of it have arrived, from the
  * cache too. `cached` holds while any of them is what the client kept, not yet caught up with the server. With
  * `through` giving `"read"` they are read through every layer, the client's rejected commands included, for what is only shown.
  */
@@ -133,12 +133,12 @@ export const useDetails = (referent: () => ReferentId | undefined, through: () =
     const id = document();
     return id ? { kind: "document", id } : undefined;
   });
-  const sections = createMemo((): readonly SectionId[] => {
+  const chunks = createMemo((): readonly TextChunkId[] => {
     revision();
     const id = document();
-    return id ? (views().view({ kind: "document", id }) as DocumentState | undefined)?.sections ?? [] : [];
+    return id ? (views().view({ kind: "document", id }) as DocumentState | undefined)?.chunks ?? [] : [];
   });
-  useAggregates(() => sections().map((id): Target => ({ kind: "section", id })));
+  useAggregates(() => chunks().map((id): Target => ({ kind: "textChunk", id })));
   const known = createMemo(() => {
     revision();
     const ids = linkIds();
@@ -146,7 +146,7 @@ export const useDetails = (referent: () => ReferentId | undefined, through: () =
     const id = document();
     if (id === undefined) return true;
     if (views().view({ kind: "document", id }) === undefined) return false;
-    return sections().every((section) => views().view({ kind: "section", id: section }) !== undefined);
+    return chunks().every((chunk) => views().view({ kind: "textChunk", id: chunk }) !== undefined);
   });
   const cached = createMemo(() => {
     revision();
@@ -156,9 +156,9 @@ export const useDetails = (referent: () => ReferentId | undefined, through: () =
     const targets: Target[] = [
       ...(linkIds() ?? []).map((link): Target => ({ kind: "link", id: link })),
       ...(id ? [{ kind: "document", id } satisfies Target] : []),
-      ...sections().map((section): Target => ({ kind: "section", id: section })),
+      ...chunks().map((chunk): Target => ({ kind: "textChunk", id: chunk })),
     ];
     return targets.some((target) => session.read(target)?.origin.kind === "cache");
   });
-  return { links, document, sections, known, cached, views };
+  return { links, document, chunks, known, cached, views };
 };

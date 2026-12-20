@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 
-import type { ReferentId, SectionId, WorkspaceId } from "@/core/domain/id";
+import type { ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/link/Link";
 import { inverseOf, relation as relationLink, subRelationOf } from "@/core/domain/link/LinkKind";
 import type { RelationEdge } from "@/core/domain/readModel/RelationGraph";
@@ -25,18 +25,18 @@ import { UnmarkRelation } from "./relation/UnmarkRelation";
 import { ReferentSearch } from "./ReferentSearch";
 import { useRelationGraph, type RelationGraphReader } from "./relation/useRelationGraph";
 import { OperationNote, useOperation, type Operation } from "./operation";
-import { SectionView } from "./SectionView";
+import { TextChunkView } from "./TextChunkView";
 import { useAggregate, useAggregates, useDetails, useWatch } from "./subscription";
 
-/** One mention, read in the sections that place the piece its span starts in. */
+/** One mention, read in the text chunks that place the piece its span starts in. */
 const Mention = (props: { session: ClientSession; link: LinkState }) => {
   const revision = createRevision((listener) => props.session.subscribe(listener));
-  const sectionIds = useWatch(() =>
-    (props.link.source.kind === "text" ? { kind: "sectionsOfPiece", piece: props.link.source.start.piece } : undefined));
-  useAggregates(() => (sectionIds() ?? []).map((id): Target => ({ kind: "section", id })));
+  const chunkIds = useWatch(() =>
+    (props.link.source.kind === "text" ? { kind: "chunksOfPiece", piece: props.link.source.start.piece } : undefined));
+  useAggregates(() => (chunkIds() ?? []).map((id): Target => ({ kind: "textChunk", id })));
   const text = createMemo(() => {
     revision();
-    return Referents.mentionText(props.session, props.link, (sectionIds() ?? []) as readonly SectionId[]);
+    return Referents.mentionText(props.session, props.link, (chunkIds() ?? []) as readonly TextChunkId[]);
   });
   return <li>「{text() ?? "(表示されていない範囲)"}」</li>;
 };
@@ -222,7 +222,7 @@ export function ReferentDetail(props: {
 }
 
 /**
- * The detail view of a referent: its label, kind and aliases, its details as editable sections, the spans that mention
+ * The detail view of a referent: its label, kind and aliases, its details as editable text chunks, the spans that mention
  * it, its relations, stated and derived, the properties of a relation, and the other referents it is linked with. It
  * reads all of these while it is open. Its means of editing are not drawn while it is read-only.
  */
@@ -297,8 +297,8 @@ function DetailBody(props: {
 
       <section class="flex flex-col gap-2">
         <h4 class="font-bold text-sm text-dim">詳細</h4>
-        <For each={details.sections()} fallback={<p class="text-sm text-dim">詳細の Document がありません</p>}>
-          {(section) => <SectionView session={props.session} section={section} onOpen={props.onOpen} />}
+        <For each={details.chunks()} fallback={<p class="text-sm text-dim">詳細の Document がありません</p>}>
+          {(chunk) => <TextChunkView session={props.session} chunk={chunk} onOpen={props.onOpen} />}
         </For>
       </section>
 

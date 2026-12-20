@@ -1,4 +1,4 @@
-import { AliasId, DocumentId, LinkId, PieceId, ReferentId, SectionId, type WorkspaceId } from "@/core/domain/id";
+import { AliasId, DocumentId, LinkId, PieceId, ReferentId, TextChunkId, type WorkspaceId } from "@/core/domain/id";
 import { describedBy, inverseOf, refersTo, relation as relationLink, subRelationOf } from "@/core/domain/link/LinkKind";
 import { commentKind, memoKind, topicKind, type ReferentParent } from "@/core/domain/referent/Referent";
 import type { CharRef } from "@/core/domain/text/Piece";
@@ -8,13 +8,13 @@ import type { Target } from "@/shared/core/es/runtime/Command";
 export type Step = { target: Target; kind: string; payload: unknown };
 
 /**
- * A selected span of visible text: the section it was selected in, its first and last characters, both inclusive,
+ * A selected span of visible text: the text chunk it was selected in, its first and last characters, both inclusive,
  * and its text.
  */
-export type SelectedSpan = { section: SectionId; start: CharRef; end: CharRef; text: string };
+export type SelectedSpan = { chunk: TextChunkId; start: CharRef; end: CharRef; text: string };
 
 /**
- * Creates a referent with its details: the referent, a document titled with its label, the document's first section, and
+ * Creates a referent with its details: the referent, a document titled with its label, the document's first text chunk, and
  * the `describedBy` link to the document. The details are created with the referent, by the one client that creates it,
  * so no two clients race to create them. The details document belongs to the referent, so whoever may change the
  * referent's own comment may write its details.
@@ -22,7 +22,7 @@ export type SelectedSpan = { section: SectionId; start: CharRef; end: CharRef; t
 const referentWithDetails = (kind: string, label: string, parent: ReferentParent) => {
   const referent = ReferentId.generate();
   const document = DocumentId.generate();
-  const section = SectionId.generate();
+  const chunk = TextChunkId.generate();
   const link = LinkId.generate();
   const steps: Step[] = [
     { target: { kind: "referent", id: referent }, kind: "create", payload: { id: referent, kind, label, parent } },
@@ -31,22 +31,22 @@ const referentWithDetails = (kind: string, label: string, parent: ReferentParent
       kind: "create",
       payload: { id: document, title: label, parent: { kind: "referent", id: referent } },
     },
-    { target: { kind: "section", id: section }, kind: "create", payload: { id: section, document } },
-    { target: { kind: "document", id: document }, kind: "addSection", payload: { section, after: null } },
+    { target: { kind: "textChunk", id: chunk }, kind: "create", payload: { id: chunk, document } },
+    { target: { kind: "document", id: document }, kind: "addChunk", payload: { chunk, after: null } },
     {
       target: { kind: "link", id: link },
       kind: "create",
       payload: { id: link, kind: describedBy, source: { kind: "referent", id: referent }, target: { kind: "document", id: document } },
     },
   ];
-  return { referent, document, section, steps };
+  return { referent, document, chunk, steps };
 };
 
 /** The `refersTo` link from `span` to `referent`, naming `alias` when the span reads as one. */
 const mention = (span: SelectedSpan, referent: ReferentId, alias?: AliasId): Step => {
   const id = LinkId.generate();
   const target = alias ? { kind: "referent", id: referent, alias } : { kind: "referent", id: referent };
-  const source = { kind: "text", section: span.section, start: span.start, end: span.end };
+  const source = { kind: "text", chunk: span.chunk, start: span.start, end: span.end };
   return { target: { kind: "link", id }, kind: "create", payload: { id, kind: refersTo, source, target } };
 };
 
@@ -102,16 +102,16 @@ const newRelation = (label: string, workspace: WorkspaceId) => {
  * Creates a memo of `workspace` titled `title`: a referent of kind `memo` with its details, which are its text, and
  * `text` written into them when it is not empty.
  * @example
- *   const { memo, section, steps } = Annotate.newMemo("買い物", workspace, "牛乳と卵");
+ *   const { memo, chunk, steps } = Annotate.newMemo("買い物", workspace, "牛乳と卵");
  */
 const newMemo = (title: string, workspace: WorkspaceId, text = "") => {
-  const { referent, document, section, steps } = referentWithDetails(memoKind, title, { kind: "workspace", id: workspace });
+  const { referent, document, chunk, steps } = referentWithDetails(memoKind, title, { kind: "workspace", id: workspace });
   const write: Step = {
-    target: { kind: "section", id: section },
+    target: { kind: "textChunk", id: chunk },
     kind: "writeText",
     payload: { piece: { id: PieceId.generate(), text }, after: null },
   };
-  return { memo: referent, document, section, steps: text === "" ? steps : [...steps, write] };
+  return { memo: referent, document, chunk, steps: text === "" ? steps : [...steps, write] };
 };
 
 /** Marks the topic `referent` as a relation, which links may then be labeled with. */
@@ -167,7 +167,7 @@ const unrelate = (link: LinkId): Step => ({ target: { kind: "link", id: link }, 
 const comment = (span: SelectedSpan, document: DocumentId, text: string): Step[] => {
   const created = referentWithDetails(commentKind, span.text, { kind: "document", id: document });
   const write: Step = {
-    target: { kind: "section", id: created.section },
+    target: { kind: "textChunk", id: created.chunk },
     kind: "writeText",
     payload: { piece: { id: PieceId.generate(), text }, after: null },
   };

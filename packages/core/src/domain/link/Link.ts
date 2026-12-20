@@ -1,17 +1,17 @@
 import { DomainEntity } from "@/shared/core/es/DomainEntity";
 
-import type { AliasId, DocumentId, LinkId, ReferentId, SectionId } from "../id";
+import type { AliasId, DocumentId, LinkId, ReferentId, TextChunkId } from "../id";
 import type { CharRef } from "../text/Piece";
 import { inverseOf, relation as relationKind } from "./LinkKind";
 
 /**
  * One end of a link. A text end refers to characters by piece and offset, so it stays valid however the text moves;
- * its span is read in the current placement order, from `start` to `end`, both inclusive. Its `section` is where the
+ * its span is read in the current placement order, from `start` to `end`, both inclusive. Its `chunk` is where the
  * span was selected when the end was set: access control checks the actor's role there, and rendering does not read
  * it, so it is not updated when the text moves later.
  */
 export type LinkEnd
-  = | { kind: "text"; section: SectionId; start: CharRef; end: CharRef }
+  = | { kind: "text"; chunk: TextChunkId; start: CharRef; end: CharRef }
     | { kind: "referent"; id: ReferentId; alias?: AliasId }
     | { kind: "document"; id: DocumentId };
 
@@ -27,7 +27,7 @@ export type LinkEnd
  * relation.
  * @example
  *   // 「あの時」 in a novel points at the point in the timeline when the book was burned
- *   { kind: "refersTo", source: { kind: "text", section, start, end }, target: { kind: "referent", id: bookBurnedAt } }
+ *   { kind: "refersTo", source: { kind: "text", chunk, start, end }, target: { kind: "referent", id: bookBurnedAt } }
  *   // Bさん is the father of Aさん
  *   { kind: "relation", source: { kind: "referent", id: a }, target: { kind: "referent", id: b }, relation: father }
  */

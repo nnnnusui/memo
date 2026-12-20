@@ -3,18 +3,18 @@ import { describe, expect, it } from "vitest";
 import { event } from "./eventFixture";
 import { createDiscoveryIndex } from "./DiscoveryIndex";
 
-const text = (section: string, piece: string) =>
-  ({ kind: "text", section, start: { piece, offset: 0 }, end: { piece, offset: 0 } });
+const text = (chunk: string, piece: string) =>
+  ({ kind: "text", chunk, start: { piece, offset: 0 }, end: { piece, offset: 0 } });
 
 /**
- * Section `s` writes `p`, and `t` gets part of `p` placed by a move. `l` links text of `p` to the topic `r`, `m` links
+ * Text chunk `s` writes `p`, and `t` gets part of `p` placed by a move. `l` links text of `p` to the topic `r`, `m` links
  * `r` to its details `rd`, and `n` was deleted.
  */
 const sample = () => {
   const index = createDiscoveryIndex();
   for (const stored of [
-    event("section:s", "textWritten", { piece: { id: "p", text: "ES" }, after: null }),
-    event("section:t", "rangePlaced", { moveId: "x", spans: [{ piece: "p", start: 1, end: 2 }], after: null }),
+    event("textChunk:s", "textWritten", { piece: { id: "p", text: "ES" }, after: null }),
+    event("textChunk:t", "rangePlaced", { moveId: "x", spans: [{ piece: "p", start: 1, end: 2 }], after: null }),
     event("referent:r", "created", { id: "r", kind: "topic", label: "ES", parent: { kind: "workspace", id: "w" } }),
     event("referent:c", "created", { id: "c", kind: "comment", label: "ES", parent: { kind: "document", id: "d" } }),
     event("link:l", "created", { id: "l", kind: "refersTo", source: text("s", "p"), target: { kind: "referent", id: "r" } }),
@@ -28,12 +28,12 @@ const sample = () => {
 };
 
 describe("DiscoveryIndex", () => {
-  it("finds the links on a section by the pieces it places, wherever the piece was written", () => {
+  it("finds the links on a chunk by the pieces it places, wherever the piece was written", () => {
     const index = sample();
-    expect(index.answer({ kind: "linksOfSection", section: "s" })).toEqual(["l"]);
-    expect(index.answer({ kind: "linksOfSection", section: "t" })).toEqual(["l"]);
-    expect(index.answer({ kind: "linksOfSection", section: "unknown" })).toEqual([]);
-    expect(index.answer({ kind: "sectionsOfPiece", piece: "p" })).toEqual(["s", "t"]);
+    expect(index.answer({ kind: "linksOfChunk", chunk: "s" })).toEqual(["l"]);
+    expect(index.answer({ kind: "linksOfChunk", chunk: "t" })).toEqual(["l"]);
+    expect(index.answer({ kind: "linksOfChunk", chunk: "unknown" })).toEqual([]);
+    expect(index.answer({ kind: "chunksOfPiece", piece: "p" })).toEqual(["s", "t"]);
   });
 
   it("finds links by the referent or document at either end", () => {

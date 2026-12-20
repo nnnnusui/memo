@@ -25,7 +25,7 @@ Remaining work, grouped by area: features, UX, infrastructure, and the server.
 
 - A persistent event store behind the `EventStore` contract, and snapshots. A server over a store that already holds events builds the access index from them before it accepts commands. A store that awaits before it appends checks the authorization version inside its append, as the in-memory store's single turn does now.
 - Store process manager state durably, or rebuild it from the events of each correlation.
-- Index placement for long sections; lookups are linear scans now.
+- Index placement for long text chunks; lookups are linear scans now.
 
 ## Server
 

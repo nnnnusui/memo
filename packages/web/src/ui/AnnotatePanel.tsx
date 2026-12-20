@@ -27,8 +27,8 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
   const revision = createRevision((listener) => props.session.subscribe(listener));
   const [comment, setComment] = createSignal("");
   // The streams up to the workspace are read while the panel is open, so that it knows where new referents belong.
-  useAggregates(() => (revision(), Referents.placeChain(props.session, props.span.section)));
-  const place = createMemo(() => (revision(), Referents.placeOf(props.session, props.span.section)));
+  useAggregates(() => (revision(), Referents.placeChain(props.session, props.span.chunk)));
+  const place = createMemo(() => (revision(), Referents.placeOf(props.session, props.span.chunk)));
   const referentIds = useWatch(() => {
     const current = place();
     return current ? { kind: "referentsOf", workspace: current.workspace } : undefined;
@@ -44,7 +44,7 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
   const focus = useRelationFocus();
   const [relation, setRelation] = createSignal<RelationChoice>();
   const relations = createMemo(() => Relations.relationsOf(referents()));
-  const subject = createMemo(() => (revision(), Relations.subjectOfSection(props.session, props.span.section)));
+  const subject = createMemo(() => (revision(), Relations.subjectOfChunk(props.session, props.span.chunk)));
   // The relations already stated from the subject, so that one is not stated twice.
   const statedIds = useWatch(() => {
     const from = subject();

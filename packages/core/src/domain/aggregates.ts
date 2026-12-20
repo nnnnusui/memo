@@ -8,7 +8,7 @@ import type { UnbrandDeep } from "@/shared/type/utility/Branded";
 import { Document } from "./document/Document";
 import { Link } from "./link/Link";
 import { Referent } from "./referent/Referent";
-import { Section } from "./section/Section";
+import { TextChunk } from "./textChunk/TextChunk";
 import { Workspace } from "./workspace/Workspace";
 
 /**
@@ -25,7 +25,7 @@ export type SentKind<Entity extends AnyDomainEntity> = { kind: SentCommand<Entit
  * `validate`. A command from the network holds whatever its sender wrote, so the bus checks it with `validate`
  * first.
  * @example
- *   untyped(Section, commandValidator(createValidate<SentKind<typeof Section>>(), createValidateEquals<SentCommand<typeof Section>>()));
+ *   untyped(TextChunk, commandValidator(createValidate<SentKind<typeof TextChunk>>(), createValidateEquals<SentCommand<typeof TextChunk>>()));
  */
 export const untyped = (entity: AnyDomainEntity, validate: StandardSchemaV1): AnyAggregate =>
   ({ ...(entity as unknown as AnyAggregate), validate });
@@ -40,9 +40,9 @@ export const commandValidator = (kind: StandardSchemaV1, whole: StandardSchemaV1
 
 /** Every aggregate of the domain, by the kind that names its streams. Access is not one: see `@/core/app/common/aggregates`. */
 export const aggregates: Readonly<Record<string, AnyAggregate>> = {
-  section: untyped(
-    Section,
-    commandValidator(createValidate<SentKind<typeof Section>>(), createValidateEquals<SentCommand<typeof Section>>()),
+  textChunk: untyped(
+    TextChunk,
+    commandValidator(createValidate<SentKind<typeof TextChunk>>(), createValidateEquals<SentCommand<typeof TextChunk>>()),
   ),
   document: untyped(
     Document,

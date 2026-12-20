@@ -6,7 +6,7 @@ import { Placement } from "@/core/domain/text/Placement";
 
 import { VisibleText, type EditCommand, type VisibleChar } from "./VisibleText";
 
-/** The visible text of `placement` after `commands`, as the section would apply them. */
+/** The visible text of `placement` after `commands`, as the text chunk would apply them. */
 const applied = (placement: Placement, pieces: Map<PieceId, string>, commands: readonly EditCommand[]): string => {
   let next = placement;
   for (const command of commands) {

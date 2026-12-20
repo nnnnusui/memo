@@ -1,7 +1,7 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 
-import type { ReferentId, SectionId, WorkspaceId } from "@/core/domain/id";
-import type { SectionState } from "@/core/domain/section/Section";
+import type { ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
+import type { TextChunkState } from "@/core/domain/textChunk/TextChunk";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { createRevision } from "@/web/fn/createRevision";
 import { Referents } from "@/web/notes/Referents";
@@ -14,7 +14,7 @@ import { useRejectionToasts } from "./toast/RejectionToasts";
 import { RelationFocusProvider, useRelationFocus } from "./relation/RelationFocus";
 import { RelationMapPanel } from "./relation/RelationMapPanel";
 import { RelationSidePanel } from "./relation/RelationSidePanel";
-import { SectionView } from "./SectionView";
+import { TextChunkView } from "./TextChunkView";
 import { mayWrite, useRole } from "./role";
 import { useAggregate, useAggregates, useWatch } from "./subscription";
 import { cn } from "@/web/fn/cn";
@@ -23,7 +23,7 @@ import { EditMode, EditToggle } from "./EditScope";
 const latencies = [0, 300, 1500];
 
 /**
- * One client: its connection controls, its role on the section, the section to edit and annotate, its referents, the
+ * One client: its connection controls, its role on the text chunk, the text chunk to edit and annotate, its referents, the
  * relation map of the workspace, the detail view of the referent opened from the list or from a tooltip, the side
  * panel of the relations in focus, and the settings of the roles. Its `EditToggle` makes the pane read-only, as it always
  * is for a user who may not write, which hides the means of editing; the parts that are read by default are edited on
@@ -34,7 +34,7 @@ const latencies = [0, 300, 1500];
 export function ClientPane(props: {
   session: ClientSession;
   workspace: WorkspaceId;
-  section: SectionId;
+  chunk: TextChunkId;
   /** Signs the pane in as `name`, or out when `name` is `undefined`. */
   onSignAs: (name: string | undefined) => void;
 }) {
@@ -48,7 +48,7 @@ export function ClientPane(props: {
   useAggregate(() => ({ kind: "access", id: props.workspace }));
   const document = createMemo(() => {
     revision();
-    return (props.session.view({ kind: "section", id: props.section }) as SectionState | undefined)?.document;
+    return (props.session.view({ kind: "textChunk", id: props.chunk }) as TextChunkState | undefined)?.document;
   });
   useAggregate(() => {
     const id = document();
@@ -72,7 +72,7 @@ export function ClientPane(props: {
     };
   });
 
-  // The role on the section: the strongest one granted on its workspace or its document.
+  // The role on the text chunk: the strongest one granted on its workspace or its document.
   const role = useRole(() => props.session, () => {
     const id = document();
     return id ? [props.workspace, id] : [props.workspace];
@@ -163,12 +163,12 @@ export function ClientPane(props: {
         </div>
 
         <Show when={settings()}>
-          <AccessPanel session={props.session} workspace={props.workspace} section={props.section} onClose={() => setSettings(false)} />
+          <AccessPanel session={props.session} workspace={props.workspace} chunk={props.chunk} onClose={() => setSettings(false)} />
         </Show>
 
         <div class="flex flex-wrap items-start gap-3">
           <div class="flex-1 min-w-80 flex flex-col gap-3">
-            <SectionView session={props.session} section={props.section} onOpen={setOpened} />
+            <TextChunkView session={props.session} chunk={props.chunk} onOpen={setOpened} />
 
             <div>
               <div class="mb-1 flex items-center gap-2">

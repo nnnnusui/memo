@@ -1,4 +1,4 @@
-import type { SectionId } from "../id";
+import type { TextChunkId } from "../id";
 import type { CharRef, Span } from "./Piece";
 
 /**
@@ -9,19 +9,19 @@ import type { CharRef, Span } from "./Piece";
 export type EntryState
   = | { kind: "visible" }
     | { kind: "removed" }
-    | { kind: "movedOut"; to: SectionId };
+    | { kind: "movedOut"; to: TextChunkId };
 
 export type PlacementEntry = {
   span: Span;
   state: EntryState;
 };
 
-/** The ordered ranges of pieces that make up the text of a section. Every character appears at most once. */
+/** The ordered ranges of pieces that make up the text of a text chunk. Every character appears at most once. */
 export type Placement = readonly PlacementEntry[];
 
 export type PlacementError
   = | { kind: "charNotFound"; char: CharRef }
-    | { kind: "charMovedOut"; char: CharRef; to: SectionId }
+    | { kind: "charMovedOut"; char: CharRef; to: TextChunkId }
     | { kind: "invalidRange"; from: CharRef; to: CharRef }
     | { kind: "targetInsideRange"; after: CharRef }
     | { kind: "alreadyPlaced"; span: Span };
@@ -46,7 +46,7 @@ const locate = (placement: Placement, char: CharRef): Located | undefined => {
   return entry ? { index, entry } : undefined;
 };
 
-/** Finds `char`, failing if it is unknown or was moved to another section. */
+/** Finds `char`, failing if it is unknown or was moved to another text chunk. */
 const locateUsable = (
   placement: Placement,
   char: CharRef,

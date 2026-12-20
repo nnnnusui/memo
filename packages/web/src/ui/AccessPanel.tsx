@@ -3,8 +3,8 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import { Role } from "@/core/authz/Role";
 import { groups as allGroups, type Group } from "@/shared/core/authz/Access";
 import type { DocumentState } from "@/core/domain/document/Document";
-import type { SectionId, WorkspaceId } from "@/core/domain/id";
-import type { SectionState } from "@/core/domain/section/Section";
+import type { TextChunkId, WorkspaceId } from "@/core/domain/id";
+import type { TextChunkState } from "@/core/domain/textChunk/TextChunk";
 import type { WorkspaceState } from "@/core/domain/workspace/Workspace";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { createRevision } from "@/web/fn/createRevision";
@@ -35,7 +35,7 @@ const showHeld = (select: HTMLSelectElement, role: string | undefined) => {
 type Scope = { id: string; label: string; above: readonly string[] };
 
 /**
- * The roles on the workspace and on the document of `section`, for listing, granting, changing and revoking, to
+ * The roles on the workspace and on the document of `chunk`, for listing, granting, changing and revoking, to
  * everyone, to signed-in users, and to each user. Only an owner of a scope changes its roles; the others see them. A role on the document adds to the one it inherits from
  * the workspace and cannot take it away, so the inherited role is shown beside it. A document without its own access
  * inherits everything, until an owner opens it.
@@ -43,7 +43,7 @@ type Scope = { id: string; label: string; above: readonly string[] };
 export function AccessPanel(props: {
   session: ClientSession;
   workspace: WorkspaceId;
-  section: SectionId;
+  chunk: TextChunkId;
   onClose: () => void;
 }) {
   const revision = createRevision((listener) => props.session.subscribe(listener));
@@ -51,7 +51,7 @@ export function AccessPanel(props: {
 
   const document = createMemo(() => {
     revision();
-    return (props.session.view({ kind: "section", id: props.section }) as SectionState | undefined)?.document;
+    return (props.session.view({ kind: "textChunk", id: props.chunk }) as TextChunkState | undefined)?.document;
   });
   const scopes = createMemo((): Scope[] => {
     revision();

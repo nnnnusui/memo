@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import type { DocumentState } from "../document/Document";
-import { DocumentId, LinkId, PieceId, ReferentId, SectionId, WorkspaceId } from "../id";
+import { DocumentId, LinkId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "../id";
 import type { LinkEnd, LinkState } from "../link/Link";
 import { inverseOf, refersTo, relation, subRelationOf } from "../link/LinkKind";
 import type { ReferentState } from "../referent/Referent";
-import type { SectionState } from "../section/Section";
+import type { TextChunkState } from "../textChunk/TextChunk";
 import { RelationGraph, type RelationEdge, type RelationSources } from "./RelationGraph";
 
 const id = ReferentId.from;
@@ -21,18 +21,18 @@ const link = (kind: string, source: LinkEnd, target: LinkEnd, extra: Partial<Lin
 const property = (kind: string, from: string, to: string) => link(kind, end(from), end(to));
 /** A link from `subject` to `object` stating `label`. */
 const states = (subject: string, label: string, object: string) => link(relation, end(subject), end(object), { relation: id(label) });
-/** A mention of `object` in the section `section`. */
-const mention = (section: string, object: string, extra: Partial<LinkState> = {}) =>
-  link(refersTo, { kind: "text", section: SectionId.from(section), start: char, end: char }, end(object), extra);
+/** A mention of `object` in the text chunk `chunk`. */
+const mention = (chunk: string, object: string, extra: Partial<LinkState> = {}) =>
+  link(refersTo, { kind: "text", chunk: TextChunkId.from(chunk), start: char, end: char }, end(object), extra);
 
 /**
- * The sources of `links`, where the section `inA` is in the details of Aさん, `inPage` in the text of the memo `memo`
+ * The sources of `links`, where the text chunk `inA` is in the details of Aさん, `inPage` in the text of the memo `memo`
  * and `inComment` in the details of a comment.
  */
 const sourcesOf = (links: LinkState[], deleted: string[] = []): RelationSources => {
   const referent = (key: string, kind = "topic"): ReferentState =>
     ({ id: id(key), kind, label: key, parent: { kind: "workspace", id: workspace }, aliases: {}, deleted: deleted.includes(key) });
-  const sections: Record<string, string> = { inA: "detailsOfA", inPage: "page", inComment: "detailsOfComment" };
+  const chunks: Record<string, string> = { inA: "detailsOfA", inPage: "page", inComment: "detailsOfComment" };
   const documents: Record<string, DocumentState["parent"]> = {
     detailsOfA: { kind: "referent", id: id("a") },
     page: { kind: "referent", id: id("memo") },
@@ -41,13 +41,13 @@ const sourcesOf = (links: LinkState[], deleted: string[] = []): RelationSources 
   return {
     links,
     referent: (key) => (key === "comment" || key === "memo" ? referent(key, key) : referent(key)),
-    section: (key): SectionState | undefined => {
-      const document = sections[key];
+    chunk: (key): TextChunkState | undefined => {
+      const document = chunks[key];
       return document ? { id: key, document: DocumentId.from(document), placement: [] } : undefined;
     },
     document: (key): DocumentState | undefined => {
       const parent = documents[key];
-      return parent ? { id: key, title: key, parent, sections: [] } : undefined;
+      return parent ? { id: key, title: key, parent, chunks: [] } : undefined;
     },
   };
 };

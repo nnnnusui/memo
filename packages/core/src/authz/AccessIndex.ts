@@ -19,25 +19,25 @@ export type AccessIndex = ScopeIndexState<Role, AccessAttributes>;
 
 const kindOf = (stream: string): string => stream.slice(0, stream.indexOf(":"));
 
-/** The ID the scope of a link end is: the section a text end names, or the referent or document it is. */
-const scopeOfEnd = (end: LinkEnd): string => (end.kind === "text" ? end.section : end.id);
+/** The ID the scope of a link end is: the text chunk a text end names, or the referent or document it is. */
+const scopeOfEnd = (end: LinkEnd): string => (end.kind === "text" ? end.chunk : end.id);
 
 /**
  * Where each ID of this project sits in the scope tree:
  *
- * - A section belongs to its document.
+ * - A text chunk belongs to its document.
  * - A document belongs to its parent: a workspace, or the referent its details describe.
  * - A referent belongs to its parent: a workspace, or the document a comment annotates. A comment promoted to a topic
  *   moves to the workspace it is promoted into, so its creator no longer acts as an editor on it.
- * - A link belongs to the scope of its source: the section a text end names, or the referent or document it starts at.
+ * - A link belongs to the scope of its source: the text chunk a text end names, or the referent or document it starts at.
  *   The scope is recorded when the link is created, and again when its source changes; moving the text later does not
  *   change it.
- * - Pieces are not in the tree: scopes start at sections.
+ * - Pieces are not in the tree: scopes start at text chunks.
  */
 const relations = (event: StoredEvent) => {
   const payload = event.payload as Record<string, unknown>;
   switch (`${kindOf(event.stream)}.${event.kind}`) {
-    case "section.created":
+    case "textChunk.created":
       return { parent: payload.document as string };
     case "document.created":
       return { parent: (payload.parent as DocumentParent).id };
@@ -62,7 +62,7 @@ const relations = (event: StoredEvent) => {
  * editor. A guest is the creator of what they created, by their guest ID, as a user is by their name.
  * @example
  * ```ts
- * AccessIndex.roleOf(index, Actor.user("bob"), section); // "editor" when bob is an editor of the section's workspace
+ * AccessIndex.roleOf(index, Actor.user("bob"), chunk); // "editor" when bob is an editor of the text chunk's workspace
  * ```
  */
 export const AccessIndex = createScopeIndex<Role, AccessAttributes>({

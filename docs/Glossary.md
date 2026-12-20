@@ -6,14 +6,14 @@ The terms of this project, in the domain, in event sourcing, in access control a
 
 | Term | Meaning | In code |
 | --- | --- | --- |
-| Document | A title and the order of its sections | `Document` aggregate |
-| Section | The unit that orders text edits: the placement of its text | `Section` aggregate |
+| Document | A title and the order of its text chunks | `Document` aggregate |
+| Text chunk | The unit that orders text edits: the placement of its text | `TextChunk` aggregate |
 | Piece | A run of text written by one commit; never changes. Not an aggregate | `Piece` |
 | Character reference | One character, as piece ID plus code point offset | `CharRef` |
 | Span | Characters `start` (inclusive) to `end` (exclusive) of one piece | `Span` |
-| Placement | The ordered spans of a section, each visible, removed, or moved out | `Placement`, `PlacementEntry` |
+| Placement | The ordered spans of a text chunk, each visible, removed, or moved out | `Placement`, `PlacementEntry` |
 | Tombstone | A removed or moved-out entry kept in placement, so every character can still be found | `EntryState` `removed`, `movedOut` |
-| Cross-section move | A move of text between sections, coordinated by a process manager | `CrossSectionMove` |
+| Cross-chunk move | A move of text between text chunks, coordinated by a process manager | `CrossChunkMove` |
 
 ## Referents and Links
 
@@ -29,7 +29,7 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Alias | | Another name of a referent, with its own ID so a link can name the alias a text uses | `AliasId`, `ReferentState.aliases` |
 | Details | 詳細 | The document that describes a referent, linked from it by `describedBy` and created with it | `describedBy`, `Referents.detailsOf` |
 | Summary | | The first characters of a referent's details, shown in a tooltip | `Referents.summarize` |
-| Link | | A typed link from a source to a target, each a text span, a referent or a document: the one structure for annotations, marks, tags and relations. A text span names the section it was selected in | `Link` aggregate, `LinkEnd` |
+| Link | | A typed link from a source to a target, each a text span, a referent or a document: the one structure for annotations, marks, tags and relations. A text span names the text chunk it was selected in | `Link` aggregate, `LinkEnd` |
 | Link kind | | Free text that says what a link means, such as `refersTo`, `describedBy`, `tag`, `sameAs`. The kinds the system gives a meaning to are constants | `LinkState.kind`, `LinkKind` |
 | Relation label | 関係 | The relation a `relation` link states, by the ID of a relation referent, apart from its kind so a user's vocabulary cannot break the system's meanings. No other kind of link has one | `LinkState.relation`, `Link.relabel` |
 | Subject | 主語 | The referent a link starts from: its source referent, or for a span, the referent whose details hold it, which a relation stated while annotating the span is from. A span in a comment has none, and no relation is stated from a span in a memo | `RelationGraph.subjectOf` |
@@ -63,7 +63,7 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Kept answer | The last answer of a query, kept after its watch stops and shown as `cache` when it is watched again, until the server answers anew | `ClientSession.answer`, `ClientSession.answerOrigin` |
 | Local answer | The IDs of streams the client's own commands bring that answer a discovery query, added to the server's answer | `LocalAnswers` |
 | Subscription | A connection's request for the events of a stream from a version, delivered while the actor may read it | `Connection.subscribe`, `startSubscriptionHub` |
-| Discovery query | A question whose answer is the IDs to read, such as the links on a section; watched by a connection and answered again after every stored event | `DiscoveryQuery`, `Connection.watch` |
+| Discovery query | A question whose answer is the IDs to read, such as the links on a text chunk; watched by a connection and answered again after every stored event | `DiscoveryQuery`, `Connection.watch` |
 | Forget | The hub's message that the actor may no longer read a stream they were sent; the client drops what it holds of it | `forget` in `ServerMessage` |
 | Prediction | Showing a command's result at once by handling it on the client | `Replica.submit` |
 | Resend, discard (a rejection) | Submitting a rejected command again as a new command with the same payload, with the other rejected commands of its flow; dropping them | `ClientSession.resend`, `ClientSession.discard` |
@@ -84,7 +84,7 @@ The command bus asks the policy about each command before handling it. The polic
 | Workspace | The root scope: the referents and documents of a group of people | `Workspace` aggregate, `WorkspaceId` |
 | Scope | Something roles are granted on: a workspace or a document for now, any ID later | `Access` stream ID |
 | Parent | What a document or referent belongs to: for a document, the referent its details describe; for a referent, a workspace, or for a comment, the document it annotates | `DocumentParent`, `ReferentParent` |
-| Scope tree | Which scope an ID belongs to: a section to its document, a document or a referent to its parent, a link to the scope of its source. A read model built from events. Pieces have no scope of their own | `AccessIndex`, on `createScopeIndex` |
+| Scope tree | Which scope an ID belongs to: a text chunk to its document, a document or a referent to its parent, a link to the scope of its source. A read model built from events. Pieces have no scope of their own | `AccessIndex`, on `createScopeIndex` |
 | Creator | The actor of an ID's first event | `AccessNode.creator` |
 | Role | What an actor may do in a scope, each including the ones before it: viewer, commenter, annotator, editor, owner | `Role`, a `RoleLadder` |
 | Viewer | Reads | `"viewer"` |
@@ -107,7 +107,7 @@ The command bus asks the policy about each command before handling it. The polic
 | Local server | The command bus, store, process runner and subscription hub running in the page | `LocalServer` |
 | Retain | A component's claim on a stream it shows; the session subscribes while any claim is held | `ClientSession.retain`, `useAggregates` |
 | Grace period | How long a released stream stays subscribed, so a view opened again is not read anew | `defaultGrace` |
-| Editable text | A section's text, edited in place with its annotations shown | `EditableText` |
+| Editable text | A text chunk's text, edited in place with its annotations shown | `EditableText` |
 | Run | Characters of the shown text covered by the same marks and of the same edit status | `Item` in `EditableText` |
 | Edit status | Whether the client's own edit of a text is pending or rejected, shown where it is in the text | `EditStatus` |
 | Annotation status | Whether the client's own link from text is pending or rejected, shown on its mark | `MarkStatus`, `TextMark.status` |
@@ -118,8 +118,8 @@ The command bus asks the policy about each command before handling it. The polic
 | Detail view | A referent's label, what it is, with the button to promote it, aliases, details, mentions, relations, the properties of a relation, and related referents | `ReferentDetail` |
 | Relation map | 関係性マップ | The relation edges of a workspace drawn as a graph, over chosen relations, around a referent, by forces or on the layers of a hierarchy; memos only when asked for | `RelationMap`, `RelationMapPanel` |
 | Notebook | メモ帳 | The top page: the memos and topics of a workspace on the left, the opened memo in the middle, and a topic's detail view or the relation map on the right | `NotebookView`, `MemoEditor` |
-| Prototype | prototype | The page at `#/prototype`: clients side by side over the same section, each signing in and out, with the server's event log | `Prototype`, `ClientPane` |
+| Prototype | prototype | The page at `#/prototype`: clients side by side over the same text chunk, each signing in and out, with the server's event log | `Prototype`, `ClientPane` |
 | Side panel | 関係 | The relations of the referent in focus, one edge away, beside a pane's text, opened by an annotation that states a relation | `RelationSidePanel`, `RelationFocus` |
 | Read-only mode | A pane, or a part of it, shown without the means of editing it (閲覧モード): the text is not editable, and the controls that change state are not drawn, or disabled where they stay. Each pane switches to it with a pen and a check, as its selection menu does, and a user who holds no role above viewer is always in it | `ReadOnly`, `useReadOnly`, `ButtonMutation`, `EditMode`, `EditToggle` |
 | Edit scope | A part read by default and edited on its own, whatever the mode around it, such as the detail view of a referent or the relations of the pair in a tooltip | `EditMode`, `EditScope`, `Editable` |
-| Access panel | The settings of the roles on the workspace and the document of a pane's section | `AccessPanel` |
+| Access panel | The settings of the roles on the workspace and the document of a pane's text chunk | `AccessPanel` |

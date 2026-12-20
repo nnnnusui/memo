@@ -26,7 +26,7 @@ export type DomainCommandMetadata = {
   timestamp: typeof DomainCommandTimestamp.type;
   /** The command or event that directly caused this one, if any. */
   causationId?: string;
-  /** Shared by every command and event of one flow, such as one cross-section move. */
+  /** Shared by every command and event of one flow, such as one cross-chunk move. */
   correlationId?: string;
   /** Who sent the command, set by the server; a client's own value is replaced. */
   actor?: Actor;

@@ -44,7 +44,7 @@ const idOf = (stream: string): string => stream.slice(stream.indexOf(":") + 1);
 
 /** The stream kind of the IDs that answer `query`. */
 const answerKind = (query: DiscoveryQuery): string =>
-  query.kind === "referentsOf" ? "referent" : query.kind === "sectionsOfPiece" ? "section" : "link";
+  query.kind === "referentsOf" ? "referent" : query.kind === "chunksOfPiece" ? "textChunk" : "link";
 
 /** `caughtUp`: whether the subscription has delivered once, so the client has every event stored then. */
 type Subscription = { delivered: number; caughtUp: boolean; queue: Promise<void> };

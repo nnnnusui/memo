@@ -14,7 +14,7 @@ import {
 
 import type { LinkEnd } from "@/core/domain/link/Link";
 import { commentKind, memoKind } from "@/core/domain/referent/Referent";
-import type { SectionState } from "@/core/domain/section/Section";
+import type { TextChunkState } from "@/core/domain/textChunk/TextChunk";
 import type { CharRef } from "@/core/domain/text/Piece";
 import { Placement } from "@/core/domain/text/Placement";
 
@@ -27,7 +27,7 @@ export type PolicyRequest = AuthorizationRequest;
 /** Why a command is forbidden. */
 export type PolicyReason
   = | EngineReason<Role>
-    | { kind: "spanNotVisible"; section: string }
+    | { kind: "spanNotVisible"; chunk: string }
     | { kind: "needsSignIn" }
     | { kind: "notInScope"; id: string; scope: string };
 
@@ -35,7 +35,7 @@ export type PolicyResult = Decision<PolicyReason>;
 
 /**
  * What the policy reads: the access index, as indexed so far, and the current state of an aggregate, for checking
- * that a text end is visible in the section it names.
+ * that a text end is visible in the text chunk it names.
  */
 export type PolicyContext = {
   index: () => AccessIndex;
@@ -57,7 +57,7 @@ const isChar = (value: unknown): value is CharRef =>
 const endOf = (value: unknown): LinkEnd | undefined => {
   if (!isRecord(value)) return undefined;
   if (value.kind === "text") {
-    return isString(value.section) && isChar(value.start) && isChar(value.end) ? value as LinkEnd : undefined;
+    return isString(value.chunk) && isChar(value.start) && isChar(value.end) ? value as LinkEnd : undefined;
   }
   return (value.kind === "referent" || value.kind === "document") && isString(value.id) ? value as LinkEnd : undefined;
 };
@@ -85,11 +85,11 @@ const createRole = (kind: string): Role => {
   return kind === memoKind ? "editor" : "annotator";
 };
 
-/** The role on `section` for writing in it, which must be known. */
-const writesIn = (context: Context, section: string): PolicyResult => {
-  const document = context.node(section)?.parent;
-  if (document === undefined) return forbidden({ kind: "unknownScope", id: section });
-  return context.needs(writeRole(context, document), section);
+/** The role on `chunk` for writing in it, which must be known. */
+const writesIn = (context: Context, chunk: string): PolicyResult => {
+  const document = context.node(chunk)?.parent;
+  if (document === undefined) return forbidden({ kind: "unknownScope", id: chunk });
+  return context.needs(writeRole(context, document), chunk);
 };
 
 /** Whether `id` is a comment that the actor, a user or a guest, created. */
@@ -102,15 +102,15 @@ const ownComment = ({ node, actor }: Context, id: string): boolean => {
 const linkRole = (context: Context, linkTarget: LinkEnd | undefined): Role =>
   linkTarget?.kind === "referent" && ownComment(context, linkTarget.id) ? "commenter" : "annotator";
 
-/** Checks the scope of a link's source: for a text end, that the section it names shows both ends. */
+/** Checks the scope of a link's source: for a text end, that the text chunk it names shows both ends. */
 const checkSource = async (context: Context, source: LinkEnd, role: Role): Promise<PolicyResult> => {
   if (source.kind !== "text") return context.needs(role, source.id);
-  const roleThere = context.needs(role, source.section);
+  const roleThere = context.needs(role, source.chunk);
   if (!roleThere.ok) return roleThere;
-  const state = await context.load({ kind: "section", id: source.section }) as SectionState | undefined;
+  const state = await context.load({ kind: "textChunk", id: source.chunk }) as TextChunkState | undefined;
   const shown = state !== undefined
     && Placement.isVisible(state.placement, source.start) && Placement.isVisible(state.placement, source.end);
-  return shown ? allowed : forbidden({ kind: "spanNotVisible", section: source.section });
+  return shown ? allowed : forbidden({ kind: "spanNotVisible", chunk: source.chunk });
 };
 
 /** Whether `id` is `scope` or below it in the scope tree, as far as the index knows. */
@@ -159,14 +159,14 @@ const changeLink: PolicyRule = async (context) => {
  * | `workspace.create` | any signed-in user |
  * | `access.open` with the actor as owner | a signed-in user: the creator of the workspace, or an owner of the scope |
  * | `access.grant`, `access.revoke`, `access.grantGroup`, `access.revokeGroup`, `workspace.rename` | owner |
- * | document, section and text commands | annotator, on the details of a referent; editor on those of a memo |
+ * | document, text chunk and text commands | annotator, on the details of a referent; editor on those of a memo |
  * | `document.create` | the role of writing in the details of the referent it names as its parent |
  * | `referent.create` of kind `comment` | commenter on its parent |
  * | `referent.create` of kind `memo` | editor on its parent |
  * | `referent.promote` | annotator on the workspace it names, which must hold the comment |
  * | other referent commands, link commands | annotator |
  * | a link to the actor's own comment, created or changed by the link's creator | commenter |
- * | `beginMoveOut` | the role on both the source and the target section |
+ * | `beginMoveOut` | the role on both the source and the target text chunk |
  * | any command of the system actor | none |
  *
  * The role of an actor includes what `everyone` and, for a signed-in user, `signedIn` are granted. The creator of a
@@ -196,7 +196,7 @@ const rules: Rules<Role, AccessAttributes, PolicyReason> = {
     }),
     "*": (context) => context.needs(writeRole(context, context.target.id), context.target.id),
   },
-  section: {
+  textChunk: {
     create: (context) => {
       const { document } = context.payload;
       if (!isString(document)) return malformed;

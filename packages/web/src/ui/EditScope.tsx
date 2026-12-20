@@ -81,7 +81,7 @@ export const EditToggle = (props: { class?: string }) => {
  * A part that is read by default and edited on its own, with its `EditToggle` beside it.
  * @example
  * ```tsx
- * <EditScope label="詳細" writable={mayWrite(role())}><SectionView ... /></EditScope>
+ * <EditScope label="詳細" writable={mayWrite(role())}><TextChunkView ... /></EditScope>
  * ```
  */
 export const EditScope = (props: ParentProps<{ label: string; writable: boolean; class?: string }>) => (

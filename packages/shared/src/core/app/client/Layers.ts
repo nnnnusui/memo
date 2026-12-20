@@ -11,7 +11,7 @@ export type PartOrigin = { added: LayerSource | undefined; removed: LayerSource 
  * The origins of the parts of a state, keyed by `keysOf`, from the layers of its replica: each part of any layer, as
  * the first layer that shows it and the one that stops showing it.
  * @example
- *   // A section's visible characters: one a pending command wrote, one a rejected command removed
+ *   // A text chunk's visible characters: one a pending command wrote, one a rejected command removed
  *   Layers.partsOf(Replica.layers(aggregate, replica), (state) => visibleKeys(state));
  *   // Map { "p:0" => { added: undefined, removed: { layer: "rejected", ... } }, "q:0" => { added: { layer: "pending", ... } } }
  */

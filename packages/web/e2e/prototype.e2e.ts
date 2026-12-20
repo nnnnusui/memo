@@ -5,7 +5,7 @@ import { annotate, expectText, menuOf, select, selectText, textOf } from "./text
 /** The pane of client `name`, `(anonymous)` for one that is signed out, and its parts. */
 const pane = (page: Page, name: string) => {
   const root = page.locator("section", { has: page.getByRole("heading", { name: `Client ${name}`, exact: true }) });
-  // The main section comes first; the detail view adds the sections of the details below it.
+  // The main text chunk comes first; the detail view adds the text chunks of the details below it.
   const editor = root.getByTestId("editable-text").first();
   return {
     root,
@@ -388,7 +388,7 @@ test("a pane subscribes to the streams of a detail view while it is open, and le
 
   await a.root.getByRole("button", { name: "Event Sourcing", exact: true }).click();
   await expect(a.detail.getByText(/^アプリケーションの状態を/)).toBeVisible();
-  // The details document and its section, and the link to them, are read only by the pane that shows them.
+  // The details document and its text chunk, and the link to them, are read only by the pane that shows them.
   await expect.poll(() => streamsOf(a.streams)).toBeGreaterThan(shown);
   expect(await streamsOf(b.streams)).toBe(shown);
 

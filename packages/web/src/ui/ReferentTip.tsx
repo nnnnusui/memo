@@ -203,21 +203,21 @@ const Item = (props: ItemProps) => {
   });
   const details = useDetails(() => props.mark.referent, through);
   // The streams up to the referent whose details hold the mark, the subject of the relations it is shown with.
-  const section = () => (props.mark.link.source.kind === "text" ? props.mark.link.source.section : undefined);
+  const chunk = () => (props.mark.link.source.kind === "text" ? props.mark.link.source.chunk : undefined);
   useAggregates(() => {
-    const id = section();
+    const id = chunk();
     return id ? (revision(), Referents.placeChain(props.session, id)) : [];
   });
   const subject = createMemo(() => {
     revision();
-    const id = section();
-    return id && !props.mark.status ? Relations.subjectOfSection(props.session, id) : undefined;
+    const id = chunk();
+    return id && !props.mark.status ? Relations.subjectOfChunk(props.session, id) : undefined;
   });
   // Pending until the details are known, so `<Loading>` shows that they are loading rather than that they are empty.
   const summary = createMemo<string>(() => {
     revision();
     if (!details.known()) return new Promise<string>(() => {});
-    return Referents.summarize(Referents.textOfSections(views(), details.sections()));
+    return Referents.summarize(Referents.textOfChunks(views(), details.chunks()));
   });
 
   // Shown only for a refresh long enough to notice, and then long enough to see, so it never flickers.

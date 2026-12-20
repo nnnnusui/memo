@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { Actor } from "@/shared/core/es/Actor";
-import { PieceId, type SectionId } from "@/core/domain/id";
-import type { SectionState } from "@/core/domain/section/Section";
+import { PieceId, type TextChunkId } from "@/core/domain/id";
+import type { TextChunkState } from "@/core/domain/textChunk/TextChunk";
 import { VisibleText } from "@/web/text/VisibleText";
 
 import { memoryGuestToken } from "./GuestToken";
@@ -13,30 +13,30 @@ import { connectClient, type ClientSession } from "./ClientSession";
 /** Resolves once timers of `ms` and the promises they start have run. */
 const settle = (ms = 20) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-const charsOf = (session: ClientSession, section: SectionId) => {
-  const state = session.view({ kind: "section", id: section }) as SectionState | undefined;
+const charsOf = (session: ClientSession, chunk: TextChunkId) => {
+  const state = session.view({ kind: "textChunk", id: chunk }) as TextChunkState | undefined;
   return state ? VisibleText.of(state.placement, session.pieceText) : [];
 };
-const textOf = (session: ClientSession, section: SectionId) => charsOf(session, section).map((c) => c.text).join("");
+const textOf = (session: ClientSession, chunk: TextChunkId) => charsOf(session, chunk).map((c) => c.text).join("");
 
 /** Sends the edit from the current text of `session` to `next`, as the editor commits a draft. */
-const edit = (session: ClientSession, section: SectionId, next: string) => {
-  for (const command of VisibleText.diff(charsOf(session, section), next, PieceId.generate)) {
-    session.submit({ kind: "section", id: section }, command.kind, command.payload);
+const edit = (session: ClientSession, chunk: TextChunkId, next: string) => {
+  for (const command of VisibleText.diff(charsOf(session, chunk), next, PieceId.generate)) {
+    session.submit({ kind: "textChunk", id: chunk }, command.kind, command.payload);
   }
 };
 
 const setup = async () => {
   const server = startLocalServer();
-  const { workspace, section, stored } = seedNote(server, "A", { B: "editor" });
+  const { workspace, chunk, stored } = seedNote(server, "A", { B: "editor" });
   await stored;
   const a = connectClient(server, "A", { latency: 0, grace: 0 });
   const b = connectClient(server, "B", { latency: 0, grace: 0 });
-  const target = { kind: "section", id: section };
+  const target = { kind: "textChunk", id: chunk };
   a.retain(target);
   b.retain(target);
   await settle();
-  return { server, workspace, section, a, b };
+  return { server, workspace, chunk, a, b };
 };
 
 describe("client sessions on a local server", () => {
@@ -54,10 +54,10 @@ describe("client sessions on a local server", () => {
   });
 
   it("read the stored note when they retain it, and the links on it when they watch them", async () => {
-    const { section, a, b } = await setup();
-    expect(textOf(a, section)).toMatch(/^Event Sourcing では/);
-    expect(textOf(b, section)).toBe(textOf(a, section));
-    const query = { kind: "linksOfSection", section } as const;
+    const { chunk, a, b } = await setup();
+    expect(textOf(a, chunk)).toMatch(/^Event Sourcing では/);
+    expect(textOf(b, chunk)).toBe(textOf(a, chunk));
+    const query = { kind: "linksOfChunk", chunk } as const;
     expect(a.answer(query)).toBeUndefined();
     a.watch(query);
     await settle();
@@ -66,38 +66,38 @@ describe("client sessions on a local server", () => {
   });
 
   it("read only what they retain, and resume a stream retained again after the version they kept", async () => {
-    const { server, section, a } = await setup();
-    const target = { kind: "section", id: section };
-    expect(a.subscribed()).toEqual([`section:${section}`]);
+    const { server, chunk, a } = await setup();
+    const target = { kind: "textChunk", id: chunk };
+    expect(a.subscribed()).toEqual([`textChunk:${chunk}`]);
 
     const c = connectClient(server, "A", { latency: 0, grace: 0 });
     const release = c.retain(target);
     await settle();
-    const before = textOf(c, section);
+    const before = textOf(c, chunk);
     release();
     await settle();
     expect(c.subscribed()).toEqual([]);
 
-    edit(a, section, `${before}!`);
+    edit(a, chunk, `${before}!`);
     await settle();
-    expect(textOf(c, section)).toBe(before);
+    expect(textOf(c, chunk)).toBe(before);
     c.retain(target);
     await settle();
-    expect(textOf(c, section)).toBe(`${before}!`);
+    expect(textOf(c, chunk)).toBe(`${before}!`);
   });
 
   it("keep a stream with pending commands subscribed until they are confirmed, and a released one for the grace period", async () => {
-    const { server, section } = await setup();
+    const { server, chunk } = await setup();
     const c = connectClient(server, "A", { latency: 10, grace: 30 });
-    const release = c.retain({ kind: "section", id: section });
+    const release = c.retain({ kind: "textChunk", id: chunk });
     await settle(40);
     release();
-    expect(c.subscribed()).toEqual([`section:${section}`]);
+    expect(c.subscribed()).toEqual([`textChunk:${chunk}`]);
     await settle(60);
     expect(c.subscribed()).toEqual([]);
 
-    c.submit({ kind: "section", id: section }, "writeText", { piece: { id: PieceId.generate(), text: "!" }, after: null });
-    expect(c.subscribed()).toEqual([`section:${section}`]);
+    c.submit({ kind: "textChunk", id: chunk }, "writeText", { piece: { id: PieceId.generate(), text: "!" }, after: null });
+    expect(c.subscribed()).toEqual([`textChunk:${chunk}`]);
     await settle(100);
     expect(c.pendingCount()).toBe(0);
     await settle(60);
@@ -105,53 +105,53 @@ describe("client sessions on a local server", () => {
   });
 
   it("forget a stream and its text when their access is revoked, and read it again from the start once it is back", async () => {
-    const { workspace, section, a, b } = await setup();
+    const { workspace, chunk, a, b } = await setup();
     const access = { kind: "access", id: workspace };
-    const before = textOf(b, section);
-    const pieces = (b.view({ kind: "section", id: section }) as SectionState).placement.map((range) => range.span.piece);
+    const before = textOf(b, chunk);
+    const pieces = (b.view({ kind: "textChunk", id: chunk }) as TextChunkState).placement.map((range) => range.span.piece);
 
     a.submit(access, "revoke", { user: "B" });
     await settle(40);
-    expect(b.view({ kind: "section", id: section })).toBeUndefined();
+    expect(b.view({ kind: "textChunk", id: chunk })).toBeUndefined();
     expect(pieces.map((piece) => b.pieceText(piece))).toEqual(pieces.map(() => undefined));
-    expect(b.subscribed()).toContain(`section:${section}`);
+    expect(b.subscribed()).toContain(`textChunk:${chunk}`);
 
     a.submit(access, "grant", { user: "B", role: "viewer" });
     await settle(40);
-    expect(textOf(b, section)).toBe(before);
+    expect(textOf(b, chunk)).toBe(before);
   });
 
   it("show an edit at once and on the other client after the server stores it", async () => {
-    const { section, a, b } = await setup();
-    const before = textOf(a, section);
-    edit(a, section, `${before}!`);
-    expect(textOf(a, section)).toBe(`${before}!`);
+    const { chunk, a, b } = await setup();
+    const before = textOf(a, chunk);
+    edit(a, chunk, `${before}!`);
+    expect(textOf(a, chunk)).toBe(`${before}!`);
     expect(a.pendingCount()).toBe(1);
 
     await settle();
-    expect(textOf(b, section)).toBe(`${before}!`);
+    expect(textOf(b, chunk)).toBe(`${before}!`);
     expect(a.pendingCount()).toBe(0);
   });
 
   it("converge when an offline client comes back online", async () => {
-    const { section, a, b } = await setup();
-    const before = textOf(a, section);
+    const { chunk, a, b } = await setup();
+    const before = textOf(a, chunk);
     b.setOnline(false);
-    edit(a, section, `A${before}`);
-    edit(b, section, `${before}B`);
+    edit(a, chunk, `A${before}`);
+    edit(b, chunk, `${before}B`);
     await settle();
-    expect(textOf(b, section)).toBe(`${before}B`);
+    expect(textOf(b, chunk)).toBe(`${before}B`);
 
     b.setOnline(true);
     await settle();
-    expect(textOf(a, section)).toBe(`A${before}B`);
-    expect(textOf(b, section)).toBe(textOf(a, section));
+    expect(textOf(a, chunk)).toBe(`A${before}B`);
+    expect(textOf(b, chunk)).toBe(textOf(a, chunk));
     expect(b.pendingCount()).toBe(0);
   });
 
   it("drop and record a command the server rejects", async () => {
-    const { section, a } = await setup();
-    a.submit({ kind: "section", id: section }, "removeRange", {
+    const { chunk, a } = await setup();
+    a.submit({ kind: "textChunk", id: chunk }, "removeRange", {
       from: { piece: PieceId.generate(), offset: 0 },
       to: { piece: PieceId.generate(), offset: 0 },
     });
@@ -161,9 +161,9 @@ describe("client sessions on a local server", () => {
   });
 
   it("send a rejected command again once it is allowed, or discard it", async () => {
-    const { server, workspace, section, a } = await setup();
+    const { server, workspace, chunk, a } = await setup();
     const c = connectClient(server, "C", { latency: 0, grace: 0 });
-    const target = { kind: "section", id: section };
+    const target = { kind: "textChunk", id: chunk };
     const piece = { id: PieceId.generate(), text: "C!" };
     c.submit(target, "writeText", { piece, after: null });
     c.submit(target, "writeText", { piece: { id: PieceId.generate(), text: "?" }, after: null });
@@ -178,17 +178,17 @@ describe("client sessions on a local server", () => {
     expect(c.rejections()).toEqual([]);
     await settle();
     expect(c.rejections()).toEqual([]);
-    expect(textOf(a, section)).toMatch(/^C!Event Sourcing/);
+    expect(textOf(a, chunk)).toMatch(/^C!Event Sourcing/);
     expect(a.confirmed(target)).toEqual(a.view(target));
     c.disconnect();
   });
 
   it("tell where an operation stands, and each rejection once as it arrives", async () => {
-    const { server, workspace, section, a } = await setup();
+    const { server, workspace, chunk, a } = await setup();
     const c = connectClient(server, "C", { latency: 0, grace: 0 });
     const told: string[] = [];
     const stop = c.onRejected((rejection) => told.push(rejection.id));
-    const target = { kind: "section", id: section };
+    const target = { kind: "textChunk", id: chunk };
     const flow = c.submitFlow([{ target, kind: "writeText", payload: { piece: { id: PieceId.generate(), text: "C" }, after: null } }]);
     expect(c.statusOf(flow)).toEqual({ kind: "pending" });
     await settle();
@@ -210,9 +210,9 @@ describe("client sessions on a local server", () => {
   });
 
   it("send the rejected commands of a flow again together, in the order they were sent", async () => {
-    const { server, workspace, section, a } = await setup();
+    const { server, workspace, chunk, a } = await setup();
     const c = connectClient(server, "C", { latency: 0, grace: 0 });
-    const target = { kind: "section", id: section };
+    const target = { kind: "textChunk", id: chunk };
     const first = { id: PieceId.generate(), text: "1" };
     const flow = c.submitFlow([
       { target, kind: "writeText", payload: { piece: first, after: null } },
@@ -227,16 +227,16 @@ describe("client sessions on a local server", () => {
     expect(c.rejections()).toEqual([]);
     await settle();
     expect(c.rejections()).toEqual([]);
-    expect(textOf(a, section)).toMatch(/^12Event Sourcing/);
+    expect(textOf(a, chunk)).toMatch(/^12Event Sourcing/);
     c.disconnect();
   });
 
   it("read a rejected command on a layer of its own, apart from the view commands build on", async () => {
-    const { server, workspace, section, a } = await setup();
+    const { server, workspace, chunk, a } = await setup();
     a.submit({ kind: "access", id: workspace }, "grant", { user: "C", role: "viewer" });
     await settle();
     const c = connectClient(server, "C", { latency: 0, grace: 0 });
-    const target = { kind: "section", id: section };
+    const target = { kind: "textChunk", id: chunk };
     c.retain(target);
     await settle();
     const referent = { kind: "referent", id: "r1" };
@@ -245,10 +245,10 @@ describe("client sessions on a local server", () => {
     ]);
     c.submit(target, "writeText", { piece: { id: PieceId.generate(), text: "C!" }, after: null });
     await settle();
-    expect(textOf(c, section)).toMatch(/^Event Sourcing/);
+    expect(textOf(c, chunk)).toMatch(/^Event Sourcing/);
     const read = c.read(target)!;
     expect(read.origin).toEqual({ kind: "fresh" });
-    const shown = VisibleText.of((read.value as SectionState).placement, c.pieceText).map((char) => char.text).join("");
+    const shown = VisibleText.of((read.value as TextChunkState).placement, c.pieceText).map((char) => char.text).join("");
     expect(shown).toMatch(/^C!Event Sourcing/);
     expect(c.layers(target).at(-1)?.source?.layer).toBe("rejected");
     expect(c.read(referent)).toMatchObject({ value: { label: "R" }, origin: { kind: "rejected" } });
@@ -259,18 +259,18 @@ describe("client sessions on a local server", () => {
   });
 
   it("answer a query with the client's own pending link before the server lists it", async () => {
-    const { section, a } = await setup();
-    const query = { kind: "linksOfSection", section } as const;
+    const { chunk, a } = await setup();
+    const query = { kind: "linksOfChunk", chunk } as const;
     a.watch(query);
     await settle();
     const listed = a.answer(query)!;
-    const [first] = VisibleText.of((a.view({ kind: "section", id: section }) as SectionState).placement, a.pieceText);
+    const [first] = VisibleText.of((a.view({ kind: "textChunk", id: chunk }) as TextChunkState).placement, a.pieceText);
     a.setOnline(false);
     const id = "l-own";
     a.submit({ kind: "link", id }, "create", {
       id,
       kind: "refersTo",
-      source: { kind: "text", section, start: first!.ref, end: first!.ref },
+      source: { kind: "text", chunk, start: first!.ref, end: first!.ref },
       target: { kind: "document", id: "d" },
     });
     expect(a.answer(query)).toEqual([...listed, id]);
@@ -279,9 +279,9 @@ describe("client sessions on a local server", () => {
   });
 
   it("tell a stream the server has caught them up with from one they only hold", async () => {
-    const { server, section } = await setup();
+    const { server, chunk } = await setup();
     const c = connectClient(server, "A", { latency: 0, grace: 0 });
-    const target = { kind: "section", id: section };
+    const target = { kind: "textChunk", id: chunk };
     const release = c.retain(target);
     await settle();
     expect(c.read(target)?.origin).toEqual({ kind: "fresh" });
@@ -297,9 +297,9 @@ describe("client sessions on a local server", () => {
   });
 
   it("keep the last answer of a query after its watch stops, as cached until the server answers it again", async () => {
-    const { server, section } = await setup();
+    const { server, chunk } = await setup();
     const c = connectClient(server, "A", { latency: 0, grace: 0 });
-    const query = { kind: "linksOfSection", section } as const;
+    const query = { kind: "linksOfChunk", chunk } as const;
     expect(c.answerOrigin(query)).toBeUndefined();
     const stop = c.watch(query);
     await settle();
@@ -316,9 +316,9 @@ describe("client sessions on a local server", () => {
   });
 
   it("discard the rejected commands of a flow together", async () => {
-    const { server, section } = await setup();
+    const { server, chunk } = await setup();
     const c = connectClient(server, "C", { latency: 0, grace: 0 });
-    const target = { kind: "section", id: section };
+    const target = { kind: "textChunk", id: chunk };
     const step = () => ({ target, kind: "writeText", payload: { piece: { id: PieceId.generate(), text: "!" }, after: null } });
     c.submitFlow([step(), step()]);
     c.submit(target, "writeText", step().payload);

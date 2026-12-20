@@ -22,7 +22,7 @@ export type StateFromDomainEntity<T extends AnyDomainEntity> = StateFromDomainEn
 /**
  * Every command an entity handles, as one union discriminated by `kind`: the type a command sent to it must have.
  * @example
- *   type SectionCommand = CommandFromDomainEntity<typeof Section>;
+ *   type TextChunkCommand = CommandFromDomainEntity<typeof TextChunk>;
  *   // DomainCommand<"create", { … }> | DomainCommand<"writeText", { … }> | …
  */
 export type CommandFromDomainEntity<T extends AnyDomainEntity> = {

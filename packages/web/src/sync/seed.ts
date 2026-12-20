@@ -1,5 +1,5 @@
 import type { Role } from "@/core/authz/Role";
-import { PieceId, WorkspaceId, type DocumentId, type ReferentId, type SectionId } from "@/core/domain/id";
+import { PieceId, WorkspaceId, type DocumentId, type ReferentId, type TextChunkId } from "@/core/domain/id";
 import { topicKind } from "@/core/domain/referent/Referent";
 import type { Piece } from "@/core/domain/text/Piece";
 import { Actor } from "@/shared/core/es/Actor";
@@ -17,13 +17,13 @@ export type Seeded = {
   workspace: WorkspaceId;
   memo: ReferentId;
   document: DocumentId;
-  section: SectionId;
+  chunk: TextChunkId;
   stored: Promise<void>;
 };
 
 /**
  * Stores a sample learning note, written by the user `owner`: a workspace that `owner` owns, where each of `members`
- * holds its role, a memo in it whose text is the document of one section, and a topic with details linked from the
+ * holds its role, a memo in it whose text is the document of one text chunk, and a topic with details linked from the
  * text. The IDs are returned at once; the commands are sent
  * in order and are stored by the time the promise resolves.
  */
@@ -31,7 +31,7 @@ export const seedNote = (server: LocalServer, owner: string, members: Readonly<R
   const author = Actor.user(owner);
   const workspace = WorkspaceId.generate();
   const memo = Annotate.newMemo("Learning notes", workspace);
-  const { document, section } = memo;
+  const { document, chunk } = memo;
   const piece: Piece = { id: PieceId.generate(), text: sentence };
 
   const send = async (target: Target, kind: string, payload: unknown) => {
@@ -47,14 +47,14 @@ export const seedNote = (server: LocalServer, owner: string, members: Readonly<R
     }
     const parent = { kind: "workspace", id: workspace } as const;
     for (const step of memo.steps) await send(step.target, step.kind, step.payload);
-    await send({ kind: "section", id: section }, "writeText", { piece, after: null });
+    await send({ kind: "textChunk", id: chunk }, "writeText", { piece, after: null });
     const topic = Annotate.referentWithDetails(topicKind, label, parent);
     const start = { piece: piece.id, offset: 0 };
-    const span = { section, start, end: { piece: piece.id, offset: label.length - 1 }, text: label };
+    const span = { chunk, start, end: { piece: piece.id, offset: label.length - 1 }, text: label };
     for (const step of [
       ...topic.steps,
       {
-        target: { kind: "section", id: topic.section },
+        target: { kind: "textChunk", id: topic.chunk },
         kind: "writeText",
         payload: { piece: { id: PieceId.generate(), text: details }, after: null },
       },
@@ -62,16 +62,16 @@ export const seedNote = (server: LocalServer, owner: string, members: Readonly<R
     ]) await send(step.target, step.kind, step.payload);
   })();
 
-  return { workspace, memo: memo.memo, document, section, stored };
+  return { workspace, memo: memo.memo, document, chunk, stored };
 };
 
-/** The span of the first `word` in `piece`, by code point offsets, in `section`. */
-const spanOf = (section: SectionId, piece: Piece, word: string): SelectedSpan => {
+/** The span of the first `word` in `piece`, by code point offsets, in `chunk`. */
+const spanOf = (chunk: TextChunkId, piece: Piece, word: string): SelectedSpan => {
   const chars = Array.from(piece.text);
   const words = Array.from(word);
   const start = chars.findIndex((_, at) => words.every((char, offset) => chars[at + offset] === char));
   if (start === -1) throw new Error(`「${word}」 is not in the seeded text`);
-  return { section, start: { piece: piece.id, offset: start }, end: { piece: piece.id, offset: start + words.length - 1 }, text: word };
+  return { chunk, start: { piece: piece.id, offset: start }, end: { piece: piece.id, offset: start + words.length - 1 }, text: word };
 };
 
 /**
@@ -94,8 +94,8 @@ export const seedRelations = async (server: LocalServer, owner: string, workspac
     const created = Annotate.referentWithDetails(topicKind, label, parent);
     steps.push(...created.steps);
     const piece: Piece | undefined = text === undefined ? undefined : { id: PieceId.generate(), text };
-    if (piece) steps.push({ target: { kind: "section", id: created.section }, kind: "writeText", payload: { piece, after: null } });
-    return { id: created.referent, span: (word: string) => spanOf(created.section, piece!, word) };
+    if (piece) steps.push({ target: { kind: "textChunk", id: created.chunk }, kind: "writeText", payload: { piece, after: null } });
+    return { id: created.referent, span: (word: string) => spanOf(created.chunk, piece!, word) };
   };
 
   const kin = relation("血縁");

@@ -58,7 +58,7 @@ export const isUser = (actor: Actor | undefined, user: string | undefined): bool
  * ```ts
  * const scopes = createScopeIndex({ roles, read: "viewer", relations: (event) => ... });
  * const index = events.reduce(scopes.apply, scopes.empty);
- * scopes.roleOf(index, Actor.user("bob"), "section-1"); // the strongest role bob holds on the section or above it
+ * scopes.roleOf(index, Actor.user("bob"), "chunk-1"); // the strongest role bob holds on the text chunk or above it
  * ```
  */
 export const createScopeIndex = <R extends string, A extends object>(config: ScopeConfig<R, A>) => {

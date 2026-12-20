@@ -1,30 +1,30 @@
 import type { LinkState } from "@/core/domain/link/Link";
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
 import type { ReferentState } from "@/core/domain/referent/Referent";
-import type { SectionState } from "@/core/domain/section/Section";
+import type { TextChunkState } from "@/core/domain/textChunk/TextChunk";
 import type { Target } from "@/shared/core/es/runtime/Command";
 
 /** A stream the client holds, by its target, with its state read through every layer. */
 export type Held = { target: Target; state: unknown };
 
-const placesPiece = (section: SectionState | undefined, piece: string): boolean =>
-  section?.placement.some((entry) => entry.span.piece === piece) ?? false;
+const placesPiece = (chunk: TextChunkState | undefined, piece: string): boolean =>
+  chunk?.placement.some((entry) => entry.span.piece === piece) ?? false;
 
 /**
  * Whether `held` answers `query`, by its state as the client reads it, as the server's discovery index would answer
- * once the client's own commands are stored. `stateOf` reads another held stream, such as the section a link's text
+ * once the client's own commands are stored. `stateOf` reads another held stream, such as the text chunk a link's text
  * end is in.
  */
 const answers = (query: DiscoveryQuery, held: Held, stateOf: (target: Target) => unknown): boolean => {
   const { target, state } = held;
   if (state === undefined) return false;
   switch (query.kind) {
-    case "linksOfSection": {
+    case "linksOfChunk": {
       if (target.kind !== "link") return false;
       const link = state as LinkState;
       if (link.deleted || link.source.kind !== "text") return false;
-      const section = stateOf({ kind: "section", id: query.section }) as SectionState | undefined;
-      return placesPiece(section, link.source.start.piece);
+      const chunk = stateOf({ kind: "textChunk", id: query.chunk }) as TextChunkState | undefined;
+      return placesPiece(chunk, link.source.start.piece);
     }
     case "linksFrom":
     case "linksTo": {
@@ -43,16 +43,16 @@ const answers = (query: DiscoveryQuery, held: Held, stateOf: (target: Target) =>
       const referent = state as ReferentState;
       return !referent.deleted && referent.parent.kind === "workspace" && referent.parent.id === query.workspace;
     }
-    case "sectionsOfPiece":
-      return target.kind === "section" && placesPiece(state as SectionState, query.piece);
+    case "chunksOfPiece":
+      return target.kind === "textChunk" && placesPiece(state as TextChunkState, query.piece);
   }
 };
 
 /** The ID of the stream `query` asks about, when it asks about one. */
 const subjectOf = (query: DiscoveryQuery): string | undefined => {
   switch (query.kind) {
-    case "linksOfSection":
-      return query.section;
+    case "linksOfChunk":
+      return query.chunk;
     case "linksFrom":
     case "linksTo":
       return query.id;
@@ -60,7 +60,7 @@ const subjectOf = (query: DiscoveryQuery): string | undefined => {
       return query.relation;
     case "referentsOf":
       return query.workspace;
-    case "sectionsOfPiece":
+    case "chunksOfPiece":
       return undefined;
   }
 };
@@ -74,7 +74,7 @@ const subjectOf = (query: DiscoveryQuery): string | undefined => {
  * stores nothing that names a stream it has not stored, so the client's own streams are the whole answer, such as
  * the links from a comment whose creation is rejected.
  * @example
- *   LocalAnswers.of({ kind: "linksOfSection", section }, serverAnswer, ownStreams, (target) => session.read(target)?.value);
+ *   LocalAnswers.of({ kind: "linksOfChunk", chunk }, serverAnswer, ownStreams, (target) => session.read(target)?.value);
  */
 const of = (
   query: DiscoveryQuery,

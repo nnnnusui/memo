@@ -74,7 +74,7 @@ export const Rule = { all };
  *   scopes,
  *   index: () => index,
  *   load,
- *   rules: { section: { "*": ({ target, needs }) => needs("editor", target.id) } },
+ *   rules: { textChunk: { "*": ({ target, needs }) => needs("editor", target.id) } },
  * });
  * await authorize({ actor, target, command });
  * ```

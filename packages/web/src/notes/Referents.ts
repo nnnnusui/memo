@@ -1,9 +1,9 @@
 import type { DocumentParent, DocumentState } from "@/core/domain/document/Document";
-import type { DocumentId, PieceId, ReferentId, SectionId, WorkspaceId } from "@/core/domain/id";
+import type { DocumentId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/link/Link";
 import { describedBy, refersTo } from "@/core/domain/link/LinkKind";
 import { commentKind, memoKind, type ReferentParent, type ReferentState } from "@/core/domain/referent/Referent";
-import type { SectionState } from "@/core/domain/section/Section";
+import type { TextChunkState } from "@/core/domain/textChunk/TextChunk";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 
@@ -38,24 +38,24 @@ const linksOf = (views: Views, ids: readonly string[]): LinkState[] =>
   ids.map((id) => views.view({ kind: "link", id }) as LinkState | undefined)
     .filter((link): link is LinkState => link !== undefined && !link.deleted);
 
-const chars = (views: Views, section: SectionId): VisibleChar[] => {
-  const state = views.view({ kind: "section", id: section }) as SectionState | undefined;
+const chars = (views: Views, chunk: TextChunkId): VisibleChar[] => {
+  const state = views.view({ kind: "textChunk", id: chunk }) as TextChunkState | undefined;
   return state ? VisibleText.of(state.placement, views.pieceText) : [];
 };
 
-/** Where a section is: its document, and the workspace that document belongs to, through any referents in between. */
+/** Where a text chunk is: its document, and the workspace that document belongs to, through any referents in between. */
 export type Place = { document: DocumentId; workspace: WorkspaceId };
 
 /** How many parents `placeOf` follows before it gives up, so a malformed cycle cannot hang it. */
 const maxDepth = 16;
 
 /**
- * The streams from `section` up to its workspace, as far as they are known: the section, its document, and each parent
+ * The streams from `chunk` up to its workspace, as far as they are known: the text chunk, its document, and each parent
  * after it. Retaining them, until the chain stops growing, lets `placeOf` find the place.
  */
-const placeChain = (views: Views, section: SectionId): Target[] => {
-  const chain: Target[] = [{ kind: "section", id: section }];
-  const state = views.view(chain[0]!) as SectionState | undefined;
+const placeChain = (views: Views, chunk: TextChunkId): Target[] => {
+  const chain: Target[] = [{ kind: "textChunk", id: chunk }];
+  const state = views.view(chain[0]!) as TextChunkState | undefined;
   let parent: DocumentParent | ReferentParent | undefined = state ? { kind: "document", id: state.document } : undefined;
   while (parent && parent.kind !== "workspace" && chain.length < maxDepth) {
     const target: Target = parent;
@@ -66,11 +66,11 @@ const placeChain = (views: Views, section: SectionId): Target[] => {
 };
 
 /**
- * The place of `section`, such as the workspace of the document a comment's details belong to. `undefined` while a
+ * The place of `chunk`, such as the workspace of the document a comment's details belong to. `undefined` while a
  * stream on the way is not known yet.
  */
-const placeOf = (views: Views, section: SectionId): Place | undefined => {
-  const state = views.view({ kind: "section", id: section }) as SectionState | undefined;
+const placeOf = (views: Views, chunk: TextChunkId): Place | undefined => {
+  const state = views.view({ kind: "textChunk", id: chunk }) as TextChunkState | undefined;
   if (!state) return undefined;
   let parent: DocumentParent | ReferentParent | undefined = { kind: "document", id: state.document };
   for (let depth = 0; parent && depth < maxDepth; depth++) {
@@ -119,9 +119,9 @@ const detailsOf = (links: readonly LinkState[]): DocumentId | undefined => {
   return link?.target.kind === "document" ? link.target.id : undefined;
 };
 
-/** The visible text of `sections`, joined by line breaks, such as the sections of a referent's details. */
-const textOfSections = (views: Views, sections: readonly SectionId[]): string =>
-  sections.map((section) => textOf(chars(views, section))).join("\n");
+/** The visible text of `chunks`, joined by line breaks, such as the text chunks of a referent's details. */
+const textOfChunks = (views: Views, chunks: readonly TextChunkId[]): string =>
+  chunks.map((chunk) => textOf(chars(views, chunk))).join("\n");
 
 /**
  * The first `length` characters (code points) of `text`, with an ellipsis when it is cut.
@@ -179,14 +179,14 @@ const search = (all: readonly ReferentState[], text: string, limit = searchLimit
 const isMention = (link: LinkState): boolean => link.kind === refersTo && link.source.kind === "text";
 
 /**
- * The text of a mention's span, read in whichever of `sections` shows both its ends, such as the sections that place
+ * The text of a mention's span, read in whichever of `chunks` shows both its ends, such as the text chunks that place
  * its piece. `undefined` when none of them shows it.
  */
-const mentionText = (views: Views, link: LinkState, sections: readonly SectionId[]): string | undefined => {
+const mentionText = (views: Views, link: LinkState, chunks: readonly TextChunkId[]): string | undefined => {
   if (link.source.kind !== "text") return undefined;
   const { start, end } = link.source;
-  for (const section of sections) {
-    const list = chars(views, section);
+  for (const chunk of chunks) {
+    const list = chars(views, chunk);
     const from = VisibleText.indexOf(list, start);
     const to = VisibleText.indexOf(list, end);
     if (from !== -1 && to >= from) return textOf(list.slice(from, to + 1));
@@ -218,7 +218,7 @@ export type TextMark = {
   status?: MarkStatus | undefined;
 };
 
-/** The links among `links` from spans of `list`, the visible characters of one section, each with its status. */
+/** The links among `links` from spans of `list`, the visible characters of one text chunk, each with its status. */
 const marks = (
   links: readonly LinkState[],
   list: readonly VisibleChar[],
@@ -235,6 +235,6 @@ const marks = (
 
 /** Lookups of referents, their details and the text that mentions them, over the streams a client holds. */
 export const Referents = {
-  get, referentsOf, linksOf, chars, placeChain, placeOf, referentChain, workspaceOf, detailsOf, textOfSections, summarize, candidates, search,
+  get, referentsOf, linksOf, chars, placeChain, placeOf, referentChain, workspaceOf, detailsOf, textOfChunks, summarize, candidates, search,
   isMention, mentionText, related, marks,
 };

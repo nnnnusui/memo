@@ -7,11 +7,11 @@ import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
 import { OperationNote, useOperation } from "../operation";
-import { SectionView } from "../SectionView";
+import { TextChunkView } from "../TextChunkView";
 import { useAggregate, useDetails } from "../subscription";
 
 /**
- * The memo `memo` as a page: its title, which renames the memo when it is changed, and its text, the sections of its
+ * The memo `memo` as a page: its title, which renames the memo when it is changed, and its text, the text chunks of its
  * details, edited and annotated in place. Read-only, the title is a heading and the text is not editable.
  */
 export function MemoEditor(props: { session: ClientSession; memo: ReferentId; onOpen: (referent: ReferentId) => void }) {
@@ -50,8 +50,8 @@ export function MemoEditor(props: { session: ClientSession; memo: ReferentId; on
         )}
       </Show>
       <OperationNote session={props.session} operation={renaming} />
-      <For each={details.sections()} fallback={<p class="text-sm text-dim">本文を読み込んでいます</p>}>
-        {(section) => <SectionView session={props.session} section={section} onOpen={props.onOpen} />}
+      <For each={details.chunks()} fallback={<p class="text-sm text-dim">本文を読み込んでいます</p>}>
+        {(chunk) => <TextChunkView session={props.session} chunk={chunk} onOpen={props.onOpen} />}
       </For>
     </article>
   );

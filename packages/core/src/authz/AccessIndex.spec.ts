@@ -32,12 +32,12 @@ describe("AccessIndex", () => {
     expect(AccessIndex.roleOf(index, Actor.user("bob"), "cs")).toBeUndefined();
   });
 
-  it("records creators, referent kinds and the scope of a link from the section its text end names", () => {
+  it("records creators, referent kinds and the scope of a link from the chunk its text end names", () => {
     const index = setup();
     expect(AccessIndex.node(index, "c")).toMatchObject({ kind: "referent", referentKind: "comment", creator: Actor.user("bob") });
     expect(AccessIndex.node(index, "l")).toMatchObject({ kind: "link", parent: "s", target: { kind: "referent", id: "c" } });
     const resourced = AccessIndex.apply(index, event("link:l", "resourced", {
-      source: { kind: "text", section: "cs", start: { piece: "q", offset: 0 }, end: { piece: "q", offset: 0 } },
+      source: { kind: "text", chunk: "cs", start: { piece: "q", offset: 0 }, end: { piece: "q", offset: 0 } },
     }));
     expect(AccessIndex.node(resourced, "l")?.parent).toBe("cs");
   });
@@ -51,6 +51,6 @@ describe("AccessIndex", () => {
 
   it("returns the same index for events that tell access control nothing", () => {
     const index = setup();
-    expect(AccessIndex.apply(index, event("section:s", "rangeRemoved", { from: {}, to: {} }))).toBe(index);
+    expect(AccessIndex.apply(index, event("textChunk:s", "rangeRemoved", { from: {}, to: {} }))).toBe(index);
   });
 });

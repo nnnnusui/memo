@@ -1,5 +1,5 @@
 import type { DocumentState } from "@/core/domain/document/Document";
-import type { DocumentId, ReferentId, SectionId } from "@/core/domain/id";
+import type { DocumentId, ReferentId, TextChunkId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/link/Link";
 import { inverseOf, relation as relationLink, subRelationOf } from "@/core/domain/link/LinkKind";
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
@@ -7,7 +7,7 @@ import {
   RelationGraph, type RelationEdge, type RelationSources, type RelationVocabulary,
 } from "@/core/domain/readModel/RelationGraph";
 import { commentKind, isRelation, memoKind, topicKind, type ReferentState } from "@/core/domain/referent/Referent";
-import type { SectionState } from "@/core/domain/section/Section";
+import type { TextChunkState } from "@/core/domain/textChunk/TextChunk";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import type { LayerEdge } from "@/web/graph/Layout";
 
@@ -47,16 +47,16 @@ const queriesOf = (relations: readonly ReferentId[]): DiscoveryQuery[] =>
   ]);
 
 /**
- * The streams that tell the subjects of `links`: for a link from text, its section, the section's document, and the
+ * The streams that tell the subjects of `links`: for a link from text, its text chunk, the text chunk's document, and the
  * referent that document belongs to. Retaining them, until the list stops growing, lets `sourcesOf` find the subjects.
  */
 const subjectChain = (views: Views, links: readonly LinkState[]): Target[] =>
   links.flatMap((link): Target[] => {
     if (link.source.kind !== "text") return [];
-    const section = views.view({ kind: "section", id: link.source.section }) as SectionState | undefined;
-    if (!section) return [{ kind: "section", id: link.source.section }];
-    const document = views.view({ kind: "document", id: section.document }) as DocumentState | undefined;
-    const chain: Target[] = [{ kind: "section", id: link.source.section }, { kind: "document", id: section.document }];
+    const chunk = views.view({ kind: "textChunk", id: link.source.chunk }) as TextChunkState | undefined;
+    if (!chunk) return [{ kind: "textChunk", id: link.source.chunk }];
+    const document = views.view({ kind: "document", id: chunk.document }) as DocumentState | undefined;
+    const chain: Target[] = [{ kind: "textChunk", id: link.source.chunk }, { kind: "document", id: chunk.document }];
     return document?.parent.kind === "referent" ? [...chain, { kind: "referent", id: document.parent.id }] : chain;
   });
 
@@ -64,7 +64,7 @@ const subjectChain = (views: Views, links: readonly LinkState[]): Target[] =>
 const sourcesOf = (views: Views, links: readonly LinkState[]): RelationSources => ({
   links,
   referent: (id: ReferentId) => views.view({ kind: "referent", id }) as ReferentState | undefined,
-  section: (id: SectionId) => views.view({ kind: "section", id }) as SectionState | undefined,
+  chunk: (id: TextChunkId) => views.view({ kind: "textChunk", id }) as TextChunkState | undefined,
   document: (id: DocumentId) => views.view({ kind: "document", id }) as DocumentState | undefined,
 });
 
@@ -123,12 +123,12 @@ const edgesOf = (referent: ReferentId, edges: readonly RelationEdge[]): Relation
 const noRelationFrom: readonly string[] = [commentKind, memoKind];
 
 /**
- * The referent a relation stated in `section` is from: the one whose details the section is in, as far as the
- * streams up to it are known. `undefined` for a section of a memo or of a comment's details: a memo is the subject of
+ * The referent a relation stated in `chunk` is from: the one whose details the text chunk is in, as far as the
+ * streams up to it are known. `undefined` for a text chunk of a memo or of a comment's details: a memo is the subject of
  * its mentions, but states no relation.
  */
-const subjectOfSection = (views: Views, section: SectionId): ReferentId | undefined => {
-  const state = views.view({ kind: "section", id: section }) as SectionState | undefined;
+const subjectOfChunk = (views: Views, chunk: TextChunkId): ReferentId | undefined => {
+  const state = views.view({ kind: "textChunk", id: chunk }) as TextChunkState | undefined;
   const document = state && (views.view({ kind: "document", id: state.document }) as DocumentState | undefined);
   if (document?.parent.kind !== "referent") return undefined;
   const subject = views.view({ kind: "referent", id: document.parent.id }) as ReferentState | undefined;
@@ -166,5 +166,5 @@ const withoutKinds = (edges: readonly RelationEdge[], referents: readonly Refere
 /** Lookups of relations and the graph they make, over the streams a client holds. */
 export const Relations = {
   relationsOf, candidates, queriesOf, mentionQueriesOf, subjectChain, sourcesOf, states, usesOf, labelOf, edgeLabelOf, describe, edgesOf,
-  subjectOfSection, layersOf, withoutKinds,
+  subjectOfChunk, layersOf, withoutKinds,
 };

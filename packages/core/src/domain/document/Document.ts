@@ -1,16 +1,16 @@
 import { DomainEntity } from "@/shared/core/es/DomainEntity";
 
-import type { DocumentId, ReferentId, SectionId } from "../id";
+import type { DocumentId, ReferentId, TextChunkId } from "../id";
 
 /**
- * A document: a title and the order of its sections. Section text lives in each section aggregate, so a reader loads
- * this order first and then only the sections in view.
+ * A document: a title and the order of its text chunks. Text lives in each text chunk aggregate, so a reader loads
+ * this order first and then only the text chunks in view.
  */
 export type DocumentState = {
   id: DocumentId;
   title: string;
   parent: DocumentParent;
-  sections: readonly SectionId[];
+  chunks: readonly TextChunkId[];
 };
 
 /**
@@ -22,11 +22,11 @@ export type DocumentParent = { kind: "referent"; id: ReferentId };
 type CreatePayload = { id: DocumentId; title: string; parent: DocumentParent };
 
 export type DocumentError
-  = | { kind: "sectionNotFound"; section: SectionId }
-    | { kind: "sectionAlreadyAdded"; section: SectionId };
+  = | { kind: "chunkNotFound"; chunk: TextChunkId }
+    | { kind: "chunkAlreadyAdded"; chunk: TextChunkId };
 
 const Absent = DomainEntity.on<undefined>()(({ apply }) => ({
-  created: apply<CreatePayload, DocumentState>(({ event }) => ({ ...event.payload, sections: [] })),
+  created: apply<CreatePayload, DocumentState>(({ event }) => ({ ...event.payload, chunks: [] })),
 }))((define) => ({
   create: define.handle<CreatePayload, ["created"]>()(({ command }) => ({
     ok: true,
@@ -34,60 +34,60 @@ const Absent = DomainEntity.on<undefined>()(({ apply }) => ({
   })),
 }));
 
-/** `sections` with `section` inserted right after `after`, or at the start when `after` is `null`. */
-const insertAfter = (sections: readonly SectionId[], section: SectionId, after: SectionId | null): SectionId[] => {
-  const index = after === null ? 0 : sections.indexOf(after) + 1;
-  return [...sections.slice(0, index), section, ...sections.slice(index)];
+/** `chunks` with `chunk` inserted right after `after`, or at the start when `after` is `null`. */
+const insertAfter = (chunks: readonly TextChunkId[], chunk: TextChunkId, after: TextChunkId | null): TextChunkId[] => {
+  const index = after === null ? 0 : chunks.indexOf(after) + 1;
+  return [...chunks.slice(0, index), chunk, ...chunks.slice(index)];
 };
 
 const Present = DomainEntity.on<DocumentState>()(({ apply }) => ({
   retitled: apply<{ title: string }>(({ state, event }) => ({ ...state, title: event.payload.title })),
-  sectionAdded: apply<{ section: SectionId; after: SectionId | null }>(({ state, event }) => ({
+  chunkAdded: apply<{ chunk: TextChunkId; after: TextChunkId | null }>(({ state, event }) => ({
     ...state,
-    sections: insertAfter(state.sections, event.payload.section, event.payload.after),
+    chunks: insertAfter(state.chunks, event.payload.chunk, event.payload.after),
   })),
-  sectionMoved: apply<{ section: SectionId; after: SectionId | null }>(({ state, event }) => ({
+  chunkMoved: apply<{ chunk: TextChunkId; after: TextChunkId | null }>(({ state, event }) => ({
     ...state,
-    sections: insertAfter(
-      state.sections.filter((id) => id !== event.payload.section),
-      event.payload.section,
+    chunks: insertAfter(
+      state.chunks.filter((id) => id !== event.payload.chunk),
+      event.payload.chunk,
       event.payload.after,
     ),
   })),
-  sectionRemoved: apply<{ section: SectionId }>(({ state, event }) => ({
+  chunkRemoved: apply<{ chunk: TextChunkId }>(({ state, event }) => ({
     ...state,
-    sections: state.sections.filter((id) => id !== event.payload.section),
+    chunks: state.chunks.filter((id) => id !== event.payload.chunk),
   })),
 }))((define) => {
-  const missing = (state: DocumentState, ...ids: (SectionId | null)[]): DocumentError | undefined => {
-    const id = ids.find((it) => it !== null && !state.sections.includes(it));
-    return id ? { kind: "sectionNotFound", section: id } : undefined;
+  const missing = (state: DocumentState, ...ids: (TextChunkId | null)[]): DocumentError | undefined => {
+    const id = ids.find((it) => it !== null && !state.chunks.includes(it));
+    return id ? { kind: "chunkNotFound", chunk: id } : undefined;
   };
   return {
     retitle: define.handle<{ title: string }, ["retitled"]>()(({ command }) => ({
       ok: true,
       events: [{ kind: "retitled", payload: command.payload }],
     })),
-    addSection: define.handle<{ section: SectionId; after: SectionId | null }, ["sectionAdded"]>()<DocumentError>(
+    addChunk: define.handle<{ chunk: TextChunkId; after: TextChunkId | null }, ["chunkAdded"]>()<DocumentError>(
       ({ state, command }) => {
-        const { section, after } = command.payload;
-        if (state.sections.includes(section)) return { ok: false, error: { kind: "sectionAlreadyAdded", section } };
+        const { chunk, after } = command.payload;
+        if (state.chunks.includes(chunk)) return { ok: false, error: { kind: "chunkAlreadyAdded", chunk } };
         const error = missing(state, after);
         if (error) return { ok: false, error };
-        return { ok: true, events: [{ kind: "sectionAdded", payload: command.payload }] };
+        return { ok: true, events: [{ kind: "chunkAdded", payload: command.payload }] };
       },
     ),
-    moveSection: define.handle<{ section: SectionId; after: SectionId | null }, ["sectionMoved"]>()<DocumentError>(
+    moveChunk: define.handle<{ chunk: TextChunkId; after: TextChunkId | null }, ["chunkMoved"]>()<DocumentError>(
       ({ state, command }) => {
-        const error = missing(state, command.payload.section, command.payload.after);
+        const error = missing(state, command.payload.chunk, command.payload.after);
         if (error) return { ok: false, error };
-        return { ok: true, events: [{ kind: "sectionMoved", payload: command.payload }] };
+        return { ok: true, events: [{ kind: "chunkMoved", payload: command.payload }] };
       },
     ),
-    removeSection: define.handle<{ section: SectionId }, ["sectionRemoved"]>()<DocumentError>(({ state, command }) => {
-      const error = missing(state, command.payload.section);
+    removeChunk: define.handle<{ chunk: TextChunkId }, ["chunkRemoved"]>()<DocumentError>(({ state, command }) => {
+      const error = missing(state, command.payload.chunk);
       if (error) return { ok: false, error };
-      return { ok: true, events: [{ kind: "sectionRemoved", payload: command.payload }] };
+      return { ok: true, events: [{ kind: "chunkRemoved", payload: command.payload }] };
     }),
   };
 });

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
 import type { ReferentState } from "@/core/domain/referent/Referent";
-import { AliasId, PieceId, ReferentId, SectionId, WorkspaceId } from "@/core/domain/id";
+import { AliasId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, streamOf, type Target } from "@/shared/core/es/runtime/Command";
 import { startLocalServer } from "@/web/sync/LocalServer";
@@ -99,46 +99,46 @@ describe("Referents over a client session", () => {
       return session.answer(query) ?? [];
     };
     const workspace = WorkspaceId.generate();
-    const { document, section, steps: memo } = Annotate.newMemo("D", workspace);
+    const { document, chunk, steps: memo } = Annotate.newMemo("D", workspace);
     const piece = { id: PieceId.generate(), text: "ES では状態をイベントから組み立てる" };
     await send({ kind: "workspace", id: workspace }, "create", { id: workspace, name: "W" });
     await send({ kind: "access", id: workspace }, "open", { scope: workspace, owner: "A" });
     const parent = { kind: "workspace", id: workspace };
     for (const step of memo) await send(step.target, step.kind, step.payload);
-    await send({ kind: "section", id: section }, "writeText", { piece, after: null });
+    await send({ kind: "textChunk", id: chunk }, "writeText", { piece, after: null });
     const span: SelectedSpan = {
-      section, start: { piece: piece.id, offset: 0 }, end: { piece: piece.id, offset: 1 }, text: "ES",
+      chunk, start: { piece: piece.id, offset: 0 }, end: { piece: piece.id, offset: 1 }, text: "ES",
     };
     await settle();
-    return { session, run, retain, ask, span, section, document, workspace, parent };
+    return { session, run, retain, ask, span, chunk, document, workspace, parent };
   };
 
   it("reads a comment's details, its mention and its mark, once the streams that show them are retained", async () => {
-    const { session, run, retain, ask, span, section, document } = await setup();
+    const { session, run, retain, ask, span, chunk, document } = await setup();
     const steps = Annotate.comment(span, document, "あとで調べる");
     await run(steps);
     const comment = steps[0]!.target.id as ReferentId;
     expect(Referents.get(session, comment)).toBeUndefined();
 
-    await retain({ kind: "referent", id: comment }, { kind: "section", id: section });
+    await retain({ kind: "referent", id: comment }, { kind: "textChunk", id: chunk });
     expect(Referents.get(session, comment)).toMatchObject({ kind: "comment", label: "ES" });
 
     const from = await ask({ kind: "linksFrom", id: comment });
     await retain(...from.map((id) => ({ kind: "link", id })));
     const details = Referents.detailsOf(Referents.linksOf(session, from))!;
     await retain({ kind: "document", id: details });
-    const detailSections = (session.view({ kind: "document", id: details }) as { sections: SectionId[] }).sections;
-    await retain(...detailSections.map((id) => ({ kind: "section", id })));
-    expect(Referents.textOfSections(session, detailSections)).toBe("あとで調べる");
+    const detailChunks = (session.view({ kind: "document", id: details }) as { chunks: TextChunkId[] }).chunks;
+    await retain(...detailChunks.map((id) => ({ kind: "textChunk", id })));
+    expect(Referents.textOfChunks(session, detailChunks)).toBe("あとで調べる");
 
     const to = await ask({ kind: "linksTo", id: comment });
     await retain(...to.map((id) => ({ kind: "link", id })));
     const mention = Referents.linksOf(session, to).find(Referents.isMention)!;
-    expect(Referents.mentionText(session, mention, [section])).toBe("ES");
+    expect(Referents.mentionText(session, mention, [chunk])).toBe("ES");
 
-    const onSection = await ask({ kind: "linksOfSection", section });
-    await retain(...onSection.map((id) => ({ kind: "link", id })));
-    const marks = Referents.marks(Referents.linksOf(session, onSection), Referents.chars(session, section));
+    const onChunk = await ask({ kind: "linksOfChunk", chunk });
+    await retain(...onChunk.map((id) => ({ kind: "link", id })));
+    const marks = Referents.marks(Referents.linksOf(session, onChunk), Referents.chars(session, chunk));
     expect(marks).toMatchObject([{ start: 0, end: 1, referent: comment }]);
   });
 
@@ -150,21 +150,21 @@ describe("Referents over a client session", () => {
     expect(Referents.detailsOf([])).toBeUndefined();
   });
 
-  it("finds the workspace of a section, through the comment its details describe", async () => {
-    const { session, run, retain, span, section, document, workspace } = await setup();
+  it("finds the workspace of a chunk, through the comment its details describe", async () => {
+    const { session, run, retain, span, chunk, document, workspace } = await setup();
     /** Retains the chain until it stops growing, as the annotate panel does on each render. */
-    const place = async (of: SectionId) => {
+    const place = async (of: TextChunkId) => {
       for (let size = -1; size !== Referents.placeChain(session, of).length;) {
         size = Referents.placeChain(session, of).length;
         await retain(...Referents.placeChain(session, of));
       }
       return Referents.placeOf(session, of);
     };
-    expect(await place(section)).toEqual({ document, workspace });
+    expect(await place(chunk)).toEqual({ document, workspace });
     const created = Annotate.comment(span, document, "あとで調べる");
     await run(created);
-    const details = created[2]!.target.id as SectionId;
+    const details = created[2]!.target.id as TextChunkId;
     expect(await place(details)).toEqual({ document: created[1]!.target.id, workspace });
-    expect(await place(SectionId.generate())).toBeUndefined();
+    expect(await place(TextChunkId.generate())).toBeUndefined();
   });
 });

@@ -7,19 +7,19 @@ import type { Span } from "../text/Piece";
 /**
  * A question whose answer is IDs that no stream leads to, so a client can subscribe to their streams:
  *
- * - `linksOfSection`: the links whose text source starts in a piece that `section` places.
+ * - `linksOfChunk`: the links whose text source starts in a piece that `chunk` places.
  * - `linksFrom`, `linksTo`: the links from or to the referent or document `id`.
  * - `linksLabeled`: the links labeled with the relation `relation`.
  * - `referentsOf`: the referents whose parent is `workspace`, which leaves out comments.
- * - `sectionsOfPiece`: the sections that place `piece`.
+ * - `chunksOfPiece`: the text chunks that place `piece`.
  */
 export type DiscoveryQuery
-  = | { kind: "linksOfSection"; section: string }
+  = | { kind: "linksOfChunk"; chunk: string }
     | { kind: "linksFrom"; id: string }
     | { kind: "linksTo"; id: string }
     | { kind: "linksLabeled"; relation: string }
     | { kind: "referentsOf"; workspace: string }
-    | { kind: "sectionsOfPiece"; piece: string };
+    | { kind: "chunksOfPiece"; piece: string };
 
 export type DiscoveryIndex = {
   /** Takes in a stored event; events that answer nothing are ignored. */
@@ -42,33 +42,33 @@ const add = (map: Map<string, Set<string>>, key: string, value: string) => {
 
 /**
  * Creates an empty discovery index. It is a server-side read model, owned by the one hub that feeds it, so it keeps
- * its maps in place instead of copying them for each event. A placed piece stays indexed under its section after the
+ * its maps in place instead of copying them for each event. A placed piece stays indexed under its text chunk after the
  * text is removed or moved out: a reader renders only what is visible, so a link that no longer shows is harmless.
  * @example
  *   const index = createDiscoveryIndex();
  *   for (const event of events) index.apply(event);
- *   index.answer({ kind: "linksOfSection", section }); // the IDs of the links to render on `section`
+ *   index.answer({ kind: "linksOfChunk", chunk }); // the IDs of the links to render on `chunk`
  */
 export const createDiscoveryIndex = (): DiscoveryIndex => {
-  const piecesOfSection = new Map<string, Set<string>>();
-  const sectionsOfPiece = new Map<string, Set<string>>();
+  const piecesOfChunk = new Map<string, Set<string>>();
+  const chunksOfPiece = new Map<string, Set<string>>();
   const links = new Map<string, LinkEntry>();
   const referentsOf = new Map<string, Set<string>>();
   const referentParents = new Map<string, string>();
 
-  const place = (section: string, piece: string) => {
-    add(piecesOfSection, section, piece);
-    add(sectionsOfPiece, piece, section);
+  const place = (chunk: string, piece: string) => {
+    add(piecesOfChunk, chunk, piece);
+    add(chunksOfPiece, piece, chunk);
   };
 
   const apply = (event: StoredEvent) => {
     const id = idOf(event.stream);
     const payload = event.payload as Record<string, unknown>;
     switch (`${kindOf(event.stream)}.${event.kind}`) {
-      case "section.textWritten":
+      case "textChunk.textWritten":
         place(id, (payload.piece as { id: string }).id);
         break;
-      case "section.rangePlaced":
+      case "textChunk.rangePlaced":
         for (const span of payload.spans as Span[]) place(id, span.piece);
         break;
       case "link.created":
@@ -117,8 +117,8 @@ export const createDiscoveryIndex = (): DiscoveryIndex => {
 
   const answer = (query: DiscoveryQuery): string[] => {
     switch (query.kind) {
-      case "linksOfSection": {
-        const pieces = piecesOfSection.get(query.section);
+      case "linksOfChunk": {
+        const pieces = piecesOfChunk.get(query.chunk);
         if (!pieces) return [];
         return linksWhere((link) => link.source.kind === "text" && pieces.has(link.source.start.piece));
       }
@@ -130,8 +130,8 @@ export const createDiscoveryIndex = (): DiscoveryIndex => {
         return linksWhere((link) => link.relation === query.relation);
       case "referentsOf":
         return [...(referentsOf.get(query.workspace) ?? [])];
-      case "sectionsOfPiece":
-        return [...(sectionsOfPiece.get(query.piece) ?? [])];
+      case "chunksOfPiece":
+        return [...(chunksOfPiece.get(query.piece) ?? [])];
     }
   };
 

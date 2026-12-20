@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { AliasId, DocumentId, LinkId, PieceId, ReferentId, SectionId, WorkspaceId } from "@/core/domain/id";
+import { AliasId, DocumentId, LinkId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/link/Link";
 
 import { Annotate, type SelectedSpan, type Step } from "./Annotate";
 
 const piece = PieceId.generate();
-const section = SectionId.generate();
-const span: SelectedSpan = { section, start: { piece, offset: 0 }, end: { piece, offset: 1 }, text: "ES" };
+const chunk = TextChunkId.generate();
+const span: SelectedSpan = { chunk, start: { piece, offset: 0 }, end: { piece, offset: 1 }, text: "ES" };
 
 const summaryOf = (steps: readonly Step[]) => steps.map((step) => `${step.target.kind}.${step.kind}`);
 const linkOf = (step: Step | undefined) => step?.payload as Omit<LinkState, "deleted">;
@@ -20,7 +20,7 @@ describe("Annotate", () => {
     expect(summaryOf(steps)).toEqual(["link.create"]);
     expect(linkOf(steps[0])).toMatchObject({
       kind: "refersTo",
-      source: { kind: "text", section, start: span.start, end: span.end },
+      source: { kind: "text", chunk, start: span.start, end: span.end },
       target: { kind: "referent", id: referent, alias },
     });
   });
@@ -38,7 +38,7 @@ describe("Annotate", () => {
     const workspace = WorkspaceId.generate();
     const steps = Annotate.toNewTopic(span, workspace);
     expect(summaryOf(steps)).toEqual([
-      "referent.create", "document.create", "section.create", "document.addSection", "link.create", "link.create",
+      "referent.create", "document.create", "textChunk.create", "document.addChunk", "link.create", "link.create",
     ]);
     expect(steps[0]?.payload).toMatchObject({ kind: "topic", label: "ES", parent: { kind: "workspace", id: workspace } });
     const referent = steps[0]!.target.id;
@@ -55,14 +55,14 @@ describe("Annotate", () => {
 
   it("creates a memo of the workspace with its details, writing its text only when there is some", () => {
     const workspace = WorkspaceId.generate();
-    const { memo, document, section: text, steps } = Annotate.newMemo("買い物", workspace, "牛乳と卵");
+    const { memo, document, chunk: text, steps } = Annotate.newMemo("買い物", workspace, "牛乳と卵");
     expect(summaryOf(steps)).toEqual([
-      "referent.create", "document.create", "section.create", "document.addSection", "link.create", "section.writeText",
+      "referent.create", "document.create", "textChunk.create", "document.addChunk", "link.create", "textChunk.writeText",
     ]);
     expect(steps[0]?.payload).toEqual({ id: memo, kind: "memo", label: "買い物", parent: { kind: "workspace", id: workspace } });
     expect(steps[1]?.payload).toMatchObject({ id: document, parent: { kind: "referent", id: memo } });
-    expect(steps[5]).toMatchObject({ target: { kind: "section", id: text }, payload: { piece: { text: "牛乳と卵" }, after: null } });
-    expect(summaryOf(Annotate.newMemo("空", workspace).steps)).not.toContain("section.writeText");
+    expect(steps[5]).toMatchObject({ target: { kind: "textChunk", id: text }, payload: { piece: { text: "牛乳と卵" }, after: null } });
+    expect(summaryOf(Annotate.newMemo("空", workspace).steps)).not.toContain("textChunk.writeText");
   });
 
   it("states a relation by a link from the subject besides the mention, which states none", () => {
@@ -112,8 +112,8 @@ describe("Annotate", () => {
     const document = DocumentId.generate();
     const steps = Annotate.comment(span, document, "あとで調べる");
     expect(summaryOf(steps)).toEqual([
-      "referent.create", "document.create", "section.create", "document.addSection", "link.create",
-      "section.writeText", "link.create",
+      "referent.create", "document.create", "textChunk.create", "document.addChunk", "link.create",
+      "textChunk.writeText", "link.create",
     ]);
     expect(steps[0]?.payload).toMatchObject({ kind: "comment", label: "ES", parent: { kind: "document", id: document } });
     expect(steps[5]?.target).toEqual(steps[2]?.target);

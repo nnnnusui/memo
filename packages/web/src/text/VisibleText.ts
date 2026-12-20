@@ -2,7 +2,7 @@ import type { PieceId } from "@/core/domain/id";
 import { Piece, type CharRef } from "@/core/domain/text/Piece";
 import { Placement } from "@/core/domain/text/Placement";
 
-/** One visible character of a section and the reference a command uses for it. */
+/** One visible character of a text chunk and the reference a command uses for it. */
 export type VisibleChar = { text: string; ref: CharRef };
 
 const sameRef = (a: CharRef, b: CharRef): boolean => a.piece === b.piece && a.offset === b.offset;
@@ -25,7 +25,7 @@ const of = (placement: Placement, pieceText: (id: PieceId) => string | undefined
 const indexOf = (chars: readonly VisibleChar[], ref: CharRef): number =>
   chars.findIndex((char) => sameRef(char.ref, ref));
 
-/** The command payloads of one edit, sent to the section in this order. */
+/** The command payloads of one edit, sent to the text chunk in this order. */
 export type EditCommand
   = | { kind: "removeRange"; payload: { from: CharRef; to: CharRef } }
     | { kind: "writeText"; payload: { piece: Piece; after: CharRef | null } };
@@ -63,5 +63,5 @@ const diff = (base: readonly VisibleChar[], next: string, newPieceId: () => Piec
   return commands;
 };
 
-/** The visible text of a section as characters with their IDs, and the edits on it. */
+/** The visible text of a text chunk as characters with their IDs, and the edits on it. */
 export const VisibleText = { of, indexOf, diff };

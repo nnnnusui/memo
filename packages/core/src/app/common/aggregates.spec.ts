@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DocumentId, PieceId, SectionId } from "@/core/domain/id";
+import { DocumentId, PieceId, TextChunkId } from "@/core/domain/id";
 import { Command, type AnyCommand } from "@/shared/core/es/runtime/Command";
 import { StandardSchema } from "@/shared/type/struct/StandardSchema";
 
@@ -22,8 +22,8 @@ describe("aggregates' command validators", () => {
 
   it("accepts a command of the aggregate's types", async () => {
     const piece = { id: PieceId.generate(), text: "Hi" };
-    expect(await issuesOf("section", write({ piece, after: null }))).toEqual([]);
-    expect(await issuesOf("section", write({ piece, after: { piece: piece.id, offset: 1 } }))).toEqual([]);
+    expect(await issuesOf("textChunk", write({ piece, after: null }))).toEqual([]);
+    expect(await issuesOf("textChunk", write({ piece, after: { piece: piece.id, offset: 1 } }))).toEqual([]);
   });
 
   it("accepts a link labeled with a relation, and relabeling it", async () => {
@@ -46,7 +46,7 @@ describe("aggregates' command validators", () => {
   });
 
   it("refuses an unknown kind with an issue at the kind alone", async () => {
-    const [issue, ...rest] = await issuesOf("section", Command.create("dropTable", {}));
+    const [issue, ...rest] = await issuesOf("textChunk", Command.create("dropTable", {}));
     expect(rest).toEqual([]);
     expect(issue).toMatch(/^kind: /);
     expect(issue).toContain("\"writeText\"");
@@ -59,26 +59,26 @@ describe("aggregates' command validators", () => {
   });
 
   it("refuses a payload of the wrong shape, where it is wrong", async () => {
-    expect(await issuesOf("section", write({ piece: { id: 1, text: "Hi" }, after: null }))).toEqual([
+    expect(await issuesOf("textChunk", write({ piece: { id: 1, text: "Hi" }, after: null }))).toEqual([
       "payload.piece.id: expected string, got 1",
     ]);
-    expect(await issuesOf("section", write({ piece: { id: "p", text: "Hi" } }))).toEqual([
+    expect(await issuesOf("textChunk", write({ piece: { id: "p", text: "Hi" } }))).toEqual([
       expect.stringMatching(/^payload\.after: /),
     ]);
   });
 
   it("refuses a property the command's type does not name, since the payload is stored as it is", async () => {
-    const create = Command.create("create", { id: SectionId.generate(), document: DocumentId.generate(), extra: 1 });
-    expect(await issuesOf("section", create)).toEqual([expect.stringMatching(/^payload\.extra: /)]);
+    const create = Command.create("create", { id: TextChunkId.generate(), document: DocumentId.generate(), extra: 1 });
+    expect(await issuesOf("textChunk", create)).toEqual([expect.stringMatching(/^payload\.extra: /)]);
   });
 
   it("refuses wrong metadata", async () => {
     const command = { ...write({ piece: { id: "p", text: "Hi" }, after: null }), metadata: { id: 3, timestamp: 0 } };
-    expect(await issuesOf("section", command)).toEqual([expect.stringMatching(/^metadata\.id: /)]);
+    expect(await issuesOf("textChunk", command)).toEqual([expect.stringMatching(/^metadata\.id: /)]);
   });
 
   it("refuses a value that is not a command", async () => {
-    expect(await issuesOf("section", null)).not.toEqual([]);
-    expect(await issuesOf("section", "writeText")).not.toEqual([]);
+    expect(await issuesOf("textChunk", null)).not.toEqual([]);
+    expect(await issuesOf("textChunk", "writeText")).not.toEqual([]);
   });
 });

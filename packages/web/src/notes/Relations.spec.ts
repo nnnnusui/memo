@@ -98,12 +98,12 @@ describe("Relations over a client session", () => {
     const child = Annotate.newRelation("子", workspace);
     const piece = { id: PieceId.generate(), text: "父はB、友はC" };
     const at = (offset: number, text: string): SelectedSpan =>
-      ({ section: a.section, start: { piece: piece.id, offset }, end: { piece: piece.id, offset }, text });
+      ({ chunk: a.chunk, start: { piece: piece.id, offset }, end: { piece: piece.id, offset }, text });
     await run([
       ...a.steps, ...b.steps, ...c.steps, ...father.steps, ...parent.steps, ...child.steps,
       Annotate.defineBroader(father.relation, parent.relation),
       Annotate.defineInverse(parent.relation, child.relation),
-      { target: { kind: "section", id: a.section }, kind: "writeText", payload: { piece, after: null } },
+      { target: { kind: "textChunk", id: a.chunk }, kind: "writeText", payload: { piece, after: null } },
       ...Annotate.toExisting(at(2, "B"), b.referent, undefined, { subject: a.referent, relation: father.relation }),
       ...Annotate.toExisting(at(6, "C"), c.referent),
     ]);
@@ -116,7 +116,7 @@ describe("Relations over a client session", () => {
     const linkIds = [...new Set(queries.flatMap((query) => session.answer(query) ?? []))];
     await retain(linkIds.map((id): Target => ({ kind: "link", id })));
     const links = Referents.linksOf(session, linkIds);
-    // The chain to the subject grows as each stream arrives: the section, then its document, then its referent.
+    // The chain to the subject grows as each stream arrives: the text chunk, then its document, then its referent.
     for (let round = 0; round < 3; round++) await retain(Relations.subjectChain(session, links));
 
     const edges = RelationGraph.edges(Relations.sourcesOf(session, links));
@@ -125,11 +125,11 @@ describe("Relations over a client session", () => {
     expect(Relations.labelOf(session, undefined)).toBe("未定");
     const mentions = RelationGraph.mentions(Relations.sourcesOf(session, links));
     expect(mentions.map((edge) => Relations.describe(session, edge))).toEqual(["Aさん -(言及)-> Cさん"]);
-    expect(Relations.subjectOfSection(session, a.section)).toBe(a.referent);
+    expect(Relations.subjectOfChunk(session, a.chunk)).toBe(a.referent);
     const memo = Annotate.newMemo("メモ", workspace);
     await run(memo.steps);
-    await retain([{ kind: "section", id: memo.section }, { kind: "document", id: memo.document }, { kind: "referent", id: memo.memo }]);
-    expect(Relations.subjectOfSection(session, memo.section)).toBeUndefined();
+    await retain([{ kind: "textChunk", id: memo.chunk }, { kind: "document", id: memo.document }, { kind: "referent", id: memo.memo }]);
+    expect(Relations.subjectOfChunk(session, memo.chunk)).toBeUndefined();
     expect(Relations.states(links, a.referent, father.relation, b.referent)).toBe(true);
     expect(Relations.states(links, b.referent, father.relation, a.referent)).toBe(false);
   });

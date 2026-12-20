@@ -1,5 +1,5 @@
 import type { PieceId } from "@/core/domain/id";
-import type { SectionState } from "@/core/domain/section/Section";
+import type { TextChunkState } from "@/core/domain/textChunk/TextChunk";
 import type { CharRef } from "@/core/domain/text/Piece";
 import type { Placement } from "@/core/domain/text/Placement";
 import { Layers } from "@/shared/core/app/client/Layers";
@@ -11,7 +11,7 @@ import type { VisibleChar } from "./VisibleText";
 /** The status of one visible character: written and not yet accepted, or named by the rejected removal `rejection`. */
 export type CharStatus = { kind: "pending" } | { kind: "rejected"; rejection: RejectedEdit };
 
-/** A rejected edit of a section, as the client session keeps it. */
+/** A rejected edit of a text chunk, as the client session keeps it. */
 export type RejectedEdit = { id: string; command: AnyCommand; error: unknown };
 
 /**
@@ -24,7 +24,7 @@ export type StatusOnly
   = | { kind: "removing"; key: string; after: number; text: string }
     | { kind: "rejectedWrite"; key: string; after: number; text: string; rejection: RejectedEdit };
 
-/** The status of the client's own edits of a section's text, as `EditStatus.of` finds it. */
+/** The status of the client's own edits of a text chunk's text, as `EditStatus.of` finds it. */
 export type EditStatus = {
   /** The status of each visible character, by its index; `undefined` for text that is settled. */
   chars: readonly (CharStatus | undefined)[];
@@ -48,15 +48,15 @@ const charsOf = (placement: Placement, pieceText: (id: PieceId) => string | unde
     });
   });
 
-/** The keys of the visible characters of a section's state, one per character, as `keyOf` gives them. */
+/** The keys of the visible characters of a text chunk's state, one per character, as `keyOf` gives them. */
 const visibleKeys = (state: unknown): string[] =>
-  (state as SectionState).placement.flatMap((entry) =>
+  (state as TextChunkState).placement.flatMap((entry) =>
     entry.state.kind !== "visible"
       ? []
       : Array.from({ length: entry.span.end - entry.span.start }, (_, index) => keyOf({ piece: entry.span.piece, offset: entry.span.start + index })));
 
 /**
- * The status of the client's own edits of a section, from the layers of its replica: a character that a pending
+ * The status of the client's own edits of a text chunk, from the layers of its replica: a character that a pending
  * command brought is pending writing, and one it removed is shown in place as pending removal; one that only a
  * rejected command brings is shown as a rejected write, and a visible one that a rejected command removed is marked
  * with that rejection. Each goes where the placement with every layer has it, after the last visible character before
@@ -73,7 +73,7 @@ const of = (p: {
   pieceText: (id: PieceId) => string | undefined;
   rejectionOf: (command: string) => RejectedEdit | undefined;
 }): EditStatus => {
-  const top = p.layers.at(-1)?.state as SectionState | undefined;
+  const top = p.layers.at(-1)?.state as TextChunkState | undefined;
   if (!top) return { chars: p.chars.map(() => undefined), statusOnly: [] };
   const parts = Layers.partsOf(p.layers, visibleKeys);
   const indexOf = new Map(p.chars.map((char, index) => [keyOf(char.ref), index]));

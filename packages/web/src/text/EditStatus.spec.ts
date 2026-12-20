@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { PieceId } from "@/core/domain/id";
-import type { SectionState } from "@/core/domain/section/Section";
+import type { TextChunkState } from "@/core/domain/textChunk/TextChunk";
 import { Piece, type CharRef } from "@/core/domain/text/Piece";
 import { Placement } from "@/core/domain/text/Placement";
 import type { Layer } from "@/shared/core/app/client/Replica";
@@ -24,7 +24,7 @@ const unwrap = (result: ReturnType<typeof Placement.insertAfter>): Placement => 
 /** "abc", as the server confirmed it. */
 const confirmed = unwrap(Placement.insertAfter(Placement.empty, null, [Piece.span({ id: p, text: "abc" })]));
 
-const state = (placement: Placement) => ({ id: "s", document: "d", placement }) as unknown as SectionState;
+const state = (placement: Placement) => ({ id: "s", document: "d", placement }) as unknown as TextChunkState;
 const rejection = (kind: string): RejectedEdit => {
   const command = Command.create(kind, {});
   return { id: command.metadata.id, command, error: { kind: "forbidden" } };
@@ -33,7 +33,7 @@ const rejection = (kind: string): RejectedEdit => {
 /** The status of the layers `placements`, each after the one before, the first confirmed and the rest of `kinds`. */
 const statusOf = (placements: Placement[], sources: Layer["source"][], rejections: RejectedEdit[] = []) => {
   const layers: Layer[] = placements.map((placement, index) => ({ state: state(placement), source: sources[index] }));
-  const view = [...layers].reverse().find((layer) => layer.source?.layer !== "rejected")!.state as SectionState;
+  const view = [...layers].reverse().find((layer) => layer.source?.layer !== "rejected")!.state as TextChunkState;
   return EditStatus.of({
     layers,
     chars: VisibleText.of(view.placement, pieceText),

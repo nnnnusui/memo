@@ -13,7 +13,7 @@ export const indexOf = (events: readonly StoredEvent[]) => events.reduce(AccessI
 
 /**
  * A workspace `w` that alice owns, where bob is a commenter, with a memo `m` whose text is the document `d` and its
- * section `s`. Bob comments on `d`: the comment `c`, its details `cd` with the section `cs`, and the link `l` from the
+ * text chunk `s`. Bob comments on `d`: the comment `c`, its details `cd` with the text chunk `cs`, and the link `l` from the
  * text of `s` to `c`.
  */
 export const sampleIndex = () => {
@@ -25,15 +25,15 @@ export const sampleIndex = () => {
     event("access:w", "granted", { user: "bob", role: "commenter" }),
     event("referent:m", "created", { id: "m", kind: "memo", label: "D", parent: { kind: "workspace", id: "w" } }),
     event("document:d", "created", { id: "d", title: "D", parent: { kind: "referent", id: "m" } }),
-    event("section:s", "created", { id: "s", document: "d" }),
-    event("section:s", "textWritten", { piece: { id: "p", text: "ES" }, after: null }),
+    event("textChunk:s", "created", { id: "s", document: "d" }),
+    event("textChunk:s", "textWritten", { piece: { id: "p", text: "ES" }, after: null }),
     event("referent:c", "created", { id: "c", kind: "comment", label: "ES", parent: { kind: "document", id: "d" } }, bob),
     event("document:cd", "created", { id: "cd", title: "ES", parent: { kind: "referent", id: "c" } }, bob),
-    event("section:cs", "created", { id: "cs", document: "cd" }, bob),
+    event("textChunk:cs", "created", { id: "cs", document: "cd" }, bob),
     event("link:l", "created", {
       id: "l",
       kind: "refersTo",
-      source: { kind: "text", section: "s", start: { piece: "p", offset: 0 }, end: { piece: "p", offset: 1 } },
+      source: { kind: "text", chunk: "s", start: { piece: "p", offset: 0 }, end: { piece: "p", offset: 1 } },
       target: { kind: "referent", id: "c" },
     }, bob),
   ]);

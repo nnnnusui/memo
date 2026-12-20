@@ -4,7 +4,7 @@ import { uuidv7 } from "@/shared/fn/uuidv7";
 /** A command of any aggregate, as the bus and the replicas carry it. */
 export type AnyCommand = DomainCommand<string, unknown>;
 
-/** The aggregate a command is sent to: its kind, such as `"section"`, and its ID. */
+/** The aggregate a command is sent to: its kind, such as `"textChunk"`, and its ID. */
 export type Target = { kind: string; id: string };
 
 /** The name of the event stream of `target`. */

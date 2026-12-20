@@ -1,11 +1,11 @@
-import type { MoveId, SectionId } from "../id";
+import type { MoveId, TextChunkId } from "../id";
 import type { ProcessCommand, ProcessInput } from "@/shared/core/es/runtime/Process";
 import type { CharRef, Span } from "../text/Piece";
 
 export type MoveState = {
   moveId: MoveId;
-  source: SectionId;
-  target: SectionId;
+  source: TextChunkId;
+  target: TextChunkId;
   spans: Span[];
   after: CharRef | null;
   phase: "placing" | "completing" | "done" | "failed";
@@ -18,11 +18,11 @@ const placeId = (moveId: MoveId) => `${moveId}/place`;
 const completeId = (moveId: MoveId) => `${moveId}/complete`;
 
 /**
- * The cross-section move, as a pure process manager: given its state and an input, it returns the next state and the
+ * The cross-chunk move, as a pure process manager: given its state and an input, it returns the next state and the
  * commands to send. A runner outside the domain sends them and feeds back the results.
  *
  * The text is placed in the target before it is removed from the source, so a failure in between leaves it in both
- * sections instead of in neither.
+ * text chunks instead of in neither.
  *
  * ```text
  * source: moveOutBegun ─▶ target: placeRange ─▶ rangePlaced ─▶ source: completeMoveOut ─▶ rangeMovedOut (done)
@@ -42,7 +42,7 @@ const step = (state: MoveState | undefined, input: ProcessInput): MoveStep => {
     return {
       state: next,
       commands: [{
-        target: { kind: "section", id: next.target },
+        target: { kind: "textChunk", id: next.target },
         id: placeId(next.moveId),
         kind: "placeRange",
         payload: { moveId: next.moveId, spans: next.spans, after: next.after },
@@ -53,7 +53,7 @@ const step = (state: MoveState | undefined, input: ProcessInput): MoveStep => {
     return {
       state: { ...state, phase: "completing" },
       commands: [{
-        target: { kind: "section", id: state.source },
+        target: { kind: "textChunk", id: state.source },
         id: completeId(state.moveId),
         kind: "completeMoveOut",
         payload: { moveId: state.moveId, spans: state.spans, target: state.target },
@@ -73,4 +73,4 @@ const correlate = (input: ProcessInput): string | undefined => {
   return ["moveOutBegun", "rangePlaced", "rangeMovedOut"].includes(input.event.kind) ? payload?.moveId : undefined;
 };
 
-export const CrossSectionMove = { step, correlate };
+export const CrossChunkMove = { step, correlate };

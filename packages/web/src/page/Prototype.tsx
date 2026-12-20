@@ -1,6 +1,6 @@
 import { createSignal, For, onSettled, Show } from "solid-js";
 
-import type { SectionId, WorkspaceId } from "@/core/domain/id";
+import type { TextChunkId, WorkspaceId } from "@/core/domain/id";
 import { startLocalServer, type LocalServer } from "@/web/sync/LocalServer";
 import { pageLogger } from "@/web/logger";
 import { seedNote, seedRelations } from "@/web/sync/seed";
@@ -11,7 +11,7 @@ import { ServerPane } from "@/web/ui/ServerPane";
 import { SubscriptionProvider } from "@/web/ui/subscription";
 import { ToastProvider } from "@/web/ui/toast/Toasts";
 
-type Demo = { server: LocalServer; workspace: WorkspaceId; section: SectionId };
+type Demo = { server: LocalServer; workspace: WorkspaceId; chunk: TextChunkId };
 
 /**
  * One client pane. Each pane stands for its own browser, so it keeps its guest token under its own key, by its slot:
@@ -27,13 +27,13 @@ const connectPane = (server: LocalServer, slot: number, name: string | undefined
 /** Starts the in-page server with a sample note, and sample relations after it. */
 const startDemo = (): Demo => {
   const server = startLocalServer();
-  const { workspace, section, stored } = seedNote(server, "A", { B: "editor" });
+  const { workspace, chunk, stored } = seedNote(server, "A", { B: "editor" });
   stored.then(() => seedRelations(server, "A", workspace)).catch((error: unknown) => pageLogger.error("Could not store the sample relations: {error}", { error }));
-  return { server, workspace, section };
+  return { server, workspace, chunk };
 };
 
 /**
- * The prototype, at `#/prototype`: clients editing the same section through a server that runs in the page, A and B to start with.
+ * The prototype, at `#/prototype`: clients editing the same text chunk through a server that runs in the page, A and B to start with.
  * A pane signs in or out by replacing its session with a new one, since what it may read changes; another pane can
  * be added, signed out as a guest. The toasts of every pane show at the bottom right of the screen. Starting the demo waits until the app runs in the browser, so prerendering the shell starts
  * nothing.
@@ -69,7 +69,7 @@ export function Prototype() {
             >メモ帳へ</a>
           </div>
           <p class="text-sm text-dim">
-            同じ section を複数のクライアントで編集します。入力は一呼吸おくかフォーカスを外すと確定し、offline にすると送信と受信が止まります。
+            同じテキストチャンクを複数のクライアントで編集します。入力は一呼吸おくかフォーカスを外すと確定し、offline にすると送信と受信が止まります。
           </p>
         </header>
         <Show when={demo()}>
@@ -79,7 +79,7 @@ export function Prototype() {
                 <For each={panes()}>
                   {(pane) => (
                     <SubscriptionProvider session={pane.session}>
-                      <ClientPane session={pane.session} workspace={current().workspace} section={current().section}
+                      <ClientPane session={pane.session} workspace={current().workspace} chunk={current().chunk}
                         onSignAs={(name) => signAs(current().server, pane, name)}
                       />
                     </SubscriptionProvider>

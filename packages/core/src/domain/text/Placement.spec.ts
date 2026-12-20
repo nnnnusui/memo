@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PieceId, SectionId } from "../id";
+import { PieceId, TextChunkId } from "../id";
 import { Piece, type CharRef } from "./Piece";
 import { Placement } from "./Placement";
 
@@ -81,7 +81,7 @@ describe("Placement", () => {
   });
 
   it("forwards a reference to a moved-out character", () => {
-    const target = SectionId.generate();
+    const target = TextChunkId.generate();
     const movedOut = Placement.setState(base, [{ piece: hello.id, start: 6, end: 11 }], { kind: "movedOut", to: target });
     expect(render(movedOut)).toBe("Hello ");
     expect(Placement.check(movedOut, at(hello, 7))).toEqual({ kind: "charMovedOut", char: at(hello, 7), to: target });
