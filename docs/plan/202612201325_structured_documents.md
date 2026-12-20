@@ -89,8 +89,9 @@ Decided when they come up.
 
 ## Steps
 
-1. Rewrite the docs: `docs/requirements.md` (the decisions and open questions above, block structure, and what
-   replaces the open note on block structure), `docs/ARCHITECTURE.md` and the Glossary.
+1. Rewrite `docs/requirements.md`: the decisions and open questions above, as its document structure, and text chunks
+   in place of sections as the unit of editing. `docs/ARCHITECTURE.md` and the Glossary describe what is built, so
+   each later step updates them as it builds its part.
 2. Rename the `Section` aggregate to `TextChunk`, with its stream kind, IDs, events, read models and UI names.
 3. Domain: `Referent.details` in place of the `describedBy` link and the document's `parent` and `title`, with the
    scope tree and the policy reading it; an optional label; the kind `section`, its parent and the role of writing
@@ -102,4 +103,4 @@ Decided when they come up.
    (selecting, moving the caret, Enter and Backspace at their edges, copying and pasting), and annotations within one
    block; an embed the reader may not read; and the summary and the text of a mention over blocks and embeds. Every
    embed is read with the document that shows it. A memo's title is edited as its heading block.
-6. Tests and e2e for each step; mark this plan as done.
+6. Tests and e2e for each step, with `docs/ARCHITECTURE.md` and the Glossary updated in each; mark this plan as done.
