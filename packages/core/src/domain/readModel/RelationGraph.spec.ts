@@ -43,7 +43,7 @@ const sourcesOf = (links: LinkState[], deleted: string[] = []): RelationSources 
     referent: (key) => (key === "comment" || key === "memo" ? referent(key, key) : referent(key)),
     chunk: (key): TextChunkState | undefined => {
       const document = chunks[key];
-      return document ? { id: key, document: DocumentId.from(document), placement: [] } : undefined;
+      return document ? { id: key, document: DocumentId.from(document), placement: [], lineStyles: {} } : undefined;
     },
     document: (key): DocumentState | undefined => {
       const parent = documents[key];

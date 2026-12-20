@@ -5,7 +5,10 @@ import { cn } from "@/web/fn/cn";
 import { useReadOnly } from "@/web/fn/context/ReadOnly";
 import type { TextMark } from "@/web/notes/Referents";
 import type { CharStatus, EditStatus, RejectedEdit, StatusOnly } from "@/web/text/EditStatus";
+import { LineMarks, type LineMark } from "@/web/text/LineMarks";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
+import type { LineStyle } from "@/core/domain/textChunk/TextChunk";
+import { listStyle, quoteStyle } from "@/core/domain/style/Style";
 import { BubbleMenu } from "@/web/ui/bubbleMenu";
 import { Icon } from "@/web/ui/icon";
 import { annotateIcon, editDoneIcon, editIcon } from "@/web/ui/icon/names";
@@ -24,11 +27,12 @@ const navigationKeys = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown
 
 /**
  * A run of characters covered by the same marks and of the same status, keyed by its first character, its marks and
- * its status; or what is shown only for a status, keyed by its own key.
+ * its status; what is shown only for a status, keyed by its own key; or the mark of a styled line at its start.
  */
 type Item
   = | { kind: "run"; key: string; text: string; marks: TextMark[]; status: CharStatus | undefined }
-    | { kind: "statusOnly"; key: string; item: StatusOnly };
+    | { kind: "statusOnly"; key: string; item: StatusOnly }
+    | { kind: "line"; key: string; mark: LineMark };
 
 const statusKeyOf = (status: CharStatus | undefined): string =>
   status === undefined ? "" : status.kind === "rejected" ? `rejected:${status.rejection.id}` : status.kind;
@@ -38,10 +42,16 @@ const keyOf = (marks: readonly TextMark[], status: CharStatus | undefined): stri
 
 /**
  * Splits `chars` into runs covered by the same marks and of the same status, with what is shown only for a status
- * between them, after the character it follows. A mark whose ends are not both visible, or are out of order after a
- * move, is left out: how to render such spans is still open.
+ * between them, after the character it follows, and the mark of each styled line at its start, before them. A mark
+ * whose ends are not both visible, or are out of order after a move, is left out: how to render such spans is still
+ * open.
  */
-const itemsOf = (chars: readonly VisibleChar[], marks: readonly TextMark[], status: EditStatus): Item[] => {
+const itemsOf = (
+  chars: readonly VisibleChar[],
+  marks: readonly TextMark[],
+  status: EditStatus,
+  lines: readonly LineMark[],
+): Item[] => {
   const covering = chars.map(() => [] as TextMark[]);
   for (const mark of marks) {
     if (mark.start < 0 || mark.end < mark.start) continue;
@@ -49,8 +59,11 @@ const itemsOf = (chars: readonly VisibleChar[], marks: readonly TextMark[], stat
   }
   const after = new Map<number, StatusOnly[]>();
   for (const item of status.statusOnly) after.set(item.after, [...(after.get(item.after) ?? []), item]);
+  const lineAfter = new Map(lines.map((mark) => [mark.after, mark]));
   const items: Item[] = [];
   const addStatusOnly = (index: number) => {
+    const line = lineAfter.get(index);
+    if (line) items.push({ kind: "line", key: line.key, mark: line });
     for (const item of after.get(index) ?? []) items.push({ kind: "statusOnly", key: item.key, item });
   };
   addStatusOnly(-1);
@@ -159,9 +172,28 @@ const carry = (
   return { anchor: one(selection.anchor), focus: one(selection.focus) };
 };
 
-type Shown = { chars: readonly VisibleChar[]; marks: readonly TextMark[]; status: EditStatus };
+type Shown = {
+  chars: readonly VisibleChar[];
+  marks: readonly TextMark[];
+  status: EditStatus;
+  lineStyles: Readonly<Record<string, LineStyle>>;
+};
 
 const noStatus: EditStatus = { chars: [], statusOnly: [] };
+const noLineStyles: Readonly<Record<string, LineStyle>> = {};
+
+/** What the mark of a line shows, by its style: a bullet for a list item, a bar for a quote, and a circle otherwise. */
+const lineGlyph = (style: string): string => {
+  if (style === listStyle) return "•";
+  return style === quoteStyle ? "│" : "◦";
+};
+
+/** The mark of a styled line, at its start. Like what a status shows, it is not part of the text. */
+const LineMarkView = (p: { mark: LineMark }) => (
+  <span class="select-none pr-1 text-dim" {...{ [statusOnlyAttribute]: "" }} contenteditable="false" data-line-style={p.mark.style}>
+    {lineGlyph(p.mark.style)}
+  </span>
+);
 
 const noActions: StatusActions = { resend: () => {}, discard: () => {}, describe: () => "" };
 
@@ -175,7 +207,7 @@ const Runs = (p: {
   actions: StatusActions;
   onDrawn: () => void;
 }) => {
-  const items = () => itemsOf(p.shown.chars, p.shown.marks, p.shown.status);
+  const items = () => itemsOf(p.shown.chars, p.shown.marks, p.shown.status, LineMarks.of(p.shown.chars, p.shown.lineStyles));
   onSettled(() => p.onDrawn());
   return (
     <>
@@ -184,7 +216,14 @@ const Runs = (p: {
         {(item) => (
           <Show
             when={item().kind === "run" ? item() as Extract<Item, { kind: "run" }> : undefined}
-            fallback={<StatusOnlyView item={(item() as Extract<Item, { kind: "statusOnly" }>).item} actions={p.actions} />}
+            fallback={(
+              <Show
+                when={item().kind === "line" ? item() as Extract<Item, { kind: "line" }> : undefined}
+                fallback={<StatusOnlyView item={(item() as Extract<Item, { kind: "statusOnly" }>).item} actions={p.actions} />}
+              >
+                {(line) => <LineMarkView mark={line().mark} />}
+              </Show>
+            )}
           >
             {(run) => {
               const marked = () => run().marks.length > 0;
@@ -248,7 +287,8 @@ const Runs = (p: {
  * The status of the client's own edits is shown in the text: pending text faded, removals not yet accepted struck
  * through, rejected writes in the warning color struck through in gray, and the text of rejected removals dimmed and
  * struck through in the warning color, each showing in a popover while hovered the buttons to send it again or discard
- * it; what only a status shows is not part of the text.
+ * it; what only a status shows is not part of the text. A line `lineStyles` gives a kind starts with its mark, such as a
+ * bullet for a list item, which is not part of the text either.
  * Hovering an annotated span shows `tip` of its marks, built once per span and given the marks as they change, so a
  * tooltip keeps its state while the text around it updates; selecting text shows a toolbar whose button passes the
  * first and last characters of the selection to `onAnnotate`. The browser's own undo is off, as it would replay edits
@@ -263,6 +303,8 @@ export function EditableText(props: {
   status?: EditStatus | undefined;
   /** What the buttons of a rejected edit do. */
   actions?: StatusActions;
+  /** The kinds of the lines, by the line break that ends each, shown as a mark at the start of the line; none by default. */
+  lineStyles?: Readonly<Record<string, LineStyle>> | undefined;
   tip: (marks: Accessor<readonly TextMark[]>) => JSX.Element;
   onEdit: (base: readonly VisibleChar[], next: string) => void;
   onAnnotate: (from: VisibleChar, to: VisibleChar) => void;
@@ -277,7 +319,7 @@ export function EditableText(props: {
   let pendingAnnotation: { start: number; end: number } | undefined;
   let composing = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const [shown, setShown] = createSignal<Shown>({ chars: [], marks: [], status: noStatus });
+  const [shown, setShown] = createSignal<Shown>({ chars: [], marks: [], status: noStatus, lineStyles: noLineStyles });
   const [resync, setResync] = createSignal(0);
   const readOnly = useReadOnly();
   const mode = useEditMode();
@@ -304,10 +346,16 @@ export function EditableText(props: {
   };
 
   createEffect(
-    () => ({ chars: props.chars, marks: props.marks, status: props.status ?? noStatus, resync: resync() }),
-    ({ chars, marks, status }) => {
+    () => ({
+      chars: props.chars,
+      marks: props.marks,
+      status: props.status ?? noStatus,
+      lineStyles: props.lineStyles ?? noLineStyles,
+      resync: resync(),
+    }),
+    ({ chars, marks, status, lineStyles }) => {
       if (!element || base !== null) return;
-      const next = { chars, marks, status };
+      const next = { chars, marks, status, lineStyles };
       const selection = DomText.selectionOf(element);
       if (!committed && !selection && dispose) {
         setShown(next);

@@ -60,8 +60,9 @@ TextChunk { placement, lineStyles }                                   the unit o
 lineStyles: { <the line break's CharRef>: { style: ReferentId } }
 ```
 
-- **A label is optional, and a derived name is written when the body is edited**: a process manager follows the
-  events of documents and text chunks and, as the system actor, sets the referent's `derivedName` to the text of its
+- **A label is optional, and a derived name is written when the body is edited**: a process follows the events of
+  documents and text chunks, as access control follows the store, rather than a pure process manager, whose state would
+  copy the text it reads on each event, and, as the system actor, sets the referent's `derivedName` to the text of its
   heading block, else the first line of its body, cut to the length of a summary, only when that value changes; the
   first line alone keeps edits further in from renaming it. It reads what the server stored, so the name follows the
   final text whoever edits it; which referent a chunk belongs to is in the scope tree. A referent is shown by `label ?? derivedName`, both in its own stream, so lists read names without
@@ -95,7 +96,7 @@ Decided when they come up.
    checking that a document's parent names it; an optional label; the kind `section`, its parent and the role of writing
    it; the document's items as styled text blocks or embeds, with the commands that add, style, move and remove them,
    removing the owning embed deleting its section; the policy of each.
-4. The process manager of derived names, and the kinds of lines in text chunks, with how the editable text shows them.
+4. The process of derived names, and the kinds of lines in text chunks, with how the editable text shows them.
 5. Web UI: adding a section and its heading, rendering embeds in place with cycle detection, showing a referent by its
    derived name, and leaving sections out of the lists and the candidates. To decide there: editing across blocks
    (selecting, moving the caret, Enter and Backspace at their edges, copying and pasting), and annotations within one

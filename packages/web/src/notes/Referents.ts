@@ -119,12 +119,12 @@ const untitled: Readonly<Record<string, string>> = {
 };
 
 /**
- * The name a referent is shown by: its label, or what its kind is called when it has none.
+ * The name a referent is shown by: its label, else the name derived from its body, else what its kind is called.
  * @example
  *   Referents.nameOf({ kind: "memo" }); // "無題のメモ"
  */
-const nameOf = (referent: Pick<ReferentState, "kind" | "label">): string =>
-  referent.label ?? untitled[referent.kind] ?? "無題";
+const nameOf = (referent: Pick<ReferentState, "kind" | "label" | "derivedName">): string =>
+  referent.label ?? referent.derivedName ?? untitled[referent.kind] ?? "無題";
 
 /** The name of the referent `id`, as `nameOf` gives it, or `undefined` while it is not known or once it is deleted. */
 const nameOfId = (views: Views, id: ReferentId): string | undefined => {

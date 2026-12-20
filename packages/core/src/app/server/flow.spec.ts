@@ -204,6 +204,26 @@ describe("cross-chunk move", () => {
     return { ...t, runner };
   };
 
+  it("carries the kinds of the moved lines to the target, keeping those of the lines that stay", async () => {
+    const t = setupMove();
+    const source = await t.newChunk();
+    const target = await t.newChunk();
+    const lines = await t.write(source, "a\nb\nc", null);
+    await t.send(t.chunk(source), "styleLine", { at: at(lines, 1), style: "list" });
+    await t.send(t.chunk(source), "styleLine", { at: at(lines, 3), style: "quote" });
+
+    await t.send(t.chunk(source), "beginMoveOut", { moveId: MoveId.generate(), from: at(lines, 2), to: at(lines, 4), target, after: null });
+    await t.runner.idle();
+
+    const stateOf = async (id: TextChunkId) => (await t.bus.load(t.chunk(id))).state as TextChunkState;
+    expect((await stateOf(target)).lineStyles).toEqual({ [`${lines.id}:3`]: { style: "quote" } });
+    expect((await stateOf(source)).lineStyles).toEqual({ [`${lines.id}:1`]: { style: "list" } });
+    await t.send(t.chunk(source), "unstyleLine", { at: at(lines, 1) });
+    expect((await stateOf(source)).lineStyles).toEqual({});
+    await expect(t.send(t.chunk(source), "unstyleLine", { at: at(lines, 1) })).rejects.toThrow("notStyled");
+    await expect(t.send(t.chunk(source), "styleLine", { at: at(lines, 3), style: "list" })).rejects.toThrow("notVisible");
+  });
+
   it("places the range in the target, then leaves forwarding tombstones in the source", async () => {
     const t = setupMove();
     const source = await t.newChunk();

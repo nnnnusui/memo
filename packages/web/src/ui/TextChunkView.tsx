@@ -49,6 +49,8 @@ export function TextChunkView(props: { session: ClientSession; chunk: TextChunkI
   const linkIds = useWatch(() => ({ kind: "linksOfChunk", chunk: props.chunk }));
   useAggregates(() => (linkIds() ?? []).map((id): Target => ({ kind: "link", id })));
   const chars = createMemo((): VisibleChar[] => (revision(), Referents.chars(props.session, props.chunk)));
+  const lineStyles = createMemo(() =>
+    (revision(), (props.session.view({ kind: "textChunk", id: props.chunk }) as TextChunkState | undefined)?.lineStyles));
   const links = createMemo(() => (revision(), Referents.linksOf(shownThrough(props.session), linkIds() ?? [])));
   const marks = createMemo(() => {
     revision();
@@ -93,6 +95,7 @@ export function TextChunkView(props: { session: ClientSession; chunk: TextChunkI
         chars={chars()}
         marks={marks()}
         status={status()}
+        lineStyles={lineStyles()}
         actions={actions}
         tip={(marks) => <ReferentTip session={props.session} marks={marks()} onOpen={props.onOpen} />}
         onEdit={edit}

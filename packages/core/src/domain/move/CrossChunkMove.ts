@@ -1,6 +1,7 @@
 import type { MoveId, TextChunkId } from "../id";
 import type { ProcessCommand, ProcessInput } from "@/shared/core/es/runtime/Process";
 import type { CharRef, Span } from "../text/Piece";
+import type { LineStyle } from "../textChunk/TextChunk";
 
 export type MoveState = {
   moveId: MoveId;
@@ -8,6 +9,8 @@ export type MoveState = {
   target: TextChunkId;
   spans: Span[];
   after: CharRef | null;
+  /** The kinds of the moved lines, carried to the target. */
+  lineStyles: Record<string, LineStyle>;
   phase: "placing" | "completing" | "done" | "failed";
   error?: unknown;
 };
@@ -45,7 +48,7 @@ const step = (state: MoveState | undefined, input: ProcessInput): MoveStep => {
         target: { kind: "textChunk", id: next.target },
         id: placeId(next.moveId),
         kind: "placeRange",
-        payload: { moveId: next.moveId, spans: next.spans, after: next.after },
+        payload: { moveId: next.moveId, spans: next.spans, after: next.after, lineStyles: next.lineStyles },
       }],
     };
   }

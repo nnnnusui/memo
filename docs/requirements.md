@@ -93,7 +93,7 @@ memo
 - **An embed is a reference**: a section may be embedded in several places besides the one it belongs to, and every embed is read with the document that shows it. Cycles are detected when reading, where the UI builds the tree. Removing the embed in the document a section belongs to deletes the section, its events kept in the store; an embed elsewhere then shows that it was deleted, and removing one elsewhere only removes the reference.
 - **A block is a text block or an embed**: a text block is a text chunk with an optional style, such as a heading, so a heading is written, styled and annotated as any text is. The heading of a body is its first block, when that block is styled as a heading; a heading style further in is a style only.
 - **The kind of a line is held in its text chunk, by the line break that ends the line**, as an entry to a style referent such as 「リスト」, so kinds grow as a vocabulary and typing anywhere in the line keeps it. It arrives with the text, in the same order, and adds no stream. No referent is created per line, and lines have no depth, so a list is flat for now.
-- **A referent is named by its label, else by a derived name**: the label is optional and given by its user; the derived name is written by a process manager, as the system actor, from what the server stored, as the text of the heading, else the first line of the body cut to the length of a summary, only when it changes. Both are in the referent's stream, so lists read names without reading bodies; with neither, the UI shows the name of the kind, such as 無題のメモ. A memo is titled the same way, by the heading of its body.
+- **A referent is named by its label, else by a derived name**: the label is optional and given by its user; the derived name is written by a process, as the system actor, from what the server stored, as the first line of the heading, else of the body, cut to the length of a summary, only when it changes. Both are in the referent's stream, so lists read names without reading bodies; with neither, the UI shows the name of the kind, such as 無題のメモ. A memo is titled the same way, by the heading of its body.
 - **Sections are left out of the lists and the candidates by default**, as memos and comments are.
 
 ## Proposed Design Directions
@@ -142,7 +142,7 @@ A draft is anchored at a character ID, so it stays valid however late it is comm
 A move changes placement only. The text keeps its piece IDs, so every annotation on it stays attached without being copied.
 
 - **Within a text chunk:** one event, "move the range from character A to character B to after character X".
-- **Across text chunks:** each text chunk is its own aggregate, so a move takes one event in each: `rangePlaced` in the target, then `rangeMovedOut` in the source, coordinated by a process manager. The payload is only piece ranges. Placing before removing means that a failure in between leaves the text in both sections instead of in neither; a reader may briefly see it twice, but nothing is lost.
+- **Across text chunks:** each text chunk is its own aggregate, so a move takes one event in each: `rangePlaced` in the target, then `rangeMovedOut` in the source, coordinated by a process manager. The payload is only piece ranges. Placing before removing means that a failure in between leaves the text in both text chunks instead of in neither; a reader may briefly see it twice, but nothing is lost.
 
 Splitting and merging text chunks are moves across text chunks; the kinds of the lines moved go with them.
 

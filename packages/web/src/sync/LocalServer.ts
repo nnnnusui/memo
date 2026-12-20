@@ -2,6 +2,7 @@ import { aggregates } from "@/core/app/common/aggregates";
 import { canRead } from "@/core/authz/Policy";
 import { CrossChunkMove } from "@/core/domain/move/CrossChunkMove";
 import { SectionRemoval } from "@/core/domain/section/SectionRemoval";
+import { startNameDerivation } from "@/core/app/server/NameDerivation";
 import { startAccessControl } from "@/core/app/server/AccessControl";
 import { createCommandBus, type DispatchResult } from "@/shared/core/app/server/CommandBus";
 import { createMemoryEventStore } from "@/shared/core/infra/EventStore";
@@ -17,7 +18,7 @@ export type ServerListener = (events: readonly StoredEvent[]) => void;
 
 /**
  * The server, run inside the page until there is a network server: the command bus over an in-memory store, checked
- * by access control, the subscription hub, the processes of cross-chunk moves and of removing sections, and the guests it issued. Clients reach it through `dispatch` and
+ * by access control, the subscription hub, the processes of cross-chunk moves, of removing sections and of derived names, and the guests it issued. Clients reach it through `dispatch` and
  * `connect`, the operations a WebSocket connection will carry.
  */
 export type LocalServer = {
@@ -60,6 +61,7 @@ export const startLocalServer = (): LocalServer => {
     createProcessRunner({ store, bus, process: CrossChunkMove }),
     createProcessRunner({ store, bus, process: SectionRemoval }),
   ];
+  const names = startNameDerivation({ store, bus });
   const guests = createGuestRegistry();
 
   return {
@@ -74,6 +76,7 @@ export const startLocalServer = (): LocalServer => {
     log: () => log,
     stop: () => {
       for (const runner of runners) runner.stop();
+      names.stop();
       hub.stop();
       access.stop();
       unsubscribe();

@@ -20,6 +20,11 @@ export type ReferentState = {
   id: ReferentId;
   kind: string;
   label?: string;
+  /**
+   * The name the system derives from the body of its details, written by the process of derived names, so lists show
+   * a referent without a label without reading its body.
+   */
+  derivedName?: string;
   parent: ReferentParent;
   details?: DocumentId;
   aliases: Readonly<Record<AliasId, string>>;
@@ -94,6 +99,10 @@ const Present = DomainEntity.on<ReferentState>()(({ apply }) => ({
     const { label: _label, ...rest } = state;
     return rest;
   }),
+  nameDerived: apply<{ name: string | null }>(({ state, event }) => {
+    const { derivedName: _old, ...rest } = state;
+    return event.payload.name === null ? rest : { ...rest, derivedName: event.payload.name };
+  }),
   described: apply<{ details: DocumentId }>(({ state, event }) => ({ ...state, details: event.payload.details })),
   aliasAdded: apply<{ alias: AliasId; text: string }>(({ state, event }) => ({
     ...state,
@@ -121,6 +130,11 @@ const Present = DomainEntity.on<ReferentState>()(({ apply }) => ({
   unlabel: define.handle<Record<string, never>, ["unlabeled"]>()<ReferentError>(({ state }) => {
     if (state.deleted) return { ok: false, error: { kind: "deleted" } };
     return { ok: true, events: [{ kind: "unlabeled", payload: {} }] };
+  }),
+  /** Sets the name derived from the body of its details, or clears it with `null`; sent by the system only. */
+  deriveName: define.handle<{ name: string | null }, ["nameDerived"]>()<ReferentError>(({ state, command }) => {
+    if (state.deleted) return { ok: false, error: { kind: "deleted" } };
+    return { ok: true, events: [{ kind: "nameDerived", payload: command.payload }] };
   }),
   /** Gives a referent that has none its details, the document `details`, which is then created under it. */
   describe: define.handle<{ details: DocumentId }, ["described"]>()<ReferentError>(({ state, command }) => {

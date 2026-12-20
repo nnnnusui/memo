@@ -31,7 +31,8 @@ export type PolicyReason
     | { kind: "needsSignIn" }
     | { kind: "notInScope"; id: string; scope: string }
     | { kind: "detailsTaken"; id: string }
-    | { kind: "notDetails"; id: string; referent: string };
+    | { kind: "notDetails"; id: string; referent: string }
+    | { kind: "systemOnly" };
 
 export type PolicyResult = Decision<PolicyReason>;
 
@@ -190,6 +191,7 @@ const changeLink: PolicyRule = async (context) => {
  * | `referent.create` of kind `section` | the role of writing in its parent, a document |
  * | `referent.create` with details, `referent.describe` | a document the index does not know yet |
  * | other commands on a section | the role of writing in its details |
+ * | `referent.deriveName` | the system actor only |
  * | `referent.promote` | annotator on the workspace it names, which must hold the comment |
  * | other referent commands, link commands | annotator |
  * | a link to the actor's own comment, created or changed by the link's creator | commenter |
@@ -260,6 +262,7 @@ const rules: Rules<Role, AccessAttributes, PolicyReason> = {
       if (kind === sectionKind && parentKind !== "document") return malformed;
       return freeDetails(context, context.payload.details) ?? context.needs(createRole(context, kind, parent), parent);
     }),
+    deriveName: () => forbidden({ kind: "systemOnly" }),
     describe: (context) =>
       freeDetails(context, context.payload.details ?? null)
       ?? context.needs(detailsRole(context, context.target.id), context.target.id),

@@ -9,6 +9,8 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Document | The body of a referent: the order of its blocks | `Document` aggregate |
 | Block | One item of a document, with its own ID: a text block, a text chunk with an optional style, or an embed of a referent shown in place | `Block`, `BlockId` |
 | Text chunk | The unit that orders text edits: the placement of its text | `TextChunk` aggregate |
+| Line style | | The kind of one line of a text chunk, such as a list item or a quote, held by the line break that ends it and shown as a mark at its start | `TextChunkState.lineStyles`, `LineMarks` |
+| Style | | A referent ID that says how a block or a line is shown; `heading`, `list` and `quote` are built in | `headingStyle`, `listStyle`, `quoteStyle` |
 | Piece | A run of text written by one commit; never changes. Not an aggregate | `Piece` |
 | Character reference | One character, as piece ID plus code point offset | `CharRef` |
 | Span | Characters `start` (inclusive) to `end` (exclusive) of one piece | `Span` |
@@ -26,7 +28,8 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Comment | コメント | A referent of kind `comment`, labeled with the span it annotates, with its text in its details | `commentKind` |
 | Memo | メモ | A referent of kind `memo`, a page of its workspace: its label is its title and its details are its text, which editors write. The subject of the spans in its text, but states no relation | `memoKind`, `Annotate.newMemo` |
 | Section | 区切り | A referent of kind `section`, a part of a document, headed or not: its details are its body, embedded in the document it belongs to, whose roles it inherits; removing that embed deletes it | `sectionKind`, `Annotate.newSection`, `SectionRemoval` |
-| Label | 名前 | A referent's name, optional: without one, a referent is shown by what its kind is called, such as 無題のメモ | `ReferentState.label`, `Referents.nameOf` |
+| Label | 名前 | A referent's name, optional: without one, a referent is shown by its derived name, else by what its kind is called, such as 無題のメモ | `ReferentState.label`, `Referents.nameOf` |
+| Derived name | | The name the system writes from a referent's body, the first line of its heading or of its first text block, whenever an edit changes it | `ReferentState.derivedName`, `startNameDerivation`, `NameIndex` |
 | Promotion | 昇格 | Turning a comment into a topic of its workspace, which goes one way, or marking a topic as a relation, which is taken off again once no link uses it | `Referent.promote`, `Referent.markAsRelation`, `Referent.unmarkAsRelation` |
 | Relation (vocabulary) | 関係 | A topic marked as a relation, such as 父親 or 分野, that labels the links stating it. Being a topic, it is a candidate for a span too | `ReferentState.asRelation`, `isRelation` |
 | Alias | | Another name of a referent, with its own ID so a link can name the alias a text uses | `AliasId`, `ReferentState.aliases` |
