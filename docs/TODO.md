@@ -12,7 +12,8 @@ Remaining work, grouped by area: features, UX, infrastructure, and the server.
 - Qualifiers on aliases (language, abbreviation, full name) and on relations, such as a period of validity, with a link as a link end.
 - Saving a relation map's choices as a view of its own.
 - The draft layer of the client: ephemeral sync of text being typed to other viewers. The web prototype commits a draft on idle, on blur and when the caret is moved; the final commit rules are open.
-- Web UI beyond the prototype: documents with several sections, tags, and moving text.
+- Web UI beyond the prototype: tags, and moving text.
+- Documents: embedding an existing section elsewhere, moving blocks, and setting the kind of a line from the UI; editing across blocks, as recorded in the requirements' open questions.
 - Read models: backlinks, the tag hierarchy, search.
 - Readable history: edit sessions and diffs.
 
@@ -25,6 +26,7 @@ Remaining work, grouped by area: features, UX, infrastructure, and the server.
 
 - A persistent event store behind the `EventStore` contract, and snapshots. A server over a store that already holds events builds the access index from them before it accepts commands. A store that awaits before it appends checks the authorization version inside its append, as the in-memory store's single turn does now.
 - Store process manager state durably, or rebuild it from the events of each correlation.
+- Build the name index of derived names from the stored events when a server starts over a store that already holds them.
 - Index placement for long text chunks; lookups are linear scans now.
 
 ## Server
