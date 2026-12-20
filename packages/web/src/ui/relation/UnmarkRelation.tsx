@@ -45,7 +45,7 @@ export const UnmarkRelation = (props: { session: ClientSession; relation: Refere
   const label = (end: LinkState["source"]) => {
     revision();
     const id = referentAt(end);
-    return (id && Referents.get(props.session, id)?.label) ?? "(missing)";
+    return (id && Referents.nameOfId(props.session, id)) ?? "(missing)";
   };
 
   const removal = useOperation(props.session);
@@ -91,7 +91,7 @@ export const UnmarkRelation = (props: { session: ClientSession; relation: Refere
         onClose={() => setOpen(false)}
       >
         <div class="flex flex-col gap-3">
-          <h3 class="font-bold">「{props.relation.label}」を関係として使うのをやめる</h3>
+          <h3 class="font-bold">「{Referents.nameOf(props.relation)}」を関係として使うのをやめる</h3>
           <Show
             when={used()}
             fallback={<p>もう使われていません。関係として使うのをやめられます。</p>}
@@ -106,7 +106,7 @@ export const UnmarkRelation = (props: { session: ClientSession; relation: Refere
                   <For each={uses().labeled}>
                     {(link) => (
                       <Item link={link}
-                        text={`${label(link.source)} -(${props.relation.label})-> ${label(link.target)}`}
+                        text={`${label(link.source)} -(${Referents.nameOf(props.relation)})-> ${label(link.target)}`}
                         remove={Annotate.unrelate}
                       />
                     )}

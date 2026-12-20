@@ -21,6 +21,14 @@ describe("AccessIndex", () => {
     expect(AccessIndex.roleOf(withCarol, Actor.user("carol"), "cs")).toBe("commenter");
   });
 
+  it("records the document a referent names as its details, at its creation or later", () => {
+    const index = setup();
+    expect(AccessIndex.node(index, "m")).toMatchObject({ referentKind: "memo", details: "d" });
+    expect(AccessIndex.node(index, "d")).toMatchObject({ parent: "m" });
+    const described = AccessIndex.apply(index, event("referent:t", "described", { details: "td" }));
+    expect(AccessIndex.node(described, "t")).toMatchObject({ details: "td" });
+  });
+
   it("moves a comment promoted to a topic to its workspace, where its creator is no longer an editor", () => {
     const index = AccessIndex.apply(setup(), event("referent:c", "promoted", { parent: { kind: "workspace", id: "w" } }));
     expect(AccessIndex.node(index, "c")).toMatchObject({ parent: "w", referentKind: "topic" });

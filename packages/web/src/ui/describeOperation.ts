@@ -1,5 +1,5 @@
 import type { LinkState } from "@/core/domain/link/Link";
-import { describedBy, inverseOf, refersTo, relation, subRelationOf } from "@/core/domain/link/LinkKind";
+import { inverseOf, refersTo, relation, subRelationOf } from "@/core/domain/link/LinkKind";
 import { commentKind, memoKind } from "@/core/domain/referent/Referent";
 import type { Rejection } from "@/web/sync/ClientSession";
 
@@ -12,6 +12,9 @@ const byCommand: Readonly<Record<string, string>> = {
   "referent.markAsRelation": "関係として使う",
   "referent.unmarkAsRelation": "関係として使うのをやめる",
   "referent.delete": "参照先の削除",
+  "referent.unlabel": "名前を外す",
+  "referent.describe": "詳細の作成",
+  "referent.deleteAsPartOf": "区切りの削除",
   "link.relabel": "関係の変更",
   "link.retarget": "注釈の付け替え",
   "link.resource": "注釈の範囲の変更",
@@ -20,7 +23,10 @@ const byCommand: Readonly<Record<string, string>> = {
   "textChunk.removeRange": "テキストの削除",
   "textChunk.beginMoveOut": "テキストの移動",
   "document.create": "文書の作成",
-  "document.addChunk": "テキストチャンクの追加",
+  "document.addBlock": "ブロックの追加",
+  "document.styleBlock": "ブロックのスタイルの変更",
+  "document.moveBlock": "ブロックの移動",
+  "document.removeBlock": "ブロックの削除",
   "workspace.create": "ワークスペースの作成",
   "workspace.rename": "ワークスペース名の変更",
   "access.open": "アクセスの開始",
@@ -36,7 +42,6 @@ const byLinkKind: Readonly<Record<string, { create: string; delete: string }>> =
   [relation]: { create: "関係の追加", delete: "関係の削除" },
   [inverseOf]: { create: "逆関係の定義", delete: "逆関係の削除" },
   [subRelationOf]: { create: "上位関係の定義", delete: "上位関係の削除" },
-  [describedBy]: { create: "詳細の作成", delete: "詳細の切り離し" },
 };
 
 /**

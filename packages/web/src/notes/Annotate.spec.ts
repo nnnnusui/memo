@@ -38,30 +38,29 @@ describe("Annotate", () => {
     const workspace = WorkspaceId.generate();
     const steps = Annotate.toNewTopic(span, workspace);
     expect(summaryOf(steps)).toEqual([
-      "referent.create", "document.create", "textChunk.create", "document.addChunk", "link.create", "link.create",
+      "referent.create", "document.create", "textChunk.create", "document.addBlock", "link.create",
     ]);
     expect(steps[0]?.payload).toMatchObject({ kind: "topic", label: "ES", parent: { kind: "workspace", id: workspace } });
     const referent = steps[0]!.target.id;
     const document = steps[1]!.target.id;
-    expect(steps[1]?.payload).toMatchObject({ title: "ES", parent: { kind: "referent", id: referent } });
+    expect(steps[0]?.payload).toMatchObject({ details: document });
+    expect(steps[1]?.payload).toEqual({ id: document, parent: { kind: "referent", id: referent } });
     expect(steps[2]?.payload).toEqual({ id: steps[2]!.target.id, document });
-    expect(linkOf(steps[4])).toMatchObject({
-      kind: "describedBy",
-      source: { kind: "referent", id: referent },
-      target: { kind: "document", id: document },
-    });
-    expect(linkOf(steps[5]).target).toEqual({ kind: "referent", id: referent });
+    expect(steps[3]?.payload).toMatchObject({ block: { kind: "text", chunk: steps[2]!.target.id }, after: null });
+    expect(linkOf(steps[4]).target).toEqual({ kind: "referent", id: referent });
   });
 
   it("creates a memo of the workspace with its details, writing its text only when there is some", () => {
     const workspace = WorkspaceId.generate();
     const { memo, document, chunk: text, steps } = Annotate.newMemo("買い物", workspace, "牛乳と卵");
     expect(summaryOf(steps)).toEqual([
-      "referent.create", "document.create", "textChunk.create", "document.addChunk", "link.create", "textChunk.writeText",
+      "referent.create", "document.create", "textChunk.create", "document.addBlock", "textChunk.writeText",
     ]);
-    expect(steps[0]?.payload).toEqual({ id: memo, kind: "memo", label: "買い物", parent: { kind: "workspace", id: workspace } });
+    expect(steps[0]?.payload).toEqual({
+      id: memo, kind: "memo", label: "買い物", parent: { kind: "workspace", id: workspace }, details: document,
+    });
     expect(steps[1]?.payload).toMatchObject({ id: document, parent: { kind: "referent", id: memo } });
-    expect(steps[5]).toMatchObject({ target: { kind: "textChunk", id: text }, payload: { piece: { text: "牛乳と卵" }, after: null } });
+    expect(steps[4]).toMatchObject({ target: { kind: "textChunk", id: text }, payload: { piece: { text: "牛乳と卵" }, after: null } });
     expect(summaryOf(Annotate.newMemo("空", workspace).steps)).not.toContain("textChunk.writeText");
   });
 
@@ -112,11 +111,10 @@ describe("Annotate", () => {
     const document = DocumentId.generate();
     const steps = Annotate.comment(span, document, "あとで調べる");
     expect(summaryOf(steps)).toEqual([
-      "referent.create", "document.create", "textChunk.create", "document.addChunk", "link.create",
-      "textChunk.writeText", "link.create",
+      "referent.create", "document.create", "textChunk.create", "document.addBlock", "textChunk.writeText", "link.create",
     ]);
     expect(steps[0]?.payload).toMatchObject({ kind: "comment", label: "ES", parent: { kind: "document", id: document } });
-    expect(steps[5]?.target).toEqual(steps[2]?.target);
-    expect(steps[5]?.payload).toMatchObject({ piece: { text: "あとで調べる" }, after: null });
+    expect(steps[4]?.target).toEqual(steps[2]?.target);
+    expect(steps[4]?.payload).toMatchObject({ piece: { text: "あとで調べる" }, after: null });
   });
 });

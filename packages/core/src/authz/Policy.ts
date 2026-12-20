@@ -13,7 +13,7 @@ import {
 } from "@/shared/core/authz/Authorizer";
 
 import type { LinkEnd } from "@/core/domain/link/Link";
-import { commentKind, memoKind } from "@/core/domain/referent/Referent";
+import { commentKind, memoKind, sectionKind } from "@/core/domain/referent/Referent";
 import type { TextChunkState } from "@/core/domain/textChunk/TextChunk";
 import type { CharRef } from "@/core/domain/text/Piece";
 import { Placement } from "@/core/domain/text/Placement";
@@ -29,7 +29,9 @@ export type PolicyReason
   = | EngineReason<Role>
     | { kind: "spanNotVisible"; chunk: string }
     | { kind: "needsSignIn" }
-    | { kind: "notInScope"; id: string; scope: string };
+    | { kind: "notInScope"; id: string; scope: string }
+    | { kind: "detailsTaken"; id: string }
+    | { kind: "notDetails"; id: string; referent: string };
 
 export type PolicyResult = Decision<PolicyReason>;
 
@@ -66,23 +68,44 @@ const endOf = (value: unknown): LinkEnd | undefined => {
 const parentOf = (payload: Readonly<Record<string, unknown>>): string | undefined =>
   isRecord(payload.parent) && isString(payload.parent.id) ? payload.parent.id : undefined;
 
-/**
- * The role that writing in the details of `referent` needs: editor for a memo, whose text is a page of its workspace,
- * annotator for any other referent, whose details describe it.
- */
-const detailsRole = ({ node }: Context, referent: string): Role =>
-  node(referent)?.referentKind === memoKind ? "editor" : "annotator";
+/** How many documents up `writeRole` follows sections, so a malformed cycle cannot hang it. */
+const maxDepth = 16;
 
-/** The role that writing in `document` needs: that of the details of its referent, or editor when it is not known. */
-const writeRole = (context: Context, document: string): Role => {
-  const parent = context.node(document)?.parent;
-  return parent !== undefined && context.node(parent)?.kind === "referent" ? detailsRole(context, parent) : "editor";
+/**
+ * The role that writing in the details of `referent` needs: editor for a memo, whose text is a page of its workspace;
+ * for a section, the role of writing the document it belongs to, as its body is a part of that document; annotator
+ * for any other referent, whose details describe it.
+ */
+const detailsRole = (context: Context, referent: string, depth = 0): Role => {
+  const node = context.node(referent);
+  if (node?.referentKind === memoKind) return "editor";
+  if (node?.referentKind === sectionKind) {
+    return node.parent !== undefined && depth < maxDepth ? writeRole(context, node.parent, depth + 1) : "editor";
+  }
+  return "annotator";
 };
 
-/** The role that creating a referent of `kind` needs: commenter for a comment, editor for a memo, annotator otherwise. */
-const createRole = (kind: string): Role => {
+/** The role that writing in `document` needs: that of the details of its referent, or editor when it is not known. */
+const writeRole = (context: Context, document: string, depth = 0): Role => {
+  const parent = context.node(document)?.parent;
+  return parent !== undefined && context.node(parent)?.kind === "referent" ? detailsRole(context, parent, depth) : "editor";
+};
+
+/**
+ * The role that creating a referent of `kind` under `parent` needs: commenter for a comment, editor for a memo, the
+ * role of writing its document for a section, and annotator otherwise.
+ */
+const createRole = (context: Context, kind: string, parent: string): Role => {
   if (kind === commentKind) return "commenter";
+  if (kind === sectionKind) return writeRole(context, parent);
   return kind === memoKind ? "editor" : "annotator";
+};
+
+/** Forbids naming as details a document the index knows already, which belongs to its own referent. */
+const freeDetails = (context: Context, details: unknown): PolicyResult | undefined => {
+  if (details === undefined) return undefined;
+  if (!isString(details)) return malformed;
+  return context.node(details) ? forbidden({ kind: "detailsTaken", id: details }) : undefined;
 };
 
 /** The role on `chunk` for writing in it, which must be known. */
@@ -159,10 +182,14 @@ const changeLink: PolicyRule = async (context) => {
  * | `workspace.create` | any signed-in user |
  * | `access.open` with the actor as owner | a signed-in user: the creator of the workspace, or an owner of the scope |
  * | `access.grant`, `access.revoke`, `access.grantGroup`, `access.revokeGroup`, `workspace.rename` | owner |
- * | document, text chunk and text commands | annotator, on the details of a referent; editor on those of a memo |
- * | `document.create` | the role of writing in the details of the referent it names as its parent |
+ * | document, text chunk and text commands | annotator, on the details of a referent; editor on those of a memo; on a section's, those of its document |
+ * | `document.create` | the role of writing in the details of its parent, which must name it as its details |
+ * | `document.addBlock` | also, for text, a text chunk of the document; for an embed, viewer on the referent |
  * | `referent.create` of kind `comment` | commenter on its parent |
  * | `referent.create` of kind `memo` | editor on its parent |
+ * | `referent.create` of kind `section` | the role of writing in its parent, a document |
+ * | `referent.create` with details, `referent.describe` | a document the index does not know yet |
+ * | other commands on a section | the role of writing in its details |
  * | `referent.promote` | annotator on the workspace it names, which must hold the comment |
  * | other referent commands, link commands | annotator |
  * | a link to the actor's own comment, created or changed by the link's creator | commenter |
@@ -192,8 +219,24 @@ const rules: Rules<Role, AccessAttributes, PolicyReason> = {
   document: {
     create: knownParent((context, parent) => {
       const parentKind = isRecord(context.payload.parent) ? context.payload.parent.kind : undefined;
-      return parentKind === "referent" ? context.needs(detailsRole(context, parent), parent) : malformed;
+      if (parentKind !== "referent") return malformed;
+      if (context.node(parent)?.details !== context.target.id) {
+        return forbidden({ kind: "notDetails", id: context.target.id, referent: parent });
+      }
+      return context.needs(detailsRole(context, parent), parent);
     }),
+    addBlock: Rule.all(
+      (context) => context.needs(writeRole(context, context.target.id), context.target.id),
+      (context) => {
+        const block = context.payload.block;
+        if (!isRecord(block)) return malformed;
+        if (block.kind === "embed") return isString(block.referent) ? context.needs("viewer", block.referent) : malformed;
+        if (!isString(block.chunk)) return malformed;
+        return context.node(block.chunk)?.parent === context.target.id
+          ? allowed
+          : forbidden({ kind: "notInScope", id: block.chunk, scope: context.target.id });
+      },
+    ),
     "*": (context) => context.needs(writeRole(context, context.target.id), context.target.id),
   },
   textChunk: {
@@ -211,15 +254,24 @@ const rules: Rules<Role, AccessAttributes, PolicyReason> = {
   },
   referent: {
     create: knownParent((context, parent) => {
-      if (!isString(context.payload.kind)) return malformed;
-      return context.needs(createRole(context.payload.kind), parent);
+      const { kind } = context.payload;
+      if (!isString(kind)) return malformed;
+      const parentKind = isRecord(context.payload.parent) ? context.payload.parent.kind : undefined;
+      if (kind === sectionKind && parentKind !== "document") return malformed;
+      return freeDetails(context, context.payload.details) ?? context.needs(createRole(context, kind, parent), parent);
     }),
+    describe: (context) =>
+      freeDetails(context, context.payload.details ?? null)
+      ?? context.needs(detailsRole(context, context.target.id), context.target.id),
     // A comment becomes a topic of the workspace, which is what creating a topic there needs.
     promote: knownParent((context, parent) =>
       isUnder(context, context.target.id, parent)
         ? context.needs("annotator", parent)
         : forbidden({ kind: "notInScope", id: context.target.id, scope: parent })),
-    "*": ({ target, needs }) => needs("annotator", target.id),
+    "*": (context) => {
+      const section = context.node(context.target.id)?.referentKind === sectionKind;
+      return context.needs(section ? detailsRole(context, context.target.id) : "annotator", context.target.id);
+    },
   },
   link: {
     create: (context) => {

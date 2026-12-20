@@ -34,7 +34,7 @@ const untitled = "無題のメモ";
 /** What the right column shows: the detail view of a referent, or the relation map; nothing while it is closed. */
 type Side = { kind: "detail"; referent: ReferentId } | { kind: "map" } | undefined;
 
-const byLabel = (a: ReferentState, b: ReferentState) => a.label.localeCompare(b.label);
+const byLabel = (a: ReferentState, b: ReferentState) => Referents.nameOf(a).localeCompare(Referents.nameOf(b));
 
 /**
  * The notebook of `workspace`: its memos above its topics on the left, the memo opened in the middle, and on the right,
@@ -244,7 +244,7 @@ function ReferentList(props: {
               aria-current={referent.id === props.current ? "true" : undefined}
               onClick={() => props.onOpen(referent.id)}
             >
-              {referent.label}
+              {Referents.nameOf(referent)}
             </button>
           </li>
         )}

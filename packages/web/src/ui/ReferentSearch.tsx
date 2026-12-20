@@ -32,7 +32,7 @@ export function ReferentSearch(props: {
         <For each={found()} fallback={<li class="text-sm text-dim">見つかりません</li>}>
           {(referent) => (
             <li class="flex flex-wrap items-center gap-2 text-sm">
-              <span class="font-bold">{referent.label}</span>
+              <span class="font-bold">{Referents.nameOf(referent)}</span>
               <Show when={Object.values(referent.aliases).length > 0}>
                 <span class="text-dim">({Object.values(referent.aliases).join(", ")})</span>
               </Show>

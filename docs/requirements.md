@@ -66,7 +66,7 @@ Examples:
 - **First use case:** learning notes.
 - **Text is ordered per text chunk:** the text chunk, not the document, is the aggregate that orders text edits. It is a unit of synchronization, kept apart from the structure of a document.
 - **Text has globally unique IDs**, so text keeps its identity when it moves to another text chunk.
-- **A referent's details are a document:** a referent has at most one, named by its field `details`, so details are edited, synced and annotated like any other text. The pairing is held there alone: the document has no parent or title of its own, and the scope tree takes the referent that names it as its parent.
+- **A referent's details are a document:** a referent has at most one, named by its field `details`, so details are edited, synced and annotated like any other text. The document names that referent as its parent, set when it is created and never changed, so text is followed up to its referent without a query; creating it needs the referent to name it already, so the two never disagree. A document has no title: the referent's name stands for it.
 - **Duplicate referents are allowed:** creating a referent checks no names, so two referents with the same label can exist. They are reconciled later, such as by a `sameAs` link between them.
 - **A comment is a referent:** a comment is a referent of kind `comment` with its text in its details, linked from the span like any other referent, so annotations need no second structure. Its label is the annotated span.
 - **Details are created with the referent:** the client that creates a referent creates its details document in the same batch, so no two clients race to create them.
@@ -79,7 +79,7 @@ A document has a light structure, such as headings, lists and quotes, without a 
 
 ```text
 Referent  { kind, label?, derivedName?, aliases, parent, details }    what it is
-Document  { blocks: [ text(TextChunk, style?) | embed(Referent) ] }   the order of its body
+Document  { parent, blocks: [ text(TextChunk, style?) | embed(Referent) ] }   the order of its body
 TextChunk { placement, lineStyles }                                   the unit of editing
 
 memo
@@ -160,7 +160,7 @@ An aggregate is the unit of ordering and consistency. Smaller aggregates process
 | TextChunk | The placement of one text chunk, and the kinds of its lines |
 | Workspace | The root scope: a name |
 | Access | The roles granted on one scope, by user |
-| Document | The ordered blocks of a body: text blocks, each a text chunk with an optional style, and embedded sections |
+| Document | The referent it is the details of, and the ordered blocks of its body: text blocks, each a text chunk with an optional style, and embedded sections |
 | Referent | One referent: kind, an optional label, a derived name, aliases, whether a topic is marked as a relation, its details document, and its parent: a workspace, or a document, the one a comment annotates or a section belongs to |
 | Link | One link: a source (a span of text in a named text chunk, or a referent), a target referent, a kind, the relation it states if it is a relation, and optionally a period of validity |
 
@@ -205,4 +205,3 @@ Inline styles are marks: links whose target is a style referent, comparable to a
 - **Styles of blocks against kinds of lines:** a heading is the style of a text block, while lists and quotes are kinds of lines. Decide where the line between the two lies, and whether one of them is enough.
 - **Lines at the edges:** the last line of a text chunk ends with no line break, so the end of the chunk bounds it or a chunk always ends with one. Merging two lines removes the break of the first, so the second's kind stays unless the client moves the first's kind onto the remaining break in the same flow, as most editors keep the first's.
 - **Paragraphs:** a unit per line break, managed apart as `Paragraph`, if blocks need to be referred to or commented on one by one.
-- **Authorizing a details document:** the pairing is held by the referent alone, so creating a document is decided by what `referent.created` recorded before it, rather than by a parent in its own payload.

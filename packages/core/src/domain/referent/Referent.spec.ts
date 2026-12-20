@@ -5,7 +5,7 @@ import type { AnyAggregate } from "@/shared/core/es/runtime/Aggregate";
 import type { AnyEvent } from "@/shared/core/es/runtime/Event";
 
 import { DocumentId, ReferentId, WorkspaceId } from "../id";
-import { commentKind, isRelation, Referent, topicKind, type ReferentState } from "./Referent";
+import { commentKind, isRelation, Referent, sectionKind, topicKind, type ReferentState } from "./Referent";
 
 const referent = Referent as unknown as AnyAggregate;
 
@@ -54,5 +54,26 @@ describe("Referent", () => {
   it("refuses to promote or mark a deleted referent", () => {
     expect(run(run(created(commentKind), "delete", {}).state, "promote", { parent: workspace })).toEqual({ error: { kind: "deleted" } });
     expect(run(run(created(topicKind), "delete", {}).state, "markAsRelation", {})).toEqual({ error: { kind: "deleted" } });
+  });
+
+  it("names a referent by an optional label, which can be taken off but not left blank", () => {
+    const section = run(undefined, "create", { id: "s", kind: sectionKind, parent: { kind: "document", id: "d" } }).state;
+    expect(section).not.toHaveProperty("label");
+    expect(run(undefined, "create", { id: "s", kind: topicKind, label: " ", parent: workspace })).toEqual({ error: { kind: "emptyLabel" } });
+    expect(run(created(topicKind), "unlabel", {}).state).not.toHaveProperty("label");
+  });
+
+  it("gives its details once, at its creation or later", () => {
+    const withDetails = run(undefined, "create", { id: "r", kind: topicKind, parent: workspace, details: "d" }).state;
+    expect(withDetails).toMatchObject({ details: "d" });
+    expect(run(withDetails, "describe", { details: "e" })).toEqual({ error: { kind: "alreadyDescribed" } });
+    expect(run(created(topicKind), "describe", { details: "e" }).state).toMatchObject({ details: "e" });
+  });
+
+  it("deletes itself as a part of the document it belongs to, and of no other", () => {
+    const section = run(undefined, "create", { id: "s", kind: sectionKind, parent: { kind: "document", id: "d" } }).state;
+    expect(run(section, "deleteAsPartOf", { document: "d" }).state).toMatchObject({ deleted: true });
+    expect(run(section, "deleteAsPartOf", { document: "e" })).toEqual({ error: { kind: "notPart" } });
+    expect(run(created(topicKind), "deleteAsPartOf", { document: "d" })).toEqual({ error: { kind: "notPart" } });
   });
 });

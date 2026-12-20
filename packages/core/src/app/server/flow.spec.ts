@@ -328,8 +328,10 @@ describe("access control", () => {
       [{ kind: "workspace", id: workspace }, "create", { id: workspace, name: "Learning" }],
       [{ kind: "access", id: workspace }, "open", { scope: workspace, owner: "alice" }],
       [{ kind: "access", id: workspace }, "grant", { user: "bob", role: "commenter" }],
-      [{ kind: "referent", id: memo }, "create", { id: memo, kind: "memo", label: "Notes", parent: { kind: "workspace", id: workspace } }],
-      [{ kind: "document", id: document }, "create", { id: document, title: "Notes", parent: { kind: "referent", id: memo } }],
+      [{ kind: "referent", id: memo }, "create", {
+        id: memo, kind: "memo", label: "Notes", parent: { kind: "workspace", id: workspace }, details: document,
+      }],
+      [{ kind: "document", id: document }, "create", { id: document, parent: { kind: "referent", id: memo } }],
       [{ kind: "textChunk", id: chunk }, "create", { id: chunk, document }],
       [{ kind: "textChunk", id: chunk }, "writeText", { piece, after: null }],
     ] as const) expect(await asAlice(target, kind, payload)).toMatchObject({ ok: true });
@@ -339,10 +341,12 @@ describe("access control", () => {
     const detailsChunk = TextChunkId.generate();
     const mention = LinkId.generate();
     for (const [target, kind, payload] of [
-      [{ kind: "referent", id: comment }, "create", { id: comment, kind: "comment", label: "ES", parent: { kind: "document", id: document } }],
-      [{ kind: "document", id: details }, "create", { id: details, title: "ES", parent: { kind: "referent", id: comment } }],
+      [{ kind: "referent", id: comment }, "create", {
+        id: comment, kind: "comment", label: "ES", parent: { kind: "document", id: document }, details,
+      }],
+      [{ kind: "document", id: details }, "create", { id: details, parent: { kind: "referent", id: comment } }],
       [{ kind: "textChunk", id: detailsChunk }, "create", { id: detailsChunk, document: details }],
-      [{ kind: "document", id: details }, "addChunk", { chunk: detailsChunk, after: null }],
+      [{ kind: "document", id: details }, "addBlock", { block: { id: detailsChunk, kind: "text", chunk: detailsChunk }, after: null }],
       [{ kind: "textChunk", id: detailsChunk }, "writeText", { piece: { id: PieceId.generate(), text: "あとで" }, after: null }],
       [{ kind: "link", id: mention }, "create", {
         id: mention,

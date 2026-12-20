@@ -22,7 +22,7 @@ describe("LocalAnswers", () => {
   it("answers links by their ends, and referents by their workspace", () => {
     const details: Held = {
       target: { kind: "link", id: "d" },
-      state: { id: "d", kind: "describedBy", source: { kind: "referent", id: "r" }, target: { kind: "document", id: "x" }, deleted: false },
+      state: { id: "d", kind: "tag", source: { kind: "referent", id: "r" }, target: { kind: "document", id: "x" }, deleted: false },
     };
     const referent: Held = {
       target: { kind: "referent", id: "r" },
@@ -40,7 +40,7 @@ describe("LocalAnswers", () => {
   it("answers before the server about a stream only the client's own commands bring", () => {
     const details: Held = {
       target: { kind: "link", id: "d" },
-      state: { id: "d", kind: "describedBy", source: { kind: "referent", id: "r" }, target: { kind: "document", id: "x" }, deleted: false },
+      state: { id: "d", kind: "tag", source: { kind: "referent", id: "r" }, target: { kind: "document", id: "x" }, deleted: false },
     };
     const referent: Held = {
       target: { kind: "referent", id: "r" },

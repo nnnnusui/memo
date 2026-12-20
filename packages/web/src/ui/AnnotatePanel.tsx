@@ -107,7 +107,7 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
         <ReferentSearch referents={referents()} initial={props.span.text} label="参照先を検索">
           {(referent) => (
             <Show
-              when={!sameText(referent.label) && aliasOf(referent.aliases) === undefined}
+              when={!sameText(referent.label ?? "") && aliasOf(referent.aliases) === undefined}
               fallback={(
                 <ButtonMutation class={button}
                   onApply={() => submitLink(

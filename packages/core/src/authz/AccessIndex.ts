@@ -8,8 +8,11 @@ import { commentKind, topicKind, type ReferentParent } from "@/core/domain/refer
 
 import { Role as Roles, type Role } from "./Role";
 
-/** What the rules read of an ID besides its place in the tree: a referent's kind, and a link's target. */
-export type AccessAttributes = { referentKind: string; target: LinkEnd };
+/**
+ * What the rules read of an ID besides its place in the tree: a referent's kind and the document of its details, and a
+ * link's target.
+ */
+export type AccessAttributes = { referentKind: string; details: string; target: LinkEnd };
 
 /** What access control knows of one ID. */
 export type AccessNode = ScopeNode<AccessAttributes>;
@@ -26,8 +29,8 @@ const scopeOfEnd = (end: LinkEnd): string => (end.kind === "text" ? end.chunk : 
  * Where each ID of this project sits in the scope tree:
  *
  * - A text chunk belongs to its document.
- * - A document belongs to its parent: a workspace, or the referent its details describe.
- * - A referent belongs to its parent: a workspace, or the document a comment annotates. A comment promoted to a topic
+ * - A document belongs to its parent, the referent it is the details of, which records the document as its details.
+ * - A referent belongs to its parent: a workspace, or the document a comment annotates or a section belongs to. A comment promoted to a topic
  *   moves to the workspace it is promoted into, so its creator no longer acts as an editor on it.
  * - A link belongs to the scope of its source: the text chunk a text end names, or the referent or document it starts at.
  *   The scope is recorded when the link is created, and again when its source changes; moving the text later does not
@@ -42,7 +45,13 @@ const relations = (event: StoredEvent) => {
     case "document.created":
       return { parent: (payload.parent as DocumentParent).id };
     case "referent.created":
-      return { parent: (payload.parent as ReferentParent).id, referentKind: payload.kind as string };
+      return {
+        parent: (payload.parent as ReferentParent).id,
+        referentKind: payload.kind as string,
+        ...(typeof payload.details === "string" ? { details: payload.details } : {}),
+      };
+    case "referent.described":
+      return { details: payload.details as string };
     case "referent.promoted":
       return { parent: (payload.parent as ReferentParent).id, referentKind: topicKind };
     case "link.created":

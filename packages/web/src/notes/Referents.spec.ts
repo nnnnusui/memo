@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { Blocks, type DocumentState } from "@/core/domain/document/Document";
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
 import type { ReferentState } from "@/core/domain/referent/Referent";
 import { AliasId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
@@ -123,11 +124,9 @@ describe("Referents over a client session", () => {
     await retain({ kind: "referent", id: comment }, { kind: "textChunk", id: chunk });
     expect(Referents.get(session, comment)).toMatchObject({ kind: "comment", label: "ES" });
 
-    const from = await ask({ kind: "linksFrom", id: comment });
-    await retain(...from.map((id) => ({ kind: "link", id })));
-    const details = Referents.detailsOf(Referents.linksOf(session, from))!;
+    const details = Referents.get(session, comment)!.details!;
     await retain({ kind: "document", id: details });
-    const detailChunks = (session.view({ kind: "document", id: details }) as { chunks: TextChunkId[] }).chunks;
+    const detailChunks = Blocks.chunksOf((session.view({ kind: "document", id: details }) as DocumentState).blocks);
     await retain(...detailChunks.map((id) => ({ kind: "textChunk", id })));
     expect(Referents.textOfChunks(session, detailChunks)).toBe("あとで調べる");
 
@@ -142,12 +141,11 @@ describe("Referents over a client session", () => {
     expect(marks).toMatchObject([{ start: 0, end: 1, referent: comment }]);
   });
 
-  it("finds no details for a referent without a describedBy link", async () => {
-    const { run, ask, parent } = await setup();
-    const id = ReferentId.generate();
-    await run([{ target: { kind: "referent", id }, kind: "create", payload: { id, kind: "topic", label: "ES", parent } }]);
-    expect(await ask({ kind: "linksFrom", id })).toEqual([]);
-    expect(Referents.detailsOf([])).toBeUndefined();
+  it("names a referent by its label, or by what its kind is called", () => {
+    expect(Referents.nameOf({ kind: "memo", label: "買い物" })).toBe("買い物");
+    expect(Referents.nameOf({ kind: "memo" })).toBe("無題のメモ");
+    expect(Referents.nameOf({ kind: "section" })).toBe("無題の区切り");
+    expect(Referents.nameOf({ kind: "tag" })).toBe("無題");
   });
 
   it("finds the workspace of a chunk, through the comment its details describe", async () => {

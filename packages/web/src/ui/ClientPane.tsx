@@ -189,7 +189,7 @@ export function ClientPane(props: {
                         type="button"
                         onClick={() => setOpened(referent.id)}
                       >
-                        {referent.label}
+                        {Referents.nameOf(referent)}
                       </button>
                     </li>
                   )}

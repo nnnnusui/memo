@@ -37,7 +37,7 @@ export function RelationSidePanel(props: {
   /** The relations whose inverse is not defined, among the edges shown, each once. */
   const undefinedInverses = createMemo(() =>
     [...new Set(edges().flatMap((edge) => (edge.kind === "derived" && edge.relation === undefined ? [edge.stated] : [])))]);
-  const label = (id: ReferentId) => (revision(), Referents.get(props.session, id)?.label ?? "(missing)");
+  const label = (id: ReferentId) => (revision(), Referents.nameOfId(props.session, id) ?? "(missing)");
   const edgeLabel = (edge: RelationEdge) => (revision(), Relations.edgeLabelOf(props.session, edge));
 
   return (

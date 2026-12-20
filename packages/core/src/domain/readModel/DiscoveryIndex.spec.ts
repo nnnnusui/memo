@@ -19,7 +19,7 @@ const sample = () => {
     event("referent:c", "created", { id: "c", kind: "comment", label: "ES", parent: { kind: "document", id: "d" } }),
     event("link:l", "created", { id: "l", kind: "refersTo", source: text("s", "p"), target: { kind: "referent", id: "r" } }),
     event("link:m", "created", {
-      id: "m", kind: "describedBy", source: { kind: "referent", id: "r" }, target: { kind: "document", id: "rd" },
+      id: "m", kind: "tag", source: { kind: "referent", id: "r" }, target: { kind: "document", id: "rd" },
     }),
     event("link:n", "created", { id: "n", kind: "refersTo", source: text("s", "p"), target: { kind: "referent", id: "c" } }),
     event("link:n", "deleted", {}),

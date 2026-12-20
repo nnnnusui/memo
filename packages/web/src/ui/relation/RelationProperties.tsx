@@ -28,7 +28,7 @@ export function RelationProperties(props: {
 }) {
   const [inverse, setInverse] = createSignal<RelationChoice>();
   const [broader, setBroader] = createSignal<RelationChoice>();
-  const label = (id: ReferentId | undefined) => (id ? Referents.get(props.session, id)?.label : undefined) ?? "(missing)";
+  const label = (id: ReferentId | undefined) => (id ? Referents.nameOfId(props.session, id) : undefined) ?? "(missing)";
   const own = createMemo(() => props.graph.vocabulary().inverses.get(props.relation)?.[0]);
   const found = createMemo(() => RelationGraph.inverse(props.relation, props.graph.vocabulary()));
   const supers = createMemo(() => RelationGraph.superRelations(props.relation, props.graph.vocabulary()));

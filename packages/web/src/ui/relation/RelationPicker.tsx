@@ -2,6 +2,7 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 
 import type { ReferentId, WorkspaceId } from "@/core/domain/id";
 import type { ReferentState } from "@/core/domain/referent/Referent";
+import { Referents } from "@/web/notes/Referents";
 import { Annotate, type Step } from "@/web/notes/Annotate";
 import { Relations } from "@/web/notes/Relations";
 
@@ -60,9 +61,9 @@ export function RelationPicker(props: {
                 {(relation) => (
                   <button class={chip}
                     type="button"
-                    onClick={() => props.onChange({ kind: "existing", id: relation.id, label: relation.label })}
+                    onClick={() => props.onChange({ kind: "existing", id: relation.id, label: Referents.nameOf(relation) })}
                   >
-                    {relation.label}
+                    {Referents.nameOf(relation)}
                   </button>
                 )}
               </For>
@@ -83,7 +84,7 @@ export function RelationPicker(props: {
             <span class="px-2 py-0.5 bg-link/15 rounded text-link"
               data-testid="chosen-relation"
             >
-              {chosen().label}{chosen().kind === "new" ? " (新規)" : ""}
+              {Referents.nameOf(chosen())}{chosen().kind === "new" ? " (新規)" : ""}
             </span>
             <button class="text-dim hover:text-main"
               type="button"

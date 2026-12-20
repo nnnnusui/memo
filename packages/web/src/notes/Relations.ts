@@ -28,7 +28,7 @@ const relationsOf = (all: readonly ReferentState[]): ReferentState[] => all.filt
  */
 const candidates = (all: readonly ReferentState[], text: string): ReferentState[] => {
   const relations = relationsOf(all);
-  if (text.trim() === "") return [...relations].sort((a, b) => a.label.localeCompare(b.label));
+  if (text.trim() === "") return [...relations].sort((a, b) => Referents.nameOf(a).localeCompare(Referents.nameOf(b)));
   return Referents.candidates(relations, text, { kinds: [topicKind] });
 };
 
@@ -97,7 +97,7 @@ const usesOf = (relation: ReferentId, links: readonly LinkState[]): { labeled: L
 
 /** The label of `relation`, or `undefinedRelationLabel` when it is not defined or not known. */
 const labelOf = (views: Views, relation: ReferentId | undefined): string =>
-  (relation === undefined ? undefined : Referents.get(views, relation)?.label) ?? undefinedRelationLabel;
+  (relation === undefined ? undefined : Referents.nameOfId(views, relation)) ?? undefinedRelationLabel;
 
 /**
  * An edge as text, such as `Aさん -(父親)-> Bさん`.
@@ -105,7 +105,7 @@ const labelOf = (views: Views, relation: ReferentId | undefined): string =>
  *   Relations.describe(views, edge); // "Bさん -(未定)-> Aさん"
  */
 const describe = (views: Views, edge: RelationEdge): string => {
-  const label = (id: ReferentId) => Referents.get(views, id)?.label ?? "(missing)";
+  const label = (id: ReferentId) => Referents.nameOfId(views, id) ?? "(missing)";
   return `${label(edge.subject)} -(${edgeLabelOf(views, edge)})-> ${label(edge.object)}`;
 };
 

@@ -24,3 +24,6 @@ export type MoveId = typeof MoveId.type;
 
 export const WorkspaceId = Id.define("WorkspaceId");
 export type WorkspaceId = typeof WorkspaceId.type;
+
+export const BlockId = Id.define("BlockId");
+export type BlockId = typeof BlockId.type;

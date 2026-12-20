@@ -93,7 +93,7 @@ const TipRelations = (props: { session: ClientSession; referent: ReferentState; 
   const withSubject = (edge: StatedEdge) => props.subject !== undefined && (edge.subject === props.subject || edge.object === props.subject);
   const pair = createMemo(() => stated().filter(withSubject));
   const others = createMemo(() => stated().filter((edge) => !withSubject(edge)));
-  const label = (id: ReferentId) => (revision(), Referents.get(props.session, id)?.label ?? "(missing)");
+  const label = (id: ReferentId) => (revision(), Referents.nameOfId(props.session, id) ?? "(missing)");
   const [adding, setAdding] = createSignal(false);
   const role = useRole(() => props.session, () => {
     const id = workspace();

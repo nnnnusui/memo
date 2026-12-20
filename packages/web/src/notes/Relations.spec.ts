@@ -30,7 +30,7 @@ describe("Relations.candidates", () => {
     const mother = referentOf("母親", true);
     const topic = referentOf("父親");
     expect(Relations.candidates([topic, mother, father], "父").map((it) => it.id)).toEqual([father.id]);
-    const byLabel = [mother, father].sort((x, y) => x.label.localeCompare(y.label)).map((it) => it.id);
+    const byLabel = [mother, father].sort((x, y) => x.label!.localeCompare(y.label!)).map((it) => it.id);
     expect(Relations.candidates([topic, mother, father], "").map((it) => it.id)).toEqual(byLabel);
   });
 });

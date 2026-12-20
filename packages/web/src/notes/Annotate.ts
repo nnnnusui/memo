@@ -1,6 +1,6 @@
-import { AliasId, DocumentId, LinkId, PieceId, ReferentId, TextChunkId, type WorkspaceId } from "@/core/domain/id";
-import { describedBy, inverseOf, refersTo, relation as relationLink, subRelationOf } from "@/core/domain/link/LinkKind";
-import { commentKind, memoKind, topicKind, type ReferentParent } from "@/core/domain/referent/Referent";
+import { AliasId, BlockId, DocumentId, LinkId, PieceId, ReferentId, TextChunkId, type WorkspaceId } from "@/core/domain/id";
+import { inverseOf, refersTo, relation as relationLink, subRelationOf } from "@/core/domain/link/LinkKind";
+import { commentKind, memoKind, sectionKind, topicKind, type ReferentParent } from "@/core/domain/referent/Referent";
 import type { CharRef } from "@/core/domain/text/Piece";
 import type { Target } from "@/shared/core/es/runtime/Command";
 
@@ -14,32 +14,28 @@ export type Step = { target: Target; kind: string; payload: unknown };
 export type SelectedSpan = { chunk: TextChunkId; start: CharRef; end: CharRef; text: string };
 
 /**
- * Creates a referent with its details: the referent, a document titled with its label, the document's first text chunk, and
- * the `describedBy` link to the document. The details are created with the referent, by the one client that creates it,
- * so no two clients race to create them. The details document belongs to the referent, so whoever may change the
- * referent's own comment may write its details.
+ * Creates a referent with its details: the referent, which names the document as its details, the document, and its
+ * first block, a text block of a new text chunk. `label` is left out when it is `undefined`. The details are created
+ * with the referent, by the one client that creates it, so no two clients race to create them. The details document
+ * belongs to the referent, so whoever may change the referent's own comment may write its details.
  */
-const referentWithDetails = (kind: string, label: string, parent: ReferentParent) => {
+const referentWithDetails = (kind: string, label: string | undefined, parent: ReferentParent) => {
   const referent = ReferentId.generate();
   const document = DocumentId.generate();
   const chunk = TextChunkId.generate();
-  const link = LinkId.generate();
+  const block = BlockId.generate();
+  const named = label === undefined ? {} : { label };
   const steps: Step[] = [
-    { target: { kind: "referent", id: referent }, kind: "create", payload: { id: referent, kind, label, parent } },
     {
-      target: { kind: "document", id: document },
+      target: { kind: "referent", id: referent },
       kind: "create",
-      payload: { id: document, title: label, parent: { kind: "referent", id: referent } },
+      payload: { id: referent, kind, ...named, parent, details: document },
     },
+    { target: { kind: "document", id: document }, kind: "create", payload: { id: document, parent: { kind: "referent", id: referent } } },
     { target: { kind: "textChunk", id: chunk }, kind: "create", payload: { id: chunk, document } },
-    { target: { kind: "document", id: document }, kind: "addChunk", payload: { chunk, after: null } },
-    {
-      target: { kind: "link", id: link },
-      kind: "create",
-      payload: { id: link, kind: describedBy, source: { kind: "referent", id: referent }, target: { kind: "document", id: document } },
-    },
+    { target: { kind: "document", id: document }, kind: "addBlock", payload: { block: { id: block, kind: "text", chunk }, after: null } },
   ];
-  return { referent, document, chunk, steps };
+  return { referent, document, chunk, block, steps };
 };
 
 /** The `refersTo` link from `span` to `referent`, naming `alias` when the span reads as one. */
@@ -114,6 +110,30 @@ const newMemo = (title: string, workspace: WorkspaceId, text = "") => {
   return { memo: referent, document, chunk, steps: text === "" ? steps : [...steps, write] };
 };
 
+/**
+ * Adds a section to `document` after the block `after`, or first: a referent of kind `section` that belongs to the
+ * document, with its body as its details, holding one empty text block, and the embed that shows it in the document.
+ * @example
+ *   const { section, chunk, steps } = Annotate.newSection(document, null);
+ */
+const newSection = (document: DocumentId, after: BlockId | null) => {
+  const created = referentWithDetails(sectionKind, undefined, { kind: "document", id: document });
+  const embed = BlockId.generate();
+  const add: Step = {
+    target: { kind: "document", id: document },
+    kind: "addBlock",
+    payload: { block: { id: embed, kind: "embed", referent: created.referent }, after },
+  };
+  return { section: created.referent, body: created.document, chunk: created.chunk, embed, steps: [...created.steps, add] };
+};
+
+/**
+ * Removes the block `block` from `document`. Removing the embed of a section from the document it belongs to deletes
+ * the section; an embed elsewhere only goes.
+ */
+const removeBlock = (document: DocumentId, block: BlockId): Step =>
+  ({ target: { kind: "document", id: document }, kind: "removeBlock", payload: { block } });
+
 /** Marks the topic `referent` as a relation, which links may then be labeled with. */
 const markAsRelation = (referent: ReferentId): Step =>
   ({ target: { kind: "referent", id: referent }, kind: "markAsRelation", payload: {} });
@@ -179,6 +199,6 @@ const comment = (span: SelectedSpan, document: DocumentId, text: string): Step[]
  * sent.
  */
 export const Annotate = {
-  toExisting, toNewTopic, comment, referentWithDetails, newMemo, newRelation, relate, defineInverse, defineBroader, relabel,
+  toExisting, toNewTopic, comment, referentWithDetails, newMemo, newSection, removeBlock, newRelation, relate, defineInverse, defineBroader, relabel,
   unrelate, markAsRelation, unmarkAsRelation, undefine, promote,
 };

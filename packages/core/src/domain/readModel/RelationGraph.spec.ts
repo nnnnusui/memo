@@ -47,7 +47,7 @@ const sourcesOf = (links: LinkState[], deleted: string[] = []): RelationSources 
     },
     document: (key): DocumentState | undefined => {
       const parent = documents[key];
-      return parent ? { id: key, title: key, parent, chunks: [] } : undefined;
+      return parent ? { id: key, parent, blocks: [] } : undefined;
     },
   };
 };

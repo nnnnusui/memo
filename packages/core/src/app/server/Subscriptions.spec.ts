@@ -36,8 +36,10 @@ const setup = async () => {
   const piece = { id: PieceId.generate(), text: "Hello" };
   await send({ kind: "workspace", id: workspace }, "create", { id: workspace, name: "W" });
   await send({ kind: "access", id: workspace }, "open", { scope: workspace, owner: "alice" });
-  await send({ kind: "referent", id: memo }, "create", { id: memo, kind: "memo", label: "D", parent: { kind: "workspace", id: workspace } });
-  await send({ kind: "document", id: document }, "create", { id: document, title: "D", parent: { kind: "referent", id: memo } });
+  await send({ kind: "referent", id: memo }, "create", {
+    id: memo, kind: "memo", label: "D", parent: { kind: "workspace", id: workspace }, details: document,
+  });
+  await send({ kind: "document", id: document }, "create", { id: document, parent: { kind: "referent", id: memo } });
   await send({ kind: "textChunk", id: s }, "create", { id: s, document });
   await send({ kind: "textChunk", id: s }, "writeText", { piece, after: null });
   await send({ kind: "textChunk", id: t }, "create", { id: t, document });

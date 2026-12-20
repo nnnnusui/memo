@@ -60,7 +60,7 @@ export function RelationMapPanel(props: {
   const people = createMemo(() => graph.referents().filter((referent) => !leftOut().includes(referent.kind)));
   const toggle = (relation: ReferentId, on: boolean) =>
     setChosen((current) => (on ? [...current, relation] : current.filter((it) => it !== relation)));
-  const label = (id: ReferentId) => (revision(), Referents.get(props.session, id)?.label ?? "(missing)");
+  const label = (id: ReferentId) => (revision(), Referents.nameOfId(props.session, id) ?? "(missing)");
   const edgeLabel = (edge: RelationEdge) => (revision(), Relations.edgeLabelOf(props.session, edge));
 
   return (
@@ -86,7 +86,7 @@ export function RelationMapPanel(props: {
                 checked={chosen().includes(relation.id)}
                 onChange={(event) => toggle(relation.id, event.currentTarget.checked)}
               />
-              {relation.label}
+              {Referents.nameOf(relation)}
             </label>
           )}
         </For>
@@ -99,7 +99,7 @@ export function RelationMapPanel(props: {
             onChange={(event) => setCenter((event.currentTarget.value || undefined) as ReferentId | undefined)}
           >
             <option value="">(すべて)</option>
-            <For each={people()}>{(referent) => <option value={referent.id}>{referent.label}</option>}</For>
+            <For each={people()}>{(referent) => <option value={referent.id}>{Referents.nameOf(referent)}</option>}</For>
           </select>
         </label>
         <Show when={center()}>
@@ -123,7 +123,7 @@ export function RelationMapPanel(props: {
           >
             <option value="">自動 (力学)</option>
             <For each={graph.relations()}>
-              {(relation) => <option value={relation.id}>階層: 「{relation.label}」を上に</option>}
+              {(relation) => <option value={relation.id}>階層: 「{Referents.nameOf(relation)}」を上に</option>}
             </For>
           </select>
         </label>

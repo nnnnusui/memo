@@ -9,8 +9,9 @@ import type { AliasId, DocumentId, ReferentId, WorkspaceId } from "../id";
  * fields is open. `asRelation` marks a topic as a relation, such as 父親 or 出身大学, which links are labeled with, so
  * that one concept is both a topic and a relation; its properties, such as its inverse, are links of the kinds
  * `inverseOf` and `subRelationOf` to other relations. Aliases have their own IDs so that a link can name the alias a
- * text uses. Details are not part of the referent: they are a document that a `describedBy` link from the referent
- * points at, so they are text like any other.
+ * text uses. Details are not part of the referent: they are the document `details` names, which names the referent as
+ * its parent, so they are text like any other. A referent is named by its `label`, which is optional, as a section's
+ * or a memo's name comes from its body.
  *
  * A comment is promoted one way, to a topic of its workspace. A topic is marked as a relation, and unmarked again: the
  * links labeled with it are not checked here, so the client unmarks one only once none use it.
@@ -18,8 +19,9 @@ import type { AliasId, DocumentId, ReferentId, WorkspaceId } from "../id";
 export type ReferentState = {
   id: ReferentId;
   kind: string;
-  label: string;
+  label?: string;
   parent: ReferentParent;
+  details?: DocumentId;
   aliases: Readonly<Record<AliasId, string>>;
   asRelation?: true;
   deleted: boolean;
@@ -40,17 +42,27 @@ export const commentKind = "comment";
  */
 export const memoKind = "memo";
 
+/**
+ * The kind of a referent that is a part of a document, headed or not, such as a chapter or a break between scenes: its
+ * details are its body, embedded in the document it belongs to, its parent, whose roles it inherits.
+ */
+export const sectionKind = "section";
+
 /** Whether `referent` is a relation: a topic marked as one. */
 export const isRelation = (referent: Pick<ReferentState, "asRelation">): boolean => referent.asRelation === true;
 
-/** What a referent belongs to: a workspace, or for a comment, the document of the span it annotates. */
+/**
+ * What a referent belongs to: a workspace, or a document, the one a comment annotates or the one a section is first
+ * embedded in.
+ */
 export type ReferentParent = { kind: "workspace"; id: WorkspaceId } | { kind: "document"; id: DocumentId };
 
-type CreatePayload = { id: ReferentId; kind: string; label: string; parent: ReferentParent };
+type CreatePayload = { id: ReferentId; kind: string; label?: string; parent: ReferentParent; details?: DocumentId };
 
 /**
  * Why a command on a referent is refused. `notComment`: only a comment is promoted to a topic. `notTopic`: only a topic
  * is marked as a relation. `alreadyRelation`: the topic is marked already. `notRelation`: the referent is not marked.
+ * `alreadyDescribed`: the referent has details already. `notPart`: the referent does not belong to the document.
  */
 export type ReferentError
   = | { kind: "deleted" }
@@ -59,7 +71,9 @@ export type ReferentError
     | { kind: "notComment" }
     | { kind: "notTopic" }
     | { kind: "alreadyRelation" }
-    | { kind: "notRelation" };
+    | { kind: "notRelation" }
+    | { kind: "alreadyDescribed" }
+    | { kind: "notPart" };
 
 const Absent = DomainEntity.on<undefined>()(({ apply }) => ({
   created: apply<CreatePayload, ReferentState>(({ event }) => ({
@@ -69,13 +83,18 @@ const Absent = DomainEntity.on<undefined>()(({ apply }) => ({
   })),
 }))((define) => ({
   create: define.handle<CreatePayload, ["created"]>()<ReferentError>(({ command }) =>
-    command.payload.label.trim() === ""
+    command.payload.label?.trim() === ""
       ? { ok: false, error: { kind: "emptyLabel" } }
       : { ok: true, events: [{ kind: "created", payload: command.payload }] }),
 }));
 
 const Present = DomainEntity.on<ReferentState>()(({ apply }) => ({
   renamed: apply<{ label: string }>(({ state, event }) => ({ ...state, label: event.payload.label })),
+  unlabeled: apply<Record<string, never>>(({ state }) => {
+    const { label: _label, ...rest } = state;
+    return rest;
+  }),
+  described: apply<{ details: DocumentId }>(({ state, event }) => ({ ...state, details: event.payload.details })),
   aliasAdded: apply<{ alias: AliasId; text: string }>(({ state, event }) => ({
     ...state,
     aliases: { ...state.aliases, [event.payload.alias]: event.payload.text },
@@ -97,6 +116,17 @@ const Present = DomainEntity.on<ReferentState>()(({ apply }) => ({
     if (state.deleted) return { ok: false, error: { kind: "deleted" } };
     if (command.payload.label.trim() === "") return { ok: false, error: { kind: "emptyLabel" } };
     return { ok: true, events: [{ kind: "renamed", payload: command.payload }] };
+  }),
+  /** Takes the label off, so the referent is named by its body, or by its kind. */
+  unlabel: define.handle<Record<string, never>, ["unlabeled"]>()<ReferentError>(({ state }) => {
+    if (state.deleted) return { ok: false, error: { kind: "deleted" } };
+    return { ok: true, events: [{ kind: "unlabeled", payload: {} }] };
+  }),
+  /** Gives a referent that has none its details, the document `details`, which is then created under it. */
+  describe: define.handle<{ details: DocumentId }, ["described"]>()<ReferentError>(({ state, command }) => {
+    if (state.deleted) return { ok: false, error: { kind: "deleted" } };
+    if (state.details !== undefined) return { ok: false, error: { kind: "alreadyDescribed" } };
+    return { ok: true, events: [{ kind: "described", payload: command.payload }] };
   }),
   addAlias: define.handle<{ alias: AliasId; text: string }, ["aliasAdded"]>()<ReferentError>(({ state, command }) => {
     if (state.deleted) return { ok: false, error: { kind: "deleted" } };
@@ -132,6 +162,17 @@ const Present = DomainEntity.on<ReferentState>()(({ apply }) => ({
   }),
   delete: define.handle<Record<string, never>, ["deleted"]>()<ReferentError>(({ state }) => {
     if (state.deleted) return { ok: false, error: { kind: "deleted" } };
+    return { ok: true, events: [{ kind: "deleted", payload: {} }] };
+  }),
+  /**
+   * Deletes the referent when it belongs to `document`, such as a section whose embed was removed from the document it
+   * belongs to; one that belongs elsewhere is refused with `notPart`, and stays.
+   */
+  deleteAsPartOf: define.handle<{ document: DocumentId }, ["deleted"]>()<ReferentError>(({ state, command }) => {
+    if (state.deleted) return { ok: false, error: { kind: "deleted" } };
+    if (state.parent.kind !== "document" || state.parent.id !== command.payload.document) {
+      return { ok: false, error: { kind: "notPart" } };
+    }
     return { ok: true, events: [{ kind: "deleted", payload: {} }] };
   }),
 }));

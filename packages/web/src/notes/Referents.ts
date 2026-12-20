@@ -1,8 +1,8 @@
 import type { DocumentParent, DocumentState } from "@/core/domain/document/Document";
 import type { DocumentId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/link/Link";
-import { describedBy, refersTo } from "@/core/domain/link/LinkKind";
-import { commentKind, memoKind, type ReferentParent, type ReferentState } from "@/core/domain/referent/Referent";
+import { refersTo } from "@/core/domain/link/LinkKind";
+import { commentKind, memoKind, sectionKind, topicKind, type ReferentParent, type ReferentState } from "@/core/domain/referent/Referent";
 import type { TextChunkState } from "@/core/domain/textChunk/TextChunk";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
@@ -110,13 +110,26 @@ const workspaceOf = (views: Views, referent: ReferentId): WorkspaceId | undefine
 
 const textOf = (list: readonly VisibleChar[]): string => list.map((char) => char.text).join("");
 
+/** What a referent without a label is called, by its kind, such as 無題のメモ. */
+const untitled: Readonly<Record<string, string>> = {
+  [memoKind]: "無題のメモ",
+  [sectionKind]: "無題の区切り",
+  [commentKind]: "コメント",
+  [topicKind]: "無題のトピック",
+};
+
 /**
- * The document of a referent's details, among `links`, the links from it: the target of its first `describedBy`
- * link. `undefined` when it has none, or while its links are not known yet.
+ * The name a referent is shown by: its label, or what its kind is called when it has none.
+ * @example
+ *   Referents.nameOf({ kind: "memo" }); // "無題のメモ"
  */
-const detailsOf = (links: readonly LinkState[]): DocumentId | undefined => {
-  const link = links.find((it) => it.kind === describedBy && it.target.kind === "document");
-  return link?.target.kind === "document" ? link.target.id : undefined;
+const nameOf = (referent: Pick<ReferentState, "kind" | "label">): string =>
+  referent.label ?? untitled[referent.kind] ?? "無題";
+
+/** The name of the referent `id`, as `nameOf` gives it, or `undefined` while it is not known or once it is deleted. */
+const nameOfId = (views: Views, id: ReferentId): string | undefined => {
+  const referent = get(views, id);
+  return referent && nameOf(referent);
 };
 
 /** The visible text of `chunks`, joined by line breaks, such as the text chunks of a referent's details. */
@@ -136,11 +149,11 @@ const summarize = (text: string, length = summaryLength): string => {
 const normalize = (text: string): string => text.trim().toLowerCase();
 
 /**
- * The kinds of referent a span is not linked to by default, as what it is about: comments, and memos, which are pages
- * rather than what a text is about. A filter of the candidates replaces this list by passing `kinds`; the domain allows
+ * The kinds of referent a span is not linked to by default, as what it is about: comments, and memos and sections,
+ * which are pages and parts of them rather than what a text is about. A filter of the candidates replaces this list by passing `kinds`; the domain allows
  * a link to either. A relation is a topic, so a span may be about it too.
  */
-const notCandidates: readonly string[] = [commentKind, memoKind];
+const notCandidates: readonly string[] = [commentKind, memoKind, sectionKind];
 
 /**
  * The referents a span may refer to, of `kinds` or else other than those of `notCandidates`: those whose label or an
@@ -149,7 +162,7 @@ const notCandidates: readonly string[] = [commentKind, memoKind];
 const candidates = (all: readonly ReferentState[], span: string, options: { kinds?: readonly string[] } = {}): ReferentState[] => {
   const text = normalize(span);
   if (text === "") return [];
-  const names = (it: ReferentState) => [it.label, ...Object.values(it.aliases)].map(normalize).filter((n) => n !== "");
+  const names = (it: ReferentState) => [it.label ?? "", ...Object.values(it.aliases)].map(normalize).filter((n) => n !== "");
   const { kinds } = options;
   const referents = all.filter((it) => (kinds ? kinds.includes(it.kind) : !notCandidates.includes(it.kind)));
   const exact = referents.filter((it) => names(it).includes(text));
@@ -170,7 +183,7 @@ export const searchLimit = 10;
  */
 const search = (all: readonly ReferentState[], text: string, limit = searchLimit): ReferentState[] => {
   const found = text.trim() === ""
-    ? all.filter((it) => !notCandidates.includes(it.kind)).sort((a, b) => a.label.localeCompare(b.label))
+    ? all.filter((it) => !notCandidates.includes(it.kind)).sort((a, b) => nameOf(a).localeCompare(nameOf(b)))
     : candidates(all, text);
   return found.slice(0, limit);
 };
@@ -235,6 +248,6 @@ const marks = (
 
 /** Lookups of referents, their details and the text that mentions them, over the streams a client holds. */
 export const Referents = {
-  get, referentsOf, linksOf, chars, placeChain, placeOf, referentChain, workspaceOf, detailsOf, textOfChunks, summarize, candidates, search,
+  get, referentsOf, linksOf, chars, placeChain, placeOf, referentChain, workspaceOf, nameOf, nameOfId, textOfChunks, summarize, candidates, search,
   isMention, mentionText, related, marks,
 };

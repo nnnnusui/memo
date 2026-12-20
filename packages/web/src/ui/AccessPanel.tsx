@@ -9,6 +9,7 @@ import type { WorkspaceState } from "@/core/domain/workspace/Workspace";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { createRevision } from "@/web/fn/createRevision";
 import { Grants } from "@/web/notes/Grants";
+import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
 import { useAggregates } from "./subscription";
@@ -59,8 +60,9 @@ export function AccessPanel(props: {
     const list: Scope[] = [{ id: props.workspace, label: `ワークスペース「${workspaceName ?? "…"}」`, above: [] }];
     const id = document();
     if (id) {
-      const title = (props.session.view({ kind: "document", id }) as DocumentState | undefined)?.title;
-      list.push({ id, label: `ドキュメント「${title ?? "…"}」`, above: [props.workspace] });
+      const document = props.session.view({ kind: "document", id }) as DocumentState | undefined;
+      const owner = document && Referents.nameOfId(props.session, document.parent.id);
+      list.push({ id, label: `ドキュメント「${owner ?? "…"}」`, above: [props.workspace] });
     }
     return list;
   });

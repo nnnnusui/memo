@@ -3,9 +3,6 @@
  * the ones the domain, access control and the read models rely on.
  */
 
-/** A link from a referent to the document of its details. */
-export const describedBy = "describedBy";
-
 /** A link from a span of text to the referent it is about. It states no relation: a `relation` link does. */
 export const refersTo = "refersTo";
 

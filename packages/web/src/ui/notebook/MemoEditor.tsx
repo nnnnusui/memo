@@ -36,11 +36,11 @@ export function MemoEditor(props: { session: ClientSession; memo: ReferentId; on
         {(current) => (
           <Show
             when={!readOnly()}
-            fallback={<h2 class="font-bold text-2xl">{current().label}</h2>}
+            fallback={<h2 class="font-bold text-2xl">{Referents.nameOf(current())}</h2>}
           >
             <input class="px-1 bg-transparent border-b border-transparent focus:border-dim/40 outline-none font-bold text-2xl"
               aria-label="メモのタイトル"
-              value={current().label}
+              value={Referents.nameOf(current())}
               onChange={(event) => rename(event.currentTarget.value)}
               onKeyDown={(event) => {
                 if (event.key === "Enter") event.currentTarget.blur();

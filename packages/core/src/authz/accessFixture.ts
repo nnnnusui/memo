@@ -23,12 +23,14 @@ export const sampleIndex = () => {
     event("workspace:w", "created", { id: "w", name: "W" }),
     event("access:w", "opened", { scope: "w", owner: "alice" }),
     event("access:w", "granted", { user: "bob", role: "commenter" }),
-    event("referent:m", "created", { id: "m", kind: "memo", label: "D", parent: { kind: "workspace", id: "w" } }),
-    event("document:d", "created", { id: "d", title: "D", parent: { kind: "referent", id: "m" } }),
+    event("referent:m", "created", { id: "m", kind: "memo", label: "D", parent: { kind: "workspace", id: "w" }, details: "d" }),
+    event("document:d", "created", { id: "d", parent: { kind: "referent", id: "m" } }),
     event("textChunk:s", "created", { id: "s", document: "d" }),
     event("textChunk:s", "textWritten", { piece: { id: "p", text: "ES" }, after: null }),
-    event("referent:c", "created", { id: "c", kind: "comment", label: "ES", parent: { kind: "document", id: "d" } }, bob),
-    event("document:cd", "created", { id: "cd", title: "ES", parent: { kind: "referent", id: "c" } }, bob),
+    event("referent:c", "created", {
+      id: "c", kind: "comment", label: "ES", parent: { kind: "document", id: "d" }, details: "cd",
+    }, bob),
+    event("document:cd", "created", { id: "cd", parent: { kind: "referent", id: "c" } }, bob),
     event("textChunk:cs", "created", { id: "cs", document: "cd" }, bob),
     event("link:l", "created", {
       id: "l",

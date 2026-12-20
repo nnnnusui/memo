@@ -25,8 +25,9 @@ memo「買い物」
   such as a break between scenes of a novel, has none. The level of a heading comes from how deep its section is
   embedded, with no fixed levels.
 - **A referent has at most one details document, named by its field `details`**, in place of the `describedBy` link
-  and of the document's own `parent` and `title`: the pairing is held once, the scope tree takes the referent that
-  names a document as its parent, and the referent's name stands for the title.
+  and of the document's `title`, as the referent's name stands for the title. The document keeps its `parent`, set when
+  it is created and never changed, so clients follow text up to its referent without a query; creating it needs its
+  parent to name it as its details already, so the two never disagree.
 - **A document is the order of a body, kept apart from its referent**: a referent is small and read widely, by lists,
   tooltips and candidates, while the order of a body is read when it is opened, and changing it is writing, which is
   authorized as text is. Each item is a text block, a text chunk with an optional style such as a heading, or an
@@ -34,7 +35,7 @@ memo「買い物」
 
 ```text
 Referent  { kind, label?, derivedName?, aliases, parent, details }    what it is
-Document  { blocks: [ text(TextChunk, style?) | embed(Referent) ] }   the order of its body
+Document  { parent, blocks: [ text(TextChunk, style?) | embed(Referent) ] }   the order of its body
 TextChunk { placement, lineStyles }                                   the unit of editing
 ```
 
@@ -83,9 +84,6 @@ Decided when they come up.
   client moves the first's kind onto the remaining break in the same flow, as most editors keep the first's.
 - **Paragraphs**: a unit per line break, managed apart as `Paragraph`, if blocks need to be referred to or commented
   on one by one.
-- **Whether the policy may authorize creating a document from the referent that names it**: with the pairing held by
-  the referent alone, creating a document is decided by what `referent.created` recorded before it, rather than by a
-  parent in its own payload; the flow already sends the referent first.
 
 ## Steps
 
@@ -93,8 +91,8 @@ Decided when they come up.
    in place of sections as the unit of editing. `docs/ARCHITECTURE.md` and the Glossary describe what is built, so
    each later step updates them as it builds its part.
 2. Rename the `Section` aggregate to `TextChunk`, with its stream kind, IDs, events, read models and UI names.
-3. Domain: `Referent.details` in place of the `describedBy` link and the document's `parent` and `title`, with the
-   scope tree and the policy reading it; an optional label; the kind `section`, its parent and the role of writing
+3. Domain: `Referent.details` in place of the `describedBy` link and the document's `title`, with the policy
+   checking that a document's parent names it; an optional label; the kind `section`, its parent and the role of writing
    it; the document's items as styled text blocks or embeds, with the commands that add, style, move and remove them,
    removing the owning embed deleting its section; the policy of each.
 4. The process manager of derived names, and the kinds of lines in text chunks, with how the editable text shows them.

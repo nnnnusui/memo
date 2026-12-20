@@ -53,7 +53,7 @@ const RelationItem = (props: {
   onOpen: (referent: ReferentId) => void;
 }) => {
   const revision = createRevision((listener) => props.session.subscribe(listener));
-  const label = (id: ReferentId) => (revision(), Referents.get(props.session, id)?.label ?? "(missing)");
+  const label = (id: ReferentId) => (revision(), Referents.nameOfId(props.session, id) ?? "(missing)");
   const object = () => (
     <button class="text-link hover:underline"
       type="button"
@@ -236,12 +236,15 @@ function DetailBody(props: {
   useAggregate(() => ({ kind: "referent", id: props.referent }));
   const referent = createMemo(() => (revision(), Referents.get(props.session, props.referent)));
   const details = useDetails(() => props.referent);
+  const outgoingIds = useWatch(() => ({ kind: "linksFrom", id: props.referent }));
+  useAggregates(() => (outgoingIds() ?? []).map((id): Target => ({ kind: "link", id })));
+  const outgoing = createMemo(() => (revision(), Referents.linksOf(props.session, outgoingIds() ?? [])));
   const incomingIds = useWatch(() => ({ kind: "linksTo", id: props.referent }));
   useAggregates(() => (incomingIds() ?? []).map((id): Target => ({ kind: "link", id })));
   const incoming = createMemo(() => (revision(), Referents.linksOf(props.session, incomingIds() ?? [])));
   const mentions = createMemo(() => incoming().filter(Referents.isMention));
   const relations = createMemo(() =>
-    Referents.related(props.referent, [...details.links(), ...incoming()]).filter((relation) => !isRelational(relation.link)));
+    Referents.related(props.referent, [...outgoing(), ...incoming()]).filter((relation) => !isRelational(relation.link)));
   const workspace = createMemo((): WorkspaceId | undefined => {
     const parent = referent()?.parent;
     return parent?.kind === "workspace" ? parent.id : undefined;
@@ -257,7 +260,7 @@ function DetailBody(props: {
     revision();
     return relations().map((relation) => ({
       ...relation,
-      label: Referents.get(props.session, relation.other)?.label ?? "(missing)",
+      label: Referents.nameOfId(props.session, relation.other) ?? "(missing)",
     }));
   });
 
@@ -269,7 +272,7 @@ function DetailBody(props: {
         {(current) => (
           <>
             <header class="flex flex-wrap items-baseline gap-2">
-              <h3 class="font-bold">{current().label}</h3>
+              <h3 class="font-bold">{Referents.nameOf(current())}</h3>
               <EditToggle class="self-center" />
               <span class="text-xs text-dim"
                 data-testid="referent-kind"
