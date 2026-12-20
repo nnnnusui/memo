@@ -42,7 +42,8 @@ export const topicKind = "topic";
 export const commentKind = "comment";
 
 /**
- * The kind of a referent that is a page of its workspace, a memo: its label is its title and its details are its text.
+ * The kind of a referent that is a page of its workspace, a memo: its details are its text, whose heading block is its
+ * title, so it needs no label.
  * Its text is written as editors write a document, and the spans in it state no relation from it.
  */
 export const memoKind = "memo";

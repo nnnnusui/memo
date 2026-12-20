@@ -126,7 +126,7 @@ describe("Relations over a client session", () => {
     const mentions = RelationGraph.mentions(Relations.sourcesOf(session, links));
     expect(mentions.map((edge) => Relations.describe(session, edge))).toEqual(["Aさん -(言及)-> Cさん"]);
     expect(Relations.subjectOfChunk(session, a.chunk)).toBe(a.referent);
-    const memo = Annotate.newMemo("メモ", workspace);
+    const memo = Annotate.newMemo(workspace, { title: "メモ" });
     await run(memo.steps);
     await retain([{ kind: "textChunk", id: memo.chunk }, { kind: "document", id: memo.document }, { kind: "referent", id: memo.memo }]);
     expect(Relations.subjectOfChunk(session, memo.chunk)).toBeUndefined();

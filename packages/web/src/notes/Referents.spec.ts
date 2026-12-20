@@ -100,7 +100,7 @@ describe("Referents over a client session", () => {
       return session.answer(query) ?? [];
     };
     const workspace = WorkspaceId.generate();
-    const { document, chunk, steps: memo } = Annotate.newMemo("D", workspace);
+    const { document, chunk, steps: memo } = Annotate.newMemo(workspace, { title: "D" });
     const piece = { id: PieceId.generate(), text: "ES では状態をイベントから組み立てる" };
     await send({ kind: "workspace", id: workspace }, "create", { id: workspace, name: "W" });
     await send({ kind: "access", id: workspace }, "open", { scope: workspace, owner: "A" });

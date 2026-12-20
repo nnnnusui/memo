@@ -29,7 +29,6 @@ import { useRejectionToasts } from "../toast/RejectionToasts";
 import { MemoEditor } from "./MemoEditor";
 
 /** The title a new memo starts with, as a referent needs a label. */
-const untitled = "無題のメモ";
 
 /** What the right column shows: the detail view of a referent, or the relation map; nothing while it is closed. */
 type Side = { kind: "detail"; referent: ReferentId } | { kind: "map" } | undefined;
@@ -63,7 +62,7 @@ export function NotebookView(props: { session: ClientSession; workspace: Workspa
   };
   const adding = useOperation(props.session);
   const addMemo = () => {
-    const created = Annotate.newMemo(untitled, props.workspace);
+    const created = Annotate.newMemo(props.workspace);
     adding.send(created.steps);
     setMemo(created.memo);
   };

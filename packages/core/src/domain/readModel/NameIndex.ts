@@ -31,21 +31,28 @@ const textChunk = TextChunk as unknown as AnyAggregate;
 const kindOf = (stream: string): string => stream.slice(0, stream.indexOf(":"));
 const idOf = (stream: string): string => stream.slice(stream.indexOf(":") + 1);
 
+/** The first line of `text`, trimmed and cut to `nameLength` with an ellipsis, or `undefined` when it is empty. */
+const firstLine = (text: string): string | undefined => {
+  const line = Array.from(text.split("\n")[0]!.trim());
+  if (line.length === 0) return undefined;
+  return line.length > nameLength ? `${line.slice(0, nameLength).join("")}…` : line.join("");
+};
+
 /**
  * The name a body gives, from the text of its blocks: the first line of its heading, the first block when it is styled
- * `headingStyle`, else the first line of its first text block, trimmed and cut to `nameLength` with an ellipsis.
- * Only the first line is read, so edits further in never rename it. `undefined` for a body with no text there.
+ * `headingStyle`, else, while the heading is empty or there is none, the first line of its first other text block,
+ * trimmed and cut to `nameLength` with an ellipsis. Only first lines are read, so edits further in never rename it.
+ * `undefined` for a body with no text there.
  * @example
  *   derivedName(blocks, textOf); // "食品" for a body headed 「食品」
  */
 export const derivedName = (blocks: DocumentState["blocks"], textOf: (chunk: TextChunkId) => string): string | undefined => {
   const first = blocks[0];
   const heading = first?.kind === "text" && first.style === headingStyle ? first.chunk : undefined;
-  const chunk = heading ?? Blocks.chunksOf(blocks)[0];
-  if (chunk === undefined) return undefined;
-  const line = Array.from(textOf(chunk).split("\n")[0]!.trim());
-  if (line.length === 0) return undefined;
-  return line.length > nameLength ? `${line.slice(0, nameLength).join("")}…` : line.join("");
+  const fromHeading = heading === undefined ? undefined : firstLine(textOf(heading));
+  if (fromHeading !== undefined) return fromHeading;
+  const body = Blocks.chunksOf(blocks).find((chunk) => chunk !== heading);
+  return body === undefined ? undefined : firstLine(textOf(body));
 };
 
 /**

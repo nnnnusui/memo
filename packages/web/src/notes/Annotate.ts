@@ -1,6 +1,7 @@
 import { AliasId, BlockId, DocumentId, LinkId, PieceId, ReferentId, TextChunkId, type WorkspaceId } from "@/core/domain/id";
 import { inverseOf, refersTo, relation as relationLink, subRelationOf } from "@/core/domain/link/LinkKind";
 import { commentKind, memoKind, sectionKind, topicKind, type ReferentParent } from "@/core/domain/referent/Referent";
+import { headingStyle } from "@/core/domain/style/Style";
 import type { CharRef } from "@/core/domain/text/Piece";
 import type { Target } from "@/shared/core/es/runtime/Command";
 
@@ -14,6 +15,29 @@ export type Step = { target: Target; kind: string; payload: unknown };
 export type SelectedSpan = { chunk: TextChunkId; start: CharRef; end: CharRef; text: string };
 
 /**
+ * Adds a text block of a new text chunk to `document` after the block `after`, or first, styled with `style` when it
+ * is given.
+ */
+const newTextBlock = (document: DocumentId, after: BlockId | null, style?: ReferentId) => {
+  const chunk = TextChunkId.generate();
+  const block = BlockId.generate();
+  const styled = style === undefined ? {} : { style };
+  const steps: Step[] = [
+    { target: { kind: "textChunk", id: chunk }, kind: "create", payload: { id: chunk, document } },
+    {
+      target: { kind: "document", id: document },
+      kind: "addBlock",
+      payload: { block: { id: block, kind: "text", chunk, ...styled }, after },
+    },
+  ];
+  return { chunk, block, steps };
+};
+
+/** The step that writes `text` at the start of `chunk`, or none when it is empty. */
+const writeAtStart = (chunk: TextChunkId, text: string): Step[] =>
+  (text === "" ? [] : [{ target: { kind: "textChunk", id: chunk }, kind: "writeText", payload: { piece: { id: PieceId.generate(), text }, after: null } }]);
+
+/**
  * Creates a referent with its details: the referent, which names the document as its details, the document, and its
  * first block, a text block of a new text chunk. `label` is left out when it is `undefined`. The details are created
  * with the referent, by the one client that creates it, so no two clients race to create them. The details document
@@ -22,9 +46,8 @@ export type SelectedSpan = { chunk: TextChunkId; start: CharRef; end: CharRef; t
 const referentWithDetails = (kind: string, label: string | undefined, parent: ReferentParent) => {
   const referent = ReferentId.generate();
   const document = DocumentId.generate();
-  const chunk = TextChunkId.generate();
-  const block = BlockId.generate();
   const named = label === undefined ? {} : { label };
+  const first = newTextBlock(document, null);
   const steps: Step[] = [
     {
       target: { kind: "referent", id: referent },
@@ -32,10 +55,27 @@ const referentWithDetails = (kind: string, label: string | undefined, parent: Re
       payload: { id: referent, kind, ...named, parent, details: document },
     },
     { target: { kind: "document", id: document }, kind: "create", payload: { id: document, parent: { kind: "referent", id: referent } } },
-    { target: { kind: "textChunk", id: chunk }, kind: "create", payload: { id: chunk, document } },
-    { target: { kind: "document", id: document }, kind: "addBlock", payload: { block: { id: block, kind: "text", chunk }, after: null } },
+    ...first.steps,
   ];
-  return { referent, document, chunk, block, steps };
+  return { referent, document, chunk: first.chunk, block: first.block, steps };
+};
+
+/**
+ * Creates a referent of `kind` without a label, whose body starts with a heading block and a text block after it, so
+ * it is named by what its heading says.
+ */
+const headed = (kind: string, parent: ReferentParent) => {
+  const referent = ReferentId.generate();
+  const document = DocumentId.generate();
+  const heading = newTextBlock(document, null, headingStyle);
+  const body = newTextBlock(document, heading.block);
+  const steps: Step[] = [
+    { target: { kind: "referent", id: referent }, kind: "create", payload: { id: referent, kind, parent, details: document } },
+    { target: { kind: "document", id: document }, kind: "create", payload: { id: document, parent: { kind: "referent", id: referent } } },
+    ...heading.steps,
+    ...body.steps,
+  ];
+  return { referent, document, heading: heading.chunk, chunk: body.chunk, steps };
 };
 
 /** The `refersTo` link from `span` to `referent`, naming `alias` when the span reads as one. */
@@ -95,37 +135,49 @@ const newRelation = (label: string, workspace: WorkspaceId) => {
 };
 
 /**
- * Creates a memo of `workspace` titled `title`: a referent of kind `memo` with its details, which are its text, and
- * `text` written into them when it is not empty.
+ * Creates a memo of `workspace`: a referent of kind `memo` without a label, whose details are its text, a heading
+ * block that titles it and a text block after it, with `title` and `text` written into them when they are not empty.
+ * The memo is named by the name derived from its heading.
  * @example
- *   const { memo, chunk, steps } = Annotate.newMemo("買い物", workspace, "牛乳と卵");
+ *   const { memo, heading, chunk, steps } = Annotate.newMemo(workspace, { title: "買い物", text: "牛乳と卵" });
  */
-const newMemo = (title: string, workspace: WorkspaceId, text = "") => {
-  const { referent, document, chunk, steps } = referentWithDetails(memoKind, title, { kind: "workspace", id: workspace });
-  const write: Step = {
-    target: { kind: "textChunk", id: chunk },
-    kind: "writeText",
-    payload: { piece: { id: PieceId.generate(), text }, after: null },
-  };
-  return { memo: referent, document, chunk, steps: text === "" ? steps : [...steps, write] };
+const newMemo = (workspace: WorkspaceId, written: { title?: string; text?: string } = {}) => {
+  const created = headed(memoKind, { kind: "workspace", id: workspace });
+  const steps = [...created.steps, ...writeAtStart(created.heading, written.title ?? ""), ...writeAtStart(created.chunk, written.text ?? "")];
+  return { memo: created.referent, document: created.document, heading: created.heading, chunk: created.chunk, steps };
 };
 
 /**
  * Adds a section to `document` after the block `after`, or first: a referent of kind `section` that belongs to the
- * document, with its body as its details, holding one empty text block, and the embed that shows it in the document.
+ * document, with its body as its details, and the embed that shows it in the document. Its body holds a heading
+ * block and a text block after it, or with `headed` false one text block, for a section without a heading.
  * @example
- *   const { section, chunk, steps } = Annotate.newSection(document, null);
+ *   const { section, heading, chunk, steps } = Annotate.newSection(document, null);
  */
-const newSection = (document: DocumentId, after: BlockId | null) => {
-  const created = referentWithDetails(sectionKind, undefined, { kind: "document", id: document });
+const newSection = (document: DocumentId, after: BlockId | null, headedSection = true) => {
+  const parent = { kind: "document", id: document } as const;
+  const created = headedSection
+    ? headed(sectionKind, parent)
+    : { ...referentWithDetails(sectionKind, undefined, parent), heading: undefined };
   const embed = BlockId.generate();
   const add: Step = {
     target: { kind: "document", id: document },
     kind: "addBlock",
     payload: { block: { id: embed, kind: "embed", referent: created.referent }, after },
   };
-  return { section: created.referent, body: created.document, chunk: created.chunk, embed, steps: [...created.steps, add] };
+  return {
+    section: created.referent,
+    body: created.document,
+    heading: created.heading,
+    chunk: created.chunk,
+    embed,
+    steps: [...created.steps, add],
+  };
 };
+
+/** Styles the text block `block` of `document` with `style`, or takes its style off with `null`. */
+const styleBlock = (document: DocumentId, block: BlockId, style: ReferentId | null): Step =>
+  ({ target: { kind: "document", id: document }, kind: "styleBlock", payload: { block, style } });
 
 /**
  * Removes the block `block` from `document`. Removing the embed of a section from the document it belongs to deletes
@@ -199,6 +251,6 @@ const comment = (span: SelectedSpan, document: DocumentId, text: string): Step[]
  * sent.
  */
 export const Annotate = {
-  toExisting, toNewTopic, comment, referentWithDetails, newMemo, newSection, removeBlock, newRelation, relate, defineInverse, defineBroader, relabel,
+  toExisting, toNewTopic, comment, referentWithDetails, newMemo, newSection, newTextBlock, styleBlock, removeBlock, newRelation, relate, defineInverse, defineBroader, relabel,
   unrelate, markAsRelation, unmarkAsRelation, undefine, promote,
 };

@@ -25,7 +25,7 @@ import { UnmarkRelation } from "./relation/UnmarkRelation";
 import { ReferentSearch } from "./ReferentSearch";
 import { useRelationGraph, type RelationGraphReader } from "./relation/useRelationGraph";
 import { OperationNote, useOperation, type Operation } from "./operation";
-import { TextChunkView } from "./TextChunkView";
+import { BodyView } from "./document/BodyView";
 import { useAggregate, useAggregates, useDetails, useWatch } from "./subscription";
 
 /** One mention, read in the text chunks that place the piece its span starts in. */
@@ -300,9 +300,11 @@ function DetailBody(props: {
 
       <section class="flex flex-col gap-2">
         <h4 class="font-bold text-sm text-dim">詳細</h4>
-        <For each={details.chunks()} fallback={<p class="text-sm text-dim">詳細の Document がありません</p>}>
-          {(chunk) => <TextChunkView session={props.session} chunk={chunk} onOpen={props.onOpen} />}
-        </For>
+        <Show when={details.known() && details.document() === undefined}
+          fallback={<BodyView session={props.session} referent={props.referent} depth={1} ancestors={[]} onOpen={props.onOpen} />}
+        >
+          <p class="text-sm text-dim">詳細の Document がありません</p>
+        </Show>
       </section>
 
       <section>

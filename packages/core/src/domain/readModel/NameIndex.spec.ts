@@ -11,10 +11,11 @@ const texts: Record<string, string> = { h: "食品\n生鮮", b: "  牛乳と卵\
 const textOf = (chunk: TextChunkId) => texts[chunk] ?? "";
 
 describe("derivedName", () => {
-  it("takes the first line of the heading, else of the first text block, trimmed and cut", () => {
+  it("takes the first line of the heading, else of the first other text block, trimmed and cut", () => {
     expect(derivedName([text("1", "h", headingStyle), text("2", "b")], textOf)).toBe("食品");
     expect(derivedName([text("1", "b", "quote"), text("2", "h")], textOf)).toBe("牛乳と卵");
     expect(derivedName([{ id: "0", kind: "embed", referent: "s" } as Block, text("1", "b")], textOf)).toBe("牛乳と卵");
+    expect(derivedName([text("1", "e", headingStyle), text("2", "b")], textOf)).toBe("牛乳と卵");
     expect(derivedName([text("1", "e")], textOf)).toBeUndefined();
     expect(derivedName([], textOf)).toBeUndefined();
     expect(derivedName([text("1", "l")], textOf)).toBe(`${"あ".repeat(nameLength)}…`);

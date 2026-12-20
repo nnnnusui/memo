@@ -28,7 +28,7 @@ describe("a local server", () => {
     const { run, deleted, document, workspace } = await setup();
     const { section, embed, steps } = Annotate.newSection(document, null);
     await run(steps);
-    const other = Annotate.newMemo("Other", workspace);
+    const other = Annotate.newMemo(workspace, { title: "Other" });
     const elsewhere = BlockId.generate();
     await run([...other.steps, {
       target: { kind: "document", id: other.document },

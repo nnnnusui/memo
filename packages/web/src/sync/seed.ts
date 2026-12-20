@@ -30,7 +30,7 @@ export type Seeded = {
 export const seedNote = (server: LocalServer, owner: string, members: Readonly<Record<string, Role>> = {}): Seeded => {
   const author = Actor.user(owner);
   const workspace = WorkspaceId.generate();
-  const memo = Annotate.newMemo("Learning notes", workspace);
+  const memo = Annotate.newMemo(workspace, { title: "Learning notes" });
   const { document, chunk } = memo;
   const piece: Piece = { id: PieceId.generate(), text: sentence };
 

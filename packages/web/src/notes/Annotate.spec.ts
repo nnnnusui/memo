@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { headingStyle } from "@/core/domain/style/Style";
+
 import { AliasId, DocumentId, LinkId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/link/Link";
 
@@ -50,18 +52,32 @@ describe("Annotate", () => {
     expect(linkOf(steps[4]).target).toEqual({ kind: "referent", id: referent });
   });
 
-  it("creates a memo of the workspace with its details, writing its text only when there is some", () => {
+  it("creates a memo of the workspace without a label, titled by its heading block, writing only what is given", () => {
     const workspace = WorkspaceId.generate();
-    const { memo, document, chunk: text, steps } = Annotate.newMemo("買い物", workspace, "牛乳と卵");
+    const { memo, document, heading, chunk: text, steps } = Annotate.newMemo(workspace, { title: "買い物", text: "牛乳と卵" });
     expect(summaryOf(steps)).toEqual([
-      "referent.create", "document.create", "textChunk.create", "document.addBlock", "textChunk.writeText",
+      "referent.create", "document.create", "textChunk.create", "document.addBlock", "textChunk.create", "document.addBlock",
+      "textChunk.writeText", "textChunk.writeText",
     ]);
-    expect(steps[0]?.payload).toEqual({
-      id: memo, kind: "memo", label: "買い物", parent: { kind: "workspace", id: workspace }, details: document,
+    expect(steps[0]?.payload).toEqual({ id: memo, kind: "memo", parent: { kind: "workspace", id: workspace }, details: document });
+    expect(steps[3]?.payload).toMatchObject({ block: { kind: "text", chunk: heading, style: headingStyle }, after: null });
+    const headingBlock = (steps[3]!.payload as { block: { id: string } }).block.id;
+    expect(steps[5]?.payload).toMatchObject({ block: { kind: "text", chunk: text }, after: headingBlock });
+    expect(steps[6]).toMatchObject({ target: { kind: "textChunk", id: heading }, payload: { piece: { text: "買い物" }, after: null } });
+    expect(steps[7]).toMatchObject({ target: { kind: "textChunk", id: text }, payload: { piece: { text: "牛乳と卵" }, after: null } });
+    expect(summaryOf(Annotate.newMemo(workspace).steps)).not.toContain("textChunk.writeText");
+  });
+
+  it("adds a section to a document, headed or not, embedded after the block given", () => {
+    const document = DocumentId.generate();
+    const { section, body, embed, steps } = Annotate.newSection(document, null);
+    expect(steps[0]?.payload).toMatchObject({ id: section, kind: "section", parent: { kind: "document", id: document }, details: body });
+    expect(steps.at(-1)).toEqual({
+      target: { kind: "document", id: document }, kind: "addBlock", payload: { block: { id: embed, kind: "embed", referent: section }, after: null },
     });
-    expect(steps[1]?.payload).toMatchObject({ id: document, parent: { kind: "referent", id: memo } });
-    expect(steps[4]).toMatchObject({ target: { kind: "textChunk", id: text }, payload: { piece: { text: "牛乳と卵" }, after: null } });
-    expect(summaryOf(Annotate.newMemo("空", workspace).steps)).not.toContain("textChunk.writeText");
+    expect(summaryOf(Annotate.newSection(document, null, false).steps)).toEqual([
+      "referent.create", "document.create", "textChunk.create", "document.addBlock", "document.addBlock",
+    ]);
   });
 
   it("states a relation by a link from the subject besides the mention, which states none", () => {

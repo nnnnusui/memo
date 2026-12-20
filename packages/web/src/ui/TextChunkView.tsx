@@ -36,7 +36,11 @@ const markStatusOf = (session: ClientSession, link: LinkState): MarkStatus | und
  * annotate panel for a selection, which works while the text is read as long as the user may write. The client's own pending and rejected edits are shown in the text. The main text and the details of a referent are both shown this way. It reads the
  * text chunk, the links on it, and the referents of its marks, while it is shown.
  */
-export function TextChunkView(props: { session: ClientSession; chunk: TextChunkId; onOpen: (referent: ReferentId) => void }) {
+export function TextChunkView(props: {
+  session: ClientSession;
+  chunk: TextChunkId;
+  onOpen: (referent: ReferentId) => void;
+}) {
   const revision = createRevision((listener) => props.session.subscribe(listener));
   const [span, setSpan] = createSignal<SelectedSpan>();
   const mode = useEditMode();

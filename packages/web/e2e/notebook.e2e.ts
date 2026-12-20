@@ -11,8 +11,9 @@ const notebook = (page: Page) => {
     memos: nav.getByRole("region", { name: "メモ" }),
     topics: nav.getByRole("region", { name: "トピック" }),
     memo,
-    editor: memo.getByTestId("editable-text").first(),
-    title: memo.getByRole("textbox", { name: "メモのタイトル" }),
+    // The memo's own body comes first: its heading block, its title, then its text.
+    title: memo.locator("[data-testid=text-block][data-heading]").first().getByTestId("editable-text"),
+    editor: memo.locator("[data-testid=text-block]:not([data-heading])").first().getByTestId("editable-text"),
     side,
     detail: side.getByRole("article", { name: "参照先の詳細" }),
     panel: page.getByRole("group", { name: "注釈" }),
@@ -28,22 +29,23 @@ test.beforeEach(async ({ page }) => {
 
 test("the top page opens the sample memo, listing the memos above the topics", async ({ page }) => {
   const n = notebook(page);
-  await expect(n.title).toHaveValue("Learning notes");
+  await expectText(n.title, /^Learning notes$/);
   await expect(n.memos.getByRole("button", { name: "Learning notes" })).toHaveAttribute("aria-current", "true");
   await expect(n.topics.getByRole("button", { name: "Event Sourcing", exact: true })).toBeVisible();
   // A memo is not a topic.
   await expect(n.topics.getByRole("button", { name: "Learning notes" })).toHaveCount(0);
 });
 
-test("a new memo opens in the middle, renamed by its title and written in place", async ({ page }) => {
+test("a new memo opens in the middle, named by what its heading says and written in place", async ({ page }) => {
   const n = notebook(page);
   await n.memos.getByRole("button", { name: "新しいメモ" }).click();
-  await expect(n.title).toHaveValue("無題のメモ");
+  await expectText(n.title, /^$/);
   await expect(n.memos.getByRole("button", { name: "無題のメモ" })).toHaveAttribute("aria-current", "true");
 
-  await n.title.fill("買い物");
-  await n.title.press("Enter");
-  await expect(n.memos.getByRole("button", { name: "買い物" })).toBeVisible();
+  await n.title.click();
+  await page.keyboard.type("買い物");
+  await n.title.blur();
+  await expect(n.memos.getByRole("button", { name: "買い物" })).toHaveAttribute("aria-current", "true");
 
   await n.editor.click();
   await page.keyboard.type("牛乳と卵");
@@ -71,15 +73,39 @@ test("annotating a memo offers no relation, and a topic opens on the right with 
 test("the relation map opens on the right, and a memo opened from it goes to the middle", async ({ page }) => {
   const n = notebook(page);
   await n.memos.getByRole("button", { name: "新しいメモ" }).click();
-  await expect(n.title).toHaveValue("無題のメモ");
+  await expectText(n.title, /^$/);
 
   await page.getByRole("button", { name: "関係性マップ" }).click();
   const map = n.side.getByRole("region", { name: "関係性マップ" });
   await map.getByLabel("メモも描く").check();
   const node = map.getByTestId("relation-node").filter({ hasText: "Learning notes" });
   await node.click();
-  await expect(n.title).toHaveValue("Learning notes");
+  await expectText(n.title, /^Learning notes$/);
   await expect(map).toBeVisible();
+});
+
+test("a section is added to a memo with its heading, named by it, and goes when its embed is removed", async ({ page }) => {
+  const n = notebook(page);
+  await n.memo.getByRole("button", { name: "区切りを追加" }).last().click();
+  const section = n.memo.getByTestId("embed-block");
+  await expect(section).toHaveAccessibleName("無題の区切り");
+  const heading = section.locator("[data-testid=text-block][data-heading]").getByTestId("editable-text");
+  await heading.click();
+  await page.keyboard.type("利点");
+  await heading.blur();
+  await expect(section).toHaveAccessibleName("利点");
+  const body = section.locator("[data-testid=text-block]:not([data-heading])").getByTestId("editable-text");
+  await body.click();
+  await page.keyboard.type("履歴が残る");
+  await body.blur();
+  await expectText(body, /^履歴が残る$/);
+  // Its heading is a text block styled as one, which can be made text again.
+  const style = section.getByRole("button", { name: "見出し" });
+  await expect(style).toHaveAttribute("aria-pressed", "true");
+
+  await section.getByRole("button", { name: "区切りを外す" }).click();
+  await expect(n.memo.getByTestId("embed-block")).toHaveCount(0);
+  await expectText(n.editor, seeded);
 });
 
 test("the memos and the topics share the left column half and half, and the columns are resized by their edges", async ({ page }) => {
