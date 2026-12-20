@@ -146,7 +146,7 @@ describe("Referents over a client session", () => {
     expect(Referents.nameOf({ kind: "memo" })).toBe("無題のメモ");
     expect(Referents.nameOf({ kind: "memo", derivedName: "牛乳と卵" })).toBe("牛乳と卵");
     expect(Referents.nameOf({ kind: "memo", label: "買い物", derivedName: "牛乳と卵" })).toBe("買い物");
-    expect(Referents.nameOf({ kind: "section" })).toBe("無題の区切り");
+    expect(Referents.nameOf({ kind: "section" })).toBe("無題のセクション");
     expect(Referents.nameOf({ kind: "tag" })).toBe("無題");
   });
 

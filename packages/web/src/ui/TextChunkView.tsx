@@ -40,6 +40,8 @@ export function TextChunkView(props: {
   session: ClientSession;
   chunk: TextChunkId;
   onOpen: (referent: ReferentId) => void;
+  /** Called when an edit leaves no character in the text, a space or a line break counting as one. */
+  onEmptied?: () => void;
 }) {
   const revision = createRevision((listener) => props.session.subscribe(listener));
   const [span, setSpan] = createSignal<SelectedSpan>();
@@ -84,6 +86,8 @@ export function TextChunkView(props: {
     for (const command of VisibleText.diff(base, next, PieceId.generate)) {
       props.session.submit({ kind: "textChunk", id: props.chunk }, command.kind, command.payload);
     }
+    // After the removal, so the text is removed before its block goes.
+    if (base.length > 0 && next === "") props.onEmptied?.();
   };
 
   const select = (from: VisibleChar, to: VisibleChar) => {

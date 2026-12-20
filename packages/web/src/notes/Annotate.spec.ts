@@ -52,7 +52,7 @@ describe("Annotate", () => {
     expect(linkOf(steps[4]).target).toEqual({ kind: "referent", id: referent });
   });
 
-  it("creates a memo of the workspace without a label, titled by its heading block, writing only what is given", () => {
+  it("creates a memo of the workspace without a label, with a heading block only when it is given a title", () => {
     const workspace = WorkspaceId.generate();
     const { memo, document, heading, chunk: text, steps } = Annotate.newMemo(workspace, { title: "買い物", text: "牛乳と卵" });
     expect(summaryOf(steps)).toEqual([
@@ -65,17 +65,19 @@ describe("Annotate", () => {
     expect(steps[5]?.payload).toMatchObject({ block: { kind: "text", chunk: text }, after: headingBlock });
     expect(steps[6]).toMatchObject({ target: { kind: "textChunk", id: heading }, payload: { piece: { text: "買い物" }, after: null } });
     expect(steps[7]).toMatchObject({ target: { kind: "textChunk", id: text }, payload: { piece: { text: "牛乳と卵" }, after: null } });
-    expect(summaryOf(Annotate.newMemo(workspace).steps)).not.toContain("textChunk.writeText");
+    expect(summaryOf(Annotate.newMemo(workspace).steps)).toEqual([
+      "referent.create", "document.create", "textChunk.create", "document.addBlock",
+    ]);
   });
 
   it("adds a section to a document, headed or not, embedded after the block given", () => {
     const document = DocumentId.generate();
-    const { section, body, embed, steps } = Annotate.newSection(document, null);
+    const { section, body, embed, steps } = Annotate.newSection(document, null, true);
     expect(steps[0]?.payload).toMatchObject({ id: section, kind: "section", parent: { kind: "document", id: document }, details: body });
     expect(steps.at(-1)).toEqual({
       target: { kind: "document", id: document }, kind: "addBlock", payload: { block: { id: embed, kind: "embed", referent: section }, after: null },
     });
-    expect(summaryOf(Annotate.newSection(document, null, false).steps)).toEqual([
+    expect(summaryOf(Annotate.newSection(document, null).steps)).toEqual([
       "referent.create", "document.create", "textChunk.create", "document.addBlock", "document.addBlock",
     ]);
   });

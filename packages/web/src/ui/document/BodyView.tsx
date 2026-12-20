@@ -30,7 +30,8 @@ type BlockProps = {
 
 /**
  * A text block: its text chunk, edited and annotated in place, sized as a heading when it is styled as one, with the
- * buttons that make it a heading or a text block again, and remove it, while the body is written.
+ * button that makes the first block a heading or a text block again while the body is written. An edit that leaves no
+ * character in it, a space or a line break included, removes the block.
  */
 function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }> }) {
   const readOnly = useReadOnly();
@@ -49,7 +50,11 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
       data-depth={Math.min(props.depth, 2)}
       data-testid="text-block"
     >
-      <TextChunkView session={props.session} chunk={props.block.chunk} onOpen={props.onOpen} />
+      <TextChunkView session={props.session}
+        chunk={props.block.chunk}
+        onOpen={props.onOpen}
+        onEmptied={() => props.operation.send([Annotate.removeBlock(props.document, props.block.id)])}
+      />
       <Show when={!readOnly()}>
         <div class="opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 flex gap-1 font-normal">
           <Show when={props.first || heading()}>
@@ -61,11 +66,6 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
               見出し
             </ButtonMutation>
           </Show>
-          <ButtonMutation class={controlClass}
-            onApply={() => props.operation.send([Annotate.removeBlock(props.document, props.block.id)])}
-          >
-            ブロックを削除
-          </ButtonMutation>
         </div>
       </Show>
     </div>
@@ -88,15 +88,15 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
   });
   return (
     <section class="pl-3 border-l-2 border-dim/30 flex flex-col gap-1"
-      aria-label={(revision(), Referents.nameOfId(props.session, props.block.referent)) ?? "区切り"}
+      aria-label={(revision(), Referents.nameOfId(props.session, props.block.referent)) ?? "セクション"}
       data-testid="embed-block"
     >
       <Switch>
         <Match when={cycle()}>
-          <p class="text-sm text-dim">この区切りはすでに上に表示されているため、ここには表示しません</p>
+          <p class="text-sm text-dim">このセクションはすでに上に表示されているため、ここには表示しません</p>
         </Match>
         <Match when={state()?.deleted}>
-          <p class="text-sm text-dim">削除された区切り</p>
+          <p class="text-sm text-dim">削除されたセクション</p>
         </Match>
         <Match when={state()}>
           <BodyView session={props.session}
@@ -107,7 +107,7 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
           />
         </Match>
         <Match when={true}>
-          <p class="text-sm text-dim">区切りを読み込んでいます</p>
+          <p class="text-sm text-dim">セクションを読み込んでいます</p>
         </Match>
       </Switch>
       <Show when={!readOnly()}>
@@ -115,7 +115,7 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
           <ButtonMutation class={controlClass}
             onApply={() => props.operation.send([Annotate.removeBlock(props.document, props.block.id)])}
           >
-            区切りを外す
+            セクションを外す
           </ButtonMutation>
         </div>
       </Show>
@@ -125,8 +125,8 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
 
 /**
  * The body of `referent`, its details, as the blocks of its document in order: text blocks edited and annotated in
- * place, the first styled as a heading sized by `depth`, and embeds shown in place one level deeper. While it is
- * written, buttons after the blocks add a text block or a section, headed, after the last block. `ancestors` are the
+ * place, a heading sized by `depth`, and embeds shown in place one level deeper. While it is written, buttons after
+ * the blocks add a text block or a section, without a heading, after the last block. `ancestors` are the
  * referents whose bodies show this one, outermost first, for stopping a cycle of embeds. Every embed is read with the
  * body that shows it.
  * @example
@@ -203,7 +203,7 @@ export function BodyView(props: {
             <ButtonMutation class={controlClass}
               onApply={() => operation.send(Annotate.newSection(document(), last()).steps)}
             >
-              区切りを追加
+              セクションを追加
             </ButtonMutation>
           </div>
         )}

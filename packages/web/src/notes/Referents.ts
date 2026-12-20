@@ -113,7 +113,7 @@ const textOf = (list: readonly VisibleChar[]): string => list.map((char) => char
 /** What a referent without a label is called, by its kind, such as 無題のメモ. */
 const untitled: Readonly<Record<string, string>> = {
   [memoKind]: "無題のメモ",
-  [sectionKind]: "無題の区切り",
+  [sectionKind]: "無題のセクション",
   [commentKind]: "コメント",
   [topicKind]: "無題のトピック",
 };

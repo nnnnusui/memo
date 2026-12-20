@@ -185,12 +185,12 @@ function ListsColumn(props: { open: boolean; children: { memos: JSX.Element; top
       aria-label="メモとトピック"
       data-closed={!props.open}
     >
-      <div class="h-full grid"
+      <div class="h-full grid grid-cols-[minmax(0,1fr)]"
         ref={(element) => (column = element)}
         style={{ "grid-template-rows": `minmax(0, ${share()}fr) minmax(0, ${1 - share()}fr)` }}
       >
         {/* The track sets the height; the one the handle sets is only read, as the share of the column. */}
-        <Resizable class="min-h-0 !h-auto pt-3 pb-2 px-3 flex flex-col gap-1"
+        <Resizable class="min-w-0 min-h-0 !h-auto pt-3 pb-2 px-3 flex flex-col gap-1"
           as="section"
           resizable={["bottom"]}
           handleLabel="メモとトピックの高さの割合"
@@ -199,7 +199,7 @@ function ListsColumn(props: { open: boolean; children: { memos: JSX.Element; top
         >
           {props.children.memos}
         </Resizable>
-        <section class="min-h-0 pt-2 pb-3 px-3 border-t border-dim/40 flex flex-col gap-1"
+        <section class="min-w-0 min-h-0 pt-2 pb-3 px-3 border-t border-dim/40 flex flex-col gap-1"
           aria-label="トピック"
         >
           {props.children.topics}
@@ -212,7 +212,7 @@ function ListsColumn(props: { open: boolean; children: { memos: JSX.Element; top
 /** A list that takes the rest of its section's height, scrolled with the scrollbar of `ui/scroll`. */
 function ListScroll(props: ParentProps) {
   return (
-    <Scroll class="flex-1 relative min-h-0">
+    <Scroll class="flex-1 relative min-w-0 min-h-0">
       <Scroll.Viewport class="h-full overscroll-contain">{props.children}</Scroll.Viewport>
       <Scroll.Track class="absolute top-0 -right-2 bottom-0 w-1">
         <Scroll.Thumb class="bg-main/30 hover:bg-main/50 rounded-full" />
@@ -241,6 +241,7 @@ function ReferentList(props: {
               )}
               type="button"
               aria-current={referent.id === props.current ? "true" : undefined}
+              title={Referents.nameOf(referent)}
               onClick={() => props.onOpen(referent.id)}
             >
               {Referents.nameOf(referent)}

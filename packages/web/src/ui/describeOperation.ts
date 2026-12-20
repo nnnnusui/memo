@@ -14,7 +14,7 @@ const byCommand: Readonly<Record<string, string>> = {
   "referent.delete": "参照先の削除",
   "referent.unlabel": "名前を外す",
   "referent.describe": "詳細の作成",
-  "referent.deleteAsPartOf": "区切りの削除",
+  "referent.deleteAsPartOf": "セクションの削除",
   "link.relabel": "関係の変更",
   "link.retarget": "注釈の付け替え",
   "link.resource": "注釈の範囲の変更",

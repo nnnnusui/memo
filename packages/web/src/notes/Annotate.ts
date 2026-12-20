@@ -135,26 +135,34 @@ const newRelation = (label: string, workspace: WorkspaceId) => {
 };
 
 /**
- * Creates a memo of `workspace`: a referent of kind `memo` without a label, whose details are its text, a heading
- * block that titles it and a text block after it, with `title` and `text` written into them when they are not empty.
- * The memo is named by the name derived from its heading.
+ * Creates a memo of `workspace`: a referent of kind `memo` without a label, whose details are its text, one text block
+ * with `text` written into it when it is not empty, so the memo is named by its first line. With `title`, a heading
+ * block that titles it comes first, with `title` written into it.
  * @example
- *   const { memo, heading, chunk, steps } = Annotate.newMemo(workspace, { title: "買い物", text: "牛乳と卵" });
+ *   const { memo, chunk, steps } = Annotate.newMemo(workspace, { text: "買い物" });
+ *   const { heading } = Annotate.newMemo(workspace, { title: "買い物", text: "牛乳と卵" });
  */
 const newMemo = (workspace: WorkspaceId, written: { title?: string; text?: string } = {}) => {
-  const created = headed(memoKind, { kind: "workspace", id: workspace });
-  const steps = [...created.steps, ...writeAtStart(created.heading, written.title ?? ""), ...writeAtStart(created.chunk, written.text ?? "")];
+  const parent = { kind: "workspace", id: workspace } as const;
+  const text = written.text ?? "";
+  if (written.title === undefined) {
+    const created = referentWithDetails(memoKind, undefined, parent);
+    const steps = [...created.steps, ...writeAtStart(created.chunk, text)];
+    return { memo: created.referent, document: created.document, heading: undefined, chunk: created.chunk, steps };
+  }
+  const created = headed(memoKind, parent);
+  const steps = [...created.steps, ...writeAtStart(created.heading, written.title), ...writeAtStart(created.chunk, text)];
   return { memo: created.referent, document: created.document, heading: created.heading, chunk: created.chunk, steps };
 };
 
 /**
  * Adds a section to `document` after the block `after`, or first: a referent of kind `section` that belongs to the
- * document, with its body as its details, and the embed that shows it in the document. Its body holds a heading
- * block and a text block after it, or with `headed` false one text block, for a section without a heading.
+ * document, with its body as its details, and the embed that shows it in the document. Its body holds one text block,
+ * or with `headedSection` a heading block and a text block after it.
  * @example
- *   const { section, heading, chunk, steps } = Annotate.newSection(document, null);
+ *   const { section, chunk, steps } = Annotate.newSection(document, null);
  */
-const newSection = (document: DocumentId, after: BlockId | null, headedSection = true) => {
+const newSection = (document: DocumentId, after: BlockId | null, headedSection = false) => {
   const parent = { kind: "document", id: document } as const;
   const created = headedSection
     ? headed(sectionKind, parent)
