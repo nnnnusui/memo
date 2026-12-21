@@ -1,7 +1,7 @@
-import { createMemo, For, Match, Show, Switch } from "solid-js";
+import { createContext, createMemo, For, Match, onSettled, Show, Switch, useContext, type ParentProps } from "solid-js";
 
 import type { Block, DocumentState } from "@/core/domain/document/Document";
-import type { BlockId, DocumentId, ReferentId } from "@/core/domain/id";
+import type { BlockId, DocumentId, ReferentId, TextChunkId } from "@/core/domain/id";
 import { headingStyle } from "@/core/domain/style/Style";
 import { cn } from "@/web/fn/cn";
 import { useReadOnly } from "@/web/fn/context/ReadOnly";
@@ -40,21 +40,86 @@ type BlockProps = {
   onOpen: (referent: ReferentId) => void;
 };
 
-/** The actions that add a text block or a section, without a heading, right before a block, after `previous`. */
-const AddBefore = (p: { document: DocumentId; previous: BlockId | null; operation: Operation }) => (
-  <>
-    <ButtonMutation class={actionClass}
-      onApply={() => p.operation.send(Annotate.newTextBlock(p.document, p.previous).steps)}
-    >
-      直前にテキストを追加
-    </ButtonMutation>
-    <ButtonMutation class={actionClass}
-      onApply={() => p.operation.send(Annotate.newSection(p.document, p.previous).steps)}
-    >
-      直前にセクションを追加
-    </ButtonMutation>
-  </>
+/**
+ * The text chunk whose block takes the focus once it is shown, as a block just added does: asked for before the
+ * command that adds the block is sent, and taken by the block once it is on the page. One request at a time, shared by the
+ * outermost body and the bodies embedded in it.
+ */
+type FocusRequest = { ask: (chunk: TextChunkId) => void; take: (chunk: TextChunkId) => boolean };
+
+const FocusRequestContext = createContext<FocusRequest | null>(null);
+
+const createFocusRequest = (): FocusRequest => {
+  let asked: TextChunkId | undefined;
+  return {
+    ask: (chunk) => (asked = chunk),
+    take: (chunk) => {
+      if (asked !== chunk) return false;
+      asked = undefined;
+      return true;
+    },
+  };
+};
+
+/** Provides the request of the nearest body around, or a new one in the outermost body. */
+const ProvideFocusRequest = (p: ParentProps) => (
+  <FocusRequestContext value={useContext(FocusRequestContext) ?? createFocusRequest()}>{p.children}</FocusRequestContext>
 );
+
+const useFocusRequest = (): FocusRequest => {
+  const request = useContext(FocusRequestContext);
+  if (!request) throw new Error("useFocusRequest is used outside a BodyView");
+  return request;
+};
+
+/**
+ * Sends the commands that add a text block or a section, without a heading, after `previous`, `null` for the start,
+ * asking for the focus on the new text block, a section's first.
+ */
+const addBlock = (focus: FocusRequest, operation: Operation, document: DocumentId, previous: BlockId | null) => ({
+  text: () => {
+    const added = Annotate.newTextBlock(document, previous);
+    focus.ask(added.chunk);
+    return operation.send(added.steps);
+  },
+  section: () => {
+    const added = Annotate.newSection(document, previous);
+    focus.ask(added.chunk);
+    return operation.send(added.steps);
+  },
+});
+
+/** The actions that add a text block or a section, without a heading, right before a block, after `previous`. */
+const AddBefore = (p: { document: DocumentId; previous: BlockId | null; operation: Operation }) => {
+  const focus = useFocusRequest();
+  const add = () => addBlock(focus, p.operation, p.document, p.previous);
+  return (
+    <>
+      <ButtonMutation class={actionClass}
+        onApply={() => add().text()}
+      >直前にテキストを追加</ButtonMutation>
+      <ButtonMutation class={actionClass}
+        onApply={() => add().section()}
+      >直前にセクションを追加</ButtonMutation>
+    </>
+  );
+};
+
+/** The actions that end a body being written, adding a text block or a section, without a heading, after `last`. */
+const AddAtEnd = (p: { document: DocumentId; last: BlockId | null; operation: Operation }) => {
+  const focus = useFocusRequest();
+  const add = () => addBlock(focus, p.operation, p.document, p.last);
+  return (
+    <div class="col-start-2 flex gap-1">
+      <ButtonMutation class={controlClass}
+        onApply={() => add().text()}
+      >テキストを追加</ButtonMutation>
+      <ButtonMutation class={controlClass}
+        onApply={() => add().section()}
+      >セクションを追加</ButtonMutation>
+    </div>
+  );
+};
 
 /** The attribute that marks the outermost body, within which the focus moves from a removed block. */
 const bodyRootAttribute = "data-body-root";
@@ -78,12 +143,23 @@ const focusPreviousText = (from: Element) => {
 /**
  * A text block: its text chunk, edited and annotated in place, sized as a heading when it is styled as one, with the
  * placeholder 見出し while a heading is empty. While the body is written, its toolbar makes the first block a heading
- * or a text block again, and adds a block right before it. Backspace pressed, not held, in an empty block removes it
- * and moves the focus to the end of the text before it.
+ * or a text block again, and adds a block right before it unless it is a heading, which nothing comes before. A block
+ * just added takes the focus once it is shown. Backspace pressed, not held, in an empty block removes it and moves the
+ * focus to the end of the text before it.
  */
 function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }> }) {
   const readOnly = useReadOnly();
   const heading = () => props.block.style === headingStyle;
+  const focus = useFocusRequest();
+  let content: HTMLElement | undefined;
+  // Taken after a frame and only by a block on the page, as the body of a section just added is first built while its
+  // view is on the way and then built again, the first build never attached.
+  onSettled(() => {
+    requestAnimationFrame(() => {
+      if (!content?.isConnected || !focus.take(props.block.chunk)) return;
+      content.querySelector<HTMLElement>("[contenteditable=plaintext-only]")?.focus();
+    });
+  });
   const remove = () => {
     const active = document.activeElement;
     if (active) focusPreviousText(active);
@@ -113,11 +189,15 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
               見出し
             </ButtonMutation>
           </Show>
-          <AddBefore document={props.document} previous={props.previous} operation={props.operation} />
+          <Show when={!heading()}>
+            <AddBefore document={props.document} previous={props.previous} operation={props.operation} />
+          </Show>
         </>
       )}
     >
-      <div class="col-start-2 flex flex-col">
+      <div class="col-start-2 flex flex-col"
+        ref={(element: HTMLElement) => (content = element)}
+      >
         <TextChunkView session={props.session}
           chunk={props.block.chunk}
           placeholder={heading() ? "見出し" : undefined}
@@ -223,71 +303,62 @@ export function BodyView(props: {
   const last = () => blocks().at(-1)?.id ?? null;
 
   return (
-    <div class="data-[nested]:col-span-2 grid grid-cols-[auto_minmax(0,1fr)] data-[nested]:grid-cols-subgrid gap-y-2"
-      data-nested={props.ancestors.length === 0 ? undefined : ""}
-      {...{ [bodyRootAttribute]: props.ancestors.length === 0 ? "" : undefined }}
-    >
-      <For each={blocks()}
-        keyed={(block) => block.id}
-        fallback={<p class="col-start-2 text-sm text-dim">{details.known() ? "本文はまだありません" : "本文を読み込んでいます"}</p>}
+    <ProvideFocusRequest>
+      <div class="data-[nested]:col-span-2 grid grid-cols-[auto_minmax(0,1fr)] data-[nested]:grid-cols-subgrid gap-y-2"
+        data-nested={props.ancestors.length === 0 ? undefined : ""}
+        {...{ [bodyRootAttribute]: props.ancestors.length === 0 ? "" : undefined }}
       >
-        {(block, index) => (
-          <Show when={details.document()}>
-            {(document) => (
-              <Switch>
-                <Match when={block().kind === "text" ? block() as Extract<Block, { kind: "text" }> : undefined}>
-                  {(text) => (
-                    <TextBlock session={props.session}
-                      document={document()}
-                      block={text()}
-                      previous={blocks()[index() - 1]?.id ?? null}
-                      first={index() === 0}
-                      depth={props.depth}
-                      ancestors={ancestors()}
-                      operation={operation}
-                      onOpen={props.onOpen}
-                    />
-                  )}
-                </Match>
-                <Match when={block().kind === "embed" ? block() as Extract<Block, { kind: "embed" }> : undefined}>
-                  {(embed) => (
-                    <EmbedBlock session={props.session}
-                      document={document()}
-                      block={embed()}
-                      previous={blocks()[index() - 1]?.id ?? null}
-                      first={index() === 0}
-                      depth={props.depth}
-                      ancestors={ancestors()}
-                      operation={operation}
-                      onOpen={props.onOpen}
-                    />
-                  )}
-                </Match>
-              </Switch>
-            )}
-          </Show>
-        )}
-      </For>
-      <Show when={readOnly() ? undefined : details.document()}>
-        {(document) => (
-          <div class="col-start-2 flex gap-1">
-            <ButtonMutation class={controlClass}
-              onApply={() => operation.send(Annotate.newTextBlock(document(), last()).steps)}
-            >
-              テキストを追加
-            </ButtonMutation>
-            <ButtonMutation class={controlClass}
-              onApply={() => operation.send(Annotate.newSection(document(), last()).steps)}
-            >
-              セクションを追加
-            </ButtonMutation>
-          </div>
-        )}
-      </Show>
-      <OperationNote class="col-start-2"
-        session={props.session}
-        operation={operation}
-      />
-    </div>
+        <For each={blocks()}
+          keyed={(block) => block.id}
+          fallback={<p class="col-start-2 text-sm text-dim">{details.known() ? "本文はまだありません" : "本文を読み込んでいます"}</p>}
+        >
+          {(block, index) => (
+            <Show when={details.document()}>
+              {(document) => (
+                <Switch>
+                  <Match when={block().kind === "text" ? block() as Extract<Block, { kind: "text" }> : undefined}>
+                    {(text) => (
+                      <TextBlock session={props.session}
+                        document={document()}
+                        block={text()}
+                        previous={blocks()[index() - 1]?.id ?? null}
+                        first={index() === 0}
+                        depth={props.depth}
+                        ancestors={ancestors()}
+                        operation={operation}
+                        onOpen={props.onOpen}
+                      />
+                    )}
+                  </Match>
+                  <Match when={block().kind === "embed" ? block() as Extract<Block, { kind: "embed" }> : undefined}>
+                    {(embed) => (
+                      <EmbedBlock session={props.session}
+                        document={document()}
+                        block={embed()}
+                        previous={blocks()[index() - 1]?.id ?? null}
+                        first={index() === 0}
+                        depth={props.depth}
+                        ancestors={ancestors()}
+                        operation={operation}
+                        onOpen={props.onOpen}
+                      />
+                    )}
+                  </Match>
+                </Switch>
+              )}
+            </Show>
+          )}
+        </For>
+        <Show when={readOnly() ? undefined : details.document()}>
+          {(document) => (
+            <AddAtEnd document={document()} last={last()} operation={operation} />
+          )}
+        </Show>
+        <OperationNote class="col-start-2"
+          session={props.session}
+          operation={operation}
+        />
+      </div>
+    </ProvideFocusRequest>
   );
 }

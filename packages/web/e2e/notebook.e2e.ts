@@ -98,6 +98,13 @@ test("a block shows its toolbar while it holds the focus, and a heading the plac
   await expect(n.first).not.toHaveAttribute("data-placeholder");
 });
 
+test("nothing is added before a heading", async ({ page }) => {
+  const n = notebook(page);
+  const toolbar = await toolbarOf(page, n.memo.locator("[data-testid=text-block][data-heading]"));
+  await expect(toolbar.getByRole("button", { name: "見出し" })).toBeVisible();
+  await expect(toolbar.getByRole("button", { name: /^直前に/ })).toHaveCount(0);
+});
+
 test("a block is added right before the focused one, and removed by Backspace pressed in it empty, not held", async ({ page }) => {
   const n = notebook(page);
   const blocks = n.memo.getByTestId("text-block");
@@ -105,8 +112,9 @@ test("a block is added right before the focused one, and removed by Backspace pr
   await expect(blocks).toHaveCount(3);
   // Between the seeded heading and its text.
   await expectText(blocks.nth(2).getByTestId("editable-text"), seeded);
+  // The added block takes the focus.
   const added = blocks.nth(1).getByTestId("editable-text");
-  await added.click();
+  await expect(added).toBeFocused();
   await page.keyboard.type("あい");
 
   // Holding Backspace clears the text and stops there, keeping the block.
@@ -165,7 +173,7 @@ test("a section is added to a memo without a heading, named by its first line un
   await expect(named).toHaveAccessibleName("無題のセクション");
   await expect(section.locator("[data-testid=text-block][data-heading]")).toHaveCount(0);
   const text = section.getByTestId("editable-text");
-  await text.click();
+  await expect(text).toBeFocused();
   await page.keyboard.type("利点");
   await text.blur();
   await expect(named).toHaveAccessibleName("利点");
@@ -192,6 +200,7 @@ test("a body ends with buttons that add a block after its last, and a section's 
   const blocks = n.memo.getByTestId("text-block");
   // The seeded heading and text, the section's text, then the added block.
   await expect(blocks).toHaveCount(4);
+  await expect(blocks.last().getByTestId("editable-text")).toBeFocused();
   await expect(blocks.last().locator("xpath=ancestor::*[@data-testid='embed-block']")).toHaveCount(0);
 
   const left = async (block: ReturnType<Page["locator"]>) =>
