@@ -17,6 +17,14 @@ import { TextChunkView } from "../TextChunkView";
 import { BlockToolbar } from "./BlockToolbar";
 
 const controlClass = "px-1.5 py-0.5 border border-dim/40 rounded text-xs text-dim hover:text-main";
+/**
+ * A row of a body's grid: a subgrid over both of its columns, the gutter on the left and the text on the right. The
+ * grid of the outermost body is shared, through a subgrid at each level, by every body embedded in it, so the text of
+ * a section lines up with the text around it instead of being indented. The rail of a section, its left border and
+ * padding, widens the gutter rather than narrowing the text, so the rails of nested sections stand side by side in the
+ * gutter and show the structure.
+ */
+const blockRowClass = "col-span-2 grid grid-cols-subgrid gap-y-2";
 const actionClass = "px-2 py-1 rounded-md hover:bg-main/10 focus-visible:bg-main/10 whitespace-nowrap";
 
 type BlockProps = {
@@ -67,7 +75,7 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
   return (
     <BlockToolbar
       class={cn(
-        "flex flex-col",
+        blockRowClass,
         "data-[heading]:font-bold data-[heading]:text-lg data-[heading]:data-[depth=0]:text-2xl",
         "data-[heading]:data-[depth=1]:text-xl",
       )}
@@ -92,21 +100,23 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
         </>
       )}
     >
-      <TextChunkView session={props.session}
-        chunk={props.block.chunk}
-        placeholder={heading() ? "見出し" : undefined}
-        onOpen={props.onOpen}
-        onEmptied={() => (emptied = true)}
-      />
+      <div class="col-start-2 flex flex-col">
+        <TextChunkView session={props.session}
+          chunk={props.block.chunk}
+          placeholder={heading() ? "見出し" : undefined}
+          onOpen={props.onOpen}
+          onEmptied={() => (emptied = true)}
+        />
+      </div>
     </BlockToolbar>
   );
 }
 
 /**
  * An embed: the body of the referent it shows, in place and one level deeper, with a toolbar that removes it and adds
- * a block after it while the body is written, shown while its frame, focused by a click or Tab, holds the focus. A referent already on the way down, the one whose body this is
- * included, is not shown again, so a cycle of embeds stops at its first repeat; one that is deleted or not read shows
- * so.
+ * a block after it while the body is written, shown while its frame, focused by a click on its rail in the gutter or by
+ * Tab, holds the focus. A referent already on the way down, the one whose body this is included, is not shown again,
+ * so a cycle of embeds stops at its first repeat; one that is deleted or not read shows so.
  */
 function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" }> }) {
   const readOnly = useReadOnly();
@@ -118,7 +128,13 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
     return props.session.view({ kind: "referent", id: props.block.referent }) as { deleted: boolean } | undefined;
   });
   return (
-    <BlockToolbar class="pl-3 py-1 border-l-2 border-dim/30 focus:border-link/60 outline-none"
+    <BlockToolbar
+      class={cn(
+        blockRowClass,
+        "data-[editable]:cursor-pointer",
+        "pl-2 border-l-2 border-dim/30 data-[editable]:hover:border-dim/60 focus:border-link/60 outline-none",
+      )}
+      data-editable={readOnly() ? undefined : ""}
       enabled={!readOnly()}
       focusable
       data-testid="embed-block"
@@ -133,15 +149,15 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
         </>
       )}
     >
-      <section class="flex flex-col gap-1"
+      <section class={blockRowClass}
         aria-label={(revision(), Referents.nameOfId(props.session, props.block.referent)) ?? "セクション"}
       >
         <Switch>
           <Match when={cycle()}>
-            <p class="text-sm text-dim">このセクションはすでに上に表示されているため、ここには表示しません</p>
+            <p class="col-start-2 text-sm text-dim">このセクションはすでに上に表示されているため、ここには表示しません</p>
           </Match>
           <Match when={state()?.deleted}>
-            <p class="text-sm text-dim">削除されたセクション</p>
+            <p class="col-start-2 text-sm text-dim">削除されたセクション</p>
           </Match>
           <Match when={state()}>
             <BodyView session={props.session}
@@ -152,7 +168,7 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
             />
           </Match>
           <Match when={true}>
-            <p class="text-sm text-dim">セクションを読み込んでいます</p>
+            <p class="col-start-2 text-sm text-dim">セクションを読み込んでいます</p>
           </Match>
         </Switch>
       </section>
@@ -163,9 +179,10 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
 /**
  * The body of `referent`, its details, as the blocks of its document in order: text blocks edited and annotated in
  * place, a heading sized by `depth`, and embeds shown in place one level deeper, each with its toolbar while it is
- * written, shown for the block that holds the focus. A body with no block shows buttons that add its first. `ancestors` are the
- * referents whose bodies show this one, outermost first, for stopping a cycle of embeds. Every embed is read with the
- * body that shows it.
+ * written, shown for the block that holds the focus. While it is written, a body ends with buttons that add a text block
+ * or a section after its last block. The outermost body lays its blocks out on a grid of a gutter and the text, which
+ * the bodies embedded in it share (see `blockRowClass`). `ancestors` are the referents whose bodies show this one,
+ * outermost first, for stopping a cycle of embeds. Every embed is read with the body that shows it.
  * @example
  *   <BodyView session={session} referent={memo} depth={0} ancestors={[]} onOpen={open} />
  */
@@ -189,10 +206,12 @@ export function BodyView(props: {
   const last = () => blocks().at(-1)?.id ?? null;
 
   return (
-      <div class="flex flex-col gap-2">
+    <div class="data-[nested]:col-span-2 grid grid-cols-[auto_minmax(0,1fr)] data-[nested]:grid-cols-subgrid gap-y-2"
+      data-nested={props.ancestors.length === 0 ? undefined : ""}
+    >
       <For each={blocks()}
         keyed={(block) => block.id}
-        fallback={<p class="text-sm text-dim">{details.known() ? "本文はまだありません" : "本文を読み込んでいます"}</p>}
+        fallback={<p class="col-start-2 text-sm text-dim">{details.known() ? "本文はまだありません" : "本文を読み込んでいます"}</p>}
       >
         {(block, index) => (
           <Show when={details.document()}>
@@ -229,9 +248,9 @@ export function BodyView(props: {
           </Show>
         )}
       </For>
-      <Show when={!readOnly() && blocks().length === 0 ? details.document() : undefined}>
+      <Show when={readOnly() ? undefined : details.document()}>
         {(document) => (
-          <div class="flex gap-1">
+          <div class="col-start-2 flex gap-1">
             <ButtonMutation class={controlClass}
               onApply={() => operation.send(Annotate.newTextBlock(document(), last()).steps)}
             >
@@ -245,7 +264,10 @@ export function BodyView(props: {
           </div>
         )}
       </Show>
-      <OperationNote session={props.session} operation={operation} />
-      </div>
+      <OperationNote class="col-start-2"
+        session={props.session}
+        operation={operation}
+      />
+    </div>
   );
 }

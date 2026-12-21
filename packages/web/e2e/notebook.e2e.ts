@@ -186,6 +186,24 @@ test("a section is added to a memo without a heading, named by its first line un
   await expectText(n.editor, seeded);
 });
 
+test("a body ends with buttons that add a block after its last, and a section's text lines up with the text around it", async ({ page }) => {
+  const n = notebook(page);
+  // The buttons that end the memo's own body come last, after those of any section in it.
+  const end = (name: string) => n.memo.getByRole("button", { name }).last();
+  await end("セクションを追加").click();
+  const section = n.memo.getByTestId("embed-block");
+  await expect(section).toHaveCount(1);
+  await end("テキストを追加").click();
+  const blocks = n.memo.getByTestId("text-block");
+  // The seeded heading and text, the section's text, then the added block.
+  await expect(blocks).toHaveCount(4);
+  await expect(blocks.last().locator("xpath=ancestor::*[@data-testid='embed-block']")).toHaveCount(0);
+
+  const left = async (block: ReturnType<Page["locator"]>) =>
+    (await block.getByTestId("editable-text").first().boundingBox())!.x;
+  expect(await left(section.getByTestId("text-block"))).toBeCloseTo(await left(blocks.first()), 0);
+});
+
 test("the memos and the topics share the left column half and half, and the columns are resized by their edges", async ({ page }) => {
   const n = notebook(page);
   const nav = page.getByRole("navigation", { name: "メモとトピック" });
