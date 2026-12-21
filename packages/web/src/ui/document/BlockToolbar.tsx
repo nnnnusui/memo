@@ -17,7 +17,7 @@ const inOwnBlock = (block: HTMLElement, target: EventTarget | null): boolean =>
  * selection and the tooltips of marks are, by `Popover`. The toolbar shows while the block itself holds the focus, not
  * while a block inside it does, so that one toolbar shows at a time. Pressing in it keeps the focus and the caret where
  * they are. A block with nothing of its own to focus, such as an embed, is made `focusable`, so that it can hold the
- * focus itself. `onFocusOut` is called when the focus leaves the block for somewhere outside it.
+ * focus itself.
  * @example
  *   <BlockToolbar actions={<button type="button">見出し</button>}><TextChunkView ... /></BlockToolbar>
  */
@@ -27,7 +27,6 @@ export const BlockToolbar = (p: ParentProps<{
   enabled: boolean;
   focusable?: boolean;
   class?: string;
-  onFocusOut?: () => void;
 }> & Record<`data-${string}`, string | number | undefined>) => {
   const [focused, setFocused] = createSignal(false, { ownedWrite: true });
   const [anchor, setAnchor] = createSignal<HTMLElement | undefined>(undefined, { ownedWrite: true });
@@ -54,7 +53,6 @@ export const BlockToolbar = (p: ParentProps<{
           const block = anchor();
           if (next instanceof Node && block?.contains(next)) return;
           setFocused(false);
-          p.onFocusOut?.();
         }}
       >
         {p.children}

@@ -42,8 +42,8 @@ export function TextChunkView(props: {
   onOpen: (referent: ReferentId) => void;
   /** What the text shows while it is empty, such as 見出し. */
   placeholder?: string | undefined;
-  /** Called when an edit leaves no character in the text, a space or a line break counting as one. */
-  onEmptied?: () => void;
+  /** Called when Backspace is pressed, not held, in the empty text, a space or a line break counting as a character. */
+  onBackspaceEmpty?: () => void;
 }) {
   const revision = createRevision((listener) => props.session.subscribe(listener));
   const [span, setSpan] = createSignal<SelectedSpan>();
@@ -88,8 +88,6 @@ export function TextChunkView(props: {
     for (const command of VisibleText.diff(base, next, PieceId.generate)) {
       props.session.submit({ kind: "textChunk", id: props.chunk }, command.kind, command.payload);
     }
-    // After the removal, so the text is removed before its block goes.
-    if (base.length > 0 && next === "") props.onEmptied?.();
   };
 
   const select = (from: VisibleChar, to: VisibleChar) => {
@@ -111,6 +109,7 @@ export function TextChunkView(props: {
         tip={(marks) => <ReferentTip session={props.session} marks={marks()} onOpen={props.onOpen} />}
         onEdit={edit}
         onAnnotate={select}
+        onBackspaceEmpty={props.onBackspaceEmpty}
       />
       <Show when={span()}>
         {(current) => (

@@ -295,7 +295,9 @@ const Runs = (p: {
  * first and last characters of the selection to `onAnnotate`. The browser's own undo is off, as it would replay edits
  * on rebuilt nodes. While `useReadOnly()` is, the text is not editable; a draft is committed as it becomes read-only.
  * The toolbar shows whenever the user of the nearest `EditMode` may write, with a button that switches it, a pen or a
- * check, after the one that annotates.
+ * check, after the one that annotates. Backspace pressed in an empty text, a space or a line break counting as a
+ * character, commits the draft and calls `onBackspaceEmpty`; a held Backspace, repeating, does not, so that holding it
+ * to clear the text stops at the empty text.
  */
 export function EditableText(props: {
   chars: readonly VisibleChar[];
@@ -311,6 +313,8 @@ export function EditableText(props: {
   tip: (marks: Accessor<readonly TextMark[]>) => JSX.Element;
   onEdit: (base: readonly VisibleChar[], next: string) => void;
   onAnnotate: (from: VisibleChar, to: VisibleChar) => void;
+  /** Called when Backspace is pressed, not held, in an empty text, such as to remove its block. */
+  onBackspaceEmpty?: (() => void) | undefined;
 }) {
   let element: HTMLElement | undefined;
   let dispose: (() => void) | undefined;
@@ -408,6 +412,15 @@ export function EditableText(props: {
     if (read) commit();
   });
 
+  const backspace = (event: KeyboardEvent) => {
+    if (!props.onBackspaceEmpty || !element || composing || event.isComposing || readOnly()) return;
+    if (DomText.readText(element) !== "") return;
+    event.preventDefault();
+    if (event.repeat) return;
+    commit();
+    props.onBackspaceEmpty();
+  };
+
   const scheduleCommit = () => {
     clearTimeout(timer);
     timer = setTimeout(commit, idleCommitMs);
@@ -457,7 +470,9 @@ export function EditableText(props: {
           if (own(event)) commit();
         }}
         onKeyDown={(event: KeyboardEvent) => {
-          if (own(event) && navigationKeys.has(event.key)) commit();
+          if (!own(event)) return;
+          if (navigationKeys.has(event.key)) commit();
+          else if (event.key === "Backspace") backspace(event);
         }}
         onBlur={commit}
       />

@@ -98,42 +98,37 @@ test("a block shows its toolbar while it holds the focus, and a heading the plac
   await expect(n.first).not.toHaveAttribute("data-placeholder");
 });
 
-test("a text block is removed once the focus leaves it with no character, while a space keeps it", async ({ page }) => {
+test("a block is added right before the focused one, and removed by Backspace pressed in it empty, not held", async ({ page }) => {
   const n = notebook(page);
   const blocks = n.memo.getByTestId("text-block");
-  await (await toolbarOf(page, blocks.last())).getByRole("button", { name: "テキストを追加" }).click();
+  await (await toolbarOf(page, blocks.last())).getByRole("button", { name: "直前にテキストを追加" }).click();
   await expect(blocks).toHaveCount(3);
-  const added = blocks.nth(2).getByTestId("editable-text");
+  // Between the seeded heading and its text.
+  await expectText(blocks.nth(2).getByTestId("editable-text"), seeded);
+  const added = blocks.nth(1).getByTestId("editable-text");
   await added.click();
-  await page.keyboard.type("あ");
-  await added.blur();
-  await expectText(added, /^あ$/);
+  await page.keyboard.type("あい");
 
-  await added.click();
-  await page.keyboard.press("End");
-  await page.keyboard.press("Backspace");
+  // Holding Backspace clears the text and stops there, keeping the block.
+  await page.keyboard.down("Backspace");
+  await page.keyboard.down("Backspace");
+  await page.keyboard.down("Backspace");
+  await page.keyboard.down("Backspace");
+  await page.keyboard.up("Backspace");
+  await expectText(added, /^$/);
+  await expect(blocks).toHaveCount(3);
+
+  // A space counts as a character.
   await page.keyboard.type(" ");
-  await added.blur();
-  await expectText(added, /^ $/);
+  await page.keyboard.press("Backspace");
   await expect(blocks).toHaveCount(3);
 
-  // Emptied and typed in again before the focus leaves, the block stays.
-  await added.click();
-  await page.keyboard.press("End");
+  // Pressed again in the empty block, Backspace removes it and moves the caret to the end of the heading.
   await page.keyboard.press("Backspace");
-  await expectText(added, /^$/);
-  await page.keyboard.type("い");
-  await added.blur();
-  await expectText(added, /^い$/);
-  await expect(blocks).toHaveCount(3);
-
-  await added.click();
-  await page.keyboard.press("End");
-  await page.keyboard.press("Backspace");
-  await expectText(added, /^$/);
-  await expect(blocks).toHaveCount(3);
-  await added.blur();
   await expect(blocks).toHaveCount(2);
+  await expect(n.title).toBeFocused();
+  await page.keyboard.type("!");
+  await expectText(n.title, /^Learning notes!$/);
 });
 
 test("annotating a memo offers no relation, and a topic opens on the right with its mention in the memo", async ({ page }) => {
@@ -164,7 +159,7 @@ test("the relation map opens on the right, and a memo opened from it goes to the
 
 test("a section is added to a memo without a heading, named by its first line until its first block is made a heading", async ({ page }) => {
   const n = notebook(page);
-  await (await toolbarOf(page, n.memo.getByTestId("text-block").last())).getByRole("button", { name: "セクションを追加" }).click();
+  await (await toolbarOf(page, n.memo.getByTestId("text-block").last())).getByRole("button", { name: "直前にセクションを追加" }).click();
   const section = n.memo.getByTestId("embed-block");
   const named = section.locator("section").first();
   await expect(named).toHaveAccessibleName("無題のセクション");

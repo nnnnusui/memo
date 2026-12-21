@@ -1,7 +1,7 @@
 import { createMemo, For, Match, Show, Switch } from "solid-js";
 
 import type { Block, DocumentState } from "@/core/domain/document/Document";
-import type { DocumentId, ReferentId } from "@/core/domain/id";
+import type { BlockId, DocumentId, ReferentId } from "@/core/domain/id";
 import { headingStyle } from "@/core/domain/style/Style";
 import { cn } from "@/web/fn/cn";
 import { useReadOnly } from "@/web/fn/context/ReadOnly";
@@ -31,6 +31,8 @@ type BlockProps = {
   session: ClientSession;
   document: DocumentId;
   block: Block;
+  /** The block before this one in its body, `null` for the first. */
+  previous: BlockId | null;
   first: boolean;
   depth: number;
   ancestors: readonly ReferentId[];
@@ -38,38 +40,54 @@ type BlockProps = {
   onOpen: (referent: ReferentId) => void;
 };
 
-/** The actions that add a text block or a section, without a heading, right after `block`. */
-const AddAfter = (p: { document: DocumentId; block: Block; operation: Operation }) => (
+/** The actions that add a text block or a section, without a heading, right before a block, after `previous`. */
+const AddBefore = (p: { document: DocumentId; previous: BlockId | null; operation: Operation }) => (
   <>
     <ButtonMutation class={actionClass}
-      onApply={() => p.operation.send(Annotate.newTextBlock(p.document, p.block.id).steps)}
+      onApply={() => p.operation.send(Annotate.newTextBlock(p.document, p.previous).steps)}
     >
-      テキストを追加
+      直前にテキストを追加
     </ButtonMutation>
     <ButtonMutation class={actionClass}
-      onApply={() => p.operation.send(Annotate.newSection(p.document, p.block.id).steps)}
+      onApply={() => p.operation.send(Annotate.newSection(p.document, p.previous).steps)}
     >
-      セクションを追加
+      直前にセクションを追加
     </ButtonMutation>
   </>
 );
 
+/** The attribute that marks the outermost body, within which the focus moves from a removed block. */
+const bodyRootAttribute = "data-body-root";
+
+/**
+ * Moves the focus to the end of the text before `from`, an editable text, in the outermost body around it, in document
+ * order, so that it crosses into and out of sections as the eye does. Nothing is focused when `from` is the first.
+ */
+const focusPreviousText = (from: Element) => {
+  const root = from.closest(`[${bodyRootAttribute}]`);
+  if (!root) return;
+  const texts = [...root.querySelectorAll<HTMLElement>("[contenteditable=plaintext-only]")];
+  const previous = texts[texts.findIndex((text) => text === from) - 1];
+  if (!previous) return;
+  previous.focus();
+  const selection = previous.ownerDocument.getSelection();
+  selection?.selectAllChildren(previous);
+  selection?.collapseToEnd();
+};
+
 /**
  * A text block: its text chunk, edited and annotated in place, sized as a heading when it is styled as one, with the
  * placeholder 見出し while a heading is empty. While the body is written, its toolbar makes the first block a heading
- * or a text block again, and adds a block after it. A block an edit leaves with no character, a space or a line break
- * counting as one, is removed once the focus leaves it, unless something was typed in it again meanwhile.
+ * or a text block again, and adds a block right before it. Backspace pressed, not held, in an empty block removes it
+ * and moves the focus to the end of the text before it.
  */
 function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }> }) {
   const readOnly = useReadOnly();
   const heading = () => props.block.style === headingStyle;
-  let emptied = false;
-  const removeIfEmpty = () => {
-    if (!emptied) return;
-    emptied = false;
-    if (Referents.chars(props.session, props.block.chunk).length === 0) {
-      props.operation.send([Annotate.removeBlock(props.document, props.block.id)]);
-    }
+  const remove = () => {
+    const active = document.activeElement;
+    if (active) focusPreviousText(active);
+    props.operation.send([Annotate.removeBlock(props.document, props.block.id)]);
   };
   // A heading is sized by how deep its body is embedded: the body of a page, then each level of sections.
   return (
@@ -84,7 +102,6 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
       data-heading={heading() ? "" : undefined}
       data-depth={Math.min(props.depth, 2)}
       data-testid="text-block"
-      onFocusOut={removeIfEmpty}
       actions={(
         <>
           <Show when={props.first || heading()}>
@@ -96,7 +113,7 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
               見出し
             </ButtonMutation>
           </Show>
-          <AddAfter document={props.document} block={props.block} operation={props.operation} />
+          <AddBefore document={props.document} previous={props.previous} operation={props.operation} />
         </>
       )}
     >
@@ -105,7 +122,7 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
           chunk={props.block.chunk}
           placeholder={heading() ? "見出し" : undefined}
           onOpen={props.onOpen}
-          onEmptied={() => (emptied = true)}
+          onBackspaceEmpty={remove}
         />
       </div>
     </BlockToolbar>
@@ -114,7 +131,7 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
 
 /**
  * An embed: the body of the referent it shows, in place and one level deeper, with a toolbar that removes it and adds
- * a block after it while the body is written, shown while its frame, focused by a click on its rail in the gutter or by
+ * a block right before it while the body is written, shown while its frame, focused by a click on its rail in the gutter or by
  * Tab, holds the focus. A referent already on the way down, the one whose body this is included, is not shown again,
  * so a cycle of embeds stops at its first repeat; one that is deleted or not read shows so.
  */
@@ -145,7 +162,7 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
           >
             セクションを外す
           </ButtonMutation>
-          <AddAfter document={props.document} block={props.block} operation={props.operation} />
+          <AddBefore document={props.document} previous={props.previous} operation={props.operation} />
         </>
       )}
     >
@@ -208,6 +225,7 @@ export function BodyView(props: {
   return (
     <div class="data-[nested]:col-span-2 grid grid-cols-[auto_minmax(0,1fr)] data-[nested]:grid-cols-subgrid gap-y-2"
       data-nested={props.ancestors.length === 0 ? undefined : ""}
+      {...{ [bodyRootAttribute]: props.ancestors.length === 0 ? "" : undefined }}
     >
       <For each={blocks()}
         keyed={(block) => block.id}
@@ -222,6 +240,7 @@ export function BodyView(props: {
                     <TextBlock session={props.session}
                       document={document()}
                       block={text()}
+                      previous={blocks()[index() - 1]?.id ?? null}
                       first={index() === 0}
                       depth={props.depth}
                       ancestors={ancestors()}
@@ -235,6 +254,7 @@ export function BodyView(props: {
                     <EmbedBlock session={props.session}
                       document={document()}
                       block={embed()}
+                      previous={blocks()[index() - 1]?.id ?? null}
                       first={index() === 0}
                       depth={props.depth}
                       ancestors={ancestors()}
