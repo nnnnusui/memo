@@ -24,11 +24,13 @@ const notebook = (page: Page) => {
 const seeded = /^Event Sourcing では/;
 
 /**
- * The toolbar of `block`, floated over its top left corner, shown by pointing at the block itself: a spot of its own
- * near that corner, so that a block inside it is not pointed at instead.
+ * The toolbar of `block`, floated over its top left corner, shown by focusing the block itself: the text of a text
+ * block, or the frame of an embed.
  */
 const toolbarOf = async (page: Page, block: ReturnType<Page["locator"]>) => {
-  await block.hover({ position: { x: 4, y: 4 } });
+  const testId = await block.getAttribute("data-testid");
+  if (testId === "embed-block") await block.focus();
+  else await block.getByTestId("editable-text").first().click();
   const toolbar = page.getByRole("toolbar", { name: "ブロックの操作" });
   await expect(toolbar).toHaveCount(1);
   return toolbar;
@@ -82,10 +84,13 @@ test("a long name is cut with an ellipsis in the list of memos", async ({ page }
   expect(box!.x + box!.width).toBeLessThanOrEqual(list!.x + list!.width);
 });
 
-test("a heading shows the placeholder 見出し while it is empty", async ({ page }) => {
+test("a block shows its toolbar while it holds the focus, and a heading the placeholder 見出し while it is empty", async ({ page }) => {
   const n = notebook(page);
   await n.memos.getByRole("button", { name: "新しいメモ" }).click();
   await expect(n.first).not.toHaveAttribute("data-placeholder");
+  // Pointing at a block does not show its toolbar; focusing it does.
+  await n.memo.getByTestId("text-block").hover();
+  await expect(page.getByRole("toolbar", { name: "ブロックの操作" })).toHaveCount(0);
   await (await toolbarOf(page, n.memo.getByTestId("text-block"))).getByRole("button", { name: "見出し" }).click();
   await expect(n.first).toHaveAttribute("data-placeholder", "見出し");
   await n.first.click();

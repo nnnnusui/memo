@@ -104,7 +104,7 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
 
 /**
  * An embed: the body of the referent it shows, in place and one level deeper, with a toolbar that removes it and adds
- * a block after it while the body is written. A referent already on the way down, the one whose body this is
+ * a block after it while the body is written, shown while its frame, focused by a click or Tab, holds the focus. A referent already on the way down, the one whose body this is
  * included, is not shown again, so a cycle of embeds stops at its first repeat; one that is deleted or not read shows
  * so.
  */
@@ -118,8 +118,9 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
     return props.session.view({ kind: "referent", id: props.block.referent }) as { deleted: boolean } | undefined;
   });
   return (
-    <BlockToolbar class="pl-3 py-1 border-l-2 border-dim/30"
+    <BlockToolbar class="pl-3 py-1 border-l-2 border-dim/30 focus:border-link/60 outline-none"
       enabled={!readOnly()}
+      focusable
       data-testid="embed-block"
       actions={(
         <>
@@ -162,8 +163,7 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
 /**
  * The body of `referent`, its details, as the blocks of its document in order: text blocks edited and annotated in
  * place, a heading sized by `depth`, and embeds shown in place one level deeper, each with its toolbar while it is
- * written, one at a time in the body and the bodies embedded in it. A body with no block shows buttons that add its
- * first. `ancestors` are the
+ * written, shown for the block that holds the focus. A body with no block shows buttons that add its first. `ancestors` are the
  * referents whose bodies show this one, outermost first, for stopping a cycle of embeds. Every embed is read with the
  * body that shows it.
  * @example
@@ -189,7 +189,6 @@ export function BodyView(props: {
   const last = () => blocks().at(-1)?.id ?? null;
 
   return (
-    <BlockToolbar.Group>
       <div class="flex flex-col gap-2">
       <For each={blocks()}
         keyed={(block) => block.id}
@@ -248,6 +247,5 @@ export function BodyView(props: {
       </Show>
       <OperationNote session={props.session} operation={operation} />
       </div>
-    </BlockToolbar.Group>
   );
 }
