@@ -1,11 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import { placeAboveEnd, placeBeside, placeNear, spotlightClipPath } from "./place";
+import { placeAboveEnd, placeAboveStart, placeBeside, placeNear, spotlightClipPath } from "./place";
 
 const viewport = { width: 800, height: 600 };
 const size = { width: 200, height: 100 };
 const rect = (left: number, top: number, width = 100, height = 20) =>
   ({ left, top, right: left + width, bottom: top + height });
+
+describe("placeAboveStart", () => {
+  it("places above the anchor, aligned to its left edge", () => {
+    expect(placeAboveStart(rect(100, 300), size, viewport)).toEqual({ x: 100, y: 196, side: "top", arrowX: 12 });
+  });
+
+  it("places inside the anchor's top edge when there is no room above, clamped into the viewport", () => {
+    expect(placeAboveStart(rect(700, 50), size, viewport)).toEqual({ x: 592, y: 54, side: "bottom", arrowX: 108 });
+  });
+});
 
 describe("placeNear", () => {
   it("places below the anchor, aligned to its left edge", () => {

@@ -23,6 +23,17 @@ const notebook = (page: Page) => {
 
 const seeded = /^Event Sourcing では/;
 
+/**
+ * The toolbar of `block`, floated over its top left corner, shown by pointing at the block itself: a spot of its own
+ * near that corner, so that a block inside it is not pointed at instead.
+ */
+const toolbarOf = async (page: Page, block: ReturnType<Page["locator"]>) => {
+  await block.hover({ position: { x: 4, y: 4 } });
+  const toolbar = page.getByRole("toolbar", { name: "ブロックの操作" });
+  await expect(toolbar).toHaveCount(1);
+  return toolbar;
+};
+
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await expectText(notebook(page).editor, seeded);
@@ -71,10 +82,21 @@ test("a long name is cut with an ellipsis in the list of memos", async ({ page }
   expect(box!.x + box!.width).toBeLessThanOrEqual(list!.x + list!.width);
 });
 
-test("a text block is removed once an edit leaves no character in it, while a space keeps it", async ({ page }) => {
+test("a heading shows the placeholder 見出し while it is empty", async ({ page }) => {
   const n = notebook(page);
-  await n.memo.getByRole("button", { name: "テキストを追加" }).last().click();
+  await n.memos.getByRole("button", { name: "新しいメモ" }).click();
+  await expect(n.first).not.toHaveAttribute("data-placeholder");
+  await (await toolbarOf(page, n.memo.getByTestId("text-block"))).getByRole("button", { name: "見出し" }).click();
+  await expect(n.first).toHaveAttribute("data-placeholder", "見出し");
+  await n.first.click();
+  await page.keyboard.type("題");
+  await expect(n.first).not.toHaveAttribute("data-placeholder");
+});
+
+test("a text block is removed once the focus leaves it with no character, while a space keeps it", async ({ page }) => {
+  const n = notebook(page);
   const blocks = n.memo.getByTestId("text-block");
+  await (await toolbarOf(page, blocks.last())).getByRole("button", { name: "テキストを追加" }).click();
   await expect(blocks).toHaveCount(3);
   const added = blocks.nth(2).getByTestId("editable-text");
   await added.click();
@@ -90,12 +112,23 @@ test("a text block is removed once an edit leaves no character in it, while a sp
   await expectText(added, /^ $/);
   await expect(blocks).toHaveCount(3);
 
+  // Emptied and typed in again before the focus leaves, the block stays.
   await added.click();
   await page.keyboard.press("End");
   await page.keyboard.press("Backspace");
+  await expectText(added, /^$/);
+  await page.keyboard.type("い");
+  await added.blur();
+  await expectText(added, /^い$/);
+  await expect(blocks).toHaveCount(3);
+
+  await added.click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Backspace");
+  await expectText(added, /^$/);
+  await expect(blocks).toHaveCount(3);
   await added.blur();
   await expect(blocks).toHaveCount(2);
-  await expect(n.memo.getByRole("button", { name: "ブロックを削除" })).toHaveCount(0);
 });
 
 test("annotating a memo offers no relation, and a topic opens on the right with its mention in the memo", async ({ page }) => {
@@ -126,23 +159,24 @@ test("the relation map opens on the right, and a memo opened from it goes to the
 
 test("a section is added to a memo without a heading, named by its first line until its first block is made a heading", async ({ page }) => {
   const n = notebook(page);
-  await n.memo.getByRole("button", { name: "セクションを追加" }).last().click();
+  await (await toolbarOf(page, n.memo.getByTestId("text-block").last())).getByRole("button", { name: "セクションを追加" }).click();
   const section = n.memo.getByTestId("embed-block");
-  await expect(section).toHaveAccessibleName("無題のセクション");
+  const named = section.locator("section").first();
+  await expect(named).toHaveAccessibleName("無題のセクション");
   await expect(section.locator("[data-testid=text-block][data-heading]")).toHaveCount(0);
   const text = section.getByTestId("editable-text");
   await text.click();
   await page.keyboard.type("利点");
   await text.blur();
-  await expect(section).toHaveAccessibleName("利点");
+  await expect(named).toHaveAccessibleName("利点");
 
-  const style = section.getByRole("button", { name: "見出し" });
+  const style = (await toolbarOf(page, section.getByTestId("text-block"))).getByRole("button", { name: "見出し" });
   await expect(style).toHaveAttribute("aria-pressed", "false");
   await style.click();
   await expect(style).toHaveAttribute("aria-pressed", "true");
   await expect(section.locator("[data-testid=text-block][data-heading]")).toHaveCount(1);
 
-  await section.getByRole("button", { name: "セクションを外す" }).click();
+  await (await toolbarOf(page, section)).getByRole("button", { name: "セクションを外す" }).click();
   await expect(n.memo.getByTestId("embed-block")).toHaveCount(0);
   await expectText(n.editor, seeded);
 });

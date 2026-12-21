@@ -288,7 +288,8 @@ const Runs = (p: {
  * through, rejected writes in the warning color struck through in gray, and the text of rejected removals dimmed and
  * struck through in the warning color, each showing in a popover while hovered the buttons to send it again or discard
  * it; what only a status shows is not part of the text. A line `lineStyles` gives a kind starts with its mark, such as a
- * bullet for a list item, which is not part of the text either.
+ * bullet for a list item, which is not part of the text either. An empty text shows `placeholder` until something is
+ * typed.
  * Hovering an annotated span shows `tip` of its marks, built once per span and given the marks as they change, so a
  * tooltip keeps its state while the text around it updates; selecting text shows a toolbar whose button passes the
  * first and last characters of the selection to `onAnnotate`. The browser's own undo is off, as it would replay edits
@@ -303,6 +304,8 @@ export function EditableText(props: {
   status?: EditStatus | undefined;
   /** What the buttons of a rejected edit do. */
   actions?: StatusActions;
+  /** What an empty text shows until something is typed, such as 見出し; nothing by default. */
+  placeholder?: string | undefined;
   /** The kinds of the lines, by the line break that ends each, shown as a mark at the start of the line; none by default. */
   lineStyles?: Readonly<Record<string, LineStyle>> | undefined;
   tip: (marks: Accessor<readonly TextMark[]>) => JSX.Element;
@@ -321,6 +324,10 @@ export function EditableText(props: {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const [shown, setShown] = createSignal<Shown>({ chars: [], marks: [], status: noStatus, lineStyles: noLineStyles });
   const [resync, setResync] = createSignal(0);
+  // Whether a draft is being typed, which hides the placeholder before the draft is committed.
+  const [drafting, setDrafting] = createSignal(false);
+  const placeholder = () =>
+    (props.placeholder !== undefined && !drafting() && shown().chars.length === 0 ? props.placeholder : undefined);
   const readOnly = useReadOnly();
   const mode = useEditMode();
   // Annotating changes the text's links rather than the text, so it is offered whenever the user may write.
@@ -385,6 +392,7 @@ export function EditableText(props: {
     base = null;
     committed = true;
     props.onEdit(from, DomText.readText(element));
+    setDrafting(false);
     // Rebuilds the element even when this commit changed nothing, and shows what arrived meanwhile.
     setResync((n) => n + 1);
   };
@@ -412,12 +420,17 @@ export function EditableText(props: {
           "min-h-12 leading-relaxed",
           "p-2 bg-base/60 data-[read-only]:bg-transparent rounded outline-none focus:ring-1 focus:ring-link/60",
           "whitespace-pre-wrap",
+          // Laid over the empty text, so that the caret stays at its start.
+          "relative data-[placeholder]:before:absolute data-[placeholder]:before:inset-x-2 data-[placeholder]:before:top-2",
+          "data-[placeholder]:before:content-[attr(data-placeholder)] data-[placeholder]:before:text-dim/60",
+          "data-[placeholder]:before:pointer-events-none",
         )}
         as={[BubbleMenu.Target, "div"]}
         ref={(it: HTMLElement) => (element = it)}
         contenteditable={readOnly() ? "false" : "plaintext-only"}
         data-read-only={readOnly() ? "" : undefined}
         spellcheck={false}
+        data-placeholder={placeholder()}
         data-testid="editable-text"
         onBeforeInput={(event: InputEvent) => {
           if (!own(event)) return;
@@ -426,11 +439,13 @@ export function EditableText(props: {
         onInput={(event: Event) => {
           if (!own(event)) return;
           base ??= shown().chars;
+          setDrafting(true);
           if (!composing) scheduleCommit();
         }}
         onCompositionStart={(event: CompositionEvent) => {
           if (!own(event)) return;
           composing = true;
+          setDrafting(true);
           clearTimeout(timer);
         }}
         onCompositionEnd={(event: CompositionEvent) => {

@@ -122,7 +122,7 @@ The command bus asks the policy about each command before handling it. The polic
 | Bubble menu | A toolbar of actions floating above selected text, centered on where it ends | `BubbleMenu` |
 | Annotate panel | The choices for annotating a selection: an existing referent found by search from the selected text, a new topic, or a comment, and a relation to state from the span's subject to the referent | `AnnotatePanel`, `ReferentSearch` |
 | Detail view | A referent's label, what it is, with the button to promote it, aliases, details, mentions, relations, the properties of a relation, and related referents | `ReferentDetail` |
-| Body view | | A referent's body as the blocks of its document, headings sized by depth and embeds shown in place, with the buttons that add, style and remove blocks while it is written | `BodyView` |
+| Body view | | A referent's body as the blocks of its document, headings sized by depth and embeds shown in place, with a toolbar floated over each block that adds a block after it, styles it or removes it while it is written | `BodyView` |
 | Relation map | 関係性マップ | The relation edges of a workspace drawn as a graph, over chosen relations, around a referent, by forces or on the layers of a hierarchy; memos only when asked for | `RelationMap`, `RelationMapPanel` |
 | Notebook | メモ帳 | The top page: the memos and topics of a workspace on the left, the opened memo in the middle, and a topic's detail view or the relation map on the right | `NotebookView`, `MemoEditor` |
 | Prototype | prototype | The page at `#/prototype`: clients side by side over the same text chunk, each signing in and out, with the server's event log | `Prototype`, `ClientPane` |

@@ -59,6 +59,26 @@ export const placeAboveEnd = (
 };
 
 /**
+ * Places a box of `size` above `anchor`, aligned to its left edge, like a toolbar over the top left corner of a block:
+ * below its top edge, inside it, when there is no room above; clamped into the viewport keeping `margin` where it
+ * fits. The arrow points at the anchor's left edge, `arrowInset` from the box's ends.
+ */
+export const placeAboveStart = (
+  anchor: PlaceRect,
+  size: Size,
+  viewport: Size,
+  { gap = 4, margin = 8, arrowInset = 12 }: { gap?: number; margin?: number; arrowInset?: number } = {},
+): Placement & { side: "top" | "bottom" } => {
+  const clamp = (value: number, length: number, limit: number) =>
+    Math.max(margin, Math.min(value, limit - length - margin));
+  const side = size.height <= anchor.top - gap - margin ? "top" : "bottom";
+  const y = side === "top" ? anchor.top - gap - size.height : anchor.top + gap;
+  const x = clamp(anchor.left, size.width, viewport.width);
+  const arrowX = Math.max(arrowInset, Math.min(anchor.left - x, size.width - arrowInset));
+  return { x, y: clamp(y, size.height, viewport.height), side, arrowX };
+};
+
+/**
  * Places a box of `size` beside `anchor` like a tooltip: to its right, to its left when only that fits, otherwise on
  * the roomier side; centered on it vertically, and clamped into the viewport keeping `margin` where it fits. The arrow
  * points at the middle of the span the box shares with the anchor vertically, `arrowInset` from its ends.

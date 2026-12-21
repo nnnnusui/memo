@@ -3,6 +3,7 @@ import { createMemo, For, Match, Show, Switch } from "solid-js";
 import type { Block, DocumentState } from "@/core/domain/document/Document";
 import type { DocumentId, ReferentId } from "@/core/domain/id";
 import { headingStyle } from "@/core/domain/style/Style";
+import { cn } from "@/web/fn/cn";
 import { useReadOnly } from "@/web/fn/context/ReadOnly";
 import { createRevision } from "@/web/fn/createRevision";
 import { Annotate } from "@/web/notes/Annotate";
@@ -13,9 +14,10 @@ import { ButtonMutation } from "../ButtonMutation";
 import { OperationNote, useOperation, type Operation } from "../operation";
 import { useAggregate, useDetails } from "../subscription";
 import { TextChunkView } from "../TextChunkView";
-import { cn } from "@/web/fn/cn";
+import { BlockToolbar } from "./BlockToolbar";
 
 const controlClass = "px-1.5 py-0.5 border border-dim/40 rounded text-xs text-dim hover:text-main";
+const actionClass = "px-2 py-1 rounded-md hover:bg-main/10 focus-visible:bg-main/10 whitespace-nowrap";
 
 type BlockProps = {
   session: ClientSession;
@@ -28,37 +30,57 @@ type BlockProps = {
   onOpen: (referent: ReferentId) => void;
 };
 
+/** The actions that add a text block or a section, without a heading, right after `block`. */
+const AddAfter = (p: { document: DocumentId; block: Block; operation: Operation }) => (
+  <>
+    <ButtonMutation class={actionClass}
+      onApply={() => p.operation.send(Annotate.newTextBlock(p.document, p.block.id).steps)}
+    >
+      テキストを追加
+    </ButtonMutation>
+    <ButtonMutation class={actionClass}
+      onApply={() => p.operation.send(Annotate.newSection(p.document, p.block.id).steps)}
+    >
+      セクションを追加
+    </ButtonMutation>
+  </>
+);
+
 /**
  * A text block: its text chunk, edited and annotated in place, sized as a heading when it is styled as one, with the
- * button that makes the first block a heading or a text block again while the body is written. An edit that leaves no
- * character in it, a space or a line break included, removes the block.
+ * placeholder 見出し while a heading is empty. While the body is written, its toolbar makes the first block a heading
+ * or a text block again, and adds a block after it. A block an edit leaves with no character, a space or a line break
+ * counting as one, is removed once the focus leaves it, unless something was typed in it again meanwhile.
  */
 function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }> }) {
   const readOnly = useReadOnly();
   const heading = () => props.block.style === headingStyle;
+  let emptied = false;
+  const removeIfEmpty = () => {
+    if (!emptied) return;
+    emptied = false;
+    if (Referents.chars(props.session, props.block.chunk).length === 0) {
+      props.operation.send([Annotate.removeBlock(props.document, props.block.id)]);
+    }
+  };
   // A heading is sized by how deep its body is embedded: the body of a page, then each level of sections.
   return (
-    <div
+    <BlockToolbar
       class={cn(
-        "group",
-        "flex flex-col gap-1",
+        "flex flex-col",
         "data-[heading]:font-bold data-[heading]:text-lg data-[heading]:data-[depth=0]:text-2xl",
         "data-[heading]:data-[depth=1]:text-xl",
       )}
+      enabled={!readOnly()}
       data-block-style={props.block.style}
       data-heading={heading() ? "" : undefined}
       data-depth={Math.min(props.depth, 2)}
       data-testid="text-block"
-    >
-      <TextChunkView session={props.session}
-        chunk={props.block.chunk}
-        onOpen={props.onOpen}
-        onEmptied={() => props.operation.send([Annotate.removeBlock(props.document, props.block.id)])}
-      />
-      <Show when={!readOnly()}>
-        <div class="opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 flex gap-1 font-normal">
+      onFocusOut={removeIfEmpty}
+      actions={(
+        <>
           <Show when={props.first || heading()}>
-            <ButtonMutation class={controlClass}
+            <ButtonMutation class={cn(actionClass, "aria-pressed:bg-link/20 aria-pressed:text-link")}
               aria-pressed={heading() ? "true" : "false"}
               onApply={() =>
                 props.operation.send([Annotate.styleBlock(props.document, props.block.id, heading() ? null : headingStyle)])}
@@ -66,16 +88,25 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
               見出し
             </ButtonMutation>
           </Show>
-        </div>
-      </Show>
-    </div>
+          <AddAfter document={props.document} block={props.block} operation={props.operation} />
+        </>
+      )}
+    >
+      <TextChunkView session={props.session}
+        chunk={props.block.chunk}
+        placeholder={heading() ? "見出し" : undefined}
+        onOpen={props.onOpen}
+        onEmptied={() => (emptied = true)}
+      />
+    </BlockToolbar>
   );
 }
 
 /**
- * An embed: the body of the referent it shows, in place and one level deeper, with the button that removes it while
- * the body is written. A referent already on the way down, the one whose body this is included, is not shown again,
- * so a cycle of embeds stops at its first repeat; one that is deleted or not read shows so.
+ * An embed: the body of the referent it shows, in place and one level deeper, with a toolbar that removes it and adds
+ * a block after it while the body is written. A referent already on the way down, the one whose body this is
+ * included, is not shown again, so a cycle of embeds stops at its first repeat; one that is deleted or not read shows
+ * so.
  */
 function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" }> }) {
   const readOnly = useReadOnly();
@@ -87,46 +118,52 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
     return props.session.view({ kind: "referent", id: props.block.referent }) as { deleted: boolean } | undefined;
   });
   return (
-    <section class="pl-3 border-l-2 border-dim/30 flex flex-col gap-1"
-      aria-label={(revision(), Referents.nameOfId(props.session, props.block.referent)) ?? "セクション"}
+    <BlockToolbar class="pl-3 py-1 border-l-2 border-dim/30"
+      enabled={!readOnly()}
       data-testid="embed-block"
-    >
-      <Switch>
-        <Match when={cycle()}>
-          <p class="text-sm text-dim">このセクションはすでに上に表示されているため、ここには表示しません</p>
-        </Match>
-        <Match when={state()?.deleted}>
-          <p class="text-sm text-dim">削除されたセクション</p>
-        </Match>
-        <Match when={state()}>
-          <BodyView session={props.session}
-            referent={props.block.referent}
-            depth={props.depth + 1}
-            ancestors={props.ancestors}
-            onOpen={props.onOpen}
-          />
-        </Match>
-        <Match when={true}>
-          <p class="text-sm text-dim">セクションを読み込んでいます</p>
-        </Match>
-      </Switch>
-      <Show when={!readOnly()}>
-        <div>
-          <ButtonMutation class={controlClass}
+      actions={(
+        <>
+          <ButtonMutation class={actionClass}
             onApply={() => props.operation.send([Annotate.removeBlock(props.document, props.block.id)])}
           >
             セクションを外す
           </ButtonMutation>
-        </div>
-      </Show>
-    </section>
+          <AddAfter document={props.document} block={props.block} operation={props.operation} />
+        </>
+      )}
+    >
+      <section class="flex flex-col gap-1"
+        aria-label={(revision(), Referents.nameOfId(props.session, props.block.referent)) ?? "セクション"}
+      >
+        <Switch>
+          <Match when={cycle()}>
+            <p class="text-sm text-dim">このセクションはすでに上に表示されているため、ここには表示しません</p>
+          </Match>
+          <Match when={state()?.deleted}>
+            <p class="text-sm text-dim">削除されたセクション</p>
+          </Match>
+          <Match when={state()}>
+            <BodyView session={props.session}
+              referent={props.block.referent}
+              depth={props.depth + 1}
+              ancestors={props.ancestors}
+              onOpen={props.onOpen}
+            />
+          </Match>
+          <Match when={true}>
+            <p class="text-sm text-dim">セクションを読み込んでいます</p>
+          </Match>
+        </Switch>
+      </section>
+    </BlockToolbar>
   );
 }
 
 /**
  * The body of `referent`, its details, as the blocks of its document in order: text blocks edited and annotated in
- * place, a heading sized by `depth`, and embeds shown in place one level deeper. While it is written, buttons after
- * the blocks add a text block or a section, without a heading, after the last block. `ancestors` are the
+ * place, a heading sized by `depth`, and embeds shown in place one level deeper, each with its toolbar while it is
+ * written, one at a time in the body and the bodies embedded in it. A body with no block shows buttons that add its
+ * first. `ancestors` are the
  * referents whose bodies show this one, outermost first, for stopping a cycle of embeds. Every embed is read with the
  * body that shows it.
  * @example
@@ -152,7 +189,8 @@ export function BodyView(props: {
   const last = () => blocks().at(-1)?.id ?? null;
 
   return (
-    <div class="flex flex-col gap-2">
+    <BlockToolbar.Group>
+      <div class="flex flex-col gap-2">
       <For each={blocks()}
         keyed={(block) => block.id}
         fallback={<p class="text-sm text-dim">{details.known() ? "本文はまだありません" : "本文を読み込んでいます"}</p>}
@@ -192,7 +230,7 @@ export function BodyView(props: {
           </Show>
         )}
       </For>
-      <Show when={!readOnly() ? details.document() : undefined}>
+      <Show when={!readOnly() && blocks().length === 0 ? details.document() : undefined}>
         {(document) => (
           <div class="flex gap-1">
             <ButtonMutation class={controlClass}
@@ -209,6 +247,7 @@ export function BodyView(props: {
         )}
       </Show>
       <OperationNote session={props.session} operation={operation} />
-    </div>
+      </div>
+    </BlockToolbar.Group>
   );
 }

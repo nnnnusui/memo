@@ -40,6 +40,8 @@ export function TextChunkView(props: {
   session: ClientSession;
   chunk: TextChunkId;
   onOpen: (referent: ReferentId) => void;
+  /** What the text shows while it is empty, such as 見出し. */
+  placeholder?: string | undefined;
   /** Called when an edit leaves no character in the text, a space or a line break counting as one. */
   onEmptied?: () => void;
 }) {
@@ -104,6 +106,7 @@ export function TextChunkView(props: {
         marks={marks()}
         status={status()}
         lineStyles={lineStyles()}
+        placeholder={props.placeholder}
         actions={actions}
         tip={(marks) => <ReferentTip session={props.session} marks={marks()} onOpen={props.onOpen} />}
         onEdit={edit}
