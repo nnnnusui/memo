@@ -258,8 +258,6 @@ const rules: Rules<Role, AccessAttributes, PolicyReason> = {
     create: knownParent((context, parent) => {
       const { kind } = context.payload;
       if (!isString(kind)) return malformed;
-      const parentKind = isRecord(context.payload.parent) ? context.payload.parent.kind : undefined;
-      if (kind === ReferentKind.section && parentKind !== "document") return malformed;
       return freeDetails(context, context.payload.details) ?? context.needs(createRole(context, kind, parent), parent);
     }),
     deriveName: () => forbidden({ kind: "systemOnly" }),

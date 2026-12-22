@@ -10,9 +10,17 @@ import { ReferentKind } from "./Vocabulary";
 
 const referent = Referent as unknown as AnyAggregate;
 
-/** Handles `kind` on `state` and applies its events, as the bus and a replica would, or gives the error. */
+/**
+ * Handles `kind` on `state` and applies its events, as the bus and a replica would, or gives the error, or
+ * `unsupported` when the state does not take the command, which the bus refuses as `unsupportedCommand`.
+ */
 const run = (state: ReferentState | undefined, kind: string, payload: unknown) => {
-  const result = referent.handle(state, Command.create(kind, payload));
+  let result: ReturnType<AnyAggregate["handle"]>;
+  try {
+    result = referent.handle(state, Command.create(kind, payload));
+  } catch {
+    return { unsupported: kind };
+  }
   if (!result.ok) return { error: result.error };
   const events = result.events.map((event) => ({ ...event, metadata: {} }) as unknown as AnyEvent);
   return { state: events.reduce((current, event) => referent.apply(current, event) as ReferentState, state) };
@@ -31,7 +39,7 @@ describe("Referent", () => {
     const comment = run(created(ReferentKind.comment), "addAlias", { alias: "a", text: "けん" }).state;
     const topic = run(comment, "promote", { parent: workspace }).state;
     expect(topic).toMatchObject({ kind: ReferentKind.topic, parent: workspace, label: "健", aliases: { a: "けん" } });
-    expect(run(topic, "promote", { parent: workspace })).toEqual({ error: { kind: "notComment" } });
+    expect(run(topic, "promote", { parent: workspace })).toEqual({ unsupported: "promote" });
   });
 
   it("marks a topic as a relation once, and never a comment", () => {
@@ -40,21 +48,24 @@ describe("Referent", () => {
     const relation = run(topic, "markAsRelation", {}).state;
     expect(relation).toMatchObject({ kind: ReferentKind.topic, asRelation: true });
     expect(isRelation(relation!)).toBe(true);
-    expect(run(relation, "markAsRelation", {})).toEqual({ error: { kind: "alreadyRelation" } });
-    expect(run(created(ReferentKind.comment), "markAsRelation", {})).toEqual({ error: { kind: "notTopic" } });
+    expect(run(relation, "markAsRelation", {})).toEqual({ unsupported: "markAsRelation" });
+    expect(run(created(ReferentKind.comment), "markAsRelation", {})).toEqual({ unsupported: "markAsRelation" });
   });
 
   it("takes the relation mark off, and refuses a referent that has none", () => {
     const relation = run(created(ReferentKind.topic), "markAsRelation", {}).state;
     const topic = run(relation, "unmarkAsRelation", {}).state;
     expect(topic).not.toHaveProperty("asRelation");
-    expect(run(topic, "unmarkAsRelation", {})).toEqual({ error: { kind: "notRelation" } });
+    expect(run(topic, "unmarkAsRelation", {})).toEqual({ unsupported: "unmarkAsRelation" });
     expect(run(topic, "markAsRelation", {}).state).toMatchObject({ asRelation: true });
   });
 
-  it("refuses to promote or mark a deleted referent", () => {
-    expect(run(run(created(ReferentKind.comment), "delete", {}).state, "promote", { parent: workspace })).toEqual({ error: { kind: "deleted" } });
-    expect(run(run(created(ReferentKind.topic), "delete", {}).state, "markAsRelation", {})).toEqual({ error: { kind: "deleted" } });
+  it("takes no command once deleted", () => {
+    const deleted = run(created(ReferentKind.comment), "delete", {}).state;
+    expect(deleted).toMatchObject({ kind: ReferentKind.comment, deleted: true });
+    expect(run(deleted, "promote", { parent: workspace })).toEqual({ unsupported: "promote" });
+    expect(run(deleted, "rename", { label: "健" })).toEqual({ unsupported: "rename" });
+    expect(run(deleted, "delete", {})).toEqual({ unsupported: "delete" });
   });
 
   it("names a referent by an optional label, which can be taken off but not left blank", () => {
@@ -71,10 +82,10 @@ describe("Referent", () => {
     expect(run(created(ReferentKind.topic), "describe", { details: "e" }).state).toMatchObject({ details: "e" });
   });
 
-  it("deletes itself as a part of the document it belongs to, and of no other", () => {
+  it("deletes a section as a part of the document it belongs to, and of no other", () => {
     const section = run(undefined, "create", { id: "s", kind: ReferentKind.section, parent: { kind: "document", id: "d" } }).state;
     expect(run(section, "deleteAsPartOf", { document: "d" }).state).toMatchObject({ deleted: true });
     expect(run(section, "deleteAsPartOf", { document: "e" })).toEqual({ error: { kind: "notPart" } });
-    expect(run(created(ReferentKind.topic), "deleteAsPartOf", { document: "d" })).toEqual({ error: { kind: "notPart" } });
+    expect(run(created(ReferentKind.topic), "deleteAsPartOf", { document: "d" })).toEqual({ unsupported: "deleteAsPartOf" });
   });
 });

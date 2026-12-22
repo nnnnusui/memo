@@ -123,7 +123,6 @@ const cases: Case[] = [
   ["dave", "referent:n", "create", { id: "n", kind: "section", parent: { kind: "document", id: "d" }, details: "nd" }, "ok"],
   ["carol", "referent:n", "create", { id: "n", kind: "section", parent: { kind: "document", id: "d" } }, "needsRole"],
   ["carol", "referent:n", "create", { id: "n", kind: "section", parent: { kind: "document", id: "td" } }, "ok"],
-  ["dave", "referent:n", "create", { id: "n", kind: "section", parent: inW }, "malformed"],
   ["dave", "referent:n", "create", { id: "n", kind: "memo", parent: inW, details: "d" }, "detailsTaken"],
   ["dave", "textChunk:ss", "writeText", write, "ok"],
   ["carol", "textChunk:ss", "writeText", write, "needsRole"],

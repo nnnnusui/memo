@@ -45,6 +45,15 @@ describe("aggregates' command validators", () => {
     expect(await issuesOf("referent", Command.create("markAsRelation", {}))).toEqual([]);
   });
 
+  it("accepts a referent created under the parent its kind may have, and refuses another", async () => {
+    const create = (kind: string, parent: unknown) => issuesOf("referent", Command.create("create", { id: "r", kind, parent }));
+    expect(await create("section", { kind: "document", id: "d" })).toEqual([]);
+    expect(await create("topic", { kind: "workspace", id: "w" })).toEqual([]);
+    expect(await create("section", { kind: "workspace", id: "w" })).not.toEqual([]);
+    expect(await create("comment", { kind: "workspace", id: "w" })).not.toEqual([]);
+    expect(await create("memo", { kind: "document", id: "d" })).not.toEqual([]);
+  });
+
   it("refuses an unknown kind with an issue at the kind alone", async () => {
     const [issue, ...rest] = await issuesOf("textChunk", Command.create("dropTable", {}));
     expect(rest).toEqual([]);

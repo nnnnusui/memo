@@ -31,7 +31,7 @@ const mention = (chunk: string, object: string, extra: Partial<LinkState> = {}) 
  */
 const sourcesOf = (links: LinkState[], deleted: string[] = []): RelationSources => {
   const referent = (key: string, kind: ReferentKind = "topic"): ReferentState =>
-    ({ id: id(key), kind, label: key, parent: { kind: "workspace", id: workspace }, aliases: {}, deleted: deleted.includes(key) });
+    ({ id: id(key), kind, label: key, parent: { kind: "workspace", id: workspace }, aliases: {}, deleted: deleted.includes(key) }) as ReferentState;
   const chunks: Record<string, string> = { inA: "detailsOfA", inPage: "page", inComment: "detailsOfComment" };
   const documents: Record<string, DocumentState["parent"]> = {
     detailsOfA: { kind: "referent", id: id("a") },

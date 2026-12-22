@@ -39,7 +39,7 @@ describe("Relations.candidates", () => {
 
 describe("Relations.withoutKinds", () => {
   it("leaves out the edges that touch a referent of the kinds given, either end", () => {
-    const memo: ReferentState = { ...referentOf("メモ"), kind: "memo" };
+    const memo = { ...referentOf("メモ"), kind: "memo" } as ReferentState;
     const [a, b] = [referentOf("A"), referentOf("B")];
     const mention = (subject: ReferentState, object: ReferentState): RelationEdge =>
       ({ kind: "mention", subject: subject.id, object: object.id, link: LinkId.generate() });

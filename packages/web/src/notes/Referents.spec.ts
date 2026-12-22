@@ -22,7 +22,7 @@ const referentOf = (label: string, kind: ReferentKind = "topic", aliases: string
   aliases: Object.fromEntries(aliases.map((alias) => [AliasId.generate(), alias])),
   parent: { kind: "workspace", id: WorkspaceId.generate() },
   deleted: false,
-});
+}) as ReferentState;
 
 describe("Referents.summarize", () => {
   it("keeps text up to the summary length, and cuts longer text with an ellipsis", () => {
