@@ -1,7 +1,7 @@
-import type { LinkState } from "@/core/domain/link/Link";
+import type { LinkState } from "@/core/domain/model/Link";
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
-import type { ReferentState } from "@/core/domain/referent/Referent";
-import type { TextChunkState } from "@/core/domain/textChunk/TextChunk";
+import type { ReferentState } from "@/core/domain/model/Referent";
+import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 import type { Target } from "@/shared/core/es/runtime/Command";
 
 /** A stream the client holds, by its target, with its state read through every layer. */

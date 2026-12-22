@@ -4,7 +4,7 @@ import { aggregates } from "@/core/app/common/aggregates";
 import type { PieceId } from "@/core/domain/id";
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
 import { LocalAnswers, type Held } from "@/core/app/client/LocalAnswers";
-import type { Piece } from "@/core/domain/text/Piece";
+import type { Piece } from "@/core/domain/model/Piece";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, streamOf, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
 

@@ -1,7 +1,7 @@
 import type { PieceId } from "@/core/domain/id";
-import type { TextChunkState } from "@/core/domain/textChunk/TextChunk";
-import type { CharRef } from "@/core/domain/text/Piece";
-import type { Placement } from "@/core/domain/text/Placement";
+import type { TextChunkState } from "@/core/domain/editing/TextChunk";
+import type { CharRef } from "@/core/domain/model/Piece";
+import type { Placement } from "@/core/domain/editing/Placement";
 import { Layers } from "@/shared/core/app/client/Layers";
 import type { Layer } from "@/shared/core/app/client/Replica";
 import type { AnyCommand } from "@/shared/core/es/runtime/Command";

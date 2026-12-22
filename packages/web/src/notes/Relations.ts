@@ -1,13 +1,13 @@
-import type { DocumentState } from "@/core/domain/document/Document";
+import type { DocumentState } from "@/core/domain/model/Document";
 import type { DocumentId, ReferentId, TextChunkId } from "@/core/domain/id";
-import type { LinkState } from "@/core/domain/link/Link";
-import { inverseOf, relation as relationLink, subRelationOf } from "@/core/domain/link/LinkKind";
+import type { LinkState } from "@/core/domain/model/Link";
+import { inverseOf, relation as relationLink, subRelationOf } from "@/core/domain/model/LinkKind";
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
 import {
   RelationGraph, type RelationEdge, type RelationSources, type RelationVocabulary,
 } from "@/core/domain/readModel/RelationGraph";
-import { commentKind, isRelation, memoKind, topicKind, type ReferentState } from "@/core/domain/referent/Referent";
-import type { TextChunkState } from "@/core/domain/textChunk/TextChunk";
+import { commentKind, isRelation, memoKind, topicKind, type ReferentState } from "@/core/domain/model/Referent";
+import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import type { LayerEdge } from "@/web/graph/Layout";
 

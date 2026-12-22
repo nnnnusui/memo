@@ -1,7 +1,7 @@
 import type { MoveId, TextChunkId } from "../id";
 import type { ProcessCommand, ProcessInput } from "@/shared/core/es/runtime/Process";
-import type { CharRef, Span } from "../text/Piece";
-import type { LineStyle } from "../textChunk/TextChunk";
+import type { CharRef, Span } from "../model/Piece";
+import type { LineStyle } from "./TextChunk";
 
 export type MoveState = {
   moveId: MoveId;

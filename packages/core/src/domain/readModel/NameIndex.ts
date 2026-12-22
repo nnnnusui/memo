@@ -1,12 +1,12 @@
 import type { AnyAggregate } from "@/shared/core/es/runtime/Aggregate";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
-import { Blocks, Document, type DocumentState } from "../document/Document";
+import { Blocks, Document, type DocumentState } from "../model/Document";
 import type { DocumentId, PieceId, ReferentId, TextChunkId } from "../id";
-import { headingStyle } from "../style/Style";
-import type { Piece } from "../text/Piece";
-import { TextChunk, type TextChunkState } from "../textChunk/TextChunk";
-import { PieceIndex } from "./PieceIndex";
+import { headingStyle } from "../model/Style";
+import type { Piece } from "../model/Piece";
+import { TextChunk, type TextChunkState } from "../editing/TextChunk";
+import { PieceIndex } from "../editing/PieceIndex";
 
 /** How many characters (code points) a derived name keeps, the length of a summary. */
 export const nameLength = 80;

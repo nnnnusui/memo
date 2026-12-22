@@ -1,10 +1,10 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 
 import type { ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
-import type { LinkState } from "@/core/domain/link/Link";
-import { inverseOf, relation as relationLink, subRelationOf } from "@/core/domain/link/LinkKind";
+import type { LinkState } from "@/core/domain/model/Link";
+import { inverseOf, relation as relationLink, subRelationOf } from "@/core/domain/model/LinkKind";
 import type { RelationEdge } from "@/core/domain/readModel/RelationGraph";
-import { commentKind, isRelation, memoKind, topicKind, type ReferentState } from "@/core/domain/referent/Referent";
+import { commentKind, isRelation, memoKind, topicKind, type ReferentState } from "@/core/domain/model/Referent";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { createRevision } from "@/web/fn/createRevision";
 import { Annotate, type Step } from "@/web/notes/Annotate";

@@ -2,7 +2,7 @@ import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, onSettled, Show, type ParentProps } from "solid-js";
 
 import type { ReferentId, WorkspaceId } from "@/core/domain/id";
-import { memoKind, topicKind, type ReferentState } from "@/core/domain/referent/Referent";
+import { memoKind, topicKind, type ReferentState } from "@/core/domain/model/Referent";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { cn } from "@/web/fn/cn";
 import { createRevision } from "@/web/fn/createRevision";

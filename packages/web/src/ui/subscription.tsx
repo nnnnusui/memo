@@ -1,7 +1,7 @@
 import { createContext, createEffect, createMemo, onCleanup, useContext, type ParentProps } from "solid-js";
 
-import { Blocks, type DocumentState } from "@/core/domain/document/Document";
-import type { ReferentState } from "@/core/domain/referent/Referent";
+import { Blocks, type DocumentState } from "@/core/domain/model/Document";
+import type { ReferentState } from "@/core/domain/model/Referent";
 import type { DocumentId, ReferentId, TextChunkId } from "@/core/domain/id";
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
 import { streamOf, type Target } from "@/shared/core/es/runtime/Command";

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, type Target } from "@/shared/core/es/runtime/Command";
 
-import type { TextChunkState } from "@/core/domain/textChunk/TextChunk";
+import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 
 import { event, sampleIndex } from "./accessFixture";
 import { AccessIndex } from "./AccessIndex";

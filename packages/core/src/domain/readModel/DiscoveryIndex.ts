@@ -1,8 +1,8 @@
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
-import type { LinkEnd } from "../link/Link";
-import type { ReferentParent } from "../referent/Referent";
-import type { Span } from "../text/Piece";
+import type { LinkEnd } from "../model/Link";
+import type { ReferentParent } from "../model/Referent";
+import type { Span } from "../model/Piece";
 
 /**
  * A question whose answer is IDs that no stream leads to, so a client can subscribe to their streams:

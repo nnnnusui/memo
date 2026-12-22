@@ -1,6 +1,6 @@
 import { createEffect, createMemo, Show } from "solid-js";
 
-import type { LinkState } from "@/core/domain/link/Link";
+import type { LinkState } from "@/core/domain/model/Link";
 import { createRevision } from "@/web/fn/createRevision";
 import type { ClientSession, Rejection } from "@/web/sync/ClientSession";
 

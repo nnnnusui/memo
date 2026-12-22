@@ -1,6 +1,6 @@
-import type { LinkState } from "@/core/domain/link/Link";
-import { inverseOf, refersTo, relation, subRelationOf } from "@/core/domain/link/LinkKind";
-import { commentKind, memoKind } from "@/core/domain/referent/Referent";
+import type { LinkState } from "@/core/domain/model/Link";
+import { inverseOf, refersTo, relation, subRelationOf } from "@/core/domain/model/LinkKind";
+import { commentKind, memoKind } from "@/core/domain/model/Referent";
 import type { Rejection } from "@/web/sync/ClientSession";
 
 /** The names of commands by `aggregate.kind`, for those named by the command alone. */

@@ -2,10 +2,10 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 
 import { Role } from "@/core/authz/Role";
 import { groups as allGroups, type Group } from "@/shared/core/authz/Access";
-import type { DocumentState } from "@/core/domain/document/Document";
+import type { DocumentState } from "@/core/domain/model/Document";
 import type { TextChunkId, WorkspaceId } from "@/core/domain/id";
-import type { TextChunkState } from "@/core/domain/textChunk/TextChunk";
-import type { WorkspaceState } from "@/core/domain/workspace/Workspace";
+import type { TextChunkState } from "@/core/domain/editing/TextChunk";
+import type { WorkspaceState } from "@/core/domain/space/Workspace";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { createRevision } from "@/web/fn/createRevision";
 import { Grants } from "@/web/notes/Grants";

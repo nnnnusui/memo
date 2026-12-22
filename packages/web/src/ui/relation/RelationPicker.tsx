@@ -1,7 +1,7 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 
 import type { ReferentId, WorkspaceId } from "@/core/domain/id";
-import type { ReferentState } from "@/core/domain/referent/Referent";
+import type { ReferentState } from "@/core/domain/model/Referent";
 import { Referents } from "@/web/notes/Referents";
 import { Annotate, type Step } from "@/web/notes/Annotate";
 import { Relations } from "@/web/notes/Relations";

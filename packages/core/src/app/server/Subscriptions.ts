@@ -1,5 +1,5 @@
 import { createDiscoveryIndex, type DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
-import type { Span } from "@/core/domain/text/Piece";
+import type { Span } from "@/core/domain/model/Piece";
 import type { Actor } from "@/shared/core/es/Actor";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";

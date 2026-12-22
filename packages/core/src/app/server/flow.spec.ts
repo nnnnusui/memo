@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { Replica } from "@/shared/core/app/client/Replica";
-import type { ReferentState } from "@/core/domain/referent/Referent";
+import type { ReferentState } from "@/core/domain/model/Referent";
 import { AliasId, DocumentId, LinkId, MoveId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
-import type { LinkState } from "@/core/domain/link/Link";
-import { CrossChunkMove, type MoveState } from "@/core/domain/move/CrossChunkMove";
-import type { TextChunkState } from "@/core/domain/textChunk/TextChunk";
-import type { CharRef, Piece } from "@/core/domain/text/Piece";
-import { PieceIndex } from "@/core/domain/readModel/PieceIndex";
+import type { LinkState } from "@/core/domain/model/Link";
+import { CrossChunkMove, type MoveState } from "@/core/domain/editing/CrossChunkMove";
+import type { TextChunkState } from "@/core/domain/editing/TextChunk";
+import type { CharRef, Piece } from "@/core/domain/model/Piece";
+import { PieceIndex } from "@/core/domain/editing/PieceIndex";
 
 import { aggregates } from "@/core/app/common/aggregates";
 import { Actor } from "@/shared/core/es/Actor";

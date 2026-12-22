@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, Show } from "solid-js";
 
-import type { ReferentState } from "@/core/domain/referent/Referent";
+import type { ReferentState } from "@/core/domain/model/Referent";
 import { Referents } from "@/web/notes/Referents";
 
 /**

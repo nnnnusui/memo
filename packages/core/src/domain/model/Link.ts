@@ -1,7 +1,7 @@
 import { DomainEntity } from "@/shared/core/es/DomainEntity";
 
 import type { AliasId, DocumentId, LinkId, ReferentId, TextChunkId } from "../id";
-import type { CharRef } from "../text/Piece";
+import type { CharRef } from "./Piece";
 import { inverseOf, relation as relationKind } from "./LinkKind";
 
 /**

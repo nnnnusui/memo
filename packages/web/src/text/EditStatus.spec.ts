@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { PieceId } from "@/core/domain/id";
-import type { TextChunkState } from "@/core/domain/textChunk/TextChunk";
-import { Piece, type CharRef } from "@/core/domain/text/Piece";
-import { Placement } from "@/core/domain/text/Placement";
+import type { TextChunkState } from "@/core/domain/editing/TextChunk";
+import { Piece, type CharRef } from "@/core/domain/model/Piece";
+import { Placement } from "@/core/domain/editing/Placement";
 import type { Layer } from "@/shared/core/app/client/Replica";
 import { Command } from "@/shared/core/es/runtime/Command";
 

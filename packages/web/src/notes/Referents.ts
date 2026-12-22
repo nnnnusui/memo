@@ -1,9 +1,9 @@
-import type { DocumentParent, DocumentState } from "@/core/domain/document/Document";
+import type { DocumentParent, DocumentState } from "@/core/domain/model/Document";
 import type { DocumentId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
-import type { LinkState } from "@/core/domain/link/Link";
-import { refersTo } from "@/core/domain/link/LinkKind";
-import { commentKind, memoKind, sectionKind, topicKind, type ReferentParent, type ReferentState } from "@/core/domain/referent/Referent";
-import type { TextChunkState } from "@/core/domain/textChunk/TextChunk";
+import type { LinkState } from "@/core/domain/model/Link";
+import { refersTo } from "@/core/domain/model/LinkKind";
+import { commentKind, memoKind, sectionKind, topicKind, type ReferentParent, type ReferentState } from "@/core/domain/model/Referent";
+import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 

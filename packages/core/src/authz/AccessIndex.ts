@@ -2,9 +2,9 @@ import { Actor } from "@/shared/core/es/Actor";
 import { createScopeIndex, type ScopeIndexState, type ScopeNode } from "@/shared/core/authz/ScopeIndex";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
-import type { DocumentParent } from "@/core/domain/document/Document";
-import type { LinkEnd } from "@/core/domain/link/Link";
-import { commentKind, topicKind, type ReferentParent } from "@/core/domain/referent/Referent";
+import type { DocumentParent } from "@/core/domain/model/Document";
+import type { LinkEnd } from "@/core/domain/model/Link";
+import { commentKind, topicKind, type ReferentParent } from "@/core/domain/model/Referent";
 
 import { Role as Roles, type Role } from "./Role";
 

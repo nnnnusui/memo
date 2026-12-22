@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { LinkId, PieceId, ReferentId, WorkspaceId } from "@/core/domain/id";
 import { RelationGraph, type RelationEdge } from "@/core/domain/readModel/RelationGraph";
-import type { ReferentState } from "@/core/domain/referent/Referent";
+import type { ReferentState } from "@/core/domain/model/Referent";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, streamOf, type Target } from "@/shared/core/es/runtime/Command";
 import { connectClient } from "@/web/sync/ClientSession";

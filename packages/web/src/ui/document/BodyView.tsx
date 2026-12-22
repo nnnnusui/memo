@@ -1,8 +1,8 @@
 import { createContext, createMemo, For, Match, onSettled, Show, Switch, useContext, type ParentProps } from "solid-js";
 
-import type { Block, DocumentState } from "@/core/domain/document/Document";
+import type { Block, DocumentState } from "@/core/domain/model/Document";
 import type { BlockId, DocumentId, ReferentId, TextChunkId } from "@/core/domain/id";
-import { headingStyle } from "@/core/domain/style/Style";
+import { headingStyle } from "@/core/domain/model/Style";
 import { cn } from "@/web/fn/cn";
 import { useReadOnly } from "@/web/fn/context/ReadOnly";
 import { createRevision } from "@/web/fn/createRevision";

@@ -1,7 +1,7 @@
 import { aggregates } from "@/core/app/common/aggregates";
 import { canRead } from "@/core/authz/Policy";
-import { CrossChunkMove } from "@/core/domain/move/CrossChunkMove";
-import { SectionRemoval } from "@/core/domain/section/SectionRemoval";
+import { CrossChunkMove } from "@/core/domain/editing/CrossChunkMove";
+import { SectionRemoval } from "@/core/domain/model/SectionRemoval";
 import { startNameDerivation } from "@/core/app/server/NameDerivation";
 import { startAccessControl } from "@/core/app/server/AccessControl";
 import { createCommandBus, type DispatchResult } from "@/shared/core/app/server/CommandBus";

@@ -1,7 +1,7 @@
 import type { AnyEvent } from "@/shared/core/es/runtime/Event";
 import type { PieceId } from "../id";
-import { Piece } from "../text/Piece";
-import { Placement } from "../text/Placement";
+import { Piece } from "../model/Piece";
+import { Placement } from "./Placement";
 
 /** Piece text by piece ID, built from `textWritten` events. Pieces never change, so entries are only added. */
 export type PieceIndex = ReadonlyMap<PieceId, string>;

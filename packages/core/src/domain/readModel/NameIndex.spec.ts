@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { Block } from "../document/Document";
+import type { Block } from "../model/Document";
 import type { TextChunkId } from "../id";
-import { headingStyle } from "../style/Style";
+import { headingStyle } from "../model/Style";
 import { event, resetVersions } from "./eventFixture";
 import { createNameIndex, derivedName, nameLength } from "./NameIndex";
 

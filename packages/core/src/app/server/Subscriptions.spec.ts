@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { canRead } from "@/core/authz/Policy";
 import { aggregates } from "@/core/app/common/aggregates";
 import { DocumentId, LinkId, MoveId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
-import { CrossChunkMove } from "@/core/domain/move/CrossChunkMove";
+import { CrossChunkMove } from "@/core/domain/editing/CrossChunkMove";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, type Target } from "@/shared/core/es/runtime/Command";
 

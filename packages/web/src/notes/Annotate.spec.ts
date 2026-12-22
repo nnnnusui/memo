@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { headingStyle } from "@/core/domain/style/Style";
+import { headingStyle } from "@/core/domain/model/Style";
 
 import { AliasId, DocumentId, LinkId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
-import type { LinkState } from "@/core/domain/link/Link";
+import type { LinkState } from "@/core/domain/model/Link";
 
 import { Annotate, type SelectedSpan, type Step } from "./Annotate";
 

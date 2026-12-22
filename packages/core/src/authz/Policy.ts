@@ -12,11 +12,11 @@ import {
   type Rules,
 } from "@/shared/core/authz/Authorizer";
 
-import type { LinkEnd } from "@/core/domain/link/Link";
-import { commentKind, memoKind, sectionKind } from "@/core/domain/referent/Referent";
-import type { TextChunkState } from "@/core/domain/textChunk/TextChunk";
-import type { CharRef } from "@/core/domain/text/Piece";
-import { Placement } from "@/core/domain/text/Placement";
+import type { LinkEnd } from "@/core/domain/model/Link";
+import { commentKind, memoKind, sectionKind } from "@/core/domain/model/Referent";
+import type { TextChunkState } from "@/core/domain/editing/TextChunk";
+import type { CharRef } from "@/core/domain/model/Piece";
+import { Placement } from "@/core/domain/editing/Placement";
 
 import { AccessIndex, type AccessAttributes } from "./AccessIndex";
 import { Role } from "./Role";

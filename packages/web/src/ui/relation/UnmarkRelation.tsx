@@ -1,9 +1,9 @@
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 
 import type { LinkId, ReferentId } from "@/core/domain/id";
-import type { LinkState } from "@/core/domain/link/Link";
-import { inverseOf } from "@/core/domain/link/LinkKind";
-import type { ReferentState } from "@/core/domain/referent/Referent";
+import type { LinkState } from "@/core/domain/model/Link";
+import { inverseOf } from "@/core/domain/model/LinkKind";
+import type { ReferentState } from "@/core/domain/model/Referent";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { cn } from "@/web/fn/cn";
 import { ButtonMutation } from "@/web/ui/ButtonMutation";

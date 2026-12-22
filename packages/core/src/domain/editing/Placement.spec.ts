@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { PieceId, TextChunkId } from "../id";
-import { Piece, type CharRef } from "./Piece";
+import { Piece, type CharRef } from "../model/Piece";
 import { Placement } from "./Placement";
 
 const texts = new Map<PieceId, string>();

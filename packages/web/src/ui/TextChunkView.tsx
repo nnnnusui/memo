@@ -6,8 +6,8 @@ import { createRevision } from "@/web/fn/createRevision";
 import type { SelectedSpan } from "@/web/notes/Annotate";
 import { Referents, type MarkStatus } from "@/web/notes/Referents";
 import { shownThrough, type ClientSession } from "@/web/sync/ClientSession";
-import type { LinkState } from "@/core/domain/link/Link";
-import type { TextChunkState } from "@/core/domain/textChunk/TextChunk";
+import type { LinkState } from "@/core/domain/model/Link";
+import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 import { EditStatus } from "@/web/text/EditStatus";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 

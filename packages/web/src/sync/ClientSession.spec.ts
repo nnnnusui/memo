@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { Actor } from "@/shared/core/es/Actor";
 import { PieceId, type TextChunkId } from "@/core/domain/id";
-import type { TextChunkState } from "@/core/domain/textChunk/TextChunk";
+import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 import { VisibleText } from "@/web/text/VisibleText";
 
 import { memoryGuestToken } from "./GuestToken";

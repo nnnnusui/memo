@@ -1,5 +1,5 @@
 import type { TextChunkId } from "../id";
-import type { CharRef, Span } from "./Piece";
+import type { CharRef, Span } from "../model/Piece";
 
 /**
  * What a placed range currently is. Removed and moved-out ranges stay in placement as tombstones, so a command that

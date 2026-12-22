@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { PieceId } from "@/core/domain/id";
-import { Piece } from "@/core/domain/text/Piece";
-import { Placement } from "@/core/domain/text/Placement";
+import { Piece } from "@/core/domain/model/Piece";
+import { Placement } from "@/core/domain/editing/Placement";
 
 import { VisibleText, type EditCommand, type VisibleChar } from "./VisibleText";
 

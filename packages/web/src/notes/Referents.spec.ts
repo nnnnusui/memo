@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { Blocks, type DocumentState } from "@/core/domain/document/Document";
+import { Blocks, type DocumentState } from "@/core/domain/model/Document";
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
-import type { ReferentState } from "@/core/domain/referent/Referent";
+import type { ReferentState } from "@/core/domain/model/Referent";
 import { AliasId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, streamOf, type Target } from "@/shared/core/es/runtime/Command";

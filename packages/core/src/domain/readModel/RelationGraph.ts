@@ -1,9 +1,9 @@
-import type { DocumentState } from "../document/Document";
+import type { DocumentState } from "../model/Document";
 import type { DocumentId, LinkId, ReferentId, TextChunkId } from "../id";
-import type { LinkState } from "../link/Link";
-import { inverseOf, refersTo, relation as relationKind, subRelationOf } from "../link/LinkKind";
-import { commentKind, type ReferentState } from "../referent/Referent";
-import type { TextChunkState } from "../textChunk/TextChunk";
+import type { LinkState } from "../model/Link";
+import { inverseOf, refersTo, relation as relationKind, subRelationOf } from "../model/LinkKind";
+import { commentKind, type ReferentState } from "../model/Referent";
+import type { TextChunkState } from "../editing/TextChunk";
 
 /**
  * What the graph is built from: links, and lookups of the referents, text chunks and documents they name. A lookup gives

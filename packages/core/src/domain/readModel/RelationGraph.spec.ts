@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import type { DocumentState } from "../document/Document";
+import type { DocumentState } from "../model/Document";
 import { DocumentId, LinkId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "../id";
-import type { LinkEnd, LinkState } from "../link/Link";
-import { inverseOf, refersTo, relation, subRelationOf } from "../link/LinkKind";
-import type { ReferentState } from "../referent/Referent";
-import type { TextChunkState } from "../textChunk/TextChunk";
+import type { LinkEnd, LinkState } from "../model/Link";
+import { inverseOf, refersTo, relation, subRelationOf } from "../model/LinkKind";
+import type { ReferentState } from "../model/Referent";
+import type { TextChunkState } from "../editing/TextChunk";
 import { RelationGraph, type RelationEdge, type RelationSources } from "./RelationGraph";
 
 const id = ReferentId.from;

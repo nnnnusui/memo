@@ -1,8 +1,8 @@
 import { DomainEntity } from "@/shared/core/es/DomainEntity";
 
 import type { DocumentId, MoveId, ReferentId, TextChunkId } from "../id";
-import { Piece, type CharRef, type Span } from "../text/Piece";
-import { Placement, type PlacementError, type PlacementResult } from "../text/Placement";
+import { Piece, type CharRef, type Span } from "../model/Piece";
+import { Placement, type PlacementError, type PlacementResult } from "./Placement";
 
 /** The kind of one line, such as a list item: a style referent, such as `listStyle`. */
 export type LineStyle = { style: ReferentId };

@@ -1,5 +1,5 @@
 import type { ReferentId } from "@/core/domain/id";
-import { charKey, type LineStyle } from "@/core/domain/textChunk/TextChunk";
+import { charKey, type LineStyle } from "@/core/domain/editing/TextChunk";
 
 import type { VisibleChar } from "./VisibleText";
 

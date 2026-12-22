@@ -1,6 +1,6 @@
 import { createMemo, createSignal, Match, Switch } from "solid-js";
 
-import type { LinkState } from "@/core/domain/link/Link";
+import type { LinkState } from "@/core/domain/model/Link";
 import { cn } from "@/web/fn/cn";
 import { createRevision } from "@/web/fn/createRevision";
 import { createSteady } from "@/web/fn/steady";

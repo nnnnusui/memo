@@ -2,7 +2,7 @@ import { For, Show, type ParentProps } from "solid-js";
 
 import type { ReferentId } from "@/core/domain/id";
 import type { RelationEdge } from "@/core/domain/readModel/RelationGraph";
-import type { ReferentState } from "@/core/domain/referent/Referent";
+import type { ReferentState } from "@/core/domain/model/Referent";
 import { Referents } from "@/web/notes/Referents";
 import { Annotate, type Step } from "@/web/notes/Annotate";
 import type { ClientSession } from "@/web/sync/ClientSession";

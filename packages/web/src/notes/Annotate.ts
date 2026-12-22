@@ -1,8 +1,8 @@
 import { AliasId, BlockId, DocumentId, LinkId, PieceId, ReferentId, TextChunkId, type WorkspaceId } from "@/core/domain/id";
-import { inverseOf, refersTo, relation as relationLink, subRelationOf } from "@/core/domain/link/LinkKind";
-import { commentKind, memoKind, sectionKind, topicKind, type ReferentParent } from "@/core/domain/referent/Referent";
-import { headingStyle } from "@/core/domain/style/Style";
-import type { CharRef } from "@/core/domain/text/Piece";
+import { inverseOf, refersTo, relation as relationLink, subRelationOf } from "@/core/domain/model/LinkKind";
+import { commentKind, memoKind, sectionKind, topicKind, type ReferentParent } from "@/core/domain/model/Referent";
+import { headingStyle } from "@/core/domain/model/Style";
+import type { CharRef } from "@/core/domain/model/Piece";
 import type { Target } from "@/shared/core/es/runtime/Command";
 
 /** One command of a flow, sent to `target` in the order of the flow. */

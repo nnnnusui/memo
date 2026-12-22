@@ -2,7 +2,7 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 
 import type { ReferentId, WorkspaceId } from "@/core/domain/id";
 import { RelationGraph, type RelationEdge, type RelationSelection } from "@/core/domain/readModel/RelationGraph";
-import { memoKind } from "@/core/domain/referent/Referent";
+import { memoKind } from "@/core/domain/model/Referent";
 import { createRevision } from "@/web/fn/createRevision";
 import { Referents } from "@/web/notes/Referents";
 import { Relations } from "@/web/notes/Relations";

@@ -5,11 +5,11 @@ import type { AnyAggregate } from "@/shared/core/es/runtime/Aggregate";
 import { StandardSchema, type StandardSchemaV1 } from "@/shared/type/struct/StandardSchema";
 import type { UnbrandDeep } from "@/shared/type/utility/Branded";
 
-import { Document } from "./document/Document";
-import { Link } from "./link/Link";
-import { Referent } from "./referent/Referent";
-import { TextChunk } from "./textChunk/TextChunk";
-import { Workspace } from "./workspace/Workspace";
+import { Document } from "./model/Document";
+import { Link } from "./model/Link";
+import { Referent } from "./model/Referent";
+import { TextChunk } from "./editing/TextChunk";
+import { Workspace } from "./space/Workspace";
 
 /**
  * A command sent to `Entity` as it is on the wire: brands exist only for the type checker, and Typia cannot validate

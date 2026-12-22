@@ -1,7 +1,7 @@
 import type { Role } from "@/core/authz/Role";
 import { PieceId, WorkspaceId, type DocumentId, type ReferentId, type TextChunkId } from "@/core/domain/id";
-import { topicKind } from "@/core/domain/referent/Referent";
-import type { Piece } from "@/core/domain/text/Piece";
+import { topicKind } from "@/core/domain/model/Referent";
+import type { Piece } from "@/core/domain/model/Piece";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, type Target } from "@/shared/core/es/runtime/Command";
 import { Annotate, type SelectedSpan, type Step } from "@/web/notes/Annotate";
