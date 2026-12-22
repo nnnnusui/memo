@@ -1,10 +1,11 @@
 import { createValidate, createValidateEquals } from "typia";
 
 import type { AnyDomainEntity, CommandFromDomainEntity } from "@/shared/core/es/DomainEntity";
-import type { AnyAggregate } from "@/shared/core/es/runtime/Aggregate";
+import type { AnyAggregate, CheckRequest, CheckResult } from "@/shared/core/es/runtime/Aggregate";
 import { StandardSchema, type StandardSchemaV1 } from "@/shared/type/struct/StandardSchema";
 import type { UnbrandDeep } from "@/shared/type/utility/Branded";
 
+import { Checks } from "./Checks";
 import { Document } from "./model/Document";
 import { Link } from "./model/Link";
 import { Referent } from "./model/Referent";
@@ -22,13 +23,16 @@ export type SentKind<Entity extends AnyDomainEntity> = { kind: SentCommand<Entit
 
 /**
  * Drops the command and event types of `entity`, as the bus and the replicas take any aggregate, and gives it
- * `validate`. A command from the network holds whatever its sender wrote, so the bus checks it with `validate`
- * first.
+ * `validate`, and `check` when it has rules across aggregates. A command from the network holds whatever its sender
+ * wrote, so the bus checks it with `validate` first.
  * @example
  *   untyped(TextChunk, commandValidator(createValidate<SentKind<typeof TextChunk>>(), createValidateEquals<SentCommand<typeof TextChunk>>()));
  */
-export const untyped = (entity: AnyDomainEntity, validate: StandardSchemaV1): AnyAggregate =>
-  ({ ...(entity as unknown as AnyAggregate), validate });
+export const untyped = (
+  entity: AnyDomainEntity,
+  validate: StandardSchemaV1,
+  check?: (request: CheckRequest) => Promise<CheckResult>,
+): AnyAggregate => ({ ...(entity as unknown as AnyAggregate), validate, ...(check ? { check } : {}) });
 
 /**
  * The validator of the commands of an aggregate: the kind first, then the whole command, which may hold no property
@@ -47,6 +51,7 @@ export const aggregates: Readonly<Record<string, AnyAggregate>> = {
   document: untyped(
     Document,
     commandValidator(createValidate<SentKind<typeof Document>>(), createValidateEquals<SentCommand<typeof Document>>()),
+    Checks.document,
   ),
   referent: untyped(
     Referent,
@@ -55,6 +60,7 @@ export const aggregates: Readonly<Record<string, AnyAggregate>> = {
   link: untyped(
     Link,
     commandValidator(createValidate<SentKind<typeof Link>>(), createValidateEquals<SentCommand<typeof Link>>()),
+    Checks.link,
   ),
   workspace: untyped(
     Workspace,

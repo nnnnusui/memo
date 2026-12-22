@@ -15,7 +15,7 @@ const rules: Rules<SampleRole, SampleAttributes, EngineReason<SampleRole> | Reas
     read: ({ target, needs }) => needs("reader", target.id),
     "*": Rule.all(
       ({ target, needs }) => needs("writer", target.id),
-      async ({ target, load }) => ((await load(target)) === "locked" ? forbidden({ kind: "locked", page: target.id }) : allowed),
+      ({ target }) => (locked.has(target.id) ? forbidden({ kind: "locked", page: target.id }) : allowed),
     ),
   },
   book: { rename: ({ target, needs }) => needs("owner", target.id) },
@@ -24,7 +24,6 @@ const rules: Rules<SampleRole, SampleAttributes, EngineReason<SampleRole> | Reas
 const authorize = createAuthorizer<SampleRole, SampleAttributes, Reason>({
   scopes,
   index: () => index,
-  load: async (target) => (locked.has(target.id) ? "locked" : "open"),
   rules,
 });
 
@@ -57,7 +56,6 @@ describe("createAuthorizer", () => {
     const byEveryone = createAuthorizer<SampleRole, SampleAttributes, Reason>({
       scopes,
       index: () => open,
-      load: async () => "open",
       rules: { page: { "*": ({ user, target, needs }) => (user === undefined ? needs("reader", target.id) : forbidden({ kind: "malformed" })) } },
     });
     const read = { actor: Actor.anonymous("guest-1"), target: { kind: "page", id: "p" }, command: Command.create("read", {}) };

@@ -15,8 +15,9 @@ export type EngineReason<R extends string>
 export type Decision<Reason> = { ok: true } | { ok: false; reason: Reason };
 
 /**
- * What a rule is given: the request, with the payload as a record, and the means to look things up. `user` is the
- * actor's ID when they are signed in, and `undefined` for an anonymous actor.
+ * What a rule is given: the request, with the payload as a record, and the scope index to look roles up in. `user` is
+ * the actor's ID when they are signed in, and `undefined` for an anonymous actor. A rule sees no aggregate's state: a
+ * rule that reads one belongs to the domain, as an aggregate's `check`.
  */
 export type RuleContext<R extends string, A extends object, Reason> = {
   actor: Actor;
@@ -30,8 +31,6 @@ export type RuleContext<R extends string, A extends object, Reason> = {
   roleOf: (scope: string) => R | undefined;
   /** Allowed when the actor holds `role` or above on `scope`. */
   needs: (role: R, scope: string) => Decision<Reason>;
-  /** The current state of an aggregate, for a rule that reads it. */
-  load: (target: Target) => Promise<unknown>;
 };
 
 export type Rule<R extends string, A extends object, Reason> =
@@ -73,7 +72,6 @@ export const Rule = { all };
  * const authorize = createAuthorizer({
  *   scopes,
  *   index: () => index,
- *   load,
  *   rules: { textChunk: { "*": ({ target, needs }) => needs("editor", target.id) } },
  * });
  * await authorize({ actor, target, command });
@@ -82,7 +80,6 @@ export const Rule = { all };
 export const createAuthorizer = <R extends string, A extends object, Reason = never>(p: {
   scopes: ScopeIndex<R, A>;
   index: () => ScopeIndexState<R, A>;
-  load: (target: Target) => Promise<unknown>;
   rules: Rules<R, A, EngineReason<R> | Reason>;
 }) => async ({ actor, target, command }: AuthorizationRequest): Promise<Decision<EngineReason<R> | Reason>> => {
   if (actor.kind === "system") return allowed;
@@ -109,6 +106,5 @@ export const createAuthorizer = <R extends string, A extends object, Reason = ne
     needs: (role, scope) => (p.scopes.roles.includes(roleOf(scope), role)
       ? allowed
       : forbidden({ kind: "needsRole", role, scope })),
-    load: p.load,
   });
 };

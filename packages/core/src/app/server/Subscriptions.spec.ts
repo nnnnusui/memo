@@ -18,7 +18,7 @@ const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 /** A server with a workspace that alice owns, a document in it, and two text chunks, `s` written and `t` empty. */
 const setup = async () => {
   const store = createMemoryEventStore();
-  const access = startAccessControl({ store, load: async (target) => (await bus.load(target)).state });
+  const access = startAccessControl({ store });
   const bus = createCommandBus({ store, aggregates, authorize: access.authorize, authorizationVersion: access.index });
   const hub = startSubscriptionHub({ store, canRead: (actor, target) => canRead(access.index(), actor, target) });
   const runner = createProcessRunner({ store, bus, process: CrossChunkMove });

@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { Actor } from "@/shared/core/es/Actor";
-import { Command, type Target } from "@/shared/core/es/runtime/Command";
+import { Command } from "@/shared/core/es/runtime/Command";
 
-import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 
 import { event, id, resolve, sampleIndex } from "./accessFixture";
 import { AccessIndex } from "./AccessIndex";
@@ -59,27 +58,7 @@ const index = [
   event("referent:zr", "created", { id: "zr", kind: "topic", label: "Z", parent: { kind: "workspace", id: "z" } }),
 ].reduce(AccessIndex.apply, base);
 
-/** Text chunk `s` shows `p` and keeps `r` as removed text. */
-const chunks: Record<string, TextChunkState> = {
-  s: {
-    id: "s",
-    document: id("d"),
-    placement: [
-      { span: { piece: "p", start: 0, end: 2 }, state: { kind: "visible" } },
-      { span: { piece: "r", start: 0, end: 1 }, state: { kind: "removed" } },
-    ],
-  } as unknown as TextChunkState,
-  x: {
-    id: "x",
-    document: id("e"),
-    placement: [{ span: { piece: "q", start: 0, end: 4 }, state: { kind: "visible" } }],
-  } as unknown as TextChunkState,
-};
-
-const authorize = createPolicy({
-  index: () => index,
-  load: async (target: Target) => chunks[target.id],
-});
+const authorize = createPolicy({ index: () => index });
 
 const text = (piece = "p") => ({ kind: "text", chunk: "s", start: { piece, offset: 0 }, end: { piece, offset: 0 } });
 const inX = { kind: "text", chunk: "x", start: { piece: "q", offset: 0 }, end: { piece: "q", offset: 3 } };
@@ -114,7 +93,6 @@ const cases: Case[] = [
   ["dave", "document:n", "create", { id: "n" }, "malformed"],
   ["dave", "document:d", "addBlock", block({ kind: "text", chunk: "s" }), "ok"],
   ["carol", "document:d", "addBlock", block({ kind: "text", chunk: "s" }), "needsRole"],
-  ["dave", "document:d", "addBlock", block({ kind: "text", chunk: "x" }), "notInScope"],
   ["dave", "document:d", "addBlock", block({ kind: "embed", referent: "t" }), "ok"],
   ["dave", "document:d", "addBlock", block({ kind: "embed", referent: "zr" }), "needsRole"],
   ["dave", "document:d", "addBlock", { block: { id: "b", kind: "embed" }, after: null }, "malformed"],
@@ -149,7 +127,6 @@ const cases: Case[] = [
   ["bob", "link:n", "create", { id: "n", kind: "refersTo", source: text(), target: { kind: "referent", id: "c" } }, "ok"],
   ["bob", "link:n", "create", { id: "n", kind: "refersTo", source: text(), target: { kind: "referent", id: "t" } }, "needsRole"],
   ["carol", "link:n", "create", { id: "n", kind: "refersTo", source: text(), target: { kind: "referent", id: "t" } }, "ok"],
-  ["carol", "link:n", "create", { id: "n", kind: "refersTo", source: text("r"), target: { kind: "referent", id: "t" } }, "spanNotVisible"],
   ["carol", "link:n", "create", { id: "n", kind: "refersTo", target: { kind: "referent", id: "t" } }, "malformed"],
   ["bob", "link:l", "delete", {}, "ok"],
   ["bob", "link:l", "retarget", { target: { kind: "referent", id: "t" } }, "needsRole"],

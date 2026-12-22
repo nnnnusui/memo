@@ -14,9 +14,7 @@ import {
 
 import { Details, DocumentId } from "@/core/domain/id";
 import type { LinkEnd } from "@/core/domain/model/Link";
-import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 import type { CharRef } from "@/core/domain/model/Piece";
-import { Placement } from "@/core/domain/editing/Placement";
 
 import { AccessIndex, type AccessAttributes } from "./AccessIndex";
 import { Role } from "./Role";
@@ -28,20 +26,15 @@ export type PolicyRequest = AuthorizationRequest;
 /** Why a command is forbidden. */
 export type PolicyReason
   = | EngineReason<Role>
-    | { kind: "spanNotVisible"; chunk: string }
     | { kind: "needsSignIn" }
     | { kind: "notInScope"; id: string; scope: string }
     | { kind: "systemOnly" };
 
 export type PolicyResult = Decision<PolicyReason>;
 
-/**
- * What the policy reads: the access index, as indexed so far, and the current state of an aggregate, for checking
- * that a text end is visible in the text chunk it names.
- */
+/** What the policy reads: the access index, as indexed so far. */
 export type PolicyContext = {
   index: () => AccessIndex;
-  load: (target: Target) => Promise<unknown>;
 };
 
 type Context = RuleContext<Role, AccessAttributes, PolicyReason>;
@@ -118,16 +111,9 @@ const ownComment = ({ node, actor }: Context, id: string): boolean => {
 const linkRole = (context: Context, linkTarget: LinkEnd | undefined): Role =>
   linkTarget?.kind === "referent" && ownComment(context, linkTarget.id) ? "commenter" : "annotator";
 
-/** Checks the scope of a link's source: for a text end, that the text chunk it names shows both ends. */
-const checkSource = async (context: Context, source: LinkEnd, role: Role): Promise<PolicyResult> => {
-  if (source.kind !== "text") return context.needs(role, source.id);
-  const roleThere = context.needs(role, source.chunk);
-  if (!roleThere.ok) return roleThere;
-  const state = await context.load({ kind: "textChunk", id: source.chunk }) as TextChunkState | undefined;
-  const shown = state !== undefined
-    && Placement.isVisible(state.placement, source.start) && Placement.isVisible(state.placement, source.end);
-  return shown ? allowed : forbidden({ kind: "spanNotVisible", chunk: source.chunk });
-};
+/** The role on the scope of a link's source: the text chunk a text end names, or the referent or document it is. */
+const checkSource = (context: Context, source: LinkEnd, role: Role): PolicyResult =>
+  context.needs(role, source.kind === "text" ? source.chunk : source.id);
 
 /** Whether `id` is `scope` or below it in the scope tree, as far as the index knows. */
 const isUnder = (context: Context, id: string, scope: string): boolean => {
@@ -177,7 +163,7 @@ const changeLink: PolicyRule = async (context) => {
  * | `access.grant`, `access.revoke`, `access.grantGroup`, `access.revokeGroup`, `workspace.rename` | owner |
  * | document, text chunk and text commands | annotator, on the details of a referent; editor on those of a memo; on a section's, those of its document |
  * | `document.create` | the role of writing in the details of the referent `Details` finds from its ID, which must be known |
- * | `document.addBlock` | also, for text, a text chunk of the document; for an embed, viewer on the referent |
+ * | `document.addBlock` | also, for an embed, viewer on the referent |
  * | `referent.create` of kind `comment` | commenter on its parent |
  * | `referent.create` of kind `memo` | editor on its parent |
  * | `referent.create` of kind `section` | the role of writing in its parent, a document |
@@ -222,10 +208,7 @@ const rules: Rules<Role, AccessAttributes, PolicyReason> = {
         const block = context.payload.block;
         if (!isRecord(block)) return malformed;
         if (block.kind === "embed") return isString(block.referent) ? context.needs("viewer", block.referent) : malformed;
-        if (!isString(block.chunk)) return malformed;
-        return context.node(block.chunk)?.parent === context.target.id
-          ? allowed
-          : forbidden({ kind: "notInScope", id: block.chunk, scope: context.target.id });
+        return allowed;
       },
     ),
     "*": (context) => context.needs(writeRole(context, context.target.id), context.target.id),

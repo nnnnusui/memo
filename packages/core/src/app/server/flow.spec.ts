@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { Replica } from "@/shared/core/app/client/Replica";
 import type { ReferentState } from "@/core/domain/model/Referent";
-import { AliasId, Details, DocumentId, LinkId, MoveId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
+import { AliasId, BlockId, Details, DocumentId, LinkId, MoveId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/model/Link";
 import { CrossChunkMove, type MoveState } from "@/core/domain/editing/CrossChunkMove";
 import type { TextChunkState } from "@/core/domain/editing/TextChunk";
@@ -315,10 +315,33 @@ describe("learning notes", () => {
   });
 });
 
+describe("domain checks", () => {
+  it("rejects a text block of another document's chunk, and a link on text that is no longer shown", async () => {
+    const t = setup();
+    const id = await t.newChunk();
+    const piece = await t.write(id, "ES", null);
+    const other = DocumentId.generate();
+    await t.send({ kind: "document", id: other }, "create", { id: other });
+    const block = { id: BlockId.generate(), kind: "text", chunk: id };
+    const added = await t.bus.dispatch({ kind: "document", id: other }, Command.create("addBlock", { block, after: null }), user);
+    expect(added).toEqual({ ok: false, error: { kind: "rejected", error: { kind: "notInDocument", chunk: id } } });
+
+    await t.send(t.chunk(id), "removeRange", { from: at(piece, 0), to: at(piece, 1) });
+    const mention = LinkId.generate();
+    const created = await t.bus.dispatch({ kind: "link", id: mention }, Command.create("create", {
+      id: mention,
+      kind: "refersTo",
+      source: { kind: "text", chunk: id, start: at(piece, 0), end: at(piece, 1) },
+      target: { kind: "referent", id: ReferentId.generate() },
+    }), user);
+    expect(created).toEqual({ ok: false, error: { kind: "rejected", error: { kind: "spanNotVisible", chunk: id } } });
+  });
+});
+
 describe("access control", () => {
   it("accepts a commenter's comment with its details, and rejects the same commenter's text edit", async () => {
     const store = createMemoryEventStore();
-    const access = startAccessControl({ store, load: async (target) => (await bus.load(target)).state });
+    const access = startAccessControl({ store });
     const bus = createCommandBus({ store, aggregates, authorize: access.authorize, authorizationVersion: access.index });
     const alice = Actor.user("alice");
     const bob = Actor.user("bob");
