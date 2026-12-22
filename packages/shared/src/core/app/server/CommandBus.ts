@@ -46,6 +46,8 @@ export type CommandBus = {
  *   check inside its append. After `maxAttempts` decisions in a row the command fails as `contended`.
  * - A command whose events are already stored, found by the events' `causationId`, is answered with those events, so
  *   a retried command takes effect once.
+ * - The aggregate's `check`, when it has one, is asked next, on every attempt, and a command it fails is answered with
+ *   `rejected`, as one that `handle` refuses.
  * - A command with `expectedRevision` is rejected unless the aggregate is at that version. Text commands leave it
  *   out, since they refer to characters by ID and stay valid when other commands are accepted first.
  * - When another writer appends first, the command is handled again on the new state.
@@ -94,6 +96,11 @@ export const createCommandBus = (p: {
       const { state, version: streamVersion, events: past } = await load(target);
       const done = past.filter((event) => event.metadata.causationId === command.metadata.id);
       if (done.length > 0) return { ok: true, events: done };
+
+      if (aggregate.check) {
+        const checked = await aggregate.check({ target, command, load: async (other) => (await load(other)).state });
+        if (!checked.ok) return { ok: false, error: { kind: "rejected", error: checked.error } };
+      }
 
       const expected = command.metadata.expectedRevision;
       if (expected !== undefined && expected !== streamVersion) {

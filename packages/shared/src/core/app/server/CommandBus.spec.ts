@@ -120,3 +120,33 @@ describe("createCommandBus with a validating aggregate", () => {
     expect(result).toMatchObject({ ok: true });
   });
 });
+
+describe("command bus check", () => {
+  /** A counter that adds only while it is below the `limit` counter, which `check` reads. */
+  const bounded: AnyAggregate = {
+    ...counter,
+    check: async ({ target, load }) => {
+      const [own, limit] = [await load(target), await load({ kind: "limit", id: "l" })];
+      return ((own as number | undefined) ?? 0) < ((limit as number | undefined) ?? 0)
+        ? { ok: true }
+        : { ok: false, error: { kind: "overLimit" } };
+    },
+  };
+
+  it("refuses as rejected a command that its aggregate's check fails, after authorize, and appends nothing", async () => {
+    const store = createMemoryEventStore();
+    const order: string[] = [];
+    const bus = createCommandBus({
+      store,
+      aggregates: { counter: { ...bounded, check: async (request) => (order.push("check"), bounded.check!(request)) }, limit: counter },
+      authorize: async () => (order.push("authorize"), { ok: true }),
+    });
+    const add = () => bus.dispatch({ kind: "counter", id: "c" }, Command.create("add", {}), Actor.user("bob"));
+    expect(await add()).toEqual({ ok: false, error: { kind: "rejected", error: { kind: "overLimit" } } });
+    expect(order).toEqual(["authorize", "check"]);
+    expect(await store.read("counter:c")).toEqual([]);
+
+    await bus.dispatch({ kind: "limit", id: "l" }, Command.create("add", {}), Actor.system);
+    expect(await add()).toMatchObject({ ok: true });
+  });
+});
