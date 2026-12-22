@@ -53,8 +53,9 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | --- | --- | --- |
 | Aggregate | The unit of ordering and consistency: handles commands and applies events of one stream | `AnyAggregate` |
 | Domain entity | The definition of an aggregate, built from one part per state such as `absent` and `present`; a term of the event sourcing core, unrelated to referents | `DomainEntity` |
-| Command | A request to an aggregate, with an ID the client fixes | `DomainCommand`, `Command.create` |
-| Event | A fact an aggregate accepted, with `causationId` and `correlationId` | `DomainEvent`, `StoredEvent` |
+| Command | A request to an aggregate, with a UUID its sender generates, which identifies the command | `DomainCommand`, `Command.create` |
+| Idempotency key | What asks for a command to take effect once: a command with a key its actor already used on the stream is answered with the events it led to | `metadata.idempotencyKey` |
+| Event | A fact an aggregate accepted, with an ID only the server makes, and `causationId`, the ID of the command it came from, and `correlationId` | `DomainEvent`, `StoredEvent` |
 | Stream | The events of one aggregate, named `{kind}:{id}` | `streamOf` |
 | Target | The kind and ID of the aggregate a command is sent to | `Target` |
 | Command bus | Loads an aggregate, handles a command, and appends its events | `CommandBus` |
