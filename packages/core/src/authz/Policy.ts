@@ -168,7 +168,7 @@ const changeLink: PolicyRule = async (context) => {
  * | `referent.create` of kind `memo` | editor on its parent |
  * | `referent.create` of kind `section` | the role of writing in its parent, a document |
  * | other commands on a section | the role of writing in its details |
- * | `referent.deriveName` | the system actor only |
+ * | `referent.deriveName`, and the steps of processes: `textChunk.placeRange`, `textChunk.completeMoveOut`, `referent.deleteAsPartOf` | the system actor only |
  * | `referent.promote` | annotator on the workspace it names, which must hold the comment |
  * | other referent commands, link commands | annotator |
  * | a link to the actor's own comment, created or changed by the link's creator | commenter |
@@ -179,6 +179,12 @@ const changeLink: PolicyRule = async (context) => {
  * comment, a user or a guest, acts as an editor on it and its details (see `AccessIndex`). A payload that lacks a field the policy reads
  * is forbidden as malformed.
  */
+/**
+ * Forbids a command to every actor but the system, which the authorizer allows before any rule: a name the system
+ * derives, or a step of a process, which no client may take the place of.
+ */
+const systemOnly = () => forbidden({ kind: "systemOnly" } as const);
+
 const rules: Rules<Role, AccessAttributes, PolicyReason> = {
   workspace: {
     create: ({ user }) => (user === undefined ? needsSignIn : allowed),
@@ -220,6 +226,8 @@ const rules: Rules<Role, AccessAttributes, PolicyReason> = {
       if (!context.node(document)) return forbidden({ kind: "unknownScope", id: document });
       return context.needs(writeRole(context, document), document);
     },
+    placeRange: systemOnly,
+    completeMoveOut: systemOnly,
     beginMoveOut: Rule.all(
       (context) => writesIn(context, context.target.id),
       (context) => (isString(context.payload.target) ? writesIn(context, context.payload.target) : malformed),
@@ -232,7 +240,8 @@ const rules: Rules<Role, AccessAttributes, PolicyReason> = {
       if (!isString(kind)) return malformed;
       return context.needs(createRole(context, kind, parent), parent);
     }),
-    deriveName: () => forbidden({ kind: "systemOnly" }),
+    deriveName: systemOnly,
+    deleteAsPartOf: systemOnly,
     // A comment becomes a topic of the workspace, which is what creating a topic there needs.
     promote: knownParent((context, parent) =>
       isUnder(context, context.target.id, parent)
