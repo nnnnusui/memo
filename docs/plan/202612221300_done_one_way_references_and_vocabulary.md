@@ -62,16 +62,19 @@ a field, by a link, by a kind or by an ID.
   held on each chunk, as a fractional index, would remove the list but split those invariants across aggregates. The
   check that a block names a chunk of its own document is a domain check (see below).
 
-### What only access control read
+### Where a text end is now
 
-- **A text end names no text chunk.** Its chunk was only where access control checked the role, and went stale once the
-  text moved. Access control finds the chunks that place the end's piece, by the access index, and checks the role on
-  the one that shows both ends now.
-- **On hold:** the premise is wrong. The relation graph finds a text end's subject by its chunk (chunk, document, then
-  the referent the document details), as do the web client's relations and the domain check that a text end is
-  visible, so the chunk is not read by access control only. Dropping it needs an index from a piece to the chunks that
-  place it on the server and the client. Waiting on a decision: keep `chunk` as where the mention was made, or derive
-  it from the piece.
+- **A text end keeps the text chunk it was selected in, and no aggregate rewrites it.** The relation graph, the web
+  client's relations and the domain check read it as well as access control, so it is not dropped: it is where the
+  mention was made. Where the end is now is found from it by following the moved-out tombstones of its start, each of
+  which names the chunk it moved to (`Placement.trail`); a character is placed once per chunk, so the trail ends. The
+  relation graph finds the subject of a span from the chunk that holds it now, and the web client retains the chunks
+  on the trail; a tooltip reads the chunk its mark is shown in.
+- **Access control keeps a link's scope at the chunk its text end was selected in,** as it reads the access index only
+  and the scope tree has one parent per node; where text moved to another document is the open question of read
+  permissions.
+- **A link end is a text span or a referent.** The document end goes: every document is the details of a referent,
+  so it named what a referent end names, and nothing created one.
 
 ### Checks across aggregates in the domain
 
@@ -86,7 +89,8 @@ a field, by a link, by a kind or by an ID.
   `Format<"uuid">` in `SentPayload`, which unbrands a payload, so the validators of the aggregates check the IDs in
   payloads; the command bus checks the ID of the target, which no aggregate's validator sees, as `@/shared` defines an
   ID as a UUID (`Id.is`). A command's ID in its metadata is not checked, as a process sends commands with IDs derived
-  from what it reacts to, such as `<move>/place`.
+  from what it reacts to, such as `<move>/place`; the bus refuses a command ID that is not a UUID from any actor but
+  the system, so no client claims the ID of a command a process will send, which the bus would answer as done.
 
 ## Open questions
 
@@ -99,7 +103,8 @@ a field, by a link, by a kind or by an ID.
 2. Split the referent aggregate into a part per state, after a spike on sharing the common commands.
 3. Derive the ID of a referent's details: remove `details`, `describe` and `Document.parent`, and update the policy,
    the access index, the name index, the web client, the seed and the tests.
-4. Drop the text chunk of a text end, and find its scope by its piece.
+4. Find where a text end is now by following moved-out tombstones from its chunk, drop the document end, and refuse a
+   client's command ID that is not a UUID.
 5. Move the checks across aggregates into the domain, run by a hook of the command bus.
 6. Check IDs as UUIDs: Typia tags on the domain's ID types, and the target's ID in the command bus.
 7. Write the membership and order of text chunks into the doc comments of `Document` and `TextChunk`, and update

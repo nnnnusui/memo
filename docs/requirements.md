@@ -195,14 +195,14 @@ Inline styles are marks: links whose target is a style referent, comparable to a
 
 ## Open Questions
 
-- **Spans cut by a move:** a link whose start and end end up in a different order or in different text chunks. Decide whether rendering clips it, splits it, or shows it as broken.
+- **Spans cut by a move:** a link whose start and end end up in a different order or in different text chunks. Decide whether rendering clips it, splits it, or shows it as broken; where such a span is now is found by its start for now.
 - **Fragmentation:** placement grows by one range per commit. Decide when adjacent ranges of the same piece are merged, and how large a text chunk may grow before it is split; for now, a long body stays one text chunk.
 - **Purging text:** deleted text stays in its piece. Decide how to erase text for real, such as a secret pasted by mistake.
 - **Draft commit rules:** the exact commit triggers, and whether other viewers see drafts at all.
 - **Semantic conflicts:** for example, two users renaming the same referent. Decide between last-writer-wins and rejecting the command and showing the conflict.
 - **Relation inference:** relations composed of others, such as 叔母 as a sister of a parent, and the transitive closure of a relation, such as 祖先. Decide how they are defined and how far the graph derives them.
 - **Timeline model:** story time differs from narration order, and facts hold for periods. Decide how far the generic relation model covers this before a dedicated model is needed.
-- **Read permissions:** commands are authorized by role before the command bus handles them (see the [glossary](Glossary.md)). How `follow` and rendering hide what a viewer cannot read is open, such as an annotation shown over text that a cross-chunk move placed in another document.
+- **Read permissions:** commands are authorized by role before the command bus handles them (see the [glossary](Glossary.md)). How `follow` and rendering hide what a viewer cannot read is open, such as an annotation shown over text that a cross-chunk move placed in another document, whose link keeps the scope of the chunk it was selected in.
 - **User-defined types:** the kinds of referent are a closed set the system behaves on; types and fields a user defines, such as a field 生年月日, would be links labeled with relations. Decide how such a type is declared and shown.
 - **Nested lists:** lines have no depth, so a nested list may become a referent of a kind of its own, whose body holds its items, as a section's body holds its blocks.
 - **Styles of blocks against kinds of lines:** a heading is the style of a text block, while lists and quotes are kinds of lines. Decide where the line between the two lies, and whether one of them is enough.
