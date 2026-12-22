@@ -5,6 +5,7 @@ import {
   RelationGraph, type RelationEdge, type RelationSources, type RelationVocabulary,
 } from "@/core/domain/readModel/RelationGraph";
 import { isRelation, type ReferentState } from "@/core/domain/model/Referent";
+import { Placement } from "@/core/domain/editing/Placement";
 import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import type { LayerEdge } from "@/web/graph/Layout";
@@ -46,17 +47,19 @@ const queriesOf = (relations: readonly ReferentId[]): DiscoveryQuery[] =>
   ]);
 
 /**
- * The streams that tell the subjects of `links`: for a link from text, its text chunk, and the referent whose details
- * hold the chunk's document, which `Details` finds. Retaining them, until the list stops growing, lets `sourcesOf` find
- * the subjects.
+ * The streams that tell the subjects of `links`: for a link from text, the text chunks from the one it was selected in
+ * to the one that holds it now, by where its start moved to, and the referent whose details hold that chunk's
+ * document, which `Details` finds. Retaining them, until the list stops growing, lets `sourcesOf` find the subjects.
  */
 const subjectChain = (views: Views, links: readonly LinkState[]): Target[] =>
   links.flatMap((link): Target[] => {
     if (link.source.kind !== "text") return [];
-    const chunk = views.view({ kind: "textChunk", id: link.source.chunk }) as TextChunkState | undefined;
-    const owner = chunk && Details.referentOf(chunk.document);
-    const head: Target = { kind: "textChunk", id: link.source.chunk };
-    return owner ? [head, { kind: "referent", id: owner }] : [head];
+    const chunkOf = (id: TextChunkId) => views.view({ kind: "textChunk", id }) as TextChunkState | undefined;
+    const { chunks, holder } = Placement.trail(link.source.chunk, link.source.start, (id) => chunkOf(id)?.placement);
+    const trail = chunks.map((id): Target => ({ kind: "textChunk", id }));
+    const document = holder === undefined ? undefined : chunkOf(holder)?.document;
+    const owner = document === undefined ? undefined : Details.referentOf(document);
+    return owner ? [...trail, { kind: "referent", id: owner }] : trail;
   });
 
 /** The sources of the relation graph over `links`, read from `views`. */

@@ -215,6 +215,36 @@ const visibleSpans = (placement: Placement): Span[] =>
 /** Whether `char` is placed here and shown, not removed or moved out. */
 const isVisible = (placement: Placement, char: CharRef): boolean => locate(placement, char)?.entry.state.kind === "visible";
 
+/** How many text chunks a trail follows before it gives up, so a malformed history cannot hang it. */
+const maxTrail = 32;
+
+/**
+ * Where `char` went from `chunk`, the text chunk it was placed in: the chunks its moved-out tombstones lead through,
+ * each naming the chunk it moved to, from `chunk` on. `holder` is the last when that chunk places the character, shown
+ * or removed, and is left out while a chunk on the way is unknown to `placementOf`, so a reader that loads the chunks
+ * of `chunks` and asks again finds it. A character is placed once in a chunk, so the trail never comes back.
+ * @example
+ *   // "ES" was selected in `a`, then moved to `b`
+ *   Placement.trail(a, at(es, 0), placementOf); // { chunks: [a, b], holder: b }
+ */
+const trail = (
+  chunk: TextChunkId,
+  char: CharRef,
+  placementOf: (chunk: TextChunkId) => Placement | undefined,
+): { chunks: TextChunkId[]; holder?: TextChunkId } => {
+  const chunks = [chunk];
+  for (let current = chunk; chunks.length <= maxTrail; ) {
+    const placement = placementOf(current);
+    if (placement === undefined) return { chunks };
+    const state = locate(placement, char)?.entry.state;
+    if (state === undefined) return { chunks };
+    if (state.kind !== "movedOut") return { chunks, holder: current };
+    current = state.to;
+    chunks.push(current);
+  }
+  return { chunks };
+};
+
 /** Fails with the reason when `char` cannot be referred to by a command. */
 const check = (placement: Placement, char: CharRef | null): PlacementError | undefined => {
   if (char === null) return undefined;
@@ -231,6 +261,7 @@ export const Placement = {
   setState,
   check,
   isVisible,
+  trail,
   visibleSpans,
   visibleSpansIn,
 };

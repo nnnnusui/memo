@@ -1,6 +1,7 @@
 import { Details, type LinkId, type ReferentId, type TextChunkId } from "../id";
 import type { LinkState } from "../model/Link";
 import { type ReferentState } from "../model/Referent";
+import { Placement } from "../editing/Placement";
 import type { TextChunkState } from "../editing/TextChunk";
 import { LinkKind, ReferentKind } from "../model/Vocabulary";
 
@@ -49,13 +50,14 @@ const push = <K, V>(map: Map<K, V[]>, key: K, value: V) => {
 
 /**
  * The referent a link states its relation from: its source referent, or for a span of text, the referent whose
- * details hold the span, a memo's text included. A span in a comment's details has none.
+ * details hold the span now, a memo's text included, found from the chunk it was selected in by where its start moved
+ * to. A span in a comment's details has none.
  */
 const subjectOf = (link: LinkState, sources: RelationSources): ReferentId | undefined => {
   const { source } = link;
   if (source.kind === "referent") return source.id;
-  if (source.kind !== "text") return undefined;
-  const document = sources.chunk(source.chunk)?.document;
+  const { holder } = Placement.trail(source.chunk, source.start, (id) => sources.chunk(id)?.placement);
+  const document = holder === undefined ? undefined : sources.chunk(holder)?.document;
   const owner = document === undefined ? undefined : Details.referentOf(document);
   if (owner === undefined) return undefined;
   return sources.referent(owner)?.kind === ReferentKind.comment ? undefined : owner;

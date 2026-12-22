@@ -27,13 +27,13 @@ const mention = (chunk: string, object: string, extra: Partial<LinkState> = {}) 
 
 /**
  * The sources of `links`, where the text chunk `inA` is in the details of Aさん, `inPage` in the text of the memo `memo`
- * and `inComment` in the details of a comment.
+ * and `inComment` in the details of a comment; `movedToA` is in the details of Bさん, but its text moved out to `inA`.
  */
 const sourcesOf = (links: LinkState[], deleted: string[] = []): RelationSources => {
   const referent = (key: string, kind: ReferentKind = "topic"): ReferentState =>
     ({ id: id(key), kind, label: key, parent: { kind: "workspace", id: workspace }, aliases: {}, deleted: deleted.includes(key) }) as ReferentState;
   // The text chunks, by the referent whose details hold them, which `Details` finds from a UUID.
-  const owners: Record<string, string> = { inA: "a", inPage: "memo", inComment: "comment" };
+  const owners: Record<string, string> = { inA: "a", inPage: "memo", inComment: "comment", movedToA: "b" };
   const kinds: Record<string, ReferentKind> = { memo: "memo", comment: "comment" };
   return {
     links,
@@ -44,7 +44,9 @@ const sourcesOf = (links: LinkState[], deleted: string[] = []): RelationSources 
     chunk: (key): TextChunkState | undefined => {
       const owner = owners[key];
       const document = owner && Details.of(id(owner));
-      return document ? { id: key, document, placement: [], lineStyles: {} } : undefined;
+      const state = key === "movedToA" ? { kind: "movedOut", to: TextChunkId.from("inA") } as const : { kind: "visible" } as const;
+      const placement = [{ span: { piece: char.piece, start: char.offset, end: char.offset + 1 }, state }];
+      return document ? { id: key, document, placement, lineStyles: {} } : undefined;
     },
   };
 };
@@ -132,6 +134,10 @@ describe("RelationGraph", () => {
       mention("inA", "b"), mention("inA", "c"), states("c", "father", "a"), mention("inPage", "d"), mention("inComment", "e"),
     ]);
     expect(RelationGraph.mentions(sources).map(text)).toEqual(["a-…->b", "memo-…->d"]);
+  });
+
+  it("finds the subject of a span from the details that hold it now, after its text moved to another document", () => {
+    expect(RelationGraph.mentions(sourcesOf([mention("movedToA", "c")])).map(text)).toEqual(["a-…->c"]);
   });
 
   it("keeps the mentions that touch a referent of the chosen relations, and every mention with none chosen", () => {

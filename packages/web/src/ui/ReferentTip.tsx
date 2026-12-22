@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For, Loading, Show } from "solid-js";
 
-import type { ReferentId, WorkspaceId } from "@/core/domain/id";
+import type { ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
 import type { RelationEdge } from "@/core/domain/readModel/RelationGraph";
 import { type ReferentState } from "@/core/domain/model/Referent";
 import { createRevision } from "@/web/fn/createRevision";
@@ -188,7 +188,8 @@ const TipRelations = (props: { session: ClientSession; referent: ReferentState; 
   );
 };
 
-type ItemProps = { session: ClientSession; mark: TextMark; onOpen: (referent: ReferentId) => void };
+/** `chunk` is the text chunk the mark is shown in, which holds its span now. */
+type ItemProps = { session: ClientSession; chunk: TextChunkId; mark: TextMark; onOpen: (referent: ReferentId) => void };
 
 /**
  * One referent of the tooltip. It reads the referent's details while the tooltip is open: through every layer while
@@ -204,15 +205,10 @@ const Item = (props: ItemProps) => {
   });
   const details = useDetails(() => props.mark.referent, through);
   // The streams up to the referent whose details hold the mark, the subject of the relations it is shown with.
-  const chunk = () => (props.mark.link.source.kind === "text" ? props.mark.link.source.chunk : undefined);
-  useAggregates(() => {
-    const id = chunk();
-    return id ? (revision(), Referents.placeChain(props.session, id)) : [];
-  });
+  useAggregates(() => (revision(), Referents.placeChain(props.session, props.chunk)));
   const subject = createMemo(() => {
     revision();
-    const id = chunk();
-    return id && !props.mark.status ? Relations.subjectOfChunk(props.session, id) : undefined;
+    return props.mark.status ? undefined : Relations.subjectOfChunk(props.session, props.chunk);
   });
   // Pending until the details are known, so `<Loading>` shows that they are loading rather than that they are empty.
   const summary = createMemo<string>(() => {
@@ -304,11 +300,16 @@ const Item = (props: ItemProps) => {
  * they are being refreshed until the server's arrive; it fades in only when the refresh takes a while, and stays a
  * moment once shown.
  */
-export function ReferentTip(props: { session: ClientSession; marks: readonly TextMark[]; onOpen: (referent: ReferentId) => void }) {
+export function ReferentTip(props: {
+  session: ClientSession;
+  chunk: TextChunkId;
+  marks: readonly TextMark[];
+  onOpen: (referent: ReferentId) => void;
+}) {
   return (
     <ul class="pb-1 flex flex-col gap-2">
       <For each={props.marks} keyed={(mark) => mark.link.id}>
-        {(mark) => <Item session={props.session} mark={mark()} onOpen={props.onOpen} />}
+        {(mark) => <Item session={props.session} chunk={props.chunk} mark={mark()} onOpen={props.onOpen} />}
       </For>
     </ul>
   );

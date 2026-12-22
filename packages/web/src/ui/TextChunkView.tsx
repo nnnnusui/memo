@@ -106,7 +106,7 @@ export function TextChunkView(props: {
         lineStyles={lineStyles()}
         placeholder={props.placeholder}
         actions={actions}
-        tip={(marks) => <ReferentTip session={props.session} marks={marks()} onOpen={props.onOpen} />}
+        tip={(marks) => <ReferentTip session={props.session} chunk={props.chunk} marks={marks()} onOpen={props.onOpen} />}
         onEdit={edit}
         onAnnotate={select}
         onBackspaceEmpty={props.onBackspaceEmpty}

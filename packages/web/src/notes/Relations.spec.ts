@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { LinkId, PieceId, ReferentId, WorkspaceId } from "@/core/domain/id";
+import { LinkId, MoveId, PieceId, ReferentId, WorkspaceId } from "@/core/domain/id";
 import { RelationGraph, type RelationEdge } from "@/core/domain/readModel/RelationGraph";
 import type { LinkState } from "@/core/domain/model/Link";
 import type { ReferentState } from "@/core/domain/model/Referent";
@@ -134,5 +134,16 @@ describe("Relations over a client session", () => {
     expect(Relations.subjectOfChunk(session, memo.chunk)).toBeUndefined();
     expect(Relations.states(links, a.referent, father.relation, b.referent)).toBe(true);
     expect(Relations.states(links, b.referent, father.relation, a.referent)).toBe(false);
+
+    // Once the text that mentions Cさん moves into the memo, the memo is its subject: the chain follows the move.
+    const moveId = MoveId.generate();
+    await run([{
+      target: { kind: "textChunk", id: a.chunk },
+      kind: "beginMoveOut",
+      payload: { moveId, from: { piece: piece.id, offset: 4 }, to: { piece: piece.id, offset: 6 }, target: memo.chunk, after: null },
+    }]);
+    for (let round = 0; round < 3; round++) await retain(Relations.subjectChain(session, links));
+    const moved = RelationGraph.mentions(Relations.sourcesOf(session, Referents.linksOf(session, linkIds)));
+    expect(moved.map((edge) => Relations.describe(session, edge))).toEqual(["メモ -(言及)-> Cさん"]);
   });
 });

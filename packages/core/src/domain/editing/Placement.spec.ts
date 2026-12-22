@@ -86,4 +86,20 @@ describe("Placement", () => {
     expect(render(movedOut)).toBe("Hello ");
     expect(Placement.check(movedOut, at(hello, 7))).toEqual({ kind: "charMovedOut", char: at(hello, 7), to: target });
   });
+
+  it("follows the trail of a moved character to the chunk that holds it, and stops at a chunk it does not know", () => {
+    const [a, b, c] = [TextChunkId.generate(), TextChunkId.generate(), TextChunkId.generate()];
+    const world = [{ piece: hello.id, start: 6, end: 11 }];
+    const placements = new Map<TextChunkId, Placement>([
+      [a, Placement.setState(base, world, { kind: "movedOut", to: b })],
+      [b, unwrap(Placement.insertAfter(Placement.empty, null, world))],
+    ]);
+    const placementOf = (id: TextChunkId) => placements.get(id);
+    expect(Placement.trail(a, at(hello, 0), placementOf)).toEqual({ chunks: [a], holder: a });
+    expect(Placement.trail(a, at(hello, 7), placementOf)).toEqual({ chunks: [a, b], holder: b });
+
+    placements.set(b, Placement.setState(placements.get(b) ?? [], world, { kind: "movedOut", to: c }));
+    expect(Placement.trail(a, at(hello, 7), placementOf)).toEqual({ chunks: [a, b, c] });
+    expect(Placement.trail(a, at(piece("?"), 0), placementOf)).toEqual({ chunks: [a] });
+  });
 });
