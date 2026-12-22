@@ -14,12 +14,13 @@ a field, by a link, by a kind or by an ID.
 - **A kind is closed:** a literal union of what the system behaves on, such as the kinds of referent and of link. What
   users extend, such as relations and styles, is a vocabulary of referents, named by ID; where the system's and the
   users' meet, the reference is a tagged union of the two.
-- **A reference between referents is a field when it is single-valued and the aggregate's own commands, or access
-  control, need it when a command is handled:** a referent's parent and kind, a link's relation, a block's style.
-  Every other relation between referents is a link: many-valued, changed without touching either end, and annotated
-  like any other. A parent held as a link would let a referent have several parents or a cycle, and access control
-  would need a read model to find a scope; a kind held as a link would leave `handle` unable to tell a comment from a
+- **A reference is a field when it is single-valued and says what the thing is or where it belongs:** a referent's
+  kind and parent, a link's relation, a block's style. Every other relation between referents is a link:
+  many-valued, changed without touching either end, and annotated like any other. A parent held as a link would let a
+  referent have several parents or a cycle; a kind held as a link would leave `handle` unable to tell a comment from a
   topic. User-defined types and their fields, when there are any, are links, such as one of the relation 生年月日.
+- **The domain stands alone.** It holds nothing for access control, which follows its events and is put before
+  `handle` from outside; what the domain needs checked across aggregates, it checks itself.
 
 ## Decisions
 
@@ -59,6 +60,18 @@ a field, by a link, by a kind or by an ID.
   and a chunk in one block. The policy keeps checking that a block names only a text chunk of its own document. Order
   held on each chunk, as a fractional index, would remove the list but split those invariants across aggregates.
 
+### What only access control read
+
+- **A text end names no text chunk.** Its chunk was only where access control checked the role, and went stale once the
+  text moved. Access control finds the chunks that place the end's piece, by the access index, and checks the role on
+  the one that shows both ends now.
+
+### Checks across aggregates in the domain
+
+- The checks that read another aggregate are domain rules, and move from the policy into the domain as pure functions
+  given a loader: a block names a text chunk of its own document, and a text end is visible in a chunk. The command bus
+  takes them as a hook of its own, run before `handle` and after `authorize`, so the policy decides roles only.
+
 ### Checked identities
 
 - Every ID a client sends is a UUID, so no one claims an ID the system derives. The domain's ID types carry Typia's
@@ -80,6 +93,8 @@ a field, by a link, by a kind or by an ID.
 2. Split the referent aggregate into a part per state, after a spike on sharing the common commands.
 3. Derive the ID of a referent's details: remove `details`, `describe` and `Document.parent`, and update the policy,
    the access index, the name index, the web client, the seed and the tests.
-4. Check IDs as UUIDs: Typia tags on the domain's ID types, and the target's ID in the command bus.
-5. Write the membership and order of text chunks into the doc comments of `Document` and `TextChunk`, and update
+4. Drop the text chunk of a text end, and find its scope by its piece.
+5. Move the checks across aggregates into the domain, run by a hook of the command bus.
+6. Check IDs as UUIDs: Typia tags on the domain's ID types, and the target's ID in the command bus.
+7. Write the membership and order of text chunks into the doc comments of `Document` and `TextChunk`, and update
    `docs/requirements.md` (the rules above, referent typing), `docs/ARCHITECTURE.md` and its diagram, and the Glossary.
