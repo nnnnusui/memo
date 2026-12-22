@@ -41,7 +41,7 @@ export const startNameDerivation = (p: { store: EventStore; bus: CommandBus }): 
       if (name === last) continue;
       sent.set(referent, name);
       const command = Command.create("deriveName", { name: name ?? null }, {
-        id: `${cause.metadata.id}/name/${referent}`,
+        idempotencyKey: `${cause.metadata.id}/name/${referent}`,
         now: cause.metadata.timestamp,
       });
       await p.bus.dispatch({ kind: "referent", id: referent }, command, Actor.system);

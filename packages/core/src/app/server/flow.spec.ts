@@ -101,10 +101,10 @@ describe("chunk editing", () => {
     expect(t.log.map((event) => event.metadata.actor)).toEqual([user, user]);
   });
 
-  it("takes a retried command into effect once", async () => {
+  it("takes a command sent again with its idempotency key into effect once", async () => {
     const t = setup();
     const id = await t.newChunk();
-    const command = Command.create("writeText", { piece: { id: PieceId.generate(), text: "once" }, after: null });
+    const command = Command.create("writeText", { piece: { id: PieceId.generate(), text: "once" }, after: null }, { idempotencyKey: "once" });
     const first = await t.bus.dispatch(t.chunk(id), command, user);
     const second = await t.bus.dispatch(t.chunk(id), command, user);
     expect(second).toEqual(first);

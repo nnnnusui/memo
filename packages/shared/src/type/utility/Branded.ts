@@ -61,20 +61,6 @@ export const Branded = (() => {
 export const __brand = "__brand" as const;
 
 /**
- * Removes the brands everywhere in a type, in objects and arrays too, keeping literal types: what a value of it is at
- * runtime. For Typia, which cannot validate a branded primitive (see `Rpc.branded`).
- * @example
- *   type R = UnbrandDeep<{ key: Branded<string, "Key">; kind: "a" | "b" }> // { key: string; kind: "a" | "b" }
- * @scope *
- */
-export type UnbrandDeep<T>
-  = T extends { readonly [__brand]: unknown } ? Unbrand<T>
-    : T extends (...args: never[]) => unknown ? T
-      : T extends readonly (infer Item)[] ? UnbrandDeep<Item>[]
-        : T extends object ? { [K in keyof T]: UnbrandDeep<T[K]> }
-          : T;
-
-/**
  * Whether a brand is anywhere in a type, a few levels deep.
  * @scope *
  */

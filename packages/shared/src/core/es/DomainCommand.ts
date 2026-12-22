@@ -28,6 +28,11 @@ export type DomainCommandMetadata = {
   causationId?: string;
   /** Shared by every command and event of one flow, such as one cross-chunk move. */
   correlationId?: string;
+  /**
+   * Asks for the command to take effect once: a command with the key that its target's stream already holds from the
+   * same actor is answered with the events it led to. A process derives it from its step, such as `<move>/place`.
+   */
+  idempotencyKey?: string;
   /** Who sent the command, set by the server; a client's own value is replaced. */
   actor?: Actor;
 };

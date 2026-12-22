@@ -19,22 +19,17 @@ export const streamOf = (target: Target): string => `${target.kind}:${target.id}
 const create = (
   kind: string,
   payload: unknown,
-  options: { id?: string; correlationId?: string; expectedRevision?: number; now?: number } = {},
+  options: { correlationId?: string; idempotencyKey?: string; expectedRevision?: number; now?: number } = {},
 ): AnyCommand => ({
   kind,
   payload,
   metadata: {
-    id: DomainCommand.Id.from(options.id ?? uuidv7()),
+    id: DomainCommand.Id.from(uuidv7()),
     timestamp: DomainCommand.Timestamp.from(options.now ?? Date.now()),
     ...(options.correlationId === undefined ? {} : { correlationId: options.correlationId }),
+    ...(options.idempotencyKey === undefined ? {} : { idempotencyKey: options.idempotencyKey }),
     ...(options.expectedRevision === undefined ? {} : { expectedRevision: options.expectedRevision }),
   },
 });
 
-/**
- * The ID of a command that `causeId` leads to, at the named step. The same cause and step always give the same ID,
- * so a retried command is recognized as the same one.
- */
-const derivedId = (causeId: string, step: string): string => `${causeId}/${step}`;
-
-export const Command = { create, derivedId };
+export const Command = { create };

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { Actor } from "../../es/Actor";
 import type { AnyAggregate } from "../../es/runtime/Aggregate";
-import { Command } from "../../es/runtime/Command";
+import { Command, type AnyCommand } from "../../es/runtime/Command";
 import type { StandardSchemaV1 } from "../../../type/struct/StandardSchema";
 import { createMemoryEventStore } from "../../infra/EventStore";
 import { createCommandBus } from "./CommandBus";
@@ -125,19 +125,53 @@ describe("createCommandBus with a validating aggregate", () => {
     expect(await store.read("counter:c")).toEqual([]);
   });
 
-  it("refuses a command ID that is not a UUID from any actor but the system, which derives the IDs of its commands", async () => {
+  it("refuses a command ID that is not a UUID from any actor, the system included", async () => {
     const bus = createCommandBus({ store: createMemoryEventStore(), aggregates: { counter } });
-    const derived = Command.create("add", {}, { id: `${c}/place` });
-    expect(await bus.dispatch({ kind: "counter", id: c }, derived, Actor.user("bob"))).toEqual({
-      ok: false, error: { kind: "invalid", issues: [`metadata.id: expected a UUID, got ${c}/place`] },
-    });
-    expect(await bus.dispatch({ kind: "counter", id: c }, derived, Actor.system)).toMatchObject({ ok: true });
+    const add = Command.create("add", {});
+    const named = { ...add, metadata: { ...add.metadata, id: `${c}/place` } } as AnyCommand;
+    for (const actor of [Actor.user("bob"), Actor.system]) {
+      expect(await bus.dispatch({ kind: "counter", id: c }, named, actor)).toEqual({
+        ok: false, error: { kind: "invalid", issues: [`metadata.id: expected a UUID, got ${c}/place`] },
+      });
+    }
   });
 
   it("handles a valid command", async () => {
     const bus = createCommandBus({ store: createMemoryEventStore(), aggregates: { counter: { ...counter, validate } } });
     const result = await bus.dispatch({ kind: "counter", id: c }, Command.create("add", {}), Actor.user("bob"));
     expect(result).toMatchObject({ ok: true });
+  });
+});
+
+describe("command bus idempotency", () => {
+  it("answers a command with a key its actor already used with the events it led to, and appends nothing more", async () => {
+    const store = createMemoryEventStore();
+    const bus = createCommandBus({ store, aggregates: { counter } });
+    const send = (actor: Actor) => bus.dispatch({ kind: "counter", id: c }, Command.create("add", {}, { idempotencyKey: "k" }), actor);
+    const first = await send(Actor.system);
+    const again = await send(Actor.system);
+    expect(again).toEqual(first);
+    expect(await store.read(`counter:${c}`)).toHaveLength(1);
+    expect((await store.read(`counter:${c}`))[0]?.metadata.idempotencyKey).toBe("k");
+  });
+
+  it("matches a key among the commands of the same actor only, so another's use of it neither blocks nor answers it", async () => {
+    const store = createMemoryEventStore();
+    const bus = createCommandBus({ store, aggregates: { counter } });
+    const send = (actor: Actor) => bus.dispatch({ kind: "counter", id: c }, Command.create("add", {}, { idempotencyKey: "k" }), actor);
+    await send(Actor.user("mallory"));
+    const system = await send(Actor.system);
+    expect(system).toMatchObject({ ok: true, events: [{ version: 2, metadata: { actor: Actor.system } }] });
+    expect(await store.read(`counter:${c}`)).toHaveLength(2);
+  });
+
+  it("takes a command without a key into effect each time it is sent", async () => {
+    const store = createMemoryEventStore();
+    const bus = createCommandBus({ store, aggregates: { counter } });
+    const add = Command.create("add", {});
+    await bus.dispatch({ kind: "counter", id: c }, add, Actor.user("bob"));
+    await bus.dispatch({ kind: "counter", id: c }, add, Actor.user("bob"));
+    expect(await store.read(`counter:${c}`)).toHaveLength(2);
   });
 });
 

@@ -24,7 +24,7 @@ const step = (_state: undefined, input: ProcessInput): { state: undefined; comma
     state: undefined,
     commands: [{
       target: { kind: "referent", id: content.referent },
-      id: `${input.event.metadata.id}/delete`,
+      idempotencyKey: `${input.event.metadata.id}/delete`,
       kind: "deleteAsPartOf",
       payload: { document: idOf((input.event as StoredEvent).stream) },
     }],
@@ -33,7 +33,7 @@ const step = (_state: undefined, input: ProcessInput): { state: undefined; comma
 
 /** The removal an input belongs to: the event that removed the block. */
 const correlate = (input: ProcessInput): string | undefined => {
-  if (input.kind === "rejected") return input.commandId.split("/")[0];
+  if (input.kind === "rejected") return input.correlationId;
   return input.event.kind === "blockRemoved" ? input.event.metadata.id : undefined;
 };
 

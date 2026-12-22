@@ -14,13 +14,13 @@ describe("SectionRemoval", () => {
     const input = removed({ kind: "embed", referent: "s" });
     expect(SectionRemoval.correlate(input)).toBe("ev");
     expect(SectionRemoval.step(undefined, input).commands).toEqual([{
-      target: { kind: "referent", id: "s" }, id: "ev/delete", kind: "deleteAsPartOf", payload: { document: "d" },
+      target: { kind: "referent", id: "s" }, idempotencyKey: "ev/delete", kind: "deleteAsPartOf", payload: { document: "d" },
     }]);
   });
 
   it("does nothing for a removed text block, or once the referent refuses", () => {
     expect(SectionRemoval.step(undefined, removed({ kind: "text", chunk: "c" })).commands).toEqual([]);
-    const refused: ProcessInput = { kind: "rejected", commandId: "ev/delete", error: { kind: "notPart" } };
+    const refused: ProcessInput = { kind: "rejected", idempotencyKey: "ev/delete", correlationId: "ev", error: { kind: "notPart" } };
     expect(SectionRemoval.correlate(refused)).toBe("ev");
     expect(SectionRemoval.step(undefined, refused).commands).toEqual([]);
   });

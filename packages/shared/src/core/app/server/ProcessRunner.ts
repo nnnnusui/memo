@@ -37,17 +37,19 @@ export const createProcessRunner = <State>(p: {
 
   const send = async (command: ProcessCommand, correlationId: string, cause: StoredEvent | undefined) => {
     const created = Command.create(command.kind, command.payload, {
-      id: command.id,
+      idempotencyKey: command.idempotencyKey,
       correlationId,
       ...(cause ? { now: cause.metadata.timestamp } : {}),
     });
     for (let attempt = 1; ; attempt++) {
       try {
         const result = await p.bus.dispatch(command.target, created, Actor.system);
-        if (!result.ok) await handle({ kind: "rejected", commandId: command.id, error: result.error });
+        if (!result.ok) {
+          await handle({ kind: "rejected", idempotencyKey: command.idempotencyKey, correlationId, error: result.error });
+        }
         return;
       } catch (error) {
-        // A transport or store failure: the command ID makes a retry safe.
+        // A transport or store failure: the idempotency key makes a retry safe.
         if (attempt >= (p.maxAttempts ?? 3)) throw error;
       }
     }

@@ -4,7 +4,7 @@ import type { AnyDomainEntity, CommandFromDomainEntity } from "@/shared/core/es/
 import type { AnyAggregate, CheckRequest, CheckResult } from "@/shared/core/es/runtime/Aggregate";
 import { StandardSchema, type StandardSchemaV1 } from "@/shared/type/struct/StandardSchema";
 import { __id } from "@/shared/type/struct/Id";
-import type { __brand, Unbrand, UnbrandDeep } from "@/shared/type/utility/Branded";
+import type { __brand, Unbrand } from "@/shared/type/utility/Branded";
 
 import { Checks } from "./Checks";
 import { Document } from "./model/Document";
@@ -14,26 +14,18 @@ import { TextChunk } from "./editing/TextChunk";
 import { Workspace } from "./space/Workspace";
 
 /**
- * A payload as it is on the wire: brands exist only for the type checker, and Typia cannot validate a branded
- * primitive, so each brand is dropped, and an ID of the domain is a string in the form of a UUID, which its validator
- * checks.
+ * A value as it is on the wire: brands exist only for the type checker, and Typia cannot validate a branded primitive,
+ * so each brand is dropped, and an ID is a string in the form of a UUID, which its validator checks.
  */
-export type SentPayload<T>
+export type Sent<T>
   = T extends { readonly [__brand]: { readonly [__id]: unknown } } ? string & tags.Format<"uuid">
     : T extends { readonly [__brand]: unknown } ? Unbrand<T>
-      : T extends readonly (infer Item)[] ? SentPayload<Item>[]
-        : T extends object ? { [K in keyof T]: SentPayload<T[K]> }
+      : T extends readonly (infer Item)[] ? Sent<Item>[]
+        : T extends object ? { [K in keyof T]: Sent<T[K]> }
           : T;
 
-/**
- * A command sent to `Entity` as it is on the wire. Its metadata is unbranded only, as the ID of a command a process
- * sends is derived from what it reacts to, in a form no client can send.
- */
-export type SentCommand<Entity extends AnyDomainEntity> = CommandFromDomainEntity<Entity> extends infer Command
-  ? Command extends { payload: infer Payload }
-    ? UnbrandDeep<Omit<Command, "payload">> & { payload: SentPayload<Payload> }
-    : never
-  : never;
+/** A command sent to `Entity` as it is on the wire: every ID in it a UUID, its own included. */
+export type SentCommand<Entity extends AnyDomainEntity> = Sent<CommandFromDomainEntity<Entity>>;
 
 /** The kind of a command sent to `Entity`, alone, so that an unknown kind is refused with a short issue. */
 export type SentKind<Entity extends AnyDomainEntity> = { kind: SentCommand<Entity>["kind"] };

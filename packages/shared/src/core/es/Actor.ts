@@ -23,4 +23,13 @@ const system: Actor = { kind: "system" };
 const same = (a: Actor | undefined, b: Actor | undefined): boolean =>
   a !== undefined && b !== undefined && a.kind !== "system" && a.kind === b.kind && a.id === (b as { id: string }).id;
 
-export const Actor = { user, anonymous, system, same };
+/**
+ * Whether `a` and `b` are one actor, the system included: who sent a command, as the command bus matches an idempotency
+ * key only among the commands of the actor who sends it.
+ * @example
+ *   Actor.is(Actor.system, Actor.system); // true, while `Actor.same` gives false
+ */
+const is = (a: Actor | undefined, b: Actor | undefined): boolean =>
+  a !== undefined && b !== undefined && (a.kind === "system" ? b.kind === "system" : same(a, b));
+
+export const Actor = { user, anonymous, system, same, is };

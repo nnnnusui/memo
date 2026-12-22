@@ -30,6 +30,8 @@ export type DomainEventMetadata = {
   causationId?: string;
   /** Shared by every command and event of one flow, such as one cross-chunk move. */
   correlationId?: string;
+  /** The idempotency key of the command that caused this event, by which the command bus recognizes it sent again. */
+  idempotencyKey?: string;
   /** Who sent the command that caused this event. */
   actor?: Actor;
 };

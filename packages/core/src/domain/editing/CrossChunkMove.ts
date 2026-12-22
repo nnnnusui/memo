@@ -17,8 +17,9 @@ export type MoveState = {
 
 export type MoveStep = { state: MoveState | undefined; commands: ProcessCommand[] };
 
-const placeId = (moveId: MoveId) => `${moveId}/place`;
-const completeId = (moveId: MoveId) => `${moveId}/complete`;
+/** The idempotency keys of the steps of move `moveId`. */
+const placeKey = (moveId: MoveId) => `${moveId}/place`;
+const completeKey = (moveId: MoveId) => `${moveId}/complete`;
 
 /**
  * The cross-chunk move, as a pure process manager: given its state and an input, it returns the next state and the
@@ -34,7 +35,7 @@ const completeId = (moveId: MoveId) => `${moveId}/complete`;
  */
 const step = (state: MoveState | undefined, input: ProcessInput): MoveStep => {
   if (input.kind === "rejected") {
-    if (!state || input.commandId !== placeId(state.moveId)) return { state, commands: [] };
+    if (!state || input.idempotencyKey !== placeKey(state.moveId)) return { state, commands: [] };
     return { state: { ...state, phase: "failed", error: input.error }, commands: [] };
   }
 
@@ -46,7 +47,7 @@ const step = (state: MoveState | undefined, input: ProcessInput): MoveStep => {
       state: next,
       commands: [{
         target: { kind: "textChunk", id: next.target },
-        id: placeId(next.moveId),
+        idempotencyKey: placeKey(next.moveId),
         kind: "placeRange",
         payload: { moveId: next.moveId, spans: next.spans, after: next.after, lineStyles: next.lineStyles },
       }],
@@ -57,7 +58,7 @@ const step = (state: MoveState | undefined, input: ProcessInput): MoveStep => {
       state: { ...state, phase: "completing" },
       commands: [{
         target: { kind: "textChunk", id: state.source },
-        id: completeId(state.moveId),
+        idempotencyKey: completeKey(state.moveId),
         kind: "completeMoveOut",
         payload: { moveId: state.moveId, spans: state.spans, target: state.target },
       }],
@@ -71,7 +72,7 @@ const step = (state: MoveState | undefined, input: ProcessInput): MoveStep => {
 
 /** The move that `input` belongs to, if any. */
 const correlate = (input: ProcessInput): string | undefined => {
-  if (input.kind === "rejected") return input.commandId.split("/")[0];
+  if (input.kind === "rejected") return input.correlationId;
   const payload = input.event.payload as { moveId?: string } | undefined;
   return ["moveOutBegun", "rangePlaced", "rangeMovedOut"].includes(input.event.kind) ? payload?.moveId : undefined;
 };

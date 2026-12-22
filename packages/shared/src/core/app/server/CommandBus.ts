@@ -1,4 +1,4 @@
-import type { Actor } from "@/shared/core/es/Actor";
+import { Actor } from "@/shared/core/es/Actor";
 import { DomainEvent } from "@/shared/core/es/DomainEvent";
 import type { AnyAggregate } from "@/shared/core/es/runtime/Aggregate";
 import { streamOf, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
@@ -36,10 +36,8 @@ export type CommandBus = {
 /**
  * Accepts commands for the server: loads the aggregate, handles the command, and appends the resulting events.
  *
- * - The target's ID must be a UUID, as every ID is (see `Id.is`), and so must the command's ID unless the system
- *   sends it: a process derives the IDs of its commands in a form no UUID takes, so no other actor can send one first
- *   and have the process's command answered as done. The aggregate's `validate`, when it has one, checks the command
- *   next, which holds every other ID: an invalid command is answered with `invalid` and the issues as lines. Nothing else reads a command before, as `authorize` reads its payload.
+ * - The target's ID and the command's ID must be UUIDs, as every ID is (see `Id.is`). The aggregate's `validate`,
+ *   when it has one, checks the command next, which holds every other ID: an invalid command is answered with `invalid` and the issues as lines. Nothing else reads a command before, as `authorize` reads its payload.
  * - `authorize`, when given, is asked next, before anything else is read: a command it forbids is answered with
  *   `forbidden`, even when it was accepted before, so retrying reveals nothing to an actor who may not send it.
  * - `authorizationVersion`, when given, changes whenever what `authorize` reads changes, such as the access index.
@@ -47,8 +45,9 @@ export type CommandBus = {
  *   they differ, so events are appended only on a decision that has taken in every event stored before them. The
  *   comparison and the call to `append` run in one turn; a store that awaits before it appends must make the same
  *   check inside its append. After `maxAttempts` decisions in a row the command fails as `contended`.
- * - A command whose events are already stored, found by the events' `causationId`, is answered with those events, so
- *   a retried command takes effect once.
+ * - A command with an `idempotencyKey` that the target's stream already holds, in the events of a command from the
+ *   same actor, is answered with those events, so a command sent again takes effect once. Only the same actor
+ *   matches, the system included, so a key another actor used first neither blocks nor answers the command.
  * - The aggregate's `check`, when it has one, is asked next, on every attempt, and a command it fails is answered with
  *   `rejected`, as one that `handle` refuses.
  * - A command with `expectedRevision` is rejected unless the aggregate is at that version. Text commands leave it
@@ -81,7 +80,7 @@ export const createCommandBus = (p: {
     const aggregate = p.aggregates[target.kind];
     if (!aggregate) return { ok: false, error: { kind: "unknownAggregate", aggregate: target.kind } };
     if (!Id.is(target.id)) return { ok: false, error: { kind: "invalid", issues: [`target.id: expected a UUID, got ${target.id}`] } };
-    if (actor.kind !== "system" && !Id.is(command.metadata.id)) {
+    if (!Id.is(command.metadata.id)) {
       return { ok: false, error: { kind: "invalid", issues: [`metadata.id: expected a UUID, got ${command.metadata.id}`] } };
     }
     if (aggregate.validate) {
@@ -101,7 +100,10 @@ export const createCommandBus = (p: {
     if (!decision.ok) return decision;
     for (let attempts = 1; ; ) {
       const { state, version: streamVersion, events: past } = await load(target);
-      const done = past.filter((event) => event.metadata.causationId === command.metadata.id);
+      const key = command.metadata.idempotencyKey;
+      const done = key === undefined
+        ? []
+        : past.filter((event) => event.metadata.idempotencyKey === key && Actor.is(event.metadata.actor, actor));
       if (done.length > 0) return { ok: true, events: done };
 
       if (aggregate.check) {
@@ -132,6 +134,7 @@ export const createCommandBus = (p: {
           timestamp: DomainEvent.Timestamp.from(now()),
           causationId: command.metadata.id,
           correlationId: command.metadata.correlationId ?? command.metadata.id,
+          ...(command.metadata.idempotencyKey === undefined ? {} : { idempotencyKey: command.metadata.idempotencyKey }),
           actor,
         },
       }));
