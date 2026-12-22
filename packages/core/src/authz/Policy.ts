@@ -54,7 +54,7 @@ const endOf = (value: unknown): LinkEnd | undefined => {
   if (value.kind === "text") {
     return isString(value.chunk) && isChar(value.start) && isChar(value.end) ? value as LinkEnd : undefined;
   }
-  return (value.kind === "referent" || value.kind === "document") && isString(value.id) ? value as LinkEnd : undefined;
+  return value.kind === "referent" && isString(value.id) ? value as LinkEnd : undefined;
 };
 
 /** The ID of the parent a create payload names, such as `{ parent: { kind: "workspace", id } }`. */

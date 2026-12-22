@@ -1,19 +1,20 @@
 import { DomainEntity } from "@/shared/core/es/DomainEntity";
 
-import type { AliasId, DocumentId, LinkId, ReferentId, TextChunkId } from "../id";
+import type { AliasId, LinkId, ReferentId, TextChunkId } from "../id";
 import type { CharRef } from "./Piece";
 import { LinkKind } from "./Vocabulary";
 
 /**
- * One end of a link. A text end refers to characters by piece and offset, so it stays valid however the text moves;
- * its span is read in the current placement order, from `start` to `end`, both inclusive. Its `chunk` is where the
- * span was selected when the end was set: access control checks the actor's role there, and rendering does not read
- * it, so it is not updated when the text moves later.
+ * One end of a link: a span of text, or a referent. A text end refers to characters by piece and offset, so it stays
+ * valid however the text moves; its span is read in the current placement order, from `start` to `end`, both
+ * inclusive. Its `chunk` is where the mention was made, the chunk the span was selected in when the end was set, and
+ * is never rewritten: access control checks the actor's role there, and where the span is now is found from it by the
+ * moved-out tombstones of `start` (`Placement.trail`). A document is no end, as each is the details of a referent,
+ * which a referent end names.
  */
 export type LinkEnd
   = | { kind: "text"; chunk: TextChunkId; start: CharRef; end: CharRef }
-    | { kind: "referent"; id: ReferentId; alias?: AliasId }
-    | { kind: "document"; id: DocumentId };
+    | { kind: "referent"; id: ReferentId; alias?: AliasId };
 
 /**
  * The one structure for annotations, marks, tags and relations: a typed link from a source to a target.

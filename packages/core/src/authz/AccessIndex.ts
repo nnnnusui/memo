@@ -22,7 +22,7 @@ export type AccessIndex = ScopeIndexState<Role, AccessAttributes>;
 
 const kindOf = (stream: string): string => stream.slice(0, stream.indexOf(":"));
 
-/** The ID the scope of a link end is: the text chunk a text end names, or the referent or document it is. */
+/** The ID the scope of a link end is: the text chunk a text end was selected in, or the referent it is. */
 const scopeOfEnd = (end: LinkEnd): string => (end.kind === "text" ? end.chunk : end.id);
 
 /**
@@ -32,9 +32,9 @@ const scopeOfEnd = (end: LinkEnd): string => (end.kind === "text" ? end.chunk : 
  * - A document belongs to the referent it is the details of, which `Details` finds from its ID.
  * - A referent belongs to its parent: a workspace, or the document a comment annotates or a section belongs to. A comment promoted to a topic
  *   moves to the workspace it is promoted into, so its creator no longer acts as an editor on it.
- * - A link belongs to the scope of its source: the text chunk a text end names, or the referent or document it starts at.
+ * - A link belongs to the scope of its source: the text chunk a text end was selected in, or the referent it starts at.
  *   The scope is recorded when the link is created, and again when its source changes; moving the text later does not
- *   change it.
+ *   change it, as the tree has one parent per node and a move does not name the links on the text it moves.
  * - Pieces are not in the tree: scopes start at text chunks.
  */
 const relations = (event: StoredEvent) => {

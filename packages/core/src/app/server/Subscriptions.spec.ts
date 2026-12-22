@@ -141,7 +141,7 @@ describe("subscription hub", () => {
     a.connection.watch("w1", { kind: "linksOfChunk", chunk: t.s });
     const link = LinkId.generate();
     const source = { kind: "text", chunk: t.s, start: { piece: t.piece.id, offset: 0 }, end: { piece: t.piece.id, offset: 1 } };
-    await t.send({ kind: "link", id: link }, "create", { id: link, kind: "refersTo", source, target: { kind: "document", id: t.document } });
+    await t.send({ kind: "link", id: link }, "create", { id: link, kind: "refersTo", source, target: { kind: "referent", id: ReferentId.generate() } });
     await t.send({ kind: "textChunk", id: t.s }, "writeText", { piece: { id: PieceId.generate(), text: "!" }, after: null });
     await settle();
     const answers = a.received.filter((message) => message.kind === "answer");
