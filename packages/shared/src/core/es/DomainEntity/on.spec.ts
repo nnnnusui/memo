@@ -75,4 +75,13 @@ describe("on", () => {
     >();
     expect(result).toEqual({ ok: false, error: { kind: "reset-not-allowed" } });
   });
+
+  it("builds an entity that takes nothing, which throws on any command or event", () => {
+    const entity = on<State>()(() => ({}))(() => ({}));
+    const state: State = { count: 3, label: "before" };
+
+    expectTypeOf(entity.handle).toEqualTypeOf<(state: unknown, input: unknown) => never>();
+    expect(() => entity.handle(state, { kind: "reset", payload: {} }))
+      .toThrow("No handler defined for command kind: reset");
+  });
 });
