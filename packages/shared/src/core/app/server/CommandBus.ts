@@ -4,6 +4,7 @@ import type { AnyAggregate } from "@/shared/core/es/runtime/Aggregate";
 import { streamOf, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
 import type { AnyEvent, StoredEvent } from "@/shared/core/es/runtime/Event";
 import { uuidv7 } from "@/shared/fn/uuidv7";
+import { Id } from "@/shared/type/struct/Id";
 import { StandardSchema } from "@/shared/type/struct/StandardSchema";
 
 import type { EventStore } from "../../infra/EventStore";
@@ -35,8 +36,9 @@ export type CommandBus = {
 /**
  * Accepts commands for the server: loads the aggregate, handles the command, and appends the resulting events.
  *
- * - The aggregate's `validate`, when it has one, checks the command first, and an invalid command is answered with
- *   `invalid` and the issues as lines. Nothing else reads a command before, as `authorize` reads its payload.
+ * - The target's ID must be a UUID, as every ID is (see `Id.is`), and the aggregate's `validate`, when it has one,
+ *   checks the command first, which holds every other ID: an invalid command is answered with `invalid` and the
+ *   issues as lines. Nothing else reads a command before, as `authorize` reads its payload.
  * - `authorize`, when given, is asked next, before anything else is read: a command it forbids is answered with
  *   `forbidden`, even when it was accepted before, so retrying reveals nothing to an actor who may not send it.
  * - `authorizationVersion`, when given, changes whenever what `authorize` reads changes, such as the access index.
@@ -77,6 +79,7 @@ export const createCommandBus = (p: {
     const command: AnyCommand = { ...sent, metadata: { ...sent.metadata, actor } };
     const aggregate = p.aggregates[target.kind];
     if (!aggregate) return { ok: false, error: { kind: "unknownAggregate", aggregate: target.kind } };
+    if (!Id.is(target.id)) return { ok: false, error: { kind: "invalid", issues: [`target.id: expected a UUID, got ${target.id}`] } };
     if (aggregate.validate) {
       const issues = await StandardSchema.issuesOf(aggregate.validate, command);
       if (issues.length > 0) return { ok: false, error: { kind: "invalid", issues } };

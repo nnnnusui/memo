@@ -7,6 +7,9 @@ import type { StandardSchemaV1 } from "../../../type/struct/StandardSchema";
 import { createMemoryEventStore } from "../../infra/EventStore";
 import { createCommandBus } from "./CommandBus";
 
+/** The IDs of the counter and the limit that the tests send commands to. */
+const [c, l] = ["0195f3a1-7c2e-7a10-9b3d-000000000001", "0195f3a1-7c2e-7a10-9b3d-000000000002"];
+
 /** A counter whose `add` appends `added`. */
 const counter: AnyAggregate = {
   handle: () => ({ ok: true, events: [{ kind: "added", payload: {} }] }),
@@ -35,7 +38,7 @@ const setup = () => {
     },
     authorizationVersion: () => access.version,
   });
-  const target = { kind: "counter", id: "c" };
+  const target = { kind: "counter", id: c };
   const dispatch = () => bus.dispatch(target, Command.create("add", {}), Actor.user("bob"));
   return { store, access, open, dispatch };
 };
@@ -49,7 +52,7 @@ describe("createCommandBus with an authorization version", () => {
     open();
     expect(await result).toEqual({ ok: false, error: { kind: "forbidden", reason: "revoked" } });
     expect(access.asked).toBe(2);
-    expect(await store.read("counter:c")).toEqual([]);
+    expect(await store.read(`counter:${c}`)).toEqual([]);
   });
 
   it("appends on the second decision when access still allows the command", async () => {
@@ -59,7 +62,7 @@ describe("createCommandBus with an authorization version", () => {
     open();
     expect(await result).toMatchObject({ ok: true });
     expect(access.asked).toBe(2);
-    expect(await store.read("counter:c")).toHaveLength(1);
+    expect(await store.read(`counter:${c}`)).toHaveLength(1);
   });
 
   it("decides once when access does not change", async () => {
@@ -78,9 +81,9 @@ describe("createCommandBus with an authorization version", () => {
       authorize: async () => ({ ok: true }),
       authorizationVersion: () => (access.version += 1),
     });
-    const result = await bus.dispatch({ kind: "counter", id: "c" }, Command.create("add", {}), Actor.user("bob"));
+    const result = await bus.dispatch({ kind: "counter", id: c }, Command.create("add", {}), Actor.user("bob"));
     expect(result).toEqual({ ok: false, error: { kind: "contended", attempts: 8 } });
-    expect(await store.read("counter:c")).toEqual([]);
+    expect(await store.read(`counter:${c}`)).toEqual([]);
   });
 });
 
@@ -108,15 +111,23 @@ describe("createCommandBus with a validating aggregate", () => {
         return { ok: true };
       },
     });
-    const result = await bus.dispatch({ kind: "counter", id: "c" }, Command.create("remove", {}), Actor.user("bob"));
+    const result = await bus.dispatch({ kind: "counter", id: c }, Command.create("remove", {}), Actor.user("bob"));
     expect(result).toEqual({ ok: false, error: { kind: "invalid", issues: ["kind: expected \"add\""] } });
     expect(asked).toBe(0);
+    expect(await store.read(`counter:${c}`)).toEqual([]);
+  });
+
+  it("refuses a target whose ID is not a UUID, as no validator of a payload sees it", async () => {
+    const store = createMemoryEventStore();
+    const bus = createCommandBus({ store, aggregates: { counter: { ...counter, validate } } });
+    const result = await bus.dispatch({ kind: "counter", id: "c" }, Command.create("add", {}), Actor.user("bob"));
+    expect(result).toEqual({ ok: false, error: { kind: "invalid", issues: ["target.id: expected a UUID, got c"] } });
     expect(await store.read("counter:c")).toEqual([]);
   });
 
   it("handles a valid command", async () => {
     const bus = createCommandBus({ store: createMemoryEventStore(), aggregates: { counter: { ...counter, validate } } });
-    const result = await bus.dispatch({ kind: "counter", id: "c" }, Command.create("add", {}), Actor.user("bob"));
+    const result = await bus.dispatch({ kind: "counter", id: c }, Command.create("add", {}), Actor.user("bob"));
     expect(result).toMatchObject({ ok: true });
   });
 });
@@ -126,7 +137,7 @@ describe("command bus check", () => {
   const bounded: AnyAggregate = {
     ...counter,
     check: async ({ target, load }) => {
-      const [own, limit] = [await load(target), await load({ kind: "limit", id: "l" })];
+      const [own, limit] = [await load(target), await load({ kind: "limit", id: l })];
       return ((own as number | undefined) ?? 0) < ((limit as number | undefined) ?? 0)
         ? { ok: true }
         : { ok: false, error: { kind: "overLimit" } };
@@ -141,12 +152,12 @@ describe("command bus check", () => {
       aggregates: { counter: { ...bounded, check: async (request) => (order.push("check"), bounded.check!(request)) }, limit: counter },
       authorize: async () => (order.push("authorize"), { ok: true }),
     });
-    const add = () => bus.dispatch({ kind: "counter", id: "c" }, Command.create("add", {}), Actor.user("bob"));
+    const add = () => bus.dispatch({ kind: "counter", id: c }, Command.create("add", {}), Actor.user("bob"));
     expect(await add()).toEqual({ ok: false, error: { kind: "rejected", error: { kind: "overLimit" } } });
     expect(order).toEqual(["authorize", "check"]);
-    expect(await store.read("counter:c")).toEqual([]);
+    expect(await store.read(`counter:${c}`)).toEqual([]);
 
-    await bus.dispatch({ kind: "limit", id: "l" }, Command.create("add", {}), Actor.system);
+    await bus.dispatch({ kind: "limit", id: l }, Command.create("add", {}), Actor.system);
     expect(await add()).toMatchObject({ ok: true });
   });
 });
