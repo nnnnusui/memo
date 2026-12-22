@@ -58,6 +58,92 @@ A pnpm monorepo of three packages: `@/shared` for what knows nothing of this pro
 
 ## Data
 
+Referents are what text is about, documents are their bodies, and links join text, referents and documents; aggregates refer to each other by ID only. Solid arrows are references by ID, `*--` is a value held in the state, and dotted arrows go through the system's fixed IDs.
+
+```mermaid
+classDiagram
+  direction LR
+
+  class Referent {
+    id: ReferentId
+    kind: topic | comment | memo | section | ...
+    label?: string
+    derivedName?: string
+    parent: ReferentParent
+    details?: DocumentId
+    aliases: AliasId → string
+    asRelation?: true
+    deleted: boolean
+  }
+  class Document {
+    id: DocumentId
+    parent: referent
+    blocks: Block[]
+  }
+  class Block {
+    <<union>>
+    id: BlockId
+    text: chunk, style?
+    embed: referent
+  }
+  class Link {
+    id: LinkId
+    kind: refersTo | relation | inverseOf | subRelationOf | ...
+    source: LinkEnd
+    target: LinkEnd
+    relation?: ReferentId
+    deleted: boolean
+  }
+  class LinkEnd {
+    <<union>>
+    text: chunk, start, end
+    referent: id, alias?
+    document: id
+  }
+  class Piece {
+    id: PieceId
+    text: string
+  }
+  class CharRef {
+    piece: PieceId
+    offset: number
+  }
+  class Style {
+    <<constants>>
+    heading / list / quote: ReferentId
+  }
+  class TextChunk {
+    <<editing>>
+    document: DocumentId
+    placement: spans of pieces
+    lineStyles: line break → style
+  }
+  class Workspace {
+    <<space>>
+    name: string
+  }
+
+  Referent --> Document : details
+  Document --> Referent : parent
+  Referent --> Workspace : parent (workspace)
+  Referent --> Document : parent (document)
+  Document *-- Block : blocks
+  Block --> TextChunk : text.chunk
+  Block --> Referent : embed.referent (section)
+  Block ..> Style : text.style
+  Link *-- LinkEnd : source / target
+  Link --> Referent : relation
+  LinkEnd --> TextChunk : text.chunk
+  LinkEnd --> CharRef : text.start / end
+  LinkEnd --> Referent : referent.id
+  LinkEnd --> Document : document.id
+  CharRef --> Piece : piece
+  TextChunk --> Document : document
+  TextChunk --> Piece : placement
+  TextChunk ..> Style : lineStyles
+  Style ..> Referent : is a ReferentId
+```
+
 - **Kinds of lines**, such as a list item or a quote, are held by the text chunk in `lineStyles`, keyed by the line break that ends the line and naming a style, so typing anywhere in the line keeps it and it is ordered with the text; a cross-chunk move carries the kinds of the lines it moves. The styles the system gives a meaning to, `heading`, `list` and `quote`, are built-in IDs rather than referents of a workspace, as link kinds are.
 - **Text** is pieces plus placement. A piece is written once by `textWritten` and never changes. A text chunk's state is only its placement: ranges of pieces, each visible, removed, or moved out to another text chunk. Removed and moved-out ranges stay as tombstones, so every character a command can refer to is still found.
 - **Characters** are referred to as piece ID plus code point offset. Commands use these, never offsets into the text chunk, so a command keeps its meaning when others are accepted before it; the server orders the commands of each text chunk, so no CRDT merge is needed.
