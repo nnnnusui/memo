@@ -36,9 +36,10 @@ export type CommandBus = {
 /**
  * Accepts commands for the server: loads the aggregate, handles the command, and appends the resulting events.
  *
- * - The target's ID must be a UUID, as every ID is (see `Id.is`), and the aggregate's `validate`, when it has one,
- *   checks the command first, which holds every other ID: an invalid command is answered with `invalid` and the
- *   issues as lines. Nothing else reads a command before, as `authorize` reads its payload.
+ * - The target's ID must be a UUID, as every ID is (see `Id.is`), and so must the command's ID unless the system
+ *   sends it: a process derives the IDs of its commands in a form no UUID takes, so no other actor can send one first
+ *   and have the process's command answered as done. The aggregate's `validate`, when it has one, checks the command
+ *   next, which holds every other ID: an invalid command is answered with `invalid` and the issues as lines. Nothing else reads a command before, as `authorize` reads its payload.
  * - `authorize`, when given, is asked next, before anything else is read: a command it forbids is answered with
  *   `forbidden`, even when it was accepted before, so retrying reveals nothing to an actor who may not send it.
  * - `authorizationVersion`, when given, changes whenever what `authorize` reads changes, such as the access index.
@@ -80,6 +81,9 @@ export const createCommandBus = (p: {
     const aggregate = p.aggregates[target.kind];
     if (!aggregate) return { ok: false, error: { kind: "unknownAggregate", aggregate: target.kind } };
     if (!Id.is(target.id)) return { ok: false, error: { kind: "invalid", issues: [`target.id: expected a UUID, got ${target.id}`] } };
+    if (actor.kind !== "system" && !Id.is(command.metadata.id)) {
+      return { ok: false, error: { kind: "invalid", issues: [`metadata.id: expected a UUID, got ${command.metadata.id}`] } };
+    }
     if (aggregate.validate) {
       const issues = await StandardSchema.issuesOf(aggregate.validate, command);
       if (issues.length > 0) return { ok: false, error: { kind: "invalid", issues } };

@@ -125,6 +125,15 @@ describe("createCommandBus with a validating aggregate", () => {
     expect(await store.read("counter:c")).toEqual([]);
   });
 
+  it("refuses a command ID that is not a UUID from any actor but the system, which derives the IDs of its commands", async () => {
+    const bus = createCommandBus({ store: createMemoryEventStore(), aggregates: { counter } });
+    const derived = Command.create("add", {}, { id: `${c}/place` });
+    expect(await bus.dispatch({ kind: "counter", id: c }, derived, Actor.user("bob"))).toEqual({
+      ok: false, error: { kind: "invalid", issues: [`metadata.id: expected a UUID, got ${c}/place`] },
+    });
+    expect(await bus.dispatch({ kind: "counter", id: c }, derived, Actor.system)).toMatchObject({ ok: true });
+  });
+
   it("handles a valid command", async () => {
     const bus = createCommandBus({ store: createMemoryEventStore(), aggregates: { counter: { ...counter, validate } } });
     const result = await bus.dispatch({ kind: "counter", id: c }, Command.create("add", {}), Actor.user("bob"));
