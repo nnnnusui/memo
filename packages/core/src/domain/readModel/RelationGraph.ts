@@ -1,9 +1,9 @@
 import type { DocumentState } from "../model/Document";
 import type { DocumentId, LinkId, ReferentId, TextChunkId } from "../id";
 import type { LinkState } from "../model/Link";
-import { inverseOf, refersTo, relation as relationKind, subRelationOf } from "../model/LinkKind";
-import { commentKind, type ReferentState } from "../model/Referent";
+import { type ReferentState } from "../model/Referent";
 import type { TextChunkState } from "../editing/TextChunk";
+import { LinkKind, ReferentKind } from "../model/Vocabulary";
 
 /**
  * What the graph is built from: links, and lookups of the referents, text chunks and documents they name. A lookup gives
@@ -60,7 +60,7 @@ const subjectOf = (link: LinkState, sources: RelationSources): ReferentId | unde
   const document = sources.chunk(source.chunk)?.document;
   const parent = document === undefined ? undefined : sources.document(document)?.parent;
   if (parent?.kind !== "referent") return undefined;
-  return sources.referent(parent.id)?.kind === commentKind ? undefined : parent.id;
+  return sources.referent(parent.id)?.kind === ReferentKind.comment ? undefined : parent.id;
 };
 
 /** The vocabulary that the links among `links` of the kinds `inverseOf` and `subRelationOf` define. */
@@ -72,10 +72,10 @@ const vocabulary = (links: readonly LinkState[]): RelationVocabulary => {
     if (link.deleted || link.source.kind !== "referent" || link.target.kind !== "referent") continue;
     const from = link.source.id;
     const to = link.target.id;
-    if (link.kind === inverseOf) {
+    if (link.kind === LinkKind.inverseOf) {
       push(inverses, from, to);
       push(inverses, to, from);
-    } else if (link.kind === subRelationOf && from !== to) {
+    } else if (link.kind === LinkKind.subRelationOf && from !== to) {
       push(supers, from, to);
       push(subs, to, from);
     }
@@ -142,7 +142,7 @@ const endsOf = (link: LinkState, sources: RelationSources): { subject: ReferentI
 const statedEdges = (sources: RelationSources): StatedEdge[] => {
   const seen = new Set<string>();
   return sources.links.flatMap((link): StatedEdge[] => {
-    if (link.kind !== relationKind || link.relation === undefined || link.source.kind !== "referent") return [];
+    if (link.kind !== LinkKind.relation || link.relation === undefined || link.source.kind !== "referent") return [];
     const ends = endsOf(link, sources);
     const key = ends && JSON.stringify([ends.subject, link.relation, ends.object]);
     if (!ends || key === undefined || seen.has(key)) return [];
@@ -188,7 +188,7 @@ const mentions = (sources: RelationSources): RelationEdge[] => {
   const linked = (a: ReferentId, b: ReferentId) =>
     stated.some((edge) => (edge.subject === a && edge.object === b) || (edge.subject === b && edge.object === a));
   return sources.links.flatMap((link): RelationEdge[] => {
-    if (link.kind !== refersTo || link.source.kind !== "text") return [];
+    if (link.kind !== LinkKind.refersTo || link.source.kind !== "text") return [];
     const ends = endsOf(link, sources);
     return ends && !linked(ends.subject, ends.object) ? [{ kind: "mention", ...ends, link: link.id }] : [];
   });

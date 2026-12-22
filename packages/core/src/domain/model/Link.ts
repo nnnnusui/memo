@@ -2,7 +2,7 @@ import { DomainEntity } from "@/shared/core/es/DomainEntity";
 
 import type { AliasId, DocumentId, LinkId, ReferentId, TextChunkId } from "../id";
 import type { CharRef } from "./Piece";
-import { inverseOf, relation as relationKind } from "./LinkKind";
+import { LinkKind } from "./Vocabulary";
 
 /**
  * One end of a link. A text end refers to characters by piece and offset, so it stays valid however the text moves;
@@ -18,13 +18,12 @@ export type LinkEnd
 /**
  * The one structure for annotations, marks, tags and relations: a typed link from a source to a target.
  *
- * `kind` is free text, such as `"refersTo"`, `"tag"`, `"parent"`, `"sameAs"` or `"style"`; the kinds the system gives
- * a meaning to are in `LinkKind`. `relation` labels a link of kind `relation`, and only one, with the relation it
- * states, by a referent of kind `relation`, such as 父親: the system's meaning stays in `kind`, so a user who renames or
- * deletes a relation cannot break it. Holding relations only on links between two referents keeps those of a pair in
- * one place, however many spans mention one from the other. References to other aggregates are not checked here: a
- * link to a missing referent is rendered as plain text, and a link whose relation is missing states an undefined
- * relation.
+ * `kind` is one of the closed set of `LinkKind`, what the system makes of the link. `relation` labels a link of kind
+ * `relation`, and only one, with the relation it states, a topic marked as a relation, such as 父親: the system's
+ * meaning stays in `kind`, so a user who renames or deletes a relation cannot break it. Holding relations only on
+ * links between two referents keeps those of a pair in one place, however many spans mention one from the other.
+ * References to other aggregates are not checked here: a link to a missing referent is rendered as plain text, and a
+ * link whose relation is missing states an undefined relation.
  * @example
  *   // 「あの時」 in a novel points at the point in the timeline when the book was burned
  *   { kind: "refersTo", source: { kind: "text", chunk, start, end }, target: { kind: "referent", id: bookBurnedAt } }
@@ -33,7 +32,7 @@ export type LinkEnd
  */
 export type LinkState = {
   id: LinkId;
-  kind: string;
+  kind: LinkKind;
   source: LinkEnd;
   target: LinkEnd;
   relation?: ReferentId;
@@ -46,17 +45,17 @@ export type LinkState = {
  */
 export type LinkError = { kind: "deleted" } | { kind: "selfLink" } | { kind: "relationMismatch" };
 
-type CreatePayload = { id: LinkId; kind: string; source: LinkEnd; target: LinkEnd; relation?: ReferentId };
+type CreatePayload = { id: LinkId; kind: LinkKind; source: LinkEnd; target: LinkEnd; relation?: ReferentId };
 
 const sameEnd = (a: LinkEnd, b: LinkEnd): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /** Whether a link of `kind` from `source` to `target` links an end to itself, which only `inverseOf` may do. */
-const isSelfLink = (kind: string, source: LinkEnd, target: LinkEnd): boolean =>
-  kind !== inverseOf && sameEnd(source, target);
+const isSelfLink = (kind: LinkKind, source: LinkEnd, target: LinkEnd): boolean =>
+  kind !== LinkKind.inverseOf && sameEnd(source, target);
 
 /** Whether a link of `kind` may be labeled `relation`: one of kind `relation` must be, and no other may. */
-const fitsRelation = (kind: string, relation: ReferentId | undefined): boolean =>
-  (kind === relationKind) === (relation !== undefined);
+const fitsRelation = (kind: LinkKind, relation: ReferentId | undefined): boolean =>
+  (kind === LinkKind.relation) === (relation !== undefined);
 
 const Absent = DomainEntity.on<undefined>()(({ apply }) => ({
   created: apply<CreatePayload, LinkState>(({ event }) => ({ ...event.payload, deleted: false })),

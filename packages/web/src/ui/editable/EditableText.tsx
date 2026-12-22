@@ -8,7 +8,6 @@ import type { CharStatus, EditStatus, RejectedEdit, StatusOnly } from "@/web/tex
 import { LineMarks, type LineMark } from "@/web/text/LineMarks";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 import type { LineStyle } from "@/core/domain/editing/TextChunk";
-import { listStyle, quoteStyle } from "@/core/domain/model/Style";
 import { BubbleMenu } from "@/web/ui/bubbleMenu";
 import { Icon } from "@/web/ui/icon";
 import { annotateIcon, editDoneIcon, editIcon } from "@/web/ui/icon/names";
@@ -18,6 +17,7 @@ import { RejectionActions, type StatusActions } from "@/web/ui/RejectionActions"
 import { TextTip } from "@/web/ui/TextTip";
 
 import { DomText, statusOnlyAttribute, type TextSelectionOffsets } from "./domText";
+import { StyleRef } from "@/core/domain/model/Vocabulary";
 
 /** How long typing must pause before the draft is committed. */
 const idleCommitMs = 700;
@@ -183,9 +183,9 @@ const noStatus: EditStatus = { chars: [], statusOnly: [] };
 const noLineStyles: Readonly<Record<string, LineStyle>> = {};
 
 /** What the mark of a line shows, by its style: a bullet for a list item, a bar for a quote, and a circle otherwise. */
-const lineGlyph = (style: string): string => {
-  if (style === listStyle) return "•";
-  return style === quoteStyle ? "│" : "◦";
+const lineGlyph = (style: StyleRef): string => {
+  if (StyleRef.is(style, "list")) return "•";
+  return StyleRef.is(style, "quote") ? "│" : "◦";
 };
 
 /** The mark of a styled line, at its start. Like what a status shows, it is not part of the text. */

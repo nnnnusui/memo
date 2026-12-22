@@ -6,7 +6,7 @@ import type { AnyEvent } from "@/shared/core/es/runtime/Event";
 
 import { LinkId, ReferentId } from "../id";
 import { Link, type LinkEnd, type LinkState } from "./Link";
-import { inverseOf, refersTo, relation } from "./LinkKind";
+import { LinkKind } from "./Vocabulary";
 
 const referent = (id: string): LinkEnd => ({ kind: "referent", id: ReferentId.from(id) });
 
@@ -22,30 +22,30 @@ const run = (state: LinkState | undefined, kind: string, payload: unknown) => {
 };
 
 const create = (payload: Record<string, unknown>) =>
-  run(undefined, "create", { id: LinkId.from("l"), kind: relation, source: referent("a"), target: referent("b"), ...payload });
+  run(undefined, "create", { id: LinkId.from("l"), kind: LinkKind.relation, source: referent("a"), target: referent("b"), ...payload });
 
 describe("Link", () => {
   it("keeps the relation a link of kind relation is created with, and refuses one elsewhere", () => {
     expect(create({ relation: father }).state?.relation).toBe("father");
     expect(create({})).toEqual({ error: { kind: "relationMismatch" } });
-    expect(create({ kind: refersTo, relation: father })).toEqual({ error: { kind: "relationMismatch" } });
-    expect(create({ kind: refersTo }).state).not.toHaveProperty("relation");
+    expect(create({ kind: LinkKind.refersTo, relation: father })).toEqual({ error: { kind: "relationMismatch" } });
+    expect(create({ kind: LinkKind.refersTo }).state).not.toHaveProperty("relation");
   });
 
   it("changes the relation of a link of kind relation only", () => {
     const state = create({ relation: father }).state;
     const labeled = run(state, "relabel", { relation: ReferentId.from("mother") }).state;
     expect(labeled?.relation).toBe("mother");
-    expect(run(create({ kind: refersTo }).state, "relabel", { relation: father })).toEqual({ error: { kind: "relationMismatch" } });
+    expect(run(create({ kind: LinkKind.refersTo }).state, "relabel", { relation: father })).toEqual({ error: { kind: "relationMismatch" } });
     const deleted = run(labeled, "delete", {}).state;
     expect(run(deleted, "relabel", { relation: father })).toEqual({ error: { kind: "deleted" } });
   });
 
   it("refuses a self link except for inverseOf, so a symmetric relation is its own inverse", () => {
     expect(create({ target: referent("a"), relation: father })).toEqual({ error: { kind: "selfLink" } });
-    const sibling = create({ kind: inverseOf, source: referent("sibling"), target: referent("sibling") }).state;
+    const sibling = create({ kind: LinkKind.inverseOf, source: referent("sibling"), target: referent("sibling") }).state;
     expect(sibling?.target).toEqual(referent("sibling"));
-    const other = create({ kind: inverseOf, source: referent("sibling"), target: referent("spouse") }).state;
+    const other = create({ kind: LinkKind.inverseOf, source: referent("sibling"), target: referent("spouse") }).state;
     expect(run(other, "retarget", { target: referent("sibling") }).state?.target).toEqual(referent("sibling"));
   });
 });

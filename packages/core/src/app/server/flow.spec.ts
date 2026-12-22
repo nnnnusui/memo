@@ -209,19 +209,19 @@ describe("cross-chunk move", () => {
     const source = await t.newChunk();
     const target = await t.newChunk();
     const lines = await t.write(source, "a\nb\nc", null);
-    await t.send(t.chunk(source), "styleLine", { at: at(lines, 1), style: "list" });
-    await t.send(t.chunk(source), "styleLine", { at: at(lines, 3), style: "quote" });
+    await t.send(t.chunk(source), "styleLine", { at: at(lines, 1), style: { kind: "system", name: "list" } });
+    await t.send(t.chunk(source), "styleLine", { at: at(lines, 3), style: { kind: "system", name: "quote" } });
 
     await t.send(t.chunk(source), "beginMoveOut", { moveId: MoveId.generate(), from: at(lines, 2), to: at(lines, 4), target, after: null });
     await t.runner.idle();
 
     const stateOf = async (id: TextChunkId) => (await t.bus.load(t.chunk(id))).state as TextChunkState;
-    expect((await stateOf(target)).lineStyles).toEqual({ [`${lines.id}:3`]: { style: "quote" } });
-    expect((await stateOf(source)).lineStyles).toEqual({ [`${lines.id}:1`]: { style: "list" } });
+    expect((await stateOf(target)).lineStyles).toEqual({ [`${lines.id}:3`]: { style: { kind: "system", name: "quote" } } });
+    expect((await stateOf(source)).lineStyles).toEqual({ [`${lines.id}:1`]: { style: { kind: "system", name: "list" } } });
     await t.send(t.chunk(source), "unstyleLine", { at: at(lines, 1) });
     expect((await stateOf(source)).lineStyles).toEqual({});
     await expect(t.send(t.chunk(source), "unstyleLine", { at: at(lines, 1) })).rejects.toThrow("notStyled");
-    await expect(t.send(t.chunk(source), "styleLine", { at: at(lines, 3), style: "list" })).rejects.toThrow("notVisible");
+    await expect(t.send(t.chunk(source), "styleLine", { at: at(lines, 3), style: { kind: "system", name: "list" } })).rejects.toThrow("notVisible");
   });
 
   it("places the range in the target, then leaves forwarding tombstones in the source", async () => {
@@ -282,7 +282,7 @@ describe("cross-chunk move", () => {
 });
 
 describe("learning notes", () => {
-  it("links a topic in the text to a referent through an alias, and tags it under a parent tag", async () => {
+  it("links a topic in the text to a referent through an alias", async () => {
     const t = setup();
     const id = await t.newChunk();
     const sentence = await t.write(id, "ESでは状態をイベントから組み立てる", null);
@@ -301,18 +301,6 @@ describe("learning notes", () => {
       kind: "refersTo",
       source: { kind: "text", chunk: id, start: at(sentence, 0), end: at(sentence, 1) },
       target: { kind: "referent", id: topic, alias },
-    });
-
-    const architecture = ReferentId.generate();
-    await t.send({ kind: "referent", id: architecture }, "create", {
-      id: architecture, kind: "tag", label: "Architecture", parent: workspace,
-    });
-    const parent = LinkId.generate();
-    await t.send({ kind: "link", id: parent }, "create", {
-      id: parent,
-      kind: "tag",
-      source: { kind: "referent", id: topic },
-      target: { kind: "referent", id: architecture },
     });
 
     const link = (await t.bus.load({ kind: "link", id: mention })).state as LinkState;

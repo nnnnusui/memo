@@ -2,7 +2,7 @@ import { createMemo, createSignal, For, Loading, Show } from "solid-js";
 
 import type { ReferentId, WorkspaceId } from "@/core/domain/id";
 import type { RelationEdge } from "@/core/domain/readModel/RelationGraph";
-import { commentKind, type ReferentState } from "@/core/domain/model/Referent";
+import { type ReferentState } from "@/core/domain/model/Referent";
 import { createRevision } from "@/web/fn/createRevision";
 import { createSteady } from "@/web/fn/steady";
 import { Annotate } from "@/web/notes/Annotate";
@@ -22,6 +22,7 @@ import { ButtonMutation } from "./ButtonMutation";
 import { Editable, EditScope } from "./EditScope";
 import { mayWrite, useRole } from "./role";
 import { useAggregates, useDetails } from "./subscription";
+import { ReferentKind } from "@/core/domain/model/Vocabulary";
 
 /** How many relations a tooltip lists at most, besides those with the subject of its mark. */
 const tipRelations = 5;
@@ -256,7 +257,7 @@ const Item = (props: ItemProps) => {
           <>
             {/* The icon's bottom is on the label's. */}
             <div class="flex items-end gap-2">
-              <span class="mt-1 font-bold">{current().kind === commentKind ? "コメント" : current().label}</span>
+              <span class="mt-1 font-bold">{current().kind === ReferentKind.comment ? "コメント" : current().label}</span>
               {/* Always there, so its icon is loaded before it shows; it fades in and out instead. */}
               <span class="opacity-0 data-[shown]:opacity-100 transition-opacity duration-300 text-xs text-dim"
                 role="status"
@@ -279,7 +280,7 @@ const Item = (props: ItemProps) => {
               </Show>
             </div>
             {/* Read after the details, so the many streams of the graph do not hold up the summary. */}
-            <Show when={current().kind !== commentKind && details.known()}>
+            <Show when={current().kind !== ReferentKind.comment && details.known()}>
               <TipRelations session={props.session} referent={current()} subject={subject()} />
             </Show>
             <p class="whitespace-pre-wrap text-main/80"

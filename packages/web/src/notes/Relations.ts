@@ -1,17 +1,17 @@
 import type { DocumentState } from "@/core/domain/model/Document";
 import type { DocumentId, ReferentId, TextChunkId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/model/Link";
-import { inverseOf, relation as relationLink, subRelationOf } from "@/core/domain/model/LinkKind";
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
 import {
   RelationGraph, type RelationEdge, type RelationSources, type RelationVocabulary,
 } from "@/core/domain/readModel/RelationGraph";
-import { commentKind, isRelation, memoKind, topicKind, type ReferentState } from "@/core/domain/model/Referent";
+import { isRelation, type ReferentState } from "@/core/domain/model/Referent";
 import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import type { LayerEdge } from "@/web/graph/Layout";
 
 import { Referents, type Views } from "./Referents";
+import { LinkKind, ReferentKind } from "@/core/domain/model/Vocabulary";
 
 /** The label a relation is shown with when it is not defined, or its referent is not known. */
 export const undefinedRelationLabel = "未定";
@@ -29,7 +29,7 @@ const relationsOf = (all: readonly ReferentState[]): ReferentState[] => all.filt
 const candidates = (all: readonly ReferentState[], text: string): ReferentState[] => {
   const relations = relationsOf(all);
   if (text.trim() === "") return [...relations].sort((a, b) => Referents.nameOf(a).localeCompare(Referents.nameOf(b)));
-  return Referents.candidates(relations, text, { kinds: [topicKind] });
+  return Referents.candidates(relations, text, { kinds: [ReferentKind.topic] });
 };
 
 /**
@@ -75,7 +75,7 @@ const sourcesOf = (views: Views, links: readonly LinkState[]): RelationSources =
 const states = (links: readonly LinkState[], subject: ReferentId, relation: ReferentId, object: ReferentId): boolean =>
   links.some((link) =>
     !link.deleted
-    && link.kind === relationLink
+    && link.kind === LinkKind.relation
     && link.relation === relation
     && link.source.kind === "referent" && link.source.id === subject
     && link.target.kind === "referent" && link.target.id === object);
@@ -90,8 +90,8 @@ const usesOf = (relation: ReferentId, links: readonly LinkState[]): { labeled: L
   const touches = (link: LinkState) =>
     (link.source.kind === "referent" && link.source.id === relation) || (link.target.kind === "referent" && link.target.id === relation);
   return {
-    labeled: live.filter((link) => link.kind === relationLink && link.relation === relation),
-    properties: live.filter((link) => (link.kind === inverseOf || link.kind === subRelationOf) && touches(link)),
+    labeled: live.filter((link) => link.kind === LinkKind.relation && link.relation === relation),
+    properties: live.filter((link) => (link.kind === LinkKind.inverseOf || link.kind === LinkKind.subRelationOf) && touches(link)),
   };
 };
 
@@ -120,7 +120,7 @@ const edgesOf = (referent: ReferentId, edges: readonly RelationEdge[]): Relation
 ];
 
 /** The kinds of referent no relation is stated from, by the text of their details. */
-const noRelationFrom: readonly string[] = [commentKind, memoKind];
+const noRelationFrom: readonly string[] = [ReferentKind.comment, ReferentKind.memo];
 
 /**
  * The referent a relation stated in `chunk` is from: the one whose details the text chunk is in, as far as the

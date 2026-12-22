@@ -84,7 +84,7 @@ export function RelationPicker(props: {
             <span class="px-2 py-0.5 bg-link/15 rounded text-link"
               data-testid="chosen-relation"
             >
-              {Referents.nameOf(chosen())}{chosen().kind === "new" ? " (新規)" : ""}
+              {chosen().label}{chosen().kind === "new" ? " (新規)" : ""}
             </span>
             <button class="text-dim hover:text-main"
               type="button"

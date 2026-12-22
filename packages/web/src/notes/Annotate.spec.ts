@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { headingStyle } from "@/core/domain/model/Style";
 
 import { AliasId, DocumentId, LinkId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/model/Link";
 
 import { Annotate, type SelectedSpan, type Step } from "./Annotate";
+import { StyleRef } from "@/core/domain/model/Vocabulary";
 
 const piece = PieceId.generate();
 const chunk = TextChunkId.generate();
@@ -60,7 +60,7 @@ describe("Annotate", () => {
       "textChunk.writeText", "textChunk.writeText",
     ]);
     expect(steps[0]?.payload).toEqual({ id: memo, kind: "memo", parent: { kind: "workspace", id: workspace }, details: document });
-    expect(steps[3]?.payload).toMatchObject({ block: { kind: "text", chunk: heading, style: headingStyle }, after: null });
+    expect(steps[3]?.payload).toMatchObject({ block: { kind: "text", chunk: heading, style: StyleRef.system("heading") }, after: null });
     const headingBlock = (steps[3]!.payload as { block: { id: string } }).block.id;
     expect(steps[5]?.payload).toMatchObject({ block: { kind: "text", chunk: text }, after: headingBlock });
     expect(steps[6]).toMatchObject({ target: { kind: "textChunk", id: heading }, payload: { piece: { text: "買い物" }, after: null } });

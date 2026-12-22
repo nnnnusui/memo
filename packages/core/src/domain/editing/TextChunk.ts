@@ -1,11 +1,12 @@
 import { DomainEntity } from "@/shared/core/es/DomainEntity";
 
-import type { DocumentId, MoveId, ReferentId, TextChunkId } from "../id";
+import type { DocumentId, MoveId, TextChunkId } from "../id";
 import { Piece, type CharRef, type Span } from "../model/Piece";
 import { Placement, type PlacementError, type PlacementResult } from "./Placement";
+import type { StyleRef } from "../model/Vocabulary";
 
-/** The kind of one line, such as a list item: a style referent, such as `listStyle`. */
-export type LineStyle = { style: ReferentId };
+/** The kind of one line, such as a list item: a style, such as the system's `list`. */
+export type LineStyle = { style: StyleRef };
 
 /** The key of a character in `lineStyles`: its piece and offset. */
 export const charKey = (char: CharRef): string => `${char.piece}:${char.offset}`;
@@ -60,7 +61,7 @@ type MoveOutBegunPayload = {
   lineStyles: Record<string, LineStyle>;
 };
 type PlaceRangePayload = { moveId: MoveId; spans: Span[]; after: CharRef | null; lineStyles?: Record<string, LineStyle> };
-type LinePayload = { at: CharRef; style: ReferentId };
+type LinePayload = { at: CharRef; style: StyleRef };
 
 /** Whether the key `key`, as `charKey` names a character, is of a character in `spans`. */
 const inSpans = (spans: readonly Span[], key: string): boolean => {

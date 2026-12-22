@@ -1,13 +1,13 @@
 import type { DocumentParent, DocumentState } from "@/core/domain/model/Document";
 import type { DocumentId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/model/Link";
-import { refersTo } from "@/core/domain/model/LinkKind";
-import { commentKind, memoKind, sectionKind, topicKind, type ReferentParent, type ReferentState } from "@/core/domain/model/Referent";
+import { type ReferentParent, type ReferentState } from "@/core/domain/model/Referent";
 import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 
 import type { RejectedEdit } from "@/web/text/EditStatus";
+import { LinkKind, ReferentKind } from "@/core/domain/model/Vocabulary";
 
 /** The status of the client's own annotation: its link sent and not yet accepted, or rejected as `rejection`. */
 export type MarkStatus = { kind: "pending" } | { kind: "rejected"; rejection: RejectedEdit };
@@ -111,11 +111,11 @@ const workspaceOf = (views: Views, referent: ReferentId): WorkspaceId | undefine
 const textOf = (list: readonly VisibleChar[]): string => list.map((char) => char.text).join("");
 
 /** What a referent without a label is called, by its kind, such as 無題のメモ. */
-const untitled: Readonly<Record<string, string>> = {
-  [memoKind]: "無題のメモ",
-  [sectionKind]: "無題のセクション",
-  [commentKind]: "コメント",
-  [topicKind]: "無題のトピック",
+const untitled: Readonly<Record<ReferentKind, string>> = {
+  [ReferentKind.memo]: "無題のメモ",
+  [ReferentKind.section]: "無題のセクション",
+  [ReferentKind.comment]: "コメント",
+  [ReferentKind.topic]: "無題のトピック",
 };
 
 /**
@@ -124,7 +124,7 @@ const untitled: Readonly<Record<string, string>> = {
  *   Referents.nameOf({ kind: "memo" }); // "無題のメモ"
  */
 const nameOf = (referent: Pick<ReferentState, "kind" | "label" | "derivedName">): string =>
-  referent.label ?? referent.derivedName ?? untitled[referent.kind] ?? "無題";
+  referent.label ?? referent.derivedName ?? untitled[referent.kind];
 
 /** The name of the referent `id`, as `nameOf` gives it, or `undefined` while it is not known or once it is deleted. */
 const nameOfId = (views: Views, id: ReferentId): string | undefined => {
@@ -153,13 +153,13 @@ const normalize = (text: string): string => text.trim().toLowerCase();
  * which are pages and parts of them rather than what a text is about. A filter of the candidates replaces this list by passing `kinds`; the domain allows
  * a link to either. A relation is a topic, so a span may be about it too.
  */
-const notCandidates: readonly string[] = [commentKind, memoKind, sectionKind];
+const notCandidates: readonly ReferentKind[] = [ReferentKind.comment, ReferentKind.memo, ReferentKind.section];
 
 /**
  * The referents a span may refer to, of `kinds` or else other than those of `notCandidates`: those whose label or an
  * alias equals the span, ignoring case, then those whose label or an alias contains it or is contained in it.
  */
-const candidates = (all: readonly ReferentState[], span: string, options: { kinds?: readonly string[] } = {}): ReferentState[] => {
+const candidates = (all: readonly ReferentState[], span: string, options: { kinds?: readonly ReferentKind[] } = {}): ReferentState[] => {
   const text = normalize(span);
   if (text === "") return [];
   const names = (it: ReferentState) => [it.label ?? "", ...Object.values(it.aliases)].map(normalize).filter((n) => n !== "");
@@ -189,7 +189,7 @@ const search = (all: readonly ReferentState[], text: string, limit = searchLimit
 };
 
 /** Whether `link` is a mention: a `refersTo` link from text. */
-const isMention = (link: LinkState): boolean => link.kind === refersTo && link.source.kind === "text";
+const isMention = (link: LinkState): boolean => link.kind === LinkKind.refersTo && link.source.kind === "text";
 
 /**
  * The text of a mention's span, read in whichever of `chunks` shows both its ends, such as the text chunks that place

@@ -2,9 +2,8 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 
 import type { ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/model/Link";
-import { inverseOf, relation as relationLink, subRelationOf } from "@/core/domain/model/LinkKind";
 import type { RelationEdge } from "@/core/domain/readModel/RelationGraph";
-import { commentKind, isRelation, memoKind, topicKind, type ReferentState } from "@/core/domain/model/Referent";
+import { isRelation, type ReferentState } from "@/core/domain/model/Referent";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { createRevision } from "@/web/fn/createRevision";
 import { Annotate, type Step } from "@/web/notes/Annotate";
@@ -27,6 +26,7 @@ import { useRelationGraph, type RelationGraphReader } from "./relation/useRelati
 import { OperationNote, useOperation, type Operation } from "./operation";
 import { BodyView } from "./document/BodyView";
 import { useAggregate, useAggregates, useDetails, useWatch } from "./subscription";
+import { LinkKind, ReferentKind } from "@/core/domain/model/Vocabulary";
 
 /** One mention, read in the text chunks that place the piece its span starts in. */
 const Mention = (props: { session: ClientSession; link: LinkState }) => {
@@ -137,10 +137,10 @@ const AddRelation = (props: {
 
 /** What `referent` is, as its detail view names it. */
 const kindLabel = (referent: ReferentState): string => {
-  if (referent.kind === commentKind) return "コメント";
-  if (referent.kind === memoKind) return "メモ";
+  if (referent.kind === ReferentKind.comment) return "コメント";
+  if (referent.kind === ReferentKind.memo) return "メモ";
   if (isRelation(referent)) return "トピック・関係";
-  return referent.kind === topicKind ? "トピック" : referent.kind;
+  return referent.kind === ReferentKind.topic ? "トピック" : referent.kind;
 };
 
 /**
@@ -160,7 +160,7 @@ const Promote = (props: { session: ClientSession; referent: ReferentState }) => 
   const button = "px-2 py-0.5 border border-link/60 rounded text-xs text-link hover:bg-link/10 disabled:opacity-50";
   return (
     <>
-      <Show when={!readOnly() && props.referent.kind === commentKind}>
+      <Show when={!readOnly() && props.referent.kind === ReferentKind.comment}>
         <ButtonMutation class={button}
           disabled={workspace() === undefined}
           title="ワークスペースのトピックとして扱えるようにする"
@@ -172,7 +172,7 @@ const Promote = (props: { session: ClientSession; referent: ReferentState }) => 
           トピックにする
         </ButtonMutation>
       </Show>
-      <Show when={!readOnly() && props.referent.kind === topicKind && !isRelation(props.referent)}>
+      <Show when={!readOnly() && props.referent.kind === ReferentKind.topic && !isRelation(props.referent)}>
         <ButtonMutation class={button}
           title="関係のラベルとしても使えるようにする"
           onApply={() => send(Annotate.markAsRelation(props.referent.id))}
@@ -193,7 +193,7 @@ const Promote = (props: { session: ClientSession; referent: ReferentState }) => 
 
 /** Whether `link` is shown among the relations rather than the other links: it states a relation, or defines one. */
 const isRelational = (link: LinkState): boolean =>
-  link.kind === relationLink || link.kind === inverseOf || link.kind === subRelationOf;
+  link.kind === LinkKind.relation || link.kind === LinkKind.inverseOf || link.kind === LinkKind.subRelationOf;
 
 /**
  * The detail view of `referent`, read until the icon button beside its label starts editing it, whatever the mode of

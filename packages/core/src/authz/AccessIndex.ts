@@ -4,9 +4,10 @@ import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
 import type { DocumentParent } from "@/core/domain/model/Document";
 import type { LinkEnd } from "@/core/domain/model/Link";
-import { commentKind, topicKind, type ReferentParent } from "@/core/domain/model/Referent";
+import { type ReferentParent } from "@/core/domain/model/Referent";
 
 import { Role as Roles, type Role } from "./Role";
+import { ReferentKind } from "@/core/domain/model/Vocabulary";
 
 /**
  * What the rules read of an ID besides its place in the tree: a referent's kind and the document of its details, and a
@@ -53,7 +54,7 @@ const relations = (event: StoredEvent) => {
     case "referent.described":
       return { details: payload.details as string };
     case "referent.promoted":
-      return { parent: (payload.parent as ReferentParent).id, referentKind: topicKind };
+      return { parent: (payload.parent as ReferentParent).id, referentKind: ReferentKind.topic };
     case "link.created":
       return { parent: scopeOfEnd(payload.source as LinkEnd), target: payload.target as LinkEnd };
     case "link.resourced":
@@ -80,7 +81,7 @@ export const AccessIndex = createScopeIndex<Role, AccessAttributes>({
   owner: "owner",
   relations,
   elevate: (node, actor, role) =>
-    node.referentKind === commentKind && Actor.same(node.creator, actor) && Roles.includes(role, "commenter")
+    node.referentKind === ReferentKind.comment && Actor.same(node.creator, actor) && Roles.includes(role, "commenter")
       ? "editor"
       : undefined,
 });

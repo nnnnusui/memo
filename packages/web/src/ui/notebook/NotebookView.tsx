@@ -2,7 +2,7 @@ import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, onSettled, Show, type ParentProps } from "solid-js";
 
 import type { ReferentId, WorkspaceId } from "@/core/domain/id";
-import { memoKind, topicKind, type ReferentState } from "@/core/domain/model/Referent";
+import { type ReferentState } from "@/core/domain/model/Referent";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { cn } from "@/web/fn/cn";
 import { createRevision } from "@/web/fn/createRevision";
@@ -27,6 +27,7 @@ import { Scroll } from "../scroll";
 import { useAggregate, useAggregates, useWatch } from "../subscription";
 import { useRejectionToasts } from "../toast/RejectionToasts";
 import { MemoEditor } from "./MemoEditor";
+import { ReferentKind } from "@/core/domain/model/Vocabulary";
 
 /** The title a new memo starts with, as a referent needs a label. */
 
@@ -49,15 +50,15 @@ export function NotebookView(props: { session: ClientSession; workspace: Workspa
   const referentIds = useWatch(() => ({ kind: "referentsOf", workspace: props.workspace }));
   useAggregates(() => (referentIds() ?? []).map((id): Target => ({ kind: "referent", id })));
   const referents = createMemo(() => (revision(), Referents.referentsOf(props.session, referentIds() ?? [])));
-  const memos = createMemo(() => referents().filter((it) => it.kind === memoKind));
-  const topics = createMemo(() => referents().filter((it) => it.kind === topicKind).sort(byLabel));
+  const memos = createMemo(() => referents().filter((it) => it.kind === ReferentKind.memo));
+  const topics = createMemo(() => referents().filter((it) => it.kind === ReferentKind.topic).sort(byLabel));
 
   const [memo, setMemo] = createSignal(props.initial);
   const [side, setSide] = createSignal<Side>();
   // Whether the left column shows; closed, it is hidden rather than removed, so it keeps its width and its share.
   const [lists, setLists] = createSignal(true);
   const open = (id: ReferentId) => {
-    if (Referents.get(props.session, id)?.kind === memoKind) setMemo(id);
+    if (Referents.get(props.session, id)?.kind === ReferentKind.memo) setMemo(id);
     else setSide({ kind: "detail", referent: id });
   };
   const adding = useOperation(props.session);

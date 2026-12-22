@@ -1,13 +1,14 @@
 import { DomainEntity } from "@/shared/core/es/DomainEntity";
 
 import type { BlockId, DocumentId, ReferentId, TextChunkId } from "../id";
+import type { StyleRef } from "./Vocabulary";
 
 /**
- * What a block of a body holds: a text chunk with an optional style, a referent such as 「見出し」 that says how it is
- * shown, or an embedded referent, such as a section, shown in place.
+ * What a block of a body holds: a text chunk with an optional style that says how it is shown, such as the
+ * system's heading, or an embedded referent, such as a section, shown in place.
  */
 export type BlockContent
-  = | { kind: "text"; chunk: TextChunkId; style?: ReferentId }
+  = | { kind: "text"; chunk: TextChunkId; style?: StyleRef }
     | { kind: "embed"; referent: ReferentId };
 
 /** One block of a body, with an ID of its own, so it is placed, styled and moved by the document. */
@@ -43,7 +44,7 @@ export type DocumentError
     | { kind: "notText"; block: BlockId };
 
 type AddPayload = { block: Block; after: BlockId | null };
-type StylePayload = { block: BlockId; style: ReferentId | null };
+type StylePayload = { block: BlockId; style: StyleRef | null };
 type MovePayload = { block: BlockId; after: BlockId | null };
 /** The block removed, with what it held, so a process reads the embed without the document's state. */
 type RemovedPayload = { block: BlockId; content: BlockContent };
@@ -69,7 +70,7 @@ const without = (blocks: readonly Block[], id: BlockId): Block[] => blocks.filte
 const contentOf = ({ id: _id, ...content }: Block): BlockContent => content;
 
 /** `block` styled with `style`, or with no style when it is `null`. */
-const styled = (block: Block, style: ReferentId | null): Block => {
+const styled = (block: Block, style: StyleRef | null): Block => {
   if (block.kind !== "text") return block;
   const { style: _old, ...rest } = block;
   return style === null ? rest : { ...rest, style };

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Blocks, type DocumentState } from "@/core/domain/model/Document";
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
 import type { ReferentState } from "@/core/domain/model/Referent";
+import type { ReferentKind } from "@/core/domain/model/Vocabulary";
 import { AliasId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, streamOf, type Target } from "@/shared/core/es/runtime/Command";
@@ -14,7 +15,7 @@ import { Referents } from "./Referents";
 
 const settle = (ms = 20) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-const referentOf = (label: string, kind = "topic", aliases: string[] = []): ReferentState => ({
+const referentOf = (label: string, kind: ReferentKind = "topic", aliases: string[] = []): ReferentState => ({
   id: ReferentId.generate(),
   kind,
   label,
@@ -147,7 +148,6 @@ describe("Referents over a client session", () => {
     expect(Referents.nameOf({ kind: "memo", derivedName: "牛乳と卵" })).toBe("牛乳と卵");
     expect(Referents.nameOf({ kind: "memo", label: "買い物", derivedName: "牛乳と卵" })).toBe("買い物");
     expect(Referents.nameOf({ kind: "section" })).toBe("無題のセクション");
-    expect(Referents.nameOf({ kind: "tag" })).toBe("無題");
   });
 
   it("finds the workspace of a chunk, through the comment its details describe", async () => {

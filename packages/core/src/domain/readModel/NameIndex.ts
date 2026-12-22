@@ -3,10 +3,10 @@ import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
 import { Blocks, Document, type DocumentState } from "../model/Document";
 import type { DocumentId, PieceId, ReferentId, TextChunkId } from "../id";
-import { headingStyle } from "../model/Style";
 import type { Piece } from "../model/Piece";
 import { TextChunk, type TextChunkState } from "../editing/TextChunk";
 import { PieceIndex } from "../editing/PieceIndex";
+import { StyleRef } from "../model/Vocabulary";
 
 /** How many characters (code points) a derived name keeps, the length of a summary. */
 export const nameLength = 80;
@@ -48,7 +48,7 @@ const firstLine = (text: string): string | undefined => {
  */
 export const derivedName = (blocks: DocumentState["blocks"], textOf: (chunk: TextChunkId) => string): string | undefined => {
   const first = blocks[0];
-  const heading = first?.kind === "text" && first.style === headingStyle ? first.chunk : undefined;
+  const heading = first?.kind === "text" && StyleRef.is(first.style, "heading") ? first.chunk : undefined;
   const fromHeading = heading === undefined ? undefined : firstLine(textOf(heading));
   if (fromHeading !== undefined) return fromHeading;
   const body = Blocks.chunksOf(blocks).find((chunk) => chunk !== heading);

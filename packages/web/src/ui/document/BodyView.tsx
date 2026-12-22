@@ -2,7 +2,6 @@ import { createContext, createMemo, For, Match, onSettled, Show, Switch, useCont
 
 import type { Block, DocumentState } from "@/core/domain/model/Document";
 import type { BlockId, DocumentId, ReferentId, TextChunkId } from "@/core/domain/id";
-import { headingStyle } from "@/core/domain/model/Style";
 import { cn } from "@/web/fn/cn";
 import { useReadOnly } from "@/web/fn/context/ReadOnly";
 import { createRevision } from "@/web/fn/createRevision";
@@ -15,6 +14,7 @@ import { OperationNote, useOperation, type Operation } from "../operation";
 import { useAggregate, useDetails } from "../subscription";
 import { TextChunkView } from "../TextChunkView";
 import { BlockToolbar } from "./BlockToolbar";
+import { StyleRef } from "@/core/domain/model/Vocabulary";
 
 const controlClass = "px-1.5 py-0.5 border border-dim/40 rounded text-xs text-dim hover:text-main";
 /**
@@ -149,7 +149,7 @@ const focusPreviousText = (from: Element) => {
  */
 function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }> }) {
   const readOnly = useReadOnly();
-  const heading = () => props.block.style === headingStyle;
+  const heading = () => StyleRef.is(props.block.style, "heading");
   const focus = useFocusRequest();
   let content: HTMLElement | undefined;
   // Taken after a frame and only by a block on the page, as the body of a section just added is first built while its
@@ -174,7 +174,7 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
         "data-[heading]:data-[depth=1]:text-xl",
       )}
       enabled={!readOnly()}
-      data-block-style={props.block.style}
+      data-block-style={props.block.style && StyleRef.key(props.block.style)}
       data-heading={heading() ? "" : undefined}
       data-depth={Math.min(props.depth, 2)}
       data-testid="text-block"
@@ -184,7 +184,7 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
             <ButtonMutation class={cn(actionClass, "aria-pressed:bg-link/20 aria-pressed:text-link")}
               aria-pressed={heading() ? "true" : "false"}
               onApply={() =>
-                props.operation.send([Annotate.styleBlock(props.document, props.block.id, heading() ? null : headingStyle)])}
+                props.operation.send([Annotate.styleBlock(props.document, props.block.id, heading() ? null : StyleRef.system("heading"))])}
             >
               見出し
             </ButtonMutation>

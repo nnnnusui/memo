@@ -13,13 +13,13 @@ import {
 } from "@/shared/core/authz/Authorizer";
 
 import type { LinkEnd } from "@/core/domain/model/Link";
-import { commentKind, memoKind, sectionKind } from "@/core/domain/model/Referent";
 import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 import type { CharRef } from "@/core/domain/model/Piece";
 import { Placement } from "@/core/domain/editing/Placement";
 
 import { AccessIndex, type AccessAttributes } from "./AccessIndex";
 import { Role } from "./Role";
+import { ReferentKind } from "@/core/domain/model/Vocabulary";
 
 /** Whether `actor` may send `command` to `target`. */
 export type PolicyRequest = AuthorizationRequest;
@@ -79,8 +79,8 @@ const maxDepth = 16;
  */
 const detailsRole = (context: Context, referent: string, depth = 0): Role => {
   const node = context.node(referent);
-  if (node?.referentKind === memoKind) return "editor";
-  if (node?.referentKind === sectionKind) {
+  if (node?.referentKind === ReferentKind.memo) return "editor";
+  if (node?.referentKind === ReferentKind.section) {
     return node.parent !== undefined && depth < maxDepth ? writeRole(context, node.parent, depth + 1) : "editor";
   }
   return "annotator";
@@ -97,9 +97,9 @@ const writeRole = (context: Context, document: string, depth = 0): Role => {
  * role of writing its document for a section, and annotator otherwise.
  */
 const createRole = (context: Context, kind: string, parent: string): Role => {
-  if (kind === commentKind) return "commenter";
-  if (kind === sectionKind) return writeRole(context, parent);
-  return kind === memoKind ? "editor" : "annotator";
+  if (kind === ReferentKind.comment) return "commenter";
+  if (kind === ReferentKind.section) return writeRole(context, parent);
+  return kind === ReferentKind.memo ? "editor" : "annotator";
 };
 
 /** Forbids naming as details a document the index knows already, which belongs to its own referent. */
@@ -119,7 +119,7 @@ const writesIn = (context: Context, chunk: string): PolicyResult => {
 /** Whether `id` is a comment that the actor, a user or a guest, created. */
 const ownComment = ({ node, actor }: Context, id: string): boolean => {
   const found = node(id);
-  return found?.referentKind === commentKind && Actor.same(found.creator, actor);
+  return found?.referentKind === ReferentKind.comment && Actor.same(found.creator, actor);
 };
 
 /** The role a link needs: commenter for a link to the user's own comment, annotator otherwise. */
@@ -259,7 +259,7 @@ const rules: Rules<Role, AccessAttributes, PolicyReason> = {
       const { kind } = context.payload;
       if (!isString(kind)) return malformed;
       const parentKind = isRecord(context.payload.parent) ? context.payload.parent.kind : undefined;
-      if (kind === sectionKind && parentKind !== "document") return malformed;
+      if (kind === ReferentKind.section && parentKind !== "document") return malformed;
       return freeDetails(context, context.payload.details) ?? context.needs(createRole(context, kind, parent), parent);
     }),
     deriveName: () => forbidden({ kind: "systemOnly" }),
@@ -272,7 +272,7 @@ const rules: Rules<Role, AccessAttributes, PolicyReason> = {
         ? context.needs("annotator", parent)
         : forbidden({ kind: "notInScope", id: context.target.id, scope: parent })),
     "*": (context) => {
-      const section = context.node(context.target.id)?.referentKind === sectionKind;
+      const section = context.node(context.target.id)?.referentKind === ReferentKind.section;
       return context.needs(section ? detailsRole(context, context.target.id) : "annotator", context.target.id);
     },
   },

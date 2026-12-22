@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { DocumentState } from "../model/Document";
 import { DocumentId, LinkId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "../id";
 import type { LinkEnd, LinkState } from "../model/Link";
-import { inverseOf, refersTo, relation, subRelationOf } from "../model/LinkKind";
+import { LinkKind, type ReferentKind } from "../model/Vocabulary";
 import type { ReferentState } from "../model/Referent";
 import type { TextChunkState } from "../editing/TextChunk";
 import { RelationGraph, type RelationEdge, type RelationSources } from "./RelationGraph";
@@ -14,23 +14,23 @@ const end = (referent: string): LinkEnd => ({ kind: "referent", id: id(referent)
 const char = { piece: PieceId.from("p"), offset: 0 };
 
 let next = 0;
-const link = (kind: string, source: LinkEnd, target: LinkEnd, extra: Partial<LinkState> = {}): LinkState =>
+const link = (kind: LinkKind, source: LinkEnd, target: LinkEnd, extra: Partial<LinkState> = {}): LinkState =>
   ({ id: LinkId.from(`l${next++}`), kind, source, target, deleted: false, ...extra });
 
 /** A link between two relations: `inverseOf` or `subRelationOf`. */
-const property = (kind: string, from: string, to: string) => link(kind, end(from), end(to));
+const property = (kind: LinkKind, from: string, to: string) => link(kind, end(from), end(to));
 /** A link from `subject` to `object` stating `label`. */
-const states = (subject: string, label: string, object: string) => link(relation, end(subject), end(object), { relation: id(label) });
+const states = (subject: string, label: string, object: string) => link(LinkKind.relation, end(subject), end(object), { relation: id(label) });
 /** A mention of `object` in the text chunk `chunk`. */
 const mention = (chunk: string, object: string, extra: Partial<LinkState> = {}) =>
-  link(refersTo, { kind: "text", chunk: TextChunkId.from(chunk), start: char, end: char }, end(object), extra);
+  link(LinkKind.refersTo, { kind: "text", chunk: TextChunkId.from(chunk), start: char, end: char }, end(object), extra);
 
 /**
  * The sources of `links`, where the text chunk `inA` is in the details of Aさん, `inPage` in the text of the memo `memo`
  * and `inComment` in the details of a comment.
  */
 const sourcesOf = (links: LinkState[], deleted: string[] = []): RelationSources => {
-  const referent = (key: string, kind = "topic"): ReferentState =>
+  const referent = (key: string, kind: ReferentKind = "topic"): ReferentState =>
     ({ id: id(key), kind, label: key, parent: { kind: "workspace", id: workspace }, aliases: {}, deleted: deleted.includes(key) });
   const chunks: Record<string, string> = { inA: "detailsOfA", inPage: "page", inComment: "detailsOfComment" };
   const documents: Record<string, DocumentState["parent"]> = {
@@ -40,7 +40,7 @@ const sourcesOf = (links: LinkState[], deleted: string[] = []): RelationSources 
   };
   return {
     links,
-    referent: (key) => (key === "comment" || key === "memo" ? referent(key, key) : referent(key)),
+    referent: (key) => (key === "comment" || key === "memo" ? referent(key, key as ReferentKind) : referent(key)),
     chunk: (key): TextChunkState | undefined => {
       const document = chunks[key];
       return document ? { id: key, document: DocumentId.from(document), placement: [], lineStyles: {} } : undefined;
@@ -63,10 +63,10 @@ const text = (edge: RelationEdge) => {
 };
 
 const family = [
-  property(subRelationOf, "father", "parent"),
-  property(subRelationOf, "mother", "parent"),
-  property(subRelationOf, "parent", "kin"),
-  property(inverseOf, "parent", "child"),
+  property(LinkKind.subRelationOf, "father", "parent"),
+  property(LinkKind.subRelationOf, "mother", "parent"),
+  property(LinkKind.subRelationOf, "parent", "kin"),
+  property(LinkKind.inverseOf, "parent", "child"),
 ];
 
 describe("RelationGraph", () => {
@@ -87,7 +87,7 @@ describe("RelationGraph", () => {
 
   it("reads inverseOf both ways, and a relation that is its own inverse as symmetric", () => {
     expect(show(sourcesOf([...family, states("c", "child", "a")]))).toEqual(["c-child->a", "~a-parent->c"]);
-    expect(show(sourcesOf([property(inverseOf, "sibling", "sibling"), states("a", "sibling", "c")])))
+    expect(show(sourcesOf([property(LinkKind.inverseOf, "sibling", "sibling"), states("a", "sibling", "c")])))
       .toEqual(["a-sibling->c", "~c-sibling->a"]);
   });
 
@@ -104,7 +104,7 @@ describe("RelationGraph", () => {
   });
 
   it("ends on a cycle of subRelationOf", () => {
-    const words = RelationGraph.vocabulary([property(subRelationOf, "x", "y"), property(subRelationOf, "y", "x")]);
+    const words = RelationGraph.vocabulary([property(LinkKind.subRelationOf, "x", "y"), property(LinkKind.subRelationOf, "y", "x")]);
     expect(RelationGraph.inverse(id("x"), words)).toBeUndefined();
     expect(RelationGraph.subRelations(id("x"), words)).toEqual(["x", "y"]);
     expect(RelationGraph.superRelations(id("x"), words)).toEqual(["y"]);

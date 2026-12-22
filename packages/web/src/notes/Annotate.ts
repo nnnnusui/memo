@@ -1,9 +1,8 @@
 import { AliasId, BlockId, DocumentId, LinkId, PieceId, ReferentId, TextChunkId, type WorkspaceId } from "@/core/domain/id";
-import { inverseOf, refersTo, relation as relationLink, subRelationOf } from "@/core/domain/model/LinkKind";
-import { commentKind, memoKind, sectionKind, topicKind, type ReferentParent } from "@/core/domain/model/Referent";
-import { headingStyle } from "@/core/domain/model/Style";
+import { type ReferentParent } from "@/core/domain/model/Referent";
 import type { CharRef } from "@/core/domain/model/Piece";
 import type { Target } from "@/shared/core/es/runtime/Command";
+import { LinkKind, ReferentKind, StyleRef } from "@/core/domain/model/Vocabulary";
 
 /** One command of a flow, sent to `target` in the order of the flow. */
 export type Step = { target: Target; kind: string; payload: unknown };
@@ -18,7 +17,7 @@ export type SelectedSpan = { chunk: TextChunkId; start: CharRef; end: CharRef; t
  * Adds a text block of a new text chunk to `document` after the block `after`, or first, styled with `style` when it
  * is given.
  */
-const newTextBlock = (document: DocumentId, after: BlockId | null, style?: ReferentId) => {
+const newTextBlock = (document: DocumentId, after: BlockId | null, style?: StyleRef) => {
   const chunk = TextChunkId.generate();
   const block = BlockId.generate();
   const styled = style === undefined ? {} : { style };
@@ -67,7 +66,7 @@ const referentWithDetails = (kind: string, label: string | undefined, parent: Re
 const headed = (kind: string, parent: ReferentParent) => {
   const referent = ReferentId.generate();
   const document = DocumentId.generate();
-  const heading = newTextBlock(document, null, headingStyle);
+  const heading = newTextBlock(document, null, StyleRef.system("heading"));
   const body = newTextBlock(document, heading.block);
   const steps: Step[] = [
     { target: { kind: "referent", id: referent }, kind: "create", payload: { id: referent, kind, parent, details: document } },
@@ -83,7 +82,7 @@ const mention = (span: SelectedSpan, referent: ReferentId, alias?: AliasId): Ste
   const id = LinkId.generate();
   const target = alias ? { kind: "referent", id: referent, alias } : { kind: "referent", id: referent };
   const source = { kind: "text", chunk: span.chunk, start: span.start, end: span.end };
-  return { target: { kind: "link", id }, kind: "create", payload: { id, kind: refersTo, source, target } };
+  return { target: { kind: "link", id }, kind: "create", payload: { id, kind: LinkKind.refersTo, source, target } };
 };
 
 /**
@@ -123,14 +122,14 @@ const toExisting = (
  * the relation of `relating` to it when it is given.
  */
 const toNewTopic = (span: SelectedSpan, workspace: WorkspaceId, relating?: Relating): Step[] => {
-  const created = referentWithDetails(topicKind, span.text, { kind: "workspace", id: workspace });
+  const created = referentWithDetails(ReferentKind.topic, span.text, { kind: "workspace", id: workspace });
   const related = relating ? [relate(relating.subject, relating.relation, created.referent)] : [];
   return [...created.steps, mention(span, created.referent), ...related];
 };
 
 /** Creates a relation of `workspace` labeled `label`, such as 父親: a topic with its details, marked as a relation. */
 const newRelation = (label: string, workspace: WorkspaceId) => {
-  const { referent, steps } = referentWithDetails(topicKind, label, { kind: "workspace", id: workspace });
+  const { referent, steps } = referentWithDetails(ReferentKind.topic, label, { kind: "workspace", id: workspace });
   return { relation: referent, steps: [...steps, markAsRelation(referent)] };
 };
 
@@ -146,11 +145,11 @@ const newMemo = (workspace: WorkspaceId, written: { title?: string; text?: strin
   const parent = { kind: "workspace", id: workspace } as const;
   const text = written.text ?? "";
   if (written.title === undefined) {
-    const created = referentWithDetails(memoKind, undefined, parent);
+    const created = referentWithDetails(ReferentKind.memo, undefined, parent);
     const steps = [...created.steps, ...writeAtStart(created.chunk, text)];
     return { memo: created.referent, document: created.document, heading: undefined, chunk: created.chunk, steps };
   }
-  const created = headed(memoKind, parent);
+  const created = headed(ReferentKind.memo, parent);
   const steps = [...created.steps, ...writeAtStart(created.heading, written.title), ...writeAtStart(created.chunk, text)];
   return { memo: created.referent, document: created.document, heading: created.heading, chunk: created.chunk, steps };
 };
@@ -165,8 +164,8 @@ const newMemo = (workspace: WorkspaceId, written: { title?: string; text?: strin
 const newSection = (document: DocumentId, after: BlockId | null, headedSection = false) => {
   const parent = { kind: "document", id: document } as const;
   const created = headedSection
-    ? headed(sectionKind, parent)
-    : { ...referentWithDetails(sectionKind, undefined, parent), heading: undefined };
+    ? headed(ReferentKind.section, parent)
+    : { ...referentWithDetails(ReferentKind.section, undefined, parent), heading: undefined };
   const embed = BlockId.generate();
   const add: Step = {
     target: { kind: "document", id: document },
@@ -184,7 +183,7 @@ const newSection = (document: DocumentId, after: BlockId | null, headedSection =
 };
 
 /** Styles the text block `block` of `document` with `style`, or takes its style off with `null`. */
-const styleBlock = (document: DocumentId, block: BlockId, style: ReferentId | null): Step =>
+const styleBlock = (document: DocumentId, block: BlockId, style: StyleRef | null): Step =>
   ({ target: { kind: "document", id: document }, kind: "styleBlock", payload: { block, style } });
 
 /**
@@ -225,13 +224,13 @@ const between = (kind: string, from: ReferentId, to: ReferentId, relation?: Refe
  *   Annotate.relate(ichiro, spouse, hanako); // 一郎 -(配偶者)-> 花子
  */
 const relate = (subject: ReferentId, relation: ReferentId, object: ReferentId): Step =>
-  between(relationLink, subject, object, relation);
+  between(LinkKind.relation, subject, object, relation);
 
 /** Makes `inverse` the inverse of `relation`, both ways: `relation` itself for a symmetric one, such as 兄弟. */
-const defineInverse = (relation: ReferentId, inverse: ReferentId): Step => between(inverseOf, relation, inverse);
+const defineInverse = (relation: ReferentId, inverse: ReferentId): Step => between(LinkKind.inverseOf, relation, inverse);
 
 /** Makes `relation` a sub-relation of `broader`, such as 父親 of 親. */
-const defineBroader = (relation: ReferentId, broader: ReferentId): Step => between(subRelationOf, relation, broader);
+const defineBroader = (relation: ReferentId, broader: ReferentId): Step => between(LinkKind.subRelationOf, relation, broader);
 
 /** Changes the relation a link of kind `relation` states. */
 const relabel = (link: LinkId, relation: ReferentId): Step =>
@@ -245,7 +244,7 @@ const unrelate = (link: LinkId): Step => ({ target: { kind: "link", id: link }, 
  * It belongs to `document`, the document of the span, so a commenter on that document may add it.
  */
 const comment = (span: SelectedSpan, document: DocumentId, text: string): Step[] => {
-  const created = referentWithDetails(commentKind, span.text, { kind: "document", id: document });
+  const created = referentWithDetails(ReferentKind.comment, span.text, { kind: "document", id: document });
   const write: Step = {
     target: { kind: "textChunk", id: created.chunk },
     kind: "writeText",

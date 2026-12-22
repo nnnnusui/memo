@@ -2,7 +2,6 @@ import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 
 import type { LinkId, ReferentId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/model/Link";
-import { inverseOf } from "@/core/domain/model/LinkKind";
 import type { ReferentState } from "@/core/domain/model/Referent";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { cn } from "@/web/fn/cn";
@@ -15,6 +14,7 @@ import type { ClientSession } from "@/web/sync/ClientSession";
 
 import { OperationNote, useOperation } from "../operation";
 import { useAggregates, useWatch } from "../subscription";
+import { LinkKind } from "@/core/domain/model/Vocabulary";
 
 const button = "px-2 py-0.5 border border-link/60 rounded text-xs text-link hover:bg-link/10 disabled:opacity-50";
 
@@ -123,7 +123,7 @@ export const UnmarkRelation = (props: { session: ClientSession; relation: Refere
                   <For each={uses().properties}>
                     {(link) => (
                       <Item link={link}
-                        text={`${label(link.source)} ${link.kind === inverseOf ? "⇔" : "⊂"} ${label(link.target)}`}
+                        text={`${label(link.source)} ${link.kind === LinkKind.inverseOf ? "⇔" : "⊂"} ${label(link.target)}`}
                         remove={Annotate.undefine}
                       />
                     )}

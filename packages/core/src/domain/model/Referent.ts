@@ -1,12 +1,13 @@
 import { DomainEntity } from "@/shared/core/es/DomainEntity";
 
 import type { AliasId, DocumentId, ReferentId, WorkspaceId } from "../id";
+import { ReferentKind } from "./Vocabulary";
 
 /**
  * Anything a link can point at: a topic, a comment, a real thing, a point in time, a place, a tag, a style.
  *
- * `kind` is free text for now, such as `"topic"`, `"comment"` or `"tag"`; whether kinds become user-defined types with
- * fields is open. `asRelation` marks a topic as a relation, such as 父親 or 出身大学, which links are labeled with, so
+ * `kind` is one of the closed set of `ReferentKind`; a type a user defines, when there are any, is a link from the
+ * referent. `asRelation` marks a topic as a relation, such as 父親 or 出身大学, which links are labeled with, so
  * that one concept is both a topic and a relation; its properties, such as its inverse, are links of the kinds
  * `inverseOf` and `subRelationOf` to other relations. Aliases have their own IDs so that a link can name the alias a
  * text uses. Details are not part of the referent: they are the document `details` names, which names the referent as
@@ -18,7 +19,7 @@ import type { AliasId, DocumentId, ReferentId, WorkspaceId } from "../id";
  */
 export type ReferentState = {
   id: ReferentId;
-  kind: string;
+  kind: ReferentKind;
   label?: string;
   /**
    * The name the system derives from the body of its details, written by the process of derived names, so lists show
@@ -32,28 +33,6 @@ export type ReferentState = {
   deleted: boolean;
 };
 
-/** The kind of a referent that a span is about, such as a term or a subject. */
-export const topicKind = "topic";
-
-/**
- * The kind of a referent that holds a comment in its details. Access control treats it apart: a commenter may create
- * one, and its creator may change it.
- */
-export const commentKind = "comment";
-
-/**
- * The kind of a referent that is a page of its workspace, a memo: its details are its text, whose heading block is its
- * title, so it needs no label.
- * Its text is written as editors write a document, and the spans in it state no relation from it.
- */
-export const memoKind = "memo";
-
-/**
- * The kind of a referent that is a part of a document, headed or not, such as a chapter or a break between scenes: its
- * details are its body, embedded in the document it belongs to, its parent, whose roles it inherits.
- */
-export const sectionKind = "section";
-
 /** Whether `referent` is a relation: a topic marked as one. */
 export const isRelation = (referent: Pick<ReferentState, "asRelation">): boolean => referent.asRelation === true;
 
@@ -63,7 +42,7 @@ export const isRelation = (referent: Pick<ReferentState, "asRelation">): boolean
  */
 export type ReferentParent = { kind: "workspace"; id: WorkspaceId } | { kind: "document"; id: DocumentId };
 
-type CreatePayload = { id: ReferentId; kind: string; label?: string; parent: ReferentParent; details?: DocumentId };
+type CreatePayload = { id: ReferentId; kind: ReferentKind; label?: string; parent: ReferentParent; details?: DocumentId };
 
 /**
  * Why a command on a referent is refused. `notComment`: only a comment is promoted to a topic. `notTopic`: only a topic
@@ -114,7 +93,7 @@ const Present = DomainEntity.on<ReferentState>()(({ apply }) => ({
     return { ...state, aliases };
   }),
   promoted: apply<{ parent: { kind: "workspace"; id: WorkspaceId } }>(({ state, event }) =>
-    ({ ...state, kind: topicKind, parent: event.payload.parent })),
+    ({ ...state, kind: ReferentKind.topic, parent: event.payload.parent })),
   markedAsRelation: apply<Record<string, never>>(({ state }) => ({ ...state, asRelation: true })),
   unmarkedAsRelation: apply<Record<string, never>>(({ state }) => {
     const { asRelation: _mark, ...rest } = state;
@@ -159,13 +138,13 @@ const Present = DomainEntity.on<ReferentState>()(({ apply }) => ({
    */
   promote: define.handle<{ parent: { kind: "workspace"; id: WorkspaceId } }, ["promoted"]>()<ReferentError>(({ state, command }) => {
     if (state.deleted) return { ok: false, error: { kind: "deleted" } };
-    if (state.kind !== commentKind) return { ok: false, error: { kind: "notComment" } };
+    if (state.kind !== ReferentKind.comment) return { ok: false, error: { kind: "notComment" } };
     return { ok: true, events: [{ kind: "promoted", payload: command.payload }] };
   }),
   /** Marks a topic as a relation, which links may then be labeled with. */
   markAsRelation: define.handle<Record<string, never>, ["markedAsRelation"]>()<ReferentError>(({ state }) => {
     if (state.deleted) return { ok: false, error: { kind: "deleted" } };
-    if (state.kind !== topicKind) return { ok: false, error: { kind: "notTopic" } };
+    if (state.kind !== ReferentKind.topic) return { ok: false, error: { kind: "notTopic" } };
     if (state.asRelation) return { ok: false, error: { kind: "alreadyRelation" } };
     return { ok: true, events: [{ kind: "markedAsRelation", payload: {} }] };
   }),

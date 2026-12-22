@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { LinkId, PieceId, ReferentId, WorkspaceId } from "@/core/domain/id";
 import { RelationGraph, type RelationEdge } from "@/core/domain/readModel/RelationGraph";
+import type { LinkState } from "@/core/domain/model/Link";
 import type { ReferentState } from "@/core/domain/model/Referent";
+import type { LinkKind } from "@/core/domain/model/Vocabulary";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, streamOf, type Target } from "@/shared/core/es/runtime/Command";
 import { connectClient } from "@/web/sync/ClientSession";
@@ -37,7 +39,7 @@ describe("Relations.candidates", () => {
 
 describe("Relations.withoutKinds", () => {
   it("leaves out the edges that touch a referent of the kinds given, either end", () => {
-    const memo = { ...referentOf("メモ"), kind: "memo" };
+    const memo: ReferentState = { ...referentOf("メモ"), kind: "memo" };
     const [a, b] = [referentOf("A"), referentOf("B")];
     const mention = (subject: ReferentState, object: ReferentState): RelationEdge =>
       ({ kind: "mention", subject: subject.id, object: object.id, link: LinkId.generate() });
@@ -52,7 +54,7 @@ describe("Relations.layersOf", () => {
     const [a, b, c, s] = ["a", "b", "c", "s"].map(ReferentId.from) as [ReferentId, ReferentId, ReferentId, ReferentId];
     const [father, parent, child, sibling] = ["father", "parent", "child", "sibling"].map(ReferentId.from) as ReferentId[];
     const end = (id: ReferentId) => ({ kind: "referent", id }) as const;
-    const property = (kind: string, from: ReferentId, to: ReferentId) =>
+    const property = (kind: LinkKind, from: ReferentId, to: ReferentId): LinkState =>
       ({ id: LinkId.generate(), kind, source: end(from), target: end(to), deleted: false });
     const words = RelationGraph.vocabulary([
       property("subRelationOf", father!, parent!), property("inverseOf", parent!, child!), property("inverseOf", sibling!, sibling!),

@@ -1,12 +1,12 @@
 import type { Role } from "@/core/authz/Role";
 import { PieceId, WorkspaceId, type DocumentId, type ReferentId, type TextChunkId } from "@/core/domain/id";
-import { topicKind } from "@/core/domain/model/Referent";
 import type { Piece } from "@/core/domain/model/Piece";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, type Target } from "@/shared/core/es/runtime/Command";
 import { Annotate, type SelectedSpan, type Step } from "@/web/notes/Annotate";
 
 import type { LocalServer } from "./LocalServer";
+import { ReferentKind } from "@/core/domain/model/Vocabulary";
 
 const label = "Event Sourcing";
 const sentence = `${label} では、状態をイベントの列から組み立てる。コマンドは文字を ID で指すので、他の編集が先に受理されても意味が変わらない。`;
@@ -48,7 +48,7 @@ export const seedNote = (server: LocalServer, owner: string, members: Readonly<R
     const parent = { kind: "workspace", id: workspace } as const;
     for (const step of memo.steps) await send(step.target, step.kind, step.payload);
     await send({ kind: "textChunk", id: chunk }, "writeText", { piece, after: null });
-    const topic = Annotate.referentWithDetails(topicKind, label, parent);
+    const topic = Annotate.referentWithDetails(ReferentKind.topic, label, parent);
     const start = { piece: piece.id, offset: 0 };
     const span = { chunk, start, end: { piece: piece.id, offset: label.length - 1 }, text: label };
     for (const step of [
@@ -91,7 +91,7 @@ export const seedRelations = async (server: LocalServer, owner: string, workspac
     return created.relation;
   };
   const topic = (label: string, text?: string) => {
-    const created = Annotate.referentWithDetails(topicKind, label, parent);
+    const created = Annotate.referentWithDetails(ReferentKind.topic, label, parent);
     steps.push(...created.steps);
     const piece: Piece | undefined = text === undefined ? undefined : { id: PieceId.generate(), text };
     if (piece) steps.push({ target: { kind: "textChunk", id: created.chunk }, kind: "writeText", payload: { piece, after: null } });

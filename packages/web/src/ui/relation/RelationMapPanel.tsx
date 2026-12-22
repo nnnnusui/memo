@@ -2,7 +2,6 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 
 import type { ReferentId, WorkspaceId } from "@/core/domain/id";
 import { RelationGraph, type RelationEdge, type RelationSelection } from "@/core/domain/readModel/RelationGraph";
-import { memoKind } from "@/core/domain/model/Referent";
 import { createRevision } from "@/web/fn/createRevision";
 import { Referents } from "@/web/notes/Referents";
 import { Relations } from "@/web/notes/Relations";
@@ -10,6 +9,7 @@ import type { ClientSession } from "@/web/sync/ClientSession";
 
 import { RelationMap, type MapLayout } from "./RelationMap";
 import { useRelationGraph } from "./useRelationGraph";
+import { ReferentKind } from "@/core/domain/model/Vocabulary";
 
 const select = "px-1 bg-base border border-dim/40 rounded";
 
@@ -34,7 +34,7 @@ export function RelationMapPanel(props: {
   const [upward, setUpward] = createSignal<ReferentId>();
   const [derived, setDerived] = createSignal(false);
   const [memos, setMemos] = createSignal(false);
-  const leftOut = () => (memos() ? [] : [memoKind]);
+  const leftOut = (): ReferentKind[] => (memos() ? [] : [ReferentKind.memo]);
 
   const selection = createMemo((): RelationSelection => {
     const relations = chosen();
