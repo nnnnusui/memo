@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { Block } from "../model/Document";
 import { StyleRef } from "../model/Vocabulary";
-import type { TextChunkId } from "../id";
-import { event, resetVersions } from "./eventFixture";
+import { Details, ReferentId, type TextChunkId } from "../id";
+import { event, resetVersions, uuidOf } from "./eventFixture";
 import { createNameIndex, derivedName, nameLength } from "./NameIndex";
 
 const text = (id: string, chunk: string, style?: StyleRef) => ({ id, kind: "text", chunk, ...(style ? { style } : {}) }) as Block;
@@ -27,19 +27,21 @@ describe("NameIndex", () => {
     resetVersions();
     const index = createNameIndex();
     const piece = { id: "p", text: "見出し\n本文" };
+    const s = ReferentId.from(uuidOf("s"));
+    const body = Details.of(s);
     const changed = [
-      event("referent:s", "created", { id: "s", kind: "section", parent: { kind: "document", id: "d" }, details: "sd" }),
-      event("document:sd", "created", { id: "sd", parent: { kind: "referent", id: "s" } }),
-      event("textChunk:c", "created", { id: "c", document: "sd" }),
+      event(`referent:${s}`, "created", { id: s, kind: "section", parent: { kind: "document", id: "d" } }),
+      event(`document:${body}`, "created", { id: body }),
+      event("textChunk:c", "created", { id: "c", document: body }),
       event("textChunk:c", "textWritten", { piece, after: null }),
-      event("document:sd", "blockAdded", { block: { id: "b", kind: "text", chunk: "c" }, after: null }),
-      event("referent:s", "nameDerived", { name: "見出し" }),
+      event(`document:${body}`, "blockAdded", { block: { id: "b", kind: "text", chunk: "c" }, after: null }),
+      event(`referent:${s}`, "nameDerived", { name: "見出し" }),
     ].map((it) => index.apply(it));
-    expect(changed).toEqual([["s"], ["s"], ["s"], ["s"], ["s"], []]);
-    expect(index.derive("s" as never)).toBe("見出し");
-    expect(index.stored("s" as never)).toBe("見出し");
-    expect(index.live("s" as never)).toBe(true);
-    index.apply(event("referent:s", "deleted", {}));
-    expect(index.live("s" as never)).toBe(false);
+    expect(changed).toEqual([[s], [s], [s], [s], [s], []]);
+    expect(index.derive(s)).toBe("見出し");
+    expect(index.stored(s)).toBe("見出し");
+    expect(index.live(s)).toBe(true);
+    index.apply(event(`referent:${s}`, "deleted", {}));
+    expect(index.live(s)).toBe(false);
   });
 });

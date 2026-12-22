@@ -5,7 +5,7 @@ import { Command, type Target } from "@/shared/core/es/runtime/Command";
 
 import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 
-import { event, sampleIndex } from "./accessFixture";
+import { event, id, resolve, sampleIndex } from "./accessFixture";
 import { AccessIndex } from "./AccessIndex";
 import { canRead, createPolicy } from "./Policy";
 
@@ -16,8 +16,9 @@ import { canRead, createPolicy } from "./Policy";
  * `o` of another workspace `v` that only alice can write in, which everyone, guests included, may comment on. The
  * guest `guest-1` commented on `e` (comment `g`, its details text chunk `gs`). The section `sec` belongs to `d`, with
  * the text chunk `ss` in its body `sd`, and `tsec` to the details of `t`, with `tss` in `tsd`. The referents `mn`,
- * `tn`, `cn` and `gn`, a memo, a topic, bob's comment and the guest's, name the document `n` as their details, which
- * is not created yet. Only alice can read the workspace `z` and its topic `zr`. A name that starts with `guest-` names
+ * `tn`, `cn` and `gn`, a memo, a topic, bob's comment and the guest's, have no details yet: theirs would be `mnd`,
+ * `tnd`, `cnd` and `gnd`. `zzd` would be the details of `zz`, which does not exist. Only alice can read the workspace
+ * `z` and its topic `zr`. Names stand for IDs, as `resolve` gives them. A name that starts with `guest-` names
  * a guest; `user:guest-1` is a signed-in user who happens to have the same name.
  */
 const base = sampleIndex();
@@ -27,32 +28,32 @@ const inW = { kind: "workspace", id: "w" };
 const index = [
   event("access:w", "granted", { user: "carol", role: "annotator" }),
   event("access:w", "granted", { user: "dave", role: "editor" }),
-  event("referent:t", "created", { id: "t", kind: "topic", label: "ES", parent: inW, details: "td" }),
+  event("referent:t", "created", { id: "t", kind: "topic", label: "ES", parent: inW }),
   event("workspace:v", "created", { id: "v", name: "V" }),
   event("access:v", "opened", { scope: "v", owner: "alice" }),
-  event("referent:o", "created", { id: "o", kind: "memo", label: "E", parent: { kind: "workspace", id: "v" }, details: "e" }),
-  event("document:e", "created", { id: "e", parent: { kind: "referent", id: "o" } }),
-  event("document:td", "created", { id: "td", parent: { kind: "referent", id: "t" } }),
+  event("referent:o", "created", { id: "o", kind: "memo", label: "E", parent: { kind: "workspace", id: "v" } }),
+  event("document:e", "created", { id: "e" }),
+  event("document:td", "created", { id: "td" }),
   event("textChunk:ts", "created", { id: "ts", document: "td" }),
   event("textChunk:x", "created", { id: "x", document: "e" }),
   event("textChunk:x", "textWritten", { piece: { id: "q", text: "CQRS" }, after: null }),
   event("access:v", "groupGranted", { group: "everyone", role: "commenter" }),
   event("access:v", "groupGranted", { group: "signedIn", role: "commenter" }),
   event("referent:g", "created", {
-    id: "g", kind: "comment", label: "CQRS", parent: { kind: "document", id: "e" }, details: "gd",
+    id: "g", kind: "comment", label: "CQRS", parent: { kind: "document", id: "e" },
   }, guest),
-  event("document:gd", "created", { id: "gd", parent: { kind: "referent", id: "g" } }, guest),
+  event("document:gd", "created", { id: "gd" }, guest),
   event("textChunk:gs", "created", { id: "gs", document: "gd" }, guest),
-  event("referent:sec", "created", { id: "sec", kind: "section", parent: { kind: "document", id: "d" }, details: "sd" }),
-  event("document:sd", "created", { id: "sd", parent: { kind: "referent", id: "sec" } }),
+  event("referent:sec", "created", { id: "sec", kind: "section", parent: { kind: "document", id: "d" } }),
+  event("document:sd", "created", { id: "sd" }),
   event("textChunk:ss", "created", { id: "ss", document: "sd" }),
-  event("referent:tsec", "created", { id: "tsec", kind: "section", parent: { kind: "document", id: "td" }, details: "tsd" }),
-  event("document:tsd", "created", { id: "tsd", parent: { kind: "referent", id: "tsec" } }),
+  event("referent:tsec", "created", { id: "tsec", kind: "section", parent: { kind: "document", id: "td" } }),
+  event("document:tsd", "created", { id: "tsd" }),
   event("textChunk:tss", "created", { id: "tss", document: "tsd" }),
-  event("referent:mn", "created", { id: "mn", kind: "memo", parent: inW, details: "n" }),
-  event("referent:tn", "created", { id: "tn", kind: "topic", label: "N", parent: inW, details: "n" }),
-  event("referent:cn", "created", { id: "cn", kind: "comment", label: "N", parent: { kind: "document", id: "d" }, details: "n" }, bob),
-  event("referent:gn", "created", { id: "gn", kind: "comment", label: "N", parent: { kind: "document", id: "e" }, details: "n" }, guest),
+  event("referent:mn", "created", { id: "mn", kind: "memo", parent: inW }),
+  event("referent:tn", "created", { id: "tn", kind: "topic", label: "N", parent: inW }),
+  event("referent:cn", "created", { id: "cn", kind: "comment", label: "N", parent: { kind: "document", id: "d" } }, bob),
+  event("referent:gn", "created", { id: "gn", kind: "comment", label: "N", parent: { kind: "document", id: "e" } }, guest),
   event("workspace:z", "created", { id: "z", name: "Z" }),
   event("access:z", "opened", { scope: "z", owner: "alice" }),
   event("referent:zr", "created", { id: "zr", kind: "topic", label: "Z", parent: { kind: "workspace", id: "z" } }),
@@ -62,7 +63,7 @@ const index = [
 const chunks: Record<string, TextChunkState> = {
   s: {
     id: "s",
-    document: "d",
+    document: id("d"),
     placement: [
       { span: { piece: "p", start: 0, end: 2 }, state: { kind: "visible" } },
       { span: { piece: "r", start: 0, end: 1 }, state: { kind: "removed" } },
@@ -70,7 +71,7 @@ const chunks: Record<string, TextChunkState> = {
   } as unknown as TextChunkState,
   x: {
     id: "x",
-    document: "e",
+    document: id("e"),
     placement: [{ span: { piece: "q", start: 0, end: 4 }, state: { kind: "visible" } }],
   } as unknown as TextChunkState,
 };
@@ -83,7 +84,6 @@ const authorize = createPolicy({
 const text = (piece = "p") => ({ kind: "text", chunk: "s", start: { piece, offset: 0 }, end: { piece, offset: 0 } });
 const inX = { kind: "text", chunk: "x", start: { piece: "q", offset: 0 }, end: { piece: "q", offset: 3 } };
 const write = { piece: { id: "n", text: "!" }, after: null };
-const details = (referent: string) => ({ id: "n", parent: { kind: "referent", id: referent } });
 const block = (content: Record<string, string>) => ({ block: { id: "b", ...content }, after: null });
 
 type Case = [who: string, target: string, command: string, payload: unknown, expected: string];
@@ -107,11 +107,11 @@ const cases: Case[] = [
   ["alice", "textChunk:s", "beginMoveOut", { target: "x" }, "ok"],
   ["carol", "textChunk:ts", "writeText", write, "ok"],
   ["bob", "textChunk:ts", "writeText", write, "needsRole"],
-  ["dave", "document:n", "create", details("mn"), "ok"],
-  ["carol", "document:n", "create", details("mn"), "needsRole"],
-  ["carol", "document:n", "create", details("tn"), "ok"],
-  ["dave", "document:n", "create", details("m"), "notDetails"],
-  ["dave", "document:n", "create", { id: "n", parent: inW }, "malformed"],
+  ["dave", "document:mnd", "create", { id: "mnd" }, "ok"],
+  ["carol", "document:mnd", "create", { id: "mnd" }, "needsRole"],
+  ["carol", "document:tnd", "create", { id: "tnd" }, "ok"],
+  ["dave", "document:zzd", "create", { id: "zzd" }, "unknownScope"],
+  ["dave", "document:n", "create", { id: "n" }, "malformed"],
   ["dave", "document:d", "addBlock", block({ kind: "text", chunk: "s" }), "ok"],
   ["carol", "document:d", "addBlock", block({ kind: "text", chunk: "s" }), "needsRole"],
   ["dave", "document:d", "addBlock", block({ kind: "text", chunk: "x" }), "notInScope"],
@@ -120,10 +120,9 @@ const cases: Case[] = [
   ["dave", "document:d", "addBlock", { block: { id: "b", kind: "embed" }, after: null }, "malformed"],
   ["dave", "document:d", "removeBlock", { block: "b" }, "ok"],
   ["carol", "document:td", "styleBlock", { block: "b", style: "h" }, "ok"],
-  ["dave", "referent:n", "create", { id: "n", kind: "section", parent: { kind: "document", id: "d" }, details: "nd" }, "ok"],
+  ["dave", "referent:n", "create", { id: "n", kind: "section", parent: { kind: "document", id: "d" } }, "ok"],
   ["carol", "referent:n", "create", { id: "n", kind: "section", parent: { kind: "document", id: "d" } }, "needsRole"],
   ["carol", "referent:n", "create", { id: "n", kind: "section", parent: { kind: "document", id: "td" } }, "ok"],
-  ["dave", "referent:n", "create", { id: "n", kind: "memo", parent: inW, details: "d" }, "detailsTaken"],
   ["dave", "textChunk:ss", "writeText", write, "ok"],
   ["carol", "textChunk:ss", "writeText", write, "needsRole"],
   ["carol", "textChunk:tss", "writeText", write, "ok"],
@@ -131,14 +130,10 @@ const cases: Case[] = [
   ["dave", "referent:sec", "rename", { label: "S" }, "ok"],
   ["carol", "referent:sec", "rename", { label: "S" }, "needsRole"],
   ["carol", "referent:tsec", "delete", {}, "ok"],
-  ["carol", "referent:t", "describe", { details: "n9" }, "ok"],
-  ["carol", "referent:t", "describe", { details: "d" }, "detailsTaken"],
-  ["carol", "referent:t", "describe", {}, "malformed"],
-  ["bob", "referent:t", "describe", { details: "n9" }, "needsRole"],
   ["dave", "referent:n", "create", { id: "n", kind: "memo", parent: inW }, "ok"],
   ["carol", "referent:n", "create", { id: "n", kind: "memo", parent: inW }, "needsRole"],
   ["carol", "referent:m", "rename", { label: "D2" }, "ok"],
-  ["bob", "document:n", "create", details("cn"), "ok"],
+  ["bob", "document:cnd", "create", { id: "cnd" }, "ok"],
   ["bob", "referent:n", "create", { id: "n", kind: "comment", label: "ES", parent: { kind: "document", id: "d" } }, "ok"],
   ["bob", "referent:n", "create", { id: "n", kind: "topic", label: "ES", parent: { kind: "workspace", id: "w" } }, "needsRole"],
   ["carol", "referent:n", "create", { id: "n", kind: "topic", label: "ES", parent: { kind: "workspace", id: "w" } }, "ok"],
@@ -166,8 +161,8 @@ const cases: Case[] = [
   ["guest-1", "textChunk:x", "writeText", write, "needsRole"],
   ["guest-1", "referent:n", "create", { id: "n", kind: "comment", label: "ES", parent: { kind: "document", id: "e" } }, "ok"],
   ["guest-1", "referent:n", "create", { id: "n", kind: "comment", label: "ES", parent: { kind: "document", id: "d" } }, "needsRole"],
-  ["guest-1", "document:n", "create", details("gn"), "ok"],
-  ["guest-2", "document:n", "create", details("gn"), "needsRole"],
+  ["guest-1", "document:gnd", "create", { id: "gnd" }, "ok"],
+  ["guest-2", "document:gnd", "create", { id: "gnd" }, "needsRole"],
   ["guest-1", "textChunk:gs", "writeText", write, "ok"],
   ["guest-2", "textChunk:gs", "writeText", write, "needsRole"],
   ["user:guest-1", "textChunk:gs", "writeText", write, "needsRole"],
@@ -187,8 +182,9 @@ const actorOf = (who: string) => {
 
 describe("Policy", () => {
   it.each(cases)("%s sends %s %s: %s", async (who, stream, kind, payload, expected) => {
-    const [targetKind, id] = stream.split(":") as [string, string];
-    const result = await authorize({ actor: actorOf(who), target: { kind: targetKind, id }, command: Command.create(kind, payload) });
+    const [targetKind, name] = stream.split(":") as [string, string];
+    const target = { kind: targetKind, id: id(name) };
+    const result = await authorize({ actor: actorOf(who), target, command: Command.create(kind, resolve(payload)) });
     expect(result.ok ? "ok" : result.reason.kind).toBe(expected);
   });
 

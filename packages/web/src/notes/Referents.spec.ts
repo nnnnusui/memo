@@ -4,7 +4,7 @@ import { Blocks, type DocumentState } from "@/core/domain/model/Document";
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
 import type { ReferentState } from "@/core/domain/model/Referent";
 import type { ReferentKind } from "@/core/domain/model/Vocabulary";
-import { AliasId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
+import { AliasId, Details, PieceId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, streamOf, type Target } from "@/shared/core/es/runtime/Command";
 import { startLocalServer } from "@/web/sync/LocalServer";
@@ -125,7 +125,7 @@ describe("Referents over a client session", () => {
     await retain({ kind: "referent", id: comment }, { kind: "textChunk", id: chunk });
     expect(Referents.get(session, comment)).toMatchObject({ kind: "comment", label: "ES" });
 
-    const details = Referents.get(session, comment)!.details!;
+    const details = Details.of(comment);
     await retain({ kind: "document", id: details });
     const detailChunks = Blocks.chunksOf((session.view({ kind: "document", id: details }) as DocumentState).blocks);
     await retain(...detailChunks.map((id) => ({ kind: "textChunk", id })));

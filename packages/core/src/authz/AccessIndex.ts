@@ -2,7 +2,7 @@ import { Actor } from "@/shared/core/es/Actor";
 import { createScopeIndex, type ScopeIndexState, type ScopeNode } from "@/shared/core/authz/ScopeIndex";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
-import type { DocumentParent } from "@/core/domain/model/Document";
+import { Details, type DocumentId } from "@/core/domain/id";
 import type { LinkEnd } from "@/core/domain/model/Link";
 import { type ReferentParent } from "@/core/domain/model/Referent";
 
@@ -10,10 +10,9 @@ import { Role as Roles, type Role } from "./Role";
 import { ReferentKind } from "@/core/domain/model/Vocabulary";
 
 /**
- * What the rules read of an ID besides its place in the tree: a referent's kind and the document of its details, and a
- * link's target.
+ * What the rules read of an ID besides its place in the tree: a referent's kind, and a link's target.
  */
-export type AccessAttributes = { referentKind: string; details: string; target: LinkEnd };
+export type AccessAttributes = { referentKind: string; target: LinkEnd };
 
 /** What access control knows of one ID. */
 export type AccessNode = ScopeNode<AccessAttributes>;
@@ -30,7 +29,7 @@ const scopeOfEnd = (end: LinkEnd): string => (end.kind === "text" ? end.chunk : 
  * Where each ID of this project sits in the scope tree:
  *
  * - A text chunk belongs to its document.
- * - A document belongs to its parent, the referent it is the details of, which records the document as its details.
+ * - A document belongs to the referent it is the details of, which `Details` finds from its ID.
  * - A referent belongs to its parent: a workspace, or the document a comment annotates or a section belongs to. A comment promoted to a topic
  *   moves to the workspace it is promoted into, so its creator no longer acts as an editor on it.
  * - A link belongs to the scope of its source: the text chunk a text end names, or the referent or document it starts at.
@@ -43,16 +42,15 @@ const relations = (event: StoredEvent) => {
   switch (`${kindOf(event.stream)}.${event.kind}`) {
     case "textChunk.created":
       return { parent: payload.document as string };
-    case "document.created":
-      return { parent: (payload.parent as DocumentParent).id };
+    case "document.created": {
+      const owner = Details.referentOf(payload.id as DocumentId);
+      return owner === undefined ? undefined : { parent: owner };
+    }
     case "referent.created":
       return {
         parent: (payload.parent as ReferentParent).id,
         referentKind: payload.kind as string,
-        ...(typeof payload.details === "string" ? { details: payload.details } : {}),
       };
-    case "referent.described":
-      return { details: payload.details as string };
     case "referent.promoted":
       return { parent: (payload.parent as ReferentParent).id, referentKind: ReferentKind.topic };
     case "link.created":

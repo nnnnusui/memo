@@ -1,13 +1,48 @@
 import { Actor } from "@/shared/core/es/Actor";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
-import { event, resetVersions } from "@/core/domain/readModel/eventFixture";
+import { Details, ReferentId } from "@/core/domain/id";
+import { event as storedEvent, resetVersions, uuidOf } from "@/core/domain/readModel/eventFixture";
 
 import { AccessIndex } from "./AccessIndex";
 
-export { event };
-
 /** Events and a sample scope tree for the specs of access control. */
+
+/** The referents of the specs that have details, or whose details a spec creates: their IDs must be UUIDs. */
+const described = ["m", "c", "t", "o", "g", "sec", "tsec", "mn", "tn", "cn", "gn", "zz"] as const;
+
+/** The documents of the specs, by the referent whose details each holds. */
+const documents: Readonly<Record<string, (typeof described)[number]>> = {
+  d: "m", cd: "c", td: "t", e: "o", gd: "g", sd: "sec", tsd: "tsec", mnd: "mn", tnd: "tn", cnd: "cn", gnd: "gn", zzd: "zz",
+};
+
+const ids = new Map<string, string>([
+  ...described.map((name): [string, string] => [name, uuidOf(name)]),
+  ...Object.entries(documents).map(([name, owner]): [string, string] => [name, Details.of(ReferentId.from(uuidOf(owner)))]),
+]);
+
+/**
+ * The ID a spec names `name` by: a UUID for a referent with details and for the document of its details, which
+ * `Details` derives from the referent's, and `name` itself for anything else, so the specs read by names.
+ */
+export const id = (name: string): string => ids.get(name) ?? name;
+
+/** `value` with every name `id` knows replaced by its ID, in strings, arrays and objects, and in `kind:name` streams. */
+export const resolve = <T>(value: T): T => {
+  if (typeof value === "string") {
+    const at = value.indexOf(":");
+    return (at > 0 && !ids.has(value) ? `${value.slice(0, at + 1)}${id(value.slice(at + 1))}` : id(value)) as T;
+  }
+  if (Array.isArray(value)) return value.map(resolve) as T;
+  if (typeof value === "object" && value !== null) {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, resolve(item)])) as T;
+  }
+  return value;
+};
+
+/** A stored event of the specs, its stream and payload written by names. */
+export const event = (stream: string, kind: string, payload: unknown, actor?: Actor): StoredEvent =>
+  storedEvent(resolve(stream), kind, resolve(payload), actor);
 
 export const indexOf = (events: readonly StoredEvent[]) => events.reduce(AccessIndex.apply, AccessIndex.empty);
 
@@ -23,14 +58,12 @@ export const sampleIndex = () => {
     event("workspace:w", "created", { id: "w", name: "W" }),
     event("access:w", "opened", { scope: "w", owner: "alice" }),
     event("access:w", "granted", { user: "bob", role: "commenter" }),
-    event("referent:m", "created", { id: "m", kind: "memo", label: "D", parent: { kind: "workspace", id: "w" }, details: "d" }),
-    event("document:d", "created", { id: "d", parent: { kind: "referent", id: "m" } }),
+    event("referent:m", "created", { id: "m", kind: "memo", label: "D", parent: { kind: "workspace", id: "w" } }),
+    event("document:d", "created", { id: "d" }),
     event("textChunk:s", "created", { id: "s", document: "d" }),
     event("textChunk:s", "textWritten", { piece: { id: "p", text: "ES" }, after: null }),
-    event("referent:c", "created", {
-      id: "c", kind: "comment", label: "ES", parent: { kind: "document", id: "d" }, details: "cd",
-    }, bob),
-    event("document:cd", "created", { id: "cd", parent: { kind: "referent", id: "c" } }, bob),
+    event("referent:c", "created", { id: "c", kind: "comment", label: "ES", parent: { kind: "document", id: "d" } }, bob),
+    event("document:cd", "created", { id: "cd" }, bob),
     event("textChunk:cs", "created", { id: "cs", document: "cd" }, bob),
     event("link:l", "created", {
       id: "l",

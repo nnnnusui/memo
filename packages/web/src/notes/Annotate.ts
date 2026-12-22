@@ -1,4 +1,4 @@
-import { AliasId, BlockId, DocumentId, LinkId, PieceId, ReferentId, TextChunkId, type WorkspaceId } from "@/core/domain/id";
+import { AliasId, BlockId, Details, type DocumentId, LinkId, PieceId, ReferentId, TextChunkId, type WorkspaceId } from "@/core/domain/id";
 import { type ReferentParent } from "@/core/domain/model/Referent";
 import type { CharRef } from "@/core/domain/model/Piece";
 import type { Target } from "@/shared/core/es/runtime/Command";
@@ -37,23 +37,23 @@ const writeAtStart = (chunk: TextChunkId, text: string): Step[] =>
   (text === "" ? [] : [{ target: { kind: "textChunk", id: chunk }, kind: "writeText", payload: { piece: { id: PieceId.generate(), text }, after: null } }]);
 
 /**
- * Creates a referent with its details: the referent, which names the document as its details, the document, and its
- * first block, a text block of a new text chunk. `label` is left out when it is `undefined`. The details are created
+ * Creates a referent with its details: the referent, the document of the ID `Details` derives from it, and its first
+ * block, a text block of a new text chunk. `label` is left out when it is `undefined`. The details are created
  * with the referent, by the one client that creates it, so no two clients race to create them. The details document
  * belongs to the referent, so whoever may change the referent's own comment may write its details.
  */
 const referentWithDetails = (kind: string, label: string | undefined, parent: ReferentParent) => {
   const referent = ReferentId.generate();
-  const document = DocumentId.generate();
+  const document = Details.of(referent);
   const named = label === undefined ? {} : { label };
   const first = newTextBlock(document, null);
   const steps: Step[] = [
     {
       target: { kind: "referent", id: referent },
       kind: "create",
-      payload: { id: referent, kind, ...named, parent, details: document },
+      payload: { id: referent, kind, ...named, parent },
     },
-    { target: { kind: "document", id: document }, kind: "create", payload: { id: document, parent: { kind: "referent", id: referent } } },
+    { target: { kind: "document", id: document }, kind: "create", payload: { id: document } },
     ...first.steps,
   ];
   return { referent, document, chunk: first.chunk, block: first.block, steps };
@@ -65,12 +65,12 @@ const referentWithDetails = (kind: string, label: string | undefined, parent: Re
  */
 const headed = (kind: string, parent: ReferentParent) => {
   const referent = ReferentId.generate();
-  const document = DocumentId.generate();
+  const document = Details.of(referent);
   const heading = newTextBlock(document, null, StyleRef.system("heading"));
   const body = newTextBlock(document, heading.block);
   const steps: Step[] = [
-    { target: { kind: "referent", id: referent }, kind: "create", payload: { id: referent, kind, parent, details: document } },
-    { target: { kind: "document", id: document }, kind: "create", payload: { id: document, parent: { kind: "referent", id: referent } } },
+    { target: { kind: "referent", id: referent }, kind: "create", payload: { id: referent, kind, parent } },
+    { target: { kind: "document", id: document }, kind: "create", payload: { id: document } },
     ...heading.steps,
     ...body.steps,
   ];

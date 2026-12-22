@@ -75,13 +75,6 @@ describe("Referent", () => {
     expect(run(created(ReferentKind.topic), "unlabel", {}).state).not.toHaveProperty("label");
   });
 
-  it("gives its details once, at its creation or later", () => {
-    const withDetails = run(undefined, "create", { id: "r", kind: ReferentKind.topic, parent: workspace, details: "d" }).state;
-    expect(withDetails).toMatchObject({ details: "d" });
-    expect(run(withDetails, "describe", { details: "e" })).toEqual({ error: { kind: "alreadyDescribed" } });
-    expect(run(created(ReferentKind.topic), "describe", { details: "e" }).state).toMatchObject({ details: "e" });
-  });
-
   it("deletes a section as a part of the document it belongs to, and of no other", () => {
     const section = run(undefined, "create", { id: "s", kind: ReferentKind.section, parent: { kind: "document", id: "d" } }).state;
     expect(run(section, "deleteAsPartOf", { document: "d" }).state).toMatchObject({ deleted: true });

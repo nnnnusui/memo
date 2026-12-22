@@ -1,8 +1,7 @@
 import { createContext, createEffect, createMemo, onCleanup, useContext, type ParentProps } from "solid-js";
 
 import { Blocks, type DocumentState } from "@/core/domain/model/Document";
-import type { ReferentState } from "@/core/domain/model/Referent";
-import type { DocumentId, ReferentId, TextChunkId } from "@/core/domain/id";
+import { Details, type DocumentId, type ReferentId, type TextChunkId } from "@/core/domain/id";
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
 import { streamOf, type Target } from "@/shared/core/es/runtime/Command";
 import { createRevision } from "@/web/fn/createRevision";
@@ -130,7 +129,7 @@ export const useDetails = (referent: () => ReferentId | undefined, through: () =
   const document = createMemo((): DocumentId | undefined => {
     revision();
     const target = referentTarget();
-    return target ? (views().view(target) as ReferentState | undefined)?.details : undefined;
+    return target && views().view(target) !== undefined ? Details.of(target.id as ReferentId) : undefined;
   });
   useAggregate(() => {
     const id = document();

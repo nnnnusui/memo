@@ -1,19 +1,17 @@
-import type { DocumentState } from "../model/Document";
-import type { DocumentId, LinkId, ReferentId, TextChunkId } from "../id";
+import { Details, type LinkId, type ReferentId, type TextChunkId } from "../id";
 import type { LinkState } from "../model/Link";
 import { type ReferentState } from "../model/Referent";
 import type { TextChunkState } from "../editing/TextChunk";
 import { LinkKind, ReferentKind } from "../model/Vocabulary";
 
 /**
- * What the graph is built from: links, and lookups of the referents, text chunks and documents they name. A lookup gives
+ * What the graph is built from: links, and lookups of the referents and text chunks they name. A lookup gives
  * `undefined` for a stream it does not hold.
  */
 export type RelationSources = {
   links: readonly LinkState[];
   referent: (id: ReferentId) => ReferentState | undefined;
   chunk: (id: TextChunkId) => TextChunkState | undefined;
-  document: (id: DocumentId) => DocumentState | undefined;
 };
 
 /**
@@ -58,9 +56,9 @@ const subjectOf = (link: LinkState, sources: RelationSources): ReferentId | unde
   if (source.kind === "referent") return source.id;
   if (source.kind !== "text") return undefined;
   const document = sources.chunk(source.chunk)?.document;
-  const parent = document === undefined ? undefined : sources.document(document)?.parent;
-  if (parent?.kind !== "referent") return undefined;
-  return sources.referent(parent.id)?.kind === ReferentKind.comment ? undefined : parent.id;
+  const owner = document === undefined ? undefined : Details.referentOf(document);
+  if (owner === undefined) return undefined;
+  return sources.referent(owner)?.kind === ReferentKind.comment ? undefined : owner;
 };
 
 /** The vocabulary that the links among `links` of the kinds `inverseOf` and `subRelationOf` define. */

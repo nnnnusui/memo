@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 
-import { AliasId, DocumentId, LinkId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
+import { AliasId, Details, DocumentId, LinkId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/model/Link";
 
 import { Annotate, type SelectedSpan, type Step } from "./Annotate";
@@ -45,8 +45,8 @@ describe("Annotate", () => {
     expect(steps[0]?.payload).toMatchObject({ kind: "topic", label: "ES", parent: { kind: "workspace", id: workspace } });
     const referent = steps[0]!.target.id;
     const document = steps[1]!.target.id;
-    expect(steps[0]?.payload).toMatchObject({ details: document });
-    expect(steps[1]?.payload).toEqual({ id: document, parent: { kind: "referent", id: referent } });
+    expect(document).toBe(Details.of(referent as ReferentId));
+    expect(steps[1]?.payload).toEqual({ id: document });
     expect(steps[2]?.payload).toEqual({ id: steps[2]!.target.id, document });
     expect(steps[3]?.payload).toMatchObject({ block: { kind: "text", chunk: steps[2]!.target.id }, after: null });
     expect(linkOf(steps[4]).target).toEqual({ kind: "referent", id: referent });
@@ -59,7 +59,8 @@ describe("Annotate", () => {
       "referent.create", "document.create", "textChunk.create", "document.addBlock", "textChunk.create", "document.addBlock",
       "textChunk.writeText", "textChunk.writeText",
     ]);
-    expect(steps[0]?.payload).toEqual({ id: memo, kind: "memo", parent: { kind: "workspace", id: workspace }, details: document });
+    expect(steps[0]?.payload).toEqual({ id: memo, kind: "memo", parent: { kind: "workspace", id: workspace } });
+    expect(document).toBe(Details.of(memo));
     expect(steps[3]?.payload).toMatchObject({ block: { kind: "text", chunk: heading, style: StyleRef.system("heading") }, after: null });
     const headingBlock = (steps[3]!.payload as { block: { id: string } }).block.id;
     expect(steps[5]?.payload).toMatchObject({ block: { kind: "text", chunk: text }, after: headingBlock });
@@ -73,7 +74,8 @@ describe("Annotate", () => {
   it("adds a section to a document, headed or not, embedded after the block given", () => {
     const document = DocumentId.generate();
     const { section, body, embed, steps } = Annotate.newSection(document, null, true);
-    expect(steps[0]?.payload).toMatchObject({ id: section, kind: "section", parent: { kind: "document", id: document }, details: body });
+    expect(steps[0]?.payload).toEqual({ id: section, kind: "section", parent: { kind: "document", id: document } });
+    expect(body).toBe(Details.of(section));
     expect(steps.at(-1)).toEqual({
       target: { kind: "document", id: document }, kind: "addBlock", payload: { block: { id: embed, kind: "embed", referent: section }, after: null },
     });

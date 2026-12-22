@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { canRead } from "@/core/authz/Policy";
 import { aggregates } from "@/core/app/common/aggregates";
-import { DocumentId, LinkId, MoveId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
+import { Details, LinkId, MoveId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
 import { CrossChunkMove } from "@/core/domain/editing/CrossChunkMove";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, type Target } from "@/shared/core/es/runtime/Command";
@@ -30,16 +30,16 @@ const setup = async () => {
   };
   const workspace = WorkspaceId.generate();
   const memo = ReferentId.generate();
-  const document = DocumentId.generate();
+  const document = Details.of(memo);
   const s = TextChunkId.generate();
   const t = TextChunkId.generate();
   const piece = { id: PieceId.generate(), text: "Hello" };
   await send({ kind: "workspace", id: workspace }, "create", { id: workspace, name: "W" });
   await send({ kind: "access", id: workspace }, "open", { scope: workspace, owner: "alice" });
   await send({ kind: "referent", id: memo }, "create", {
-    id: memo, kind: "memo", label: "D", parent: { kind: "workspace", id: workspace }, details: document,
+    id: memo, kind: "memo", label: "D", parent: { kind: "workspace", id: workspace },
   });
-  await send({ kind: "document", id: document }, "create", { id: document, parent: { kind: "referent", id: memo } });
+  await send({ kind: "document", id: document }, "create", { id: document });
   await send({ kind: "textChunk", id: s }, "create", { id: s, document });
   await send({ kind: "textChunk", id: s }, "writeText", { piece, after: null });
   await send({ kind: "textChunk", id: t }, "create", { id: t, document });

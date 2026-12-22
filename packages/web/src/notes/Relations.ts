@@ -1,5 +1,4 @@
-import type { DocumentState } from "@/core/domain/model/Document";
-import type { DocumentId, ReferentId, TextChunkId } from "@/core/domain/id";
+import { Details, type ReferentId, type TextChunkId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/model/Link";
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
 import {
@@ -47,17 +46,17 @@ const queriesOf = (relations: readonly ReferentId[]): DiscoveryQuery[] =>
   ]);
 
 /**
- * The streams that tell the subjects of `links`: for a link from text, its text chunk, the text chunk's document, and the
- * referent that document belongs to. Retaining them, until the list stops growing, lets `sourcesOf` find the subjects.
+ * The streams that tell the subjects of `links`: for a link from text, its text chunk, and the referent whose details
+ * hold the chunk's document, which `Details` finds. Retaining them, until the list stops growing, lets `sourcesOf` find
+ * the subjects.
  */
 const subjectChain = (views: Views, links: readonly LinkState[]): Target[] =>
   links.flatMap((link): Target[] => {
     if (link.source.kind !== "text") return [];
     const chunk = views.view({ kind: "textChunk", id: link.source.chunk }) as TextChunkState | undefined;
-    if (!chunk) return [{ kind: "textChunk", id: link.source.chunk }];
-    const document = views.view({ kind: "document", id: chunk.document }) as DocumentState | undefined;
-    const chain: Target[] = [{ kind: "textChunk", id: link.source.chunk }, { kind: "document", id: chunk.document }];
-    return document?.parent.kind === "referent" ? [...chain, { kind: "referent", id: document.parent.id }] : chain;
+    const owner = chunk && Details.referentOf(chunk.document);
+    const head: Target = { kind: "textChunk", id: link.source.chunk };
+    return owner ? [head, { kind: "referent", id: owner }] : [head];
   });
 
 /** The sources of the relation graph over `links`, read from `views`. */
@@ -65,7 +64,6 @@ const sourcesOf = (views: Views, links: readonly LinkState[]): RelationSources =
   links,
   referent: (id: ReferentId) => views.view({ kind: "referent", id }) as ReferentState | undefined,
   chunk: (id: TextChunkId) => views.view({ kind: "textChunk", id }) as TextChunkState | undefined,
-  document: (id: DocumentId) => views.view({ kind: "document", id }) as DocumentState | undefined,
 });
 
 /**
@@ -129,9 +127,9 @@ const noRelationFrom: readonly string[] = [ReferentKind.comment, ReferentKind.me
  */
 const subjectOfChunk = (views: Views, chunk: TextChunkId): ReferentId | undefined => {
   const state = views.view({ kind: "textChunk", id: chunk }) as TextChunkState | undefined;
-  const document = state && (views.view({ kind: "document", id: state.document }) as DocumentState | undefined);
-  if (document?.parent.kind !== "referent") return undefined;
-  const subject = views.view({ kind: "referent", id: document.parent.id }) as ReferentState | undefined;
+  const owner = state && Details.referentOf(state.document);
+  if (owner === undefined) return undefined;
+  const subject = views.view({ kind: "referent", id: owner }) as ReferentState | undefined;
   return subject && !noRelationFrom.includes(subject.kind) ? subject.id : undefined;
 };
 

@@ -15,23 +15,18 @@ export type BlockContent
 export type Block = { id: BlockId } & BlockContent;
 
 /**
- * A document: the body of the referent it describes, as an ordered list of blocks. Text lives in each text chunk
- * aggregate, so a reader loads this order first and then only the text chunks in view; an embed is a reference, read
- * where it is shown. The document has no title: the referent's name stands for it.
+ * A document: the body of the referent it describes, as an ordered list of blocks. Its ID is derived from the
+ * referent's by `Details`, so each names the other without holding its ID, and text is followed up to its referent
+ * without a query. Text lives in each text chunk aggregate, so a reader loads this order first and then only the text
+ * chunks in view; an embed is a reference, read where it is shown. The document has no title: the referent's name
+ * stands for it.
  */
 export type DocumentState = {
   id: DocumentId;
-  parent: DocumentParent;
   blocks: readonly Block[];
 };
 
-/**
- * What a document belongs to: the referent it is the details of, which names it by its own `details`. It is set when
- * the document is created and never changes, so text is followed up to its referent without a query.
- */
-export type DocumentParent = { kind: "referent"; id: ReferentId };
-
-type CreatePayload = { id: DocumentId; parent: DocumentParent };
+type CreatePayload = { id: DocumentId };
 
 /**
  * Why a command on a document is refused. `chunkAlreadyPlaced`: the text chunk is in another block of the document.

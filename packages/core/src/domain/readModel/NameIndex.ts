@@ -2,7 +2,7 @@ import type { AnyAggregate } from "@/shared/core/es/runtime/Aggregate";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
 import { Blocks, Document, type DocumentState } from "../model/Document";
-import type { DocumentId, PieceId, ReferentId, TextChunkId } from "../id";
+import { Details, type DocumentId, type PieceId, type ReferentId, type TextChunkId } from "../id";
 import type { Piece } from "../model/Piece";
 import { TextChunk, type TextChunkState } from "../editing/TextChunk";
 import { PieceIndex } from "../editing/PieceIndex";
@@ -11,8 +11,8 @@ import { StyleRef } from "../model/Vocabulary";
 /** How many characters (code points) a derived name keeps, the length of a summary. */
 export const nameLength = 80;
 
-/** What the index keeps of a referent: the document of its details, its derived name as stored, and whether it went. */
-type ReferentEntry = { details?: DocumentId | undefined; derivedName?: string; deleted: boolean };
+/** What the index keeps of a referent: its derived name as stored, and whether it went. */
+type ReferentEntry = { derivedName?: string; deleted: boolean };
 
 export type NameIndex = {
   /** Takes in a stored event, and gives the referents whose derived name it may change. */
@@ -57,7 +57,7 @@ export const derivedName = (blocks: DocumentState["blocks"], textOf: (chunk: Tex
 
 /**
  * Creates an empty index of what derived names are read from: the documents and text chunks as stored, the text of
- * their pieces, and each referent's details and derived name. Like the discovery index, it is a server-side read model
+ * their pieces, and each referent's derived name. Like the discovery index, it is a server-side read model
  * owned by the one process that feeds it, so it keeps its maps in place; each state is built by its aggregate's own
  * `apply`.
  */
@@ -68,8 +68,8 @@ export const createNameIndex = (): NameIndex => {
   const referents = new Map<string, ReferentEntry>();
 
   const ownerOf = (id: DocumentId | undefined): ReferentId[] => {
-    const parent = id === undefined ? undefined : documents.get(id)?.parent.id;
-    return parent === undefined ? [] : [parent];
+    const owner = id === undefined ? undefined : Details.referentOf(id);
+    return owner === undefined ? [] : [owner];
   };
 
   const apply = (event: StoredEvent): ReferentId[] => {
@@ -90,8 +90,8 @@ export const createNameIndex = (): NameIndex => {
       }
       case "referent": {
         const entry = referents.get(id) ?? { deleted: false };
-        if (event.kind === "created" || event.kind === "described") {
-          referents.set(id, { ...entry, details: payload.details as DocumentId | undefined });
+        if (event.kind === "created") {
+          referents.set(id, entry);
           return [id as ReferentId];
         }
         if (event.kind === "nameDerived") {
@@ -112,8 +112,7 @@ export const createNameIndex = (): NameIndex => {
   };
 
   const derive = (referent: ReferentId): string | undefined => {
-    const details = referents.get(referent)?.details;
-    const body = details === undefined ? undefined : documents.get(details);
+    const body = referents.has(referent) ? documents.get(Details.of(referent)) : undefined;
     return body ? derivedName(body.blocks, textOf) : undefined;
   };
 

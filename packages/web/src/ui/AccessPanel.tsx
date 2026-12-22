@@ -2,8 +2,7 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 
 import { Role } from "@/core/authz/Role";
 import { groups as allGroups, type Group } from "@/shared/core/authz/Access";
-import type { DocumentState } from "@/core/domain/model/Document";
-import type { TextChunkId, WorkspaceId } from "@/core/domain/id";
+import { Details, type TextChunkId, type WorkspaceId } from "@/core/domain/id";
 import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 import type { WorkspaceState } from "@/core/domain/space/Workspace";
 import type { Target } from "@/shared/core/es/runtime/Command";
@@ -60,8 +59,8 @@ export function AccessPanel(props: {
     const list: Scope[] = [{ id: props.workspace, label: `ワークスペース「${workspaceName ?? "…"}」`, above: [] }];
     const id = document();
     if (id) {
-      const document = props.session.view({ kind: "document", id }) as DocumentState | undefined;
-      const owner = document && Referents.nameOfId(props.session, document.parent.id);
+      const referent = Details.referentOf(id);
+      const owner = referent && Referents.nameOfId(props.session, referent);
       list.push({ id, label: `ドキュメント「${owner ?? "…"}」`, above: [props.workspace] });
     }
     return list;

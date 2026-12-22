@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import type { DocumentState } from "../model/Document";
-import { DocumentId, LinkId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "../id";
+import { Details, LinkId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "../id";
 import type { LinkEnd, LinkState } from "../model/Link";
 import { LinkKind, type ReferentKind } from "../model/Vocabulary";
 import type { ReferentState } from "../model/Referent";
 import type { TextChunkState } from "../editing/TextChunk";
+import { nameOf, uuidOf } from "./eventFixture";
 import { RelationGraph, type RelationEdge, type RelationSources } from "./RelationGraph";
 
-const id = ReferentId.from;
+const id = (name: string) => ReferentId.from(uuidOf(name));
 const workspace = WorkspaceId.from("w");
 const end = (referent: string): LinkEnd => ({ kind: "referent", id: id(referent) });
 const char = { piece: PieceId.from("p"), offset: 0 };
@@ -32,22 +32,19 @@ const mention = (chunk: string, object: string, extra: Partial<LinkState> = {}) 
 const sourcesOf = (links: LinkState[], deleted: string[] = []): RelationSources => {
   const referent = (key: string, kind: ReferentKind = "topic"): ReferentState =>
     ({ id: id(key), kind, label: key, parent: { kind: "workspace", id: workspace }, aliases: {}, deleted: deleted.includes(key) }) as ReferentState;
-  const chunks: Record<string, string> = { inA: "detailsOfA", inPage: "page", inComment: "detailsOfComment" };
-  const documents: Record<string, DocumentState["parent"]> = {
-    detailsOfA: { kind: "referent", id: id("a") },
-    page: { kind: "referent", id: id("memo") },
-    detailsOfComment: { kind: "referent", id: id("comment") },
-  };
+  // The text chunks, by the referent whose details hold them, which `Details` finds from a UUID.
+  const owners: Record<string, string> = { inA: "a", inPage: "memo", inComment: "comment" };
+  const kinds: Record<string, ReferentKind> = { memo: "memo", comment: "comment" };
   return {
     links,
-    referent: (key) => (key === "comment" || key === "memo" ? referent(key, key as ReferentKind) : referent(key)),
-    chunk: (key): TextChunkState | undefined => {
-      const document = chunks[key];
-      return document ? { id: key, document: DocumentId.from(document), placement: [], lineStyles: {} } : undefined;
+    referent: (key) => {
+      const name = nameOf(key);
+      return referent(name, kinds[name]);
     },
-    document: (key): DocumentState | undefined => {
-      const parent = documents[key];
-      return parent ? { id: key, parent, blocks: [] } : undefined;
+    chunk: (key): TextChunkState | undefined => {
+      const owner = owners[key];
+      const document = owner && Details.of(id(owner));
+      return document ? { id: key, document, placement: [], lineStyles: {} } : undefined;
     },
   };
 };
@@ -59,7 +56,7 @@ const show = (sources: RelationSources) =>
 /** An edge as `subject -(relation)-> object`, derived ones marked with `~`, `?` for an undefined relation, `…` for a mention. */
 const text = (edge: RelationEdge) => {
   const relation = edge.kind === "mention" ? "…" : edge.relation ?? "?";
-  return `${edge.kind === "derived" ? "~" : ""}${edge.subject}-${relation}->${edge.object}`;
+  return `${edge.kind === "derived" ? "~" : ""}${nameOf(edge.subject)}-${nameOf(relation)}->${nameOf(edge.object)}`;
 };
 
 const family = [
@@ -106,8 +103,8 @@ describe("RelationGraph", () => {
   it("ends on a cycle of subRelationOf", () => {
     const words = RelationGraph.vocabulary([property(LinkKind.subRelationOf, "x", "y"), property(LinkKind.subRelationOf, "y", "x")]);
     expect(RelationGraph.inverse(id("x"), words)).toBeUndefined();
-    expect(RelationGraph.subRelations(id("x"), words)).toEqual(["x", "y"]);
-    expect(RelationGraph.superRelations(id("x"), words)).toEqual(["y"]);
+    expect(RelationGraph.subRelations(id("x"), words).map(nameOf)).toEqual(["x", "y"]);
+    expect(RelationGraph.superRelations(id("x"), words).map(nameOf)).toEqual(["y"]);
   });
 
   it("selects the edges of a relation and its sub-relations, and the inverses derived from them", () => {
@@ -117,7 +114,7 @@ describe("RelationGraph", () => {
     const kin = RelationGraph.select(RelationGraph.edges(sources, words), { relations: [id("kin")] }, words);
     expect(kin.map(text))
       .toEqual(["a-father->b", "b-mother->g", "~b-child->a", "~g-child->b"]);
-    expect(RelationGraph.nodesOf(kin)).toEqual(["a", "b", "g"]);
+    expect(RelationGraph.nodesOf(kin).map(nameOf)).toEqual(["a", "b", "g"]);
   });
 
   it("selects the edges around a referent to a depth", () => {
@@ -125,9 +122,9 @@ describe("RelationGraph", () => {
     const words = RelationGraph.vocabulary(links);
     const all = RelationGraph.edges(sourcesOf(links), words);
     const near = RelationGraph.select(all, { around: { referent: id("a"), depth: 1 } }, words);
-    expect(RelationGraph.nodesOf(near)).toEqual(["a", "b"]);
+    expect(RelationGraph.nodesOf(near).map(nameOf)).toEqual(["a", "b"]);
     const far = RelationGraph.select(all, { around: { referent: id("a"), depth: 2 } }, words);
-    expect(RelationGraph.nodesOf(far)).toEqual(["a", "b", "c"]);
+    expect(RelationGraph.nodesOf(far).map(nameOf)).toEqual(["a", "b", "c"]);
   });
 
   it("finds the mentions from the referent whose details hold the span, a memo's included, but not those of a pair a relation links", () => {

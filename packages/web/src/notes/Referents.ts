@@ -1,5 +1,4 @@
-import type { DocumentParent, DocumentState } from "@/core/domain/model/Document";
-import type { DocumentId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
+import { Details, type DocumentId, type PieceId, type ReferentId, type TextChunkId, type WorkspaceId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/model/Link";
 import { type ReferentParent, type ReferentState } from "@/core/domain/model/Referent";
 import type { TextChunkState } from "@/core/domain/editing/TextChunk";
@@ -49,20 +48,51 @@ export type Place = { document: DocumentId; workspace: WorkspaceId };
 /** How many parents `placeOf` follows before it gives up, so a malformed cycle cannot hang it. */
 const maxDepth = 16;
 
+/** A step up the tree of places: a document, a referent, or the workspace at the top. */
+type Up = ReferentParent | { kind: "referent"; id: ReferentId };
+
 /**
- * The streams from `chunk` up to its workspace, as far as they are known: the text chunk, its document, and each parent
- * after it. Retaining them, until the chain stops growing, lets `placeOf` find the place.
+ * The parent of `step`: for a document, the referent whose details it holds, by its ID, so the document need not be
+ * known; for a referent, the parent it names, once it is known.
  */
-const placeChain = (views: Views, chunk: TextChunkId): Target[] => {
-  const chain: Target[] = [{ kind: "textChunk", id: chunk }];
-  const state = views.view(chain[0]!) as TextChunkState | undefined;
-  let parent: DocumentParent | ReferentParent | undefined = state ? { kind: "document", id: state.document } : undefined;
-  while (parent && parent.kind !== "workspace" && chain.length < maxDepth) {
-    const target: Target = parent;
-    chain.push(target);
-    parent = (views.view(target) as DocumentState | ReferentState | undefined)?.parent;
+const upFrom = (views: Views, step: Up): Up | undefined => {
+  if (step.kind === "workspace") return undefined;
+  if (step.kind === "document") {
+    const owner = Details.referentOf(step.id);
+    return owner && { kind: "referent", id: owner };
+  }
+  return (views.view(step) as ReferentState | undefined)?.parent;
+};
+
+/**
+ * The referents from `start` up to its workspace, as far as they are known, `start` included when it is one. Retaining
+ * them, until the chain stops growing, lets `placeOf` and `workspaceOf` find the place.
+ */
+const chainFrom = (views: Views, start: Up): Target[] => {
+  const chain: Target[] = [];
+  for (let step: Up | undefined = start; step && step.kind !== "workspace" && chain.length < maxDepth; step = upFrom(views, step)) {
+    if (step.kind === "referent") chain.push(step);
   }
   return chain;
+};
+
+/** The workspace at the top of `start`, or `undefined` while a referent on the way is not known. */
+const topOf = (views: Views, start: Up): WorkspaceId | undefined => {
+  let step: Up | undefined = start;
+  for (let depth = 0; step && depth < maxDepth; depth++) {
+    if (step.kind === "workspace") return step.id;
+    step = upFrom(views, step);
+  }
+  return undefined;
+};
+
+/**
+ * The streams from `chunk` up to its workspace, as far as they are known: the text chunk and the referents above it.
+ * Retaining them, until the chain stops growing, lets `placeOf` find the place.
+ */
+const placeChain = (views: Views, chunk: TextChunkId): Target[] => {
+  const state = views.view({ kind: "textChunk", id: chunk }) as TextChunkState | undefined;
+  return [{ kind: "textChunk", id: chunk }, ...(state ? chainFrom(views, { kind: "document", id: state.document }) : [])];
 };
 
 /**
@@ -72,41 +102,19 @@ const placeChain = (views: Views, chunk: TextChunkId): Target[] => {
 const placeOf = (views: Views, chunk: TextChunkId): Place | undefined => {
   const state = views.view({ kind: "textChunk", id: chunk }) as TextChunkState | undefined;
   if (!state) return undefined;
-  let parent: DocumentParent | ReferentParent | undefined = { kind: "document", id: state.document };
-  for (let depth = 0; parent && depth < maxDepth; depth++) {
-    if (parent.kind === "workspace") return { document: state.document, workspace: parent.id };
-    const target: Target = parent;
-    parent = (views.view(target) as DocumentState | ReferentState | undefined)?.parent;
-  }
-  return undefined;
+  const workspace = topOf(views, { kind: "document", id: state.document });
+  return workspace && { document: state.document, workspace };
 };
 
 /**
  * The streams from `referent` up to its workspace, as far as they are known: the referent, and each parent after it,
  * such as the document a comment annotates. Retaining them, until the chain stops growing, lets `workspaceOf` find it.
  */
-const referentChain = (views: Views, referent: ReferentId): Target[] => {
-  const chain: Target[] = [{ kind: "referent", id: referent }];
-  let parent = (views.view(chain[0]!) as ReferentState | undefined)?.parent as DocumentParent | ReferentParent | undefined;
-  while (parent && parent.kind !== "workspace" && chain.length < maxDepth) {
-    const target: Target = parent;
-    chain.push(target);
-    parent = (views.view(target) as DocumentState | ReferentState | undefined)?.parent;
-  }
-  return chain;
-};
+const referentChain = (views: Views, referent: ReferentId): Target[] => chainFrom(views, { kind: "referent", id: referent });
 
 /** The workspace `referent` is in, through the document of a comment. `undefined` while a stream on the way is not known. */
-const workspaceOf = (views: Views, referent: ReferentId): WorkspaceId | undefined => {
-  let parent = (views.view({ kind: "referent", id: referent }) as ReferentState | undefined)?.parent as
-    DocumentParent | ReferentParent | undefined;
-  for (let depth = 0; parent && depth < maxDepth; depth++) {
-    if (parent.kind === "workspace") return parent.id;
-    const target: Target = parent;
-    parent = (views.view(target) as DocumentState | ReferentState | undefined)?.parent;
-  }
-  return undefined;
-};
+const workspaceOf = (views: Views, referent: ReferentId): WorkspaceId | undefined =>
+  topOf(views, { kind: "referent", id: referent });
 
 const textOf = (list: readonly VisibleChar[]): string => list.map((char) => char.text).join("");
 

@@ -17,9 +17,9 @@ export type ReferentParent = InWorkspace | InDocument;
 
 /**
  * What every kind of referent has. Aliases have their own IDs so that a link can name the alias a text uses. Details
- * are not part of the referent: they are the document `details` names, which names the referent as its parent, so
- * they are text like any other. A referent is named by its `label`, which is optional, as a section's or a memo's name
- * comes from its body.
+ * are not part of the referent: they are the document whose ID `Details.of` derives from the referent's, so they are
+ * text like any other. A referent is named by its `label`, which is optional, as a section's or a memo's name comes
+ * from its body.
  */
 type Common = {
   id: ReferentId;
@@ -29,7 +29,6 @@ type Common = {
    * a referent without a label without reading its body.
    */
   derivedName?: string;
-  details?: DocumentId;
   aliases: Readonly<Record<AliasId, string>>;
   deleted: boolean;
 };
@@ -64,7 +63,7 @@ export type ReferentState = TopicState | CommentState | MemoState | SectionState
 /** Whether `referent` is a relation: a topic marked as one. */
 export const isRelation = (referent: ReferentState): boolean => referent.kind === "topic" && referent.asRelation === true;
 
-type Creation = { id: ReferentId; label?: string; details?: DocumentId };
+type Creation = { id: ReferentId; label?: string };
 
 /** What creates a referent of each kind, with the parent that kind may have. */
 type CreatePayload
@@ -73,14 +72,10 @@ type CreatePayload
     | (Creation & { kind: "comment"; parent: InDocument })
     | (Creation & { kind: "section"; parent: InDocument });
 
-/**
- * Why a command on a referent is refused. `alreadyDescribed`: the referent has details already. `notPart`: the section
- * does not belong to the document.
- */
+/** Why a command on a referent is refused. `notPart`: the section does not belong to the document. */
 export type ReferentError
   = | { kind: "emptyLabel" }
     | { kind: "aliasNotFound"; alias: AliasId }
-    | { kind: "alreadyDescribed" }
     | { kind: "notPart" };
 
 type Emits<Kind extends string, Payload> = HandleResult<[DomainEventInput<Kind, Payload>], ReferentError>;
@@ -106,8 +101,6 @@ const common = <State extends ReferentState>() => ({
       const { derivedName: _old, ...rest } = state;
       return (event.payload.name === null ? rest : { ...rest, derivedName: event.payload.name }) as State;
     },
-    described: (state: State, event: DomainEvent<string, { details: DocumentId }>): State =>
-      ({ ...state, details: event.payload.details }),
     aliasAdded: (state: State, event: DomainEvent<string, { alias: AliasId; text: string }>): State =>
       ({ ...state, aliases: { ...state.aliases, [event.payload.alias]: event.payload.text } }),
     aliasRemoved: (state: State, event: DomainEvent<string, { alias: AliasId }>): State => {
@@ -124,9 +117,6 @@ const common = <State extends ReferentState>() => ({
     /** Sets the name derived from the body of its details, or clears it with `null`; sent by the system only. */
     deriveName: (_state: State, command: DomainCommand<string, { name: string | null }>): Emits<"nameDerived", { name: string | null }> =>
       emit("nameDerived", command.payload),
-    /** Gives a referent that has none its details, the document `details`, which is then created under it. */
-    describe: (state: State, command: DomainCommand<string, { details: DocumentId }>): Emits<"described", { details: DocumentId }> =>
-      (state.details === undefined ? emit("described", command.payload) : { ok: false, error: { kind: "alreadyDescribed" } }),
     addAlias: (_state: State, command: DomainCommand<string, { alias: AliasId; text: string }>): Emits<"aliasAdded", { alias: AliasId; text: string }> =>
       emit("aliasAdded", command.payload),
     removeAlias: (state: State, command: DomainCommand<string, { alias: AliasId }>): Emits<"aliasRemoved", { alias: AliasId }> => {

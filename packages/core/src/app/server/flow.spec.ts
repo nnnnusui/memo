@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { Replica } from "@/shared/core/app/client/Replica";
 import type { ReferentState } from "@/core/domain/model/Referent";
-import { AliasId, DocumentId, LinkId, MoveId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
+import { AliasId, Details, DocumentId, LinkId, MoveId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/model/Link";
 import { CrossChunkMove, type MoveState } from "@/core/domain/editing/CrossChunkMove";
 import type { TextChunkState } from "@/core/domain/editing/TextChunk";
@@ -329,7 +329,7 @@ describe("access control", () => {
 
     const workspace = WorkspaceId.generate();
     const memo = ReferentId.generate();
-    const document = DocumentId.generate();
+    const document = Details.of(memo);
     const chunk = TextChunkId.generate();
     const piece = { id: PieceId.generate(), text: "ESでは状態をイベントから組み立てる" };
     for (const [target, kind, payload] of [
@@ -337,22 +337,22 @@ describe("access control", () => {
       [{ kind: "access", id: workspace }, "open", { scope: workspace, owner: "alice" }],
       [{ kind: "access", id: workspace }, "grant", { user: "bob", role: "commenter" }],
       [{ kind: "referent", id: memo }, "create", {
-        id: memo, kind: "memo", label: "Notes", parent: { kind: "workspace", id: workspace }, details: document,
+        id: memo, kind: "memo", label: "Notes", parent: { kind: "workspace", id: workspace },
       }],
-      [{ kind: "document", id: document }, "create", { id: document, parent: { kind: "referent", id: memo } }],
+      [{ kind: "document", id: document }, "create", { id: document }],
       [{ kind: "textChunk", id: chunk }, "create", { id: chunk, document }],
       [{ kind: "textChunk", id: chunk }, "writeText", { piece, after: null }],
     ] as const) expect(await asAlice(target, kind, payload)).toMatchObject({ ok: true });
 
     const comment = ReferentId.generate();
-    const details = DocumentId.generate();
+    const details = Details.of(comment);
     const detailsChunk = TextChunkId.generate();
     const mention = LinkId.generate();
     for (const [target, kind, payload] of [
       [{ kind: "referent", id: comment }, "create", {
-        id: comment, kind: "comment", label: "ES", parent: { kind: "document", id: document }, details,
+        id: comment, kind: "comment", label: "ES", parent: { kind: "document", id: document },
       }],
-      [{ kind: "document", id: details }, "create", { id: details, parent: { kind: "referent", id: comment } }],
+      [{ kind: "document", id: details }, "create", { id: details }],
       [{ kind: "textChunk", id: detailsChunk }, "create", { id: detailsChunk, document: details }],
       [{ kind: "document", id: details }, "addBlock", { block: { id: detailsChunk, kind: "text", chunk: detailsChunk }, after: null }],
       [{ kind: "textChunk", id: detailsChunk }, "writeText", { piece: { id: PieceId.generate(), text: "あとで" }, after: null }],
