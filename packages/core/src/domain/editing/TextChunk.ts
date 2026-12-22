@@ -17,6 +17,9 @@ export const charKey = (char: CharRef): string => `${char.piece}:${char.offset}`
  * `textWritten` events and read through a piece index, so the state stays small however long the text is; as the
  * state holds no text, which character a client styles is not checked to be a line break, and one that is not styles
  * no line.
+ *
+ * `document` is the chunk's membership, set once at creation; where in the document the chunk is shown is the
+ * document's `blocks`, which is the order, so moving a chunk within its document changes the document alone.
  */
 export type TextChunkState = {
   id: TextChunkId;

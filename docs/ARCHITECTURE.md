@@ -4,14 +4,14 @@ The domain is pure TypeScript: each aggregate is a `handle` (command to events) 
 
 ```text
 client                         server
-Replica ──command──▶ CommandBus ──▶ validate ──▶ authorize ──▶ aggregate.handle ──▶ EventStore.append
-   ▲                                                  ▲                               │
-   │                                    AccessIndex ◀─┼───────────────────────────────┤
-   └──── events of subscribed streams ◀─────────────── Subscriptions ◀────────────────┤
-                                                               ProcessRunner ◀────────┘ (sends follow-up commands)
+Replica ──command──▶ CommandBus ──▶ validate ──▶ authorize ──▶ check ──▶ aggregate.handle ──▶ EventStore.append
+   ▲                                                  ▲                                          │
+   │                                    AccessIndex ◀─┼──────────────────────────────────────────┤
+   └──── events of subscribed streams ◀─────────────── Subscriptions ◀───────────────────────────┤
+                                                               ProcessRunner ◀───────────────────┘ (sends follow-up commands)
 ```
 
-Authorization is a layer of its own between the application and the domain. The application enforces its decisions, the command bus before it handles a command and the subscription hub before it delivers a stream; aggregates never ask about access.
+Authorization is a layer of its own between the application and the domain. The application enforces its decisions, the command bus before it handles a command and the subscription hub before it delivers a stream; aggregates never ask about access, and access control decides by roles alone. The rules of the domain that read another aggregate are the aggregate's `check`, which the bus runs after `authorize`.
 
 ```text
 Application     CommandBus (commands)        Subscriptions (reads)       enforce
@@ -19,7 +19,7 @@ Application     CommandBus (commands)        Subscriptions (reads)       enforce
 Authorization   authorize ── rules ── AccessIndex ── canRead               decide, from stored events
                    │         Access aggregate: grant, revoke              administer
                    ▼ allowed
-Domain          aggregate.handle / apply, process managers                 knows nothing of access
+Domain          check / handle / apply, process managers                   knows nothing of access
 ```
 
 ## Layout
@@ -45,9 +45,9 @@ A pnpm monorepo of three packages: `@/shared` for what knows nothing of this pro
 | `@/shared/core/infra` | The event store contract, with an in-memory store |
 | `@/shared/logging` | Logging on LogTape, from legacity_util `packages/shared/src/logging`: `defineLogModule` gives a module its loggers under its name, and `configureLogging`, called once from the entry of a product, sets each module's level and sink. Until then, loggers log nothing; LogTape is re-exported, so the packages that log need not depend on it |
 | `@/shared/core/authz` | The authorization engine, which knows no aggregate. `RoleLadder`: roles in order, each including the ones before it. `createAccess`: the aggregate of the grants on a scope, which always keeps an owner. `createScopeIndex`: the scope tree, the grants and the creator of each ID, from the relations a project tells of its events, with an `elevate` rule for roles such as a creator's; `roleOf` and `canRead`. `createAuthorizer`: decides by rules by target and command kind, fail-closed, and allows the system actor |
-| `@/shared/core/app` | `server`: the command bus, the process runner, and the guest registry, which issues each guest a secret token and a separate public ID. `client`: the replica, its confirmed state with its pending and rejected commands as layers, and `Layers`, which finds the layer each part of a state comes from |
+| `@/shared/core/app` | `server`: the command bus, with its `check` hook, the process runner, and the guest registry, which issues each guest a secret token and a separate public ID. `client`: the replica, its confirmed state with its pending and rejected commands as layers, and `Layers`, which finds the layer each part of a state comes from |
 | `@/shared/{fn,type}` | `uuidv7` and type utilities |
-| `@/core/domain` | IDs and `aggregates.ts`, the registry of the domain's aggregates by stream kind, above four flat folders. `model`, the core data: pieces and the characters they address, the `referent`, `link` and `document` aggregates, the kinds of link and the styles the system gives a meaning to, and the removal of a section as a pure process manager. `editing`, what concurrent editing needs: the `textChunk` aggregate, placement as pure functions, the cross-chunk move as a pure process manager, and the piece index. `space`: the `workspace` aggregate. `readModel`: the discovery index that answers which IDs to read, the name index that derived names are read from, and the relation graph |
+| `@/core/domain` | IDs, with `Details`, the ID of a referent's details; `Checks.ts`, the rules across aggregates; and `aggregates.ts`, the registry of the domain's aggregates by stream kind with their validators and checks, above four flat folders. `model`, the core data: pieces and the characters they address, the `referent`, `link` and `document` aggregates, the closed kinds of referent and link and the system's styles (`Vocabulary`), and the removal of a section as a pure process manager. `editing`, what concurrent editing needs: the `textChunk` aggregate, placement as pure functions, the cross-chunk move as a pure process manager, and the piece index. `space`: the `workspace` aggregate. `readModel`: the discovery index that answers which IDs to read, the name index that derived names are read from, and the relation graph |
 | `@/core/authz` | This project's authorization on the engine: `Role`, `Access`, `AccessIndex` (the scope relations of text chunks, documents, referents and links, and the creator rule for comments), and `Policy` (the rules of each command, and `canRead`) |
 | `@/core/app` | `common/aggregates.ts`: the domain's aggregates and `access`, for the server and the client. `server`: access control over the store, the subscription hub, and the integration test. `client`: `LocalAnswers`, the IDs the client's own streams add to the answer of a discovery query |
 | `@/web` | The prototype web frontend (below) |
@@ -58,37 +58,50 @@ A pnpm monorepo of three packages: `@/shared` for what knows nothing of this pro
 
 ## Data
 
-Referents are what text is about, documents are their bodies, and links join text, referents and documents; aggregates refer to each other by ID only. Solid arrows are references by ID, `*--` is a value held in the state, and dotted arrows go through the system's fixed IDs.
+Referents are what text is about, documents are their bodies, and links join text, referents and documents; aggregates refer to each other by ID only, each reference held one way. Solid arrows are references by ID, `*--` is a value held in the state, `<|--` is a state of the referent by its kind, and the dotted arrow is an ID derived from another.
 
 ```mermaid
 classDiagram
   direction LR
 
   class Referent {
+    <<union by kind>>
     id: ReferentId
-    kind: topic | comment | memo | section | ...
     label?: string
     derivedName?: string
-    parent: ReferentParent
-    details?: DocumentId
     aliases: AliasId → string
-    asRelation?: true
     deleted: boolean
   }
+  class Topic {
+    kind: topic
+    parent: workspace
+    asRelation?: true
+  }
+  class Memo {
+    kind: memo
+    parent: workspace
+  }
+  class Comment {
+    kind: comment
+    parent: document
+  }
+  class Section {
+    kind: section
+    parent: document
+  }
   class Document {
-    id: DocumentId
-    parent: referent
+    id: DocumentId, derived
     blocks: Block[]
   }
   class Block {
     <<union>>
     id: BlockId
-    text: chunk, style?
+    text: chunk, style?: StyleRef
     embed: referent
   }
   class Link {
     id: LinkId
-    kind: refersTo | relation | inverseOf | subRelationOf | ...
+    kind: refersTo | relation | inverseOf | subRelationOf
     source: LinkEnd
     target: LinkEnd
     relation?: ReferentId
@@ -108,31 +121,37 @@ classDiagram
     piece: PieceId
     offset: number
   }
-  class Style {
-    <<constants>>
-    heading / list / quote: ReferentId
+  class StyleRef {
+    <<union>>
+    system: heading | list | quote
+    referent: id
   }
   class TextChunk {
     <<editing>>
     document: DocumentId
     placement: spans of pieces
-    lineStyles: line break → style
+    lineStyles: line break → StyleRef
   }
   class Workspace {
     <<space>>
     name: string
   }
 
-  Referent --> Document : details
-  Document --> Referent : parent
-  Referent --> Workspace : parent (workspace)
-  Referent --> Document : parent (document)
+  Referent <|-- Topic
+  Referent <|-- Memo
+  Referent <|-- Comment
+  Referent <|-- Section
+  Topic --> Workspace : parent
+  Memo --> Workspace : parent
+  Comment --> Document : parent
+  Section --> Document : parent
+  Referent ..> Document : details, by Details.of
   Document *-- Block : blocks
   Block --> TextChunk : text.chunk
   Block --> Referent : embed.referent (section)
-  Block ..> Style : text.style
+  Block *-- StyleRef : text.style
   Link *-- LinkEnd : source / target
-  Link --> Referent : relation
+  Link --> Topic : relation (asRelation)
   LinkEnd --> TextChunk : text.chunk
   LinkEnd --> CharRef : text.start / end
   LinkEnd --> Referent : referent.id
@@ -140,24 +159,26 @@ classDiagram
   CharRef --> Piece : piece
   TextChunk --> Document : document
   TextChunk --> Piece : placement
-  TextChunk ..> Style : lineStyles
-  Style ..> Referent : is a ReferentId
+  TextChunk *-- StyleRef : lineStyles
+  StyleRef --> Referent : referent.id
 ```
 
-- **Kinds of lines**, such as a list item or a quote, are held by the text chunk in `lineStyles`, keyed by the line break that ends the line and naming a style, so typing anywhere in the line keeps it and it is ordered with the text; a cross-chunk move carries the kinds of the lines it moves. The styles the system gives a meaning to, `heading`, `list` and `quote`, are built-in IDs rather than referents of a workspace, as link kinds are.
+- **Rules of the model:** an ID is the identity of an entity and nothing else; what the system does with a thing is its kind, a closed literal union (`Vocabulary`), and what users extend, such as relations and styles, is a vocabulary of referents, named by ID; where the two meet, the reference is a tagged union, such as `StyleRef`. A reference is a field when it is single-valued and says what a thing is or where it belongs, such as a referent's parent or a link's relation; every other relation between referents is a link. The domain holds nothing for access control.
+- **Kinds of lines**, such as a list item or a quote, are held by the text chunk in `lineStyles`, keyed by the line break that ends the line and naming a style, so typing anywhere in the line keeps it and it is ordered with the text; a cross-chunk move carries the kinds of the lines it moves. A style is a `StyleRef`: one of the system's, `heading`, `list` and `quote`, which are no referents of a workspace, or a referent.
 - **Text** is pieces plus placement. A piece is written once by `textWritten` and never changes. A text chunk's state is only its placement: ranges of pieces, each visible, removed, or moved out to another text chunk. Removed and moved-out ranges stay as tombstones, so every character a command can refer to is still found.
 - **Characters** are referred to as piece ID plus code point offset. Commands use these, never offsets into the text chunk, so a command keeps its meaning when others are accepted before it; the server orders the commands of each text chunk, so no CRDT merge is needed.
-- **Links** are the one structure for annotations, marks, tags and relations: a source and a target, each a referent, a document, or a text span, plus a free-text kind. A text span also names the text chunk it was selected in, for access control; rendering reads only its characters. The kinds the system relies on are constants (`LinkKind`); the relation a link states is a field of its own, `relation`, the ID of a referent, so a user who renames or deletes a relation cannot break those kinds. Only a `relation` link has one, and it must.
+- **Links** are the one structure for annotations, marks, tags and relations: a source and a target, each a referent, a document, or a text span, plus a kind the system behaves on (`LinkKind`). A text span also names the text chunk it was selected in, which the relation graph follows up to the span's subject and access control checks the role on; rendering reads only its characters. The relation a link states is a field of its own, `relation`, the ID of a referent, so a user who renames or deletes a relation cannot break the kinds. Only a `relation` link has one, and it must.
 - **Relations** are topics marked as relations (`asRelation`), such as 父親, so one concept is both a topic, annotated and described like any other, and a relation that labels `relation` links between two referents, so the relations of a pair are held in one place however many spans mention one from the other. A comment is promoted one way, to a topic of the workspace of the document it comments on, which moves it there in the scope tree and among the workspace's referents. A topic is marked as a relation, and unmarked again once no link is labeled with it or defines its properties: the detail view unmarks an unused one at once, and lists the links that use one in a dialog, to be removed there first. A pair may have several relations; the same one is not stated twice when the client reads it already, and the graph merges two that clients state at once. An annotation that states a relation sends a `refersTo` link, which only mentions, and a `relation` link from the referent whose details hold the span. The properties of relations are links between them: `inverseOf`, which holds both ways, and is a self link for a symmetric relation, and `subRelationOf`.
-- **Referents** have a kind, an optional label, and aliases with their own IDs; one without a label is shown by the name derived from its body, else by what its kind is called, such as 無題のメモ. A referent's details are the document its field `details` names, created together with the referent, so details are text like any other; the document names the referent as its parent, set once, so text is followed up to its referent without a query, and creating it needs the referent to name it already, so the two never disagree. A comment is a referent of kind `comment`, labeled with the span it annotates, with its text in its details. A memo is a referent of kind `memo`, a page of its workspace, created without a label or a heading: its details are its text, so it is named by its heading once its first block is made one, else by its first line, and every document is the details of a referent. Writing a memo, and creating one, needs editor, as text does, while the details of other referents need annotator. A memo is the subject of the spans in its text, so a topic lists what the memo says of it among its mentions, but no relation is stated from a memo; memos are left out of the default candidates of a span and of a relation map unless asked for.
-- **Documents** are the body of their referent as an ordered list of blocks, each with its own ID: a text block, a text chunk with an optional style referent such as a heading, or an embed of a referent, shown in place, so a document is placed, styled and reordered by commands on the document alone. A section is a referent of kind `section`, headed or not, whose details are its body: it belongs to the document it is first embedded in, whose roles it inherits, and stays out of the workspace's referents. An embed is a reference, so a section may be embedded elsewhere too; removing its embed from the document it belongs to deletes it, by the `SectionRemoval` process, while removing one elsewhere only removes the reference.
-- **Workspaces and access:** every document and referent names its parent, so each one reaches a workspace: a document belongs to the referent it is the details of, a referent to a workspace or, for a comment or a section, to the document it annotates or belongs to, and a text chunk to its document. The roles granted on a scope, to users and to the groups `everyone` (readers who are not signed in included) and `signedIn`, are kept by the `Access` aggregate of the scope's ID, which always keeps an owner and never lets a group be one.
+- **Referents** have a kind, an optional label, and aliases with their own IDs; one without a label is shown by the name derived from its body, else by what its kind is called, such as 無題のメモ. The aggregate is a part per state, `absent`, `topic`, `relation` (a topic marked as one), `comment`, `memo`, `section` and `deleted`, so a command a state does not take, such as promoting a topic, is refused as unsupported; each kind has the parent it may have, a workspace for a topic or a memo and a document for a comment or a section, which the validator of `create` checks. A referent's details are the document whose ID `Details.of` derives from the referent's, its UUID v7 with the version digit made 8, so neither holds the other's ID and text is followed up to its referent without a query; whether a referent has details is whether that document exists, and every document is the details of a referent. A comment is a referent of kind `comment`, labeled with the span it annotates, with its text in its details. A memo is a referent of kind `memo`, a page of its workspace, created without a label or a heading: its details are its text, so it is named by its heading once its first block is made one, else by its first line. Writing a memo, and creating one, needs editor, as text does, while the details of other referents need annotator. A memo is the subject of the spans in its text, so a topic lists what the memo says of it among its mentions, but no relation is stated from a memo; memos are left out of the default candidates of a span and of a relation map unless asked for.
+- **Documents** are the body of their referent as an ordered list of blocks, each with its own ID: a text block, a text chunk with an optional style such as the system's heading, or an embed of a referent, shown in place, so a document is placed, styled and reordered by commands on the document alone. Its blocks are the order of the body, and each text chunk's `document` its membership, set once; a text block names only a chunk of its own document. A section is a referent of kind `section`, headed or not, whose details are its body: it belongs to the document it is first embedded in, whose roles it inherits, and stays out of the workspace's referents. An embed is a reference, so a section may be embedded elsewhere too; removing its embed from the document it belongs to deletes it, by the `SectionRemoval` process, while removing one elsewhere only removes the reference.
+- **Workspaces and access:** every document and referent reaches a workspace: a document belongs to the referent it is the details of, a referent to a workspace or, for a comment or a section, to the document it annotates or belongs to, and a text chunk to its document. The roles granted on a scope, to users and to the groups `everyone` (readers who are not signed in included) and `signedIn`, are kept by the `Access` aggregate of the scope's ID, which always keeps an owner and never lets a group be one.
 
 ## Flow
 
-- **Command bus:** sets the actor its caller gives, in place of any the command names, validates the command with its aggregate's `validate`, answering an invalid one with `invalid` and its issues before anything reads it, asks `authorize` whether the actor may send the command, then loads the aggregate from its stream, handles the command, and appends the events with `causationId` set to the command ID. A command whose events are already stored is answered with those events, so retries take effect once. `expectedRevision` is checked only when a command carries it. Just before appending, the bus compares the access index with the one it decided on, and decides again when they differ, so events are appended only on a decision that has taken in every event stored before them; a command that keeps meeting changes fails as `contended`. The comparison and the append run in one turn on the in-memory store.
-- **Command validation:** each aggregate's validator is written by Typia from the union of commands its entity handles (`CommandFromDomainEntity`, without brands), first its kind alone, then the whole command, refusing properties its type does not name, since a payload is stored in its events as it is. `@/shared` takes any validator of the Standard Schema and depends on no library.
-- **Access control:** the access index follows the stored events: the scope tree, the grants, and the creator of each ID. The policy decides by the actor's strongest role on the command's scope or above it, from their own grant, the `signedIn` grant when they are signed in, and the `everyone` grant; an anonymous actor holds only the last, and creating a workspace or opening a scope's access needs a signed-in user; a commenter's own comment and its details are theirs to change, a guest's as well as a user's, by the creator's kind and ID, until it is promoted to a topic, which needs annotator on the workspace that holds it, and a text link end must be visible in the text chunk it names. Writing a section's body needs the role of writing the document it belongs to; a document's block names a text chunk of that document, and an embed a referent the actor may read; a referent names as its details only a document the index does not know yet. Commands of a process manager are sent as the system actor, which the policy allows, since the command that started the process was checked. The roles are in the [glossary](Glossary.md).
+- **Command bus:** sets the actor its caller gives, in place of any the command names, refuses a target whose ID is not a UUID and validates the command with its aggregate's `validate`, answering an invalid one with `invalid` and its issues before anything reads it, asks `authorize` whether the actor may send the command, then loads the aggregate from its stream, runs its `check`, which answers a failed rule as `rejected`, handles the command, and appends the events with `causationId` set to the command ID. A command whose events are already stored is answered with those events, so retries take effect once. `expectedRevision` is checked only when a command carries it. Just before appending, the bus compares the access index with the one it decided on, and decides again when they differ, so events are appended only on a decision that has taken in every event stored before them; a command that keeps meeting changes fails as `contended`. The comparison and the append run in one turn on the in-memory store.
+- **Command validation:** each aggregate's validator is written by Typia from the union of commands its entity handles (`SentCommand`: `CommandFromDomainEntity` without brands, each ID of the payload a UUID), first its kind alone, then the whole command, refusing properties its type does not name, since a payload is stored in its events as it is. Every ID a client sends is a UUID, so no one claims an ID the system derives in another form; a command's ID is not checked, as a process derives the IDs of the commands it sends, such as `<move>/place`.
+- **Domain checks:** the rules that read another aggregate than the one a command is sent to are the aggregate's `check` (`Checks`), given a loader of other aggregates' states: a document's text block names a text chunk of that document (`notInDocument`), and a link's text end, as it is created or its source changed, is visible in the text chunk it names (`spanNotVisible`). The bus runs a check on every attempt, so a retry decides on the state it then loads. `@/shared` takes any validator of the Standard Schema and depends on no library.
+- **Access control:** the access index follows the stored events: the scope tree, the grants, and the creator of each ID. The policy decides by the actor's strongest role on the command's scope or above it, from their own grant, the `signedIn` grant when they are signed in, and the `everyone` grant; an anonymous actor holds only the last, and creating a workspace or opening a scope's access needs a signed-in user; a commenter's own comment and its details are theirs to change, a guest's as well as a user's, by the creator's kind and ID, until it is promoted to a topic, which needs annotator on the workspace that holds it, and a text link end needs the role on the text chunk it names. Writing a section's body needs the role of writing the document it belongs to, and an embed needs a referent the actor may read; creating a document needs an ID of details, of a referent the index knows, and the role of writing that referent's details. The policy reads the access index only, never an aggregate's state. Commands of a process manager are sent as the system actor, which the policy allows, since the command that started the process was checked. The roles are in the [glossary](Glossary.md).
 - **Subscriptions:** a connection to the hub subscribes to streams from a version and watches discovery queries, such as the links on a text chunk or the referents of a workspace, whose answers are the IDs it may read. The hub delivers only the subscribed streams the actor may read, checked at each delivery and resumed from the last version delivered, so a grant lets the missed events through; the first delivery after a subscribe is sent even with no events, so the client knows it has caught up. When a reader loses access to a stream they were sent, the hub tells them to forget it, and sends it from its first event if access returns; each answer is recomputed after every stored event. Events that place moved pieces carry the pieces' texts.
 - **Relation graph:** `RelationGraph` is pure functions over the states of links, referents, text chunks and documents, so a client builds it from the streams it holds. Its edges are those that `relation` links state, one per subject, relation and object, each with its link, and the inverse of each, derived rather than stored: the relation's own inverse, or the inverse of the nearest broader relation, so 父親 ⊂ 親 ⇔ 子 gives 子, or none. A derived edge is left out when a stated edge already gives it, by its relation or a narrower one. Mentions are edges too: an annotation associates its subject, the referent whose details hold its span, with its target, unless a stated edge already links the two. A selection keeps the edges of chosen relations and their sub-relations, and of the inverses derived from them, with the mentions that touch a referent those edges draw, around a referent to a depth. The client reads the graph of a workspace through `linksLabeled` and `linksFrom` of each relation, and for mentions `linksTo` of each referent, then the streams from each span up to its subject.
 - **Process runner:** feeds stored events to a process manager and sends the commands it returns, with IDs derived from the process, so a resent command is recognized. Rejections are fed back as inputs.

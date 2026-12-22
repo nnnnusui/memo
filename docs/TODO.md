@@ -15,6 +15,7 @@ Remaining work, grouped by area: features, UX, infrastructure, and the server.
 - Web UI beyond the prototype: tags, and moving text.
 - Documents: embedding an existing section elsewhere, moving blocks, and setting the kind of a line from the UI; editing across blocks, as recorded in the requirements' open questions.
 - Read models: backlinks, the tag hierarchy, search.
+- A text link end's text chunk: keep it as where the mention was made, or find the chunk from the end's piece, by an index from a piece to the chunks that place it on the server and the client, so it never goes stale once the text moves (step 4 of the plan of one-way references, on hold).
 - Readable history: edit sessions and diffs.
 
 ## UX

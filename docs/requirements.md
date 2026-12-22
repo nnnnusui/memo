@@ -66,10 +66,13 @@ Examples:
 - **First use case:** learning notes.
 - **Text is ordered per text chunk:** the text chunk, not the document, is the aggregate that orders text edits. It is a unit of synchronization, kept apart from the structure of a document.
 - **Text has globally unique IDs**, so text keeps its identity when it moves to another text chunk.
-- **A referent's details are a document:** a referent has at most one, named by its field `details`, so details are edited, synced and annotated like any other text. The document names that referent as its parent, set when it is created and never changed, so text is followed up to its referent without a query; creating it needs the referent to name it already, so the two never disagree. A document has no title: the referent's name stands for it.
+- **A referent's details are a document:** a referent has at most one, whose ID is derived from the referent's, so details are edited, synced and annotated like any other text, and text is followed up to its referent without a query, while neither holds the other's ID and the two never disagree. Every document is the details of a referent. A document has no title: the referent's name stands for it.
+- **Each fact is held in one place, one way:** a reference is a field when it is single-valued and says what a thing is or where it belongs, such as a referent's kind and parent, a link's relation and a block's style; every other relation between referents is a link, many-valued, changed without touching either end, and annotated like any other. A tree is held from child to parent.
+- **An ID is identity only, and a kind is closed:** what the system behaves on, such as the kinds of referent and of link and the system's styles, is a closed set; what users extend, such as relations and styles of their own, is a vocabulary of referents, named by ID. No ID has a meaning of its own, so no one can own or delete one of the system's by creating a referent with its ID, and every ID a client sends is a UUID.
+- **The domain stands alone:** it holds nothing that only access control reads, and checks itself what it needs checked across aggregates; access control follows its events and decides by roles before a command is handled.
 - **Duplicate referents are allowed:** creating a referent checks no names, so two referents with the same label can exist. They are reconciled later, such as by a `sameAs` link between them.
 - **A comment is a referent:** a comment is a referent of kind `comment` with its text in its details, linked from the span like any other referent, so annotations need no second structure. Its label is the annotated span.
-- **Details are created with the referent:** the client that creates a referent creates its details document in the same batch, so no two clients race to create them.
+- **Details are created with the referent:** the client that creates a referent creates its details document in the same batch; as the document's ID is derived, a second client that creates it too is refused.
 - **A referent's summary is the beginning of its details,** for now: a tooltip shows their first characters.
 - **Documents are structured by sections, styled blocks and styled lines** (see [Document Structure](#document-structure)), without fixing the kinds of expression or storing nested data.
 
@@ -78,9 +81,9 @@ Examples:
 A document has a light structure, such as headings, lists and quotes, without a fixed set of kinds and without nested data: a part of it is a section, a referent whose details are its body, and a body is a flat sequence of blocks, so nesting comes from embedding, one stream per level.
 
 ```text
-Referent  { kind, label?, derivedName?, aliases, parent, details }    what it is
-Document  { parent, blocks: [ text(TextChunk, style?) | embed(Referent) ] }   the order of its body
-TextChunk { placement, lineStyles }                                   the unit of editing
+Referent  { kind, label?, derivedName?, aliases, parent }            what it is
+Document  { blocks: [ text(TextChunk, style?) | embed(Referent) ] }   the order of its body, by an ID derived from its referent's
+TextChunk { document, placement, lineStyles }                         the unit of editing, and the document it belongs to
 
 memo
  └ document: [ text (style heading)「買い物」, text, embed § ]
@@ -92,7 +95,7 @@ memo
 - **A section belongs to the document it is first embedded in**, its parent, as a comment belongs to the document it annotates: it inherits that document's roles, writing its body needs the role of writing that document, and it stays out of the workspace's referents. Sections are not moved to another document for now.
 - **An embed is a reference**: a section may be embedded in several places besides the one it belongs to, and every embed is read with the document that shows it. Cycles are detected when reading, where the UI builds the tree. Removing the embed in the document a section belongs to deletes the section, its events kept in the store; an embed elsewhere then shows that it was deleted, and removing one elsewhere only removes the reference.
 - **A block is a text block or an embed**: a text block is a text chunk with an optional style, such as a heading, so a heading is written, styled and annotated as any text is. The heading of a body is its first block, when that block is styled as a heading; a heading style further in is a style only.
-- **The kind of a line is held in its text chunk, by the line break that ends the line**, as an entry to a style referent such as 「リスト」, so kinds grow as a vocabulary and typing anywhere in the line keeps it. It arrives with the text, in the same order, and adds no stream. No referent is created per line, and lines have no depth, so a list is flat for now.
+- **The kind of a line is held in its text chunk, by the line break that ends the line**, as an entry to a style, the system's such as `list` or a referent of the user's, so kinds grow as a vocabulary and typing anywhere in the line keeps it. It arrives with the text, in the same order, and adds no stream. No referent is created per line, and lines have no depth, so a list is flat for now.
 - **A referent is named by its label, else by a derived name**: the label is optional and given by its user; the derived name is written by a process, as the system actor, from what the server stored, as the first line of the heading, else of the body, cut to the length of a summary, only when it changes. Both are in the referent's stream, so lists read names without reading bodies; with neither, the UI shows the name of the kind, such as 無題のメモ. A memo is titled the same way, by the heading of its body, and a new memo or section has no heading until its first block is made one.
 - **Sections are left out of the lists and the candidates by default**, as memos and comments are.
 
@@ -160,9 +163,9 @@ An aggregate is the unit of ordering and consistency. Smaller aggregates process
 | TextChunk | The placement of one text chunk, and the kinds of its lines |
 | Workspace | The root scope: a name |
 | Access | The roles granted on one scope, by user |
-| Document | The referent it is the details of, and the ordered blocks of its body: text blocks, each a text chunk with an optional style, and embedded sections |
-| Referent | One referent: kind, an optional label, a derived name, aliases, whether a topic is marked as a relation, its details document, and its parent: a workspace, or a document, the one a comment annotates or a section belongs to |
-| Link | One link: a source (a span of text in a named text chunk, or a referent), a target referent, a kind, the relation it states if it is a relation, and optionally a period of validity |
+| Document | The ordered blocks of the body of the referent its ID is derived from: text blocks, each a text chunk with an optional style, and embedded sections |
+| Referent | One referent, a state per kind: kind, an optional label, a derived name, aliases, whether a topic is marked as a relation, and its parent: a workspace for a topic or a memo, or a document, the one a comment annotates or a section belongs to |
+| Link | One link: a source (a span of text in a named text chunk, or a referent), a target referent, a kind of a closed set, the relation it states if it is a relation, and optionally a period of validity |
 
 Pieces are immutable values, not aggregates. Annotations, marks and referent-to-referent relations are all links, so there is one structure for them. A link anchored to text refers to characters by piece ID and offset, so it stays valid however the text is moved; its span is read in the current placement order.
 
@@ -200,7 +203,7 @@ Inline styles are marks: links whose target is a style referent, comparable to a
 - **Relation inference:** relations composed of others, such as 叔母 as a sister of a parent, and the transitive closure of a relation, such as 祖先. Decide how they are defined and how far the graph derives them.
 - **Timeline model:** story time differs from narration order, and facts hold for periods. Decide how far the generic relation model covers this before a dedicated model is needed.
 - **Read permissions:** commands are authorized by role before the command bus handles them (see the [glossary](Glossary.md)). How `follow` and rendering hide what a viewer cannot read is open, such as an annotation shown over text that a cross-chunk move placed in another document.
-- **Referent typing:** a fixed set of referent kinds, or user-defined kinds and fields.
+- **User-defined types:** the kinds of referent are a closed set the system behaves on; types and fields a user defines, such as a field 生年月日, would be links labeled with relations. Decide how such a type is declared and shown.
 - **Nested lists:** lines have no depth, so a nested list may become a referent of a kind of its own, whose body holds its items, as a section's body holds its blocks.
 - **Styles of blocks against kinds of lines:** a heading is the style of a text block, while lists and quotes are kinds of lines. Decide where the line between the two lies, and whether one of them is enough.
 - **Lines at the edges:** the last line of a text chunk ends with no line break, so the end of the chunk bounds it or a chunk always ends with one. Merging two lines removes the break of the first, so the second's kind stays unless the client moves the first's kind onto the remaining break in the same flow, as most editors keep the first's.

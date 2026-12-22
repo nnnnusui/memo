@@ -40,7 +40,7 @@ const firstLine = (text: string): string | undefined => {
 
 /**
  * The name a body gives, from the text of its blocks: the first line of its heading, the first block when it is styled
- * `headingStyle`, else, while the heading is empty or there is none, the first line of its first other text block,
+ * as the system's heading, else, while the heading is empty or there is none, the first line of its first other text block,
  * trimmed and cut to `nameLength` with an ellipsis. Only first lines are read, so edits further in never rename it.
  * `undefined` for a body with no text there.
  * @example

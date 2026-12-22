@@ -52,40 +52,46 @@ a field, by a link, by a kind or by an ID.
 ### References held both ways
 
 - **A referent's details are found by its ID.** The ID of the document a referent is described by is derived from the
-  referent's ID (`DocumentId.detailsOf`), so the referent holds no `details` and the document no `parent`.
+  referent's ID (`Details.of`: the referent's UUID v7 with its version digit made 8), so the referent holds no
+  `details` and the document no `parent`.
   `describe`, `described` and `alreadyDescribed` go; the policy no longer checks `notDetails` and `detailsTaken`.
   Whether a referent has details is whether its document exists.
 - **A text chunk's document and a document's blocks stay, as two facts.** `TextChunk.document` is membership: set
   once, the scope access control checks. `Document.blocks` is order, which needs one aggregate to keep a heading first
   and a chunk in one block. The policy keeps checking that a block names only a text chunk of its own document. Order
-  held on each chunk, as a fractional index, would remove the list but split those invariants across aggregates.
+  held on each chunk, as a fractional index, would remove the list but split those invariants across aggregates. The
+  check that a block names a chunk of its own document is a domain check (see below).
 
 ### What only access control read
 
 - **A text end names no text chunk.** Its chunk was only where access control checked the role, and went stale once the
   text moved. Access control finds the chunks that place the end's piece, by the access index, and checks the role on
   the one that shows both ends now.
+- **On hold:** the premise is wrong. The relation graph finds a text end's subject by its chunk (chunk, document, then
+  the referent the document details), as do the web client's relations and the domain check that a text end is
+  visible, so the chunk is not read by access control only. Dropping it needs an index from a piece to the chunks that
+  place it on the server and the client. Waiting on a decision: keep `chunk` as where the mention was made, or derive
+  it from the piece.
 
 ### Checks across aggregates in the domain
 
 - The checks that read another aggregate are domain rules, and move from the policy into the domain as pure functions
   given a loader: a block names a text chunk of its own document, and a text end is visible in a chunk. The command bus
-  takes them as a hook of its own, run before `handle` and after `authorize`, so the policy decides roles only.
+  takes them as a hook of its own, run before `handle` and after `authorize`, so the policy decides roles only, and the
+  authorizer is given no loader.
 
 ### Checked identities
 
-- Every ID a client sends is a UUID, so no one claims an ID the system derives. The domain's ID types carry Typia's
-  `Format<"uuid">`, so the validators of the aggregates check the IDs in payloads; the command bus checks the ID of the
-  target, which no aggregate's validator sees, as `@/shared` defines an ID as a UUID.
+- Every ID a client sends is a UUID, so no one claims an ID the system derives. The domain's ID types become Typia's
+  `Format<"uuid">` in `SentPayload`, which unbrands a payload, so the validators of the aggregates check the IDs in
+  payloads; the command bus checks the ID of the target, which no aggregate's validator sees, as `@/shared` defines an
+  ID as a UUID (`Id.is`). A command's ID in its metadata is not checked, as a process sends commands with IDs derived
+  from what it reacts to, such as `<move>/place`.
 
 ## Open questions
 
 - Inline styles, links from a span to a style, are not built yet: when they are, a link end names a `StyleRef` or the
   link holds one, as no system style is a referent.
-- The scheme of `DocumentId.detailsOf`: a suffix on the referent's ID, readable in logs and needing no dependency, or a
-  UUID v5 of it. Decided in its step.
-- Whether `UnbrandDeep` keeps Typia's tags, or the IDs of `SentCommand` need them added after unbranding. Decided in
-  its step.
 
 ## Steps
 

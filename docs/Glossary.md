@@ -10,7 +10,7 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Block | One item of a document, with its own ID: a text block, a text chunk with an optional style, or an embed of a referent shown in place | `Block`, `BlockId` |
 | Text chunk | The unit that orders text edits: the placement of its text | `TextChunk` aggregate |
 | Line style | | The kind of one line of a text chunk, such as a list item or a quote, held by the line break that ends it and shown as a mark at its start | `TextChunkState.lineStyles`, `LineMarks` |
-| Style | | A referent ID that says how a block or a line is shown; `heading`, `list` and `quote` are built in | `headingStyle`, `listStyle`, `quoteStyle` |
+| Style | | What says how a block or a line is shown: one of the system's, `heading`, `list` and `quote`, or a referent of the user's | `StyleRef`, `SystemStyle` |
 | Piece | A run of text written by one commit; never changes. Not an aggregate | `Piece` |
 | Character reference | One character, as piece ID plus code point offset | `CharRef` |
 | Span | Characters `start` (inclusive) to `end` (exclusive) of one piece | `Span` |
@@ -23,20 +23,20 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Term | On screen | Meaning | In code |
 | --- | --- | --- | --- |
 | Referent | 参照先 | Anything with an ID that a link can point at, whatever it is: its kind says what it is | `Referent` aggregate, `ReferentId`, `ReferentState` |
-| Kind (of a referent) | | Free text that says what a referent is. The kinds that change behavior are constants; any other text is allowed | `ReferentState.kind` |
-| Topic | トピック | A referent of kind `topic`, such as a term or a subject: the kind of a new referent registered from a selected span | `topicKind` |
-| Comment | コメント | A referent of kind `comment`, labeled with the span it annotates, with its text in its details | `commentKind` |
-| Memo | メモ | A referent of kind `memo`, a page of its workspace: its details are its text, which editors write, so it is named by its heading, when its first block is made one, else by its first line. The subject of the spans in its text, but states no relation | `memoKind`, `Annotate.newMemo` |
-| Section | セクション | A referent of kind `section`, a part of a document, without a heading until its first block is made one: its details are its body, embedded in the document it belongs to, whose roles it inherits; removing that embed deletes it | `sectionKind`, `Annotate.newSection`, `SectionRemoval` |
+| Kind (of a referent) | | What a referent is, of a closed set the system behaves on: `topic`, `comment`, `memo` or `section`. Each has a state of its own, with the parent it may have and the commands it takes | `ReferentKind`, `ReferentState` |
+| Topic | トピック | A referent of kind `topic`, such as a term or a subject: the kind of a new referent registered from a selected span | `TopicState` |
+| Comment | コメント | A referent of kind `comment`, labeled with the span it annotates, with its text in its details | `CommentState` |
+| Memo | メモ | A referent of kind `memo`, a page of its workspace: its details are its text, which editors write, so it is named by its heading, when its first block is made one, else by its first line. The subject of the spans in its text, but states no relation | `MemoState`, `Annotate.newMemo` |
+| Section | セクション | A referent of kind `section`, a part of a document, without a heading until its first block is made one: its details are its body, embedded in the document it belongs to, whose roles it inherits; removing that embed deletes it | `SectionState`, `Annotate.newSection`, `SectionRemoval` |
 | Label | 名前 | A referent's name, optional: without one, a referent is shown by its derived name, else by what its kind is called, such as 無題のメモ | `ReferentState.label`, `Referents.nameOf` |
 | Derived name | | The name the system writes from a referent's body, the first line of its heading or of its first text block, whenever an edit changes it | `ReferentState.derivedName`, `startNameDerivation`, `NameIndex` |
 | Promotion | 昇格 | Turning a comment into a topic of its workspace, which goes one way, or marking a topic as a relation, which is taken off again once no link uses it | `Referent.promote`, `Referent.markAsRelation`, `Referent.unmarkAsRelation` |
 | Relation (vocabulary) | 関係 | A topic marked as a relation, such as 父親 or 分野, that labels the links stating it. Being a topic, it is a candidate for a span too | `ReferentState.asRelation`, `isRelation` |
 | Alias | | Another name of a referent, with its own ID so a link can name the alias a text uses | `AliasId`, `ReferentState.aliases` |
-| Details | 詳細 | The document that describes a referent, named by its `details` and created with it | `ReferentState.details` |
+| Details | 詳細 | The document that describes a referent, whose ID is the referent's with its UUID version digit made 8, created with it | `Details.of`, `Details.referentOf` |
 | Summary | | The first characters of a referent's details, shown in a tooltip | `Referents.summarize` |
 | Link | | A typed link from a source to a target, each a text span, a referent or a document: the one structure for annotations, marks, tags and relations. A text span names the text chunk it was selected in | `Link` aggregate, `LinkEnd` |
-| Link kind | | Free text that says what a link means, such as `refersTo`, `tag`, `sameAs`. The kinds the system gives a meaning to are constants | `LinkState.kind`, `LinkKind` |
+| Link kind | | What a link means to the system, of a closed set: `refersTo`, `relation`, `inverseOf` or `subRelationOf`. What a user means by a link is the relation it states | `LinkState.kind`, `LinkKind` |
 | Relation label | 関係 | The relation a `relation` link states, by the ID of a relation referent, apart from its kind so a user's vocabulary cannot break the system's meanings. No other kind of link has one | `LinkState.relation`, `Link.relabel` |
 | Subject | 主語 | The referent a link starts from: its source referent, or for a span, the referent whose details hold it, which a relation stated while annotating the span is from. A span in a comment has none, and no relation is stated from a span in a memo | `RelationGraph.subjectOf` |
 | Inverse | 逆関係 | The relation an `inverseOf` link pairs a relation with, both ways; a symmetric relation is its own inverse. Found through broader relations when a relation has none of its own | `inverseOf`, `RelationGraph.inverse` |
@@ -58,6 +58,7 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Stream | The events of one aggregate, named `{kind}:{id}` | `streamOf` |
 | Target | The kind and ID of the aggregate a command is sent to | `Target` |
 | Command bus | Loads an aggregate, handles a command, and appends its events | `CommandBus` |
+| Check | A rule of an aggregate that reads other aggregates, which the command bus runs before `handle` and after authorization | `AnyAggregate.check`, `Checks` |
 | Event store | Appends events with an expected version, and reads a stream | `EventStore` |
 | Process manager | A pure `react(state, event)` that returns the next commands of a process across aggregates | `ProcessManager` |
 | Process runner | Feeds stored events to a process manager and sends its commands | `ProcessRunner` |
@@ -89,7 +90,7 @@ The command bus asks the policy about each command before handling it. The polic
 | Guest | An anonymous actor, named by the ID the server issued with a secret token; a client that presents the token again is the same guest | `Actor.anonymous`, `createGuestRegistry` |
 | Workspace | The root scope: the referents and documents of a group of people | `Workspace` aggregate, `WorkspaceId` |
 | Scope | Something roles are granted on: a workspace or a document for now, any ID later | `Access` stream ID |
-| Parent | What a document or referent belongs to: for a document, the referent it is the details of; for a referent, a workspace, or for a comment or a section, the document it annotates or belongs to | `DocumentParent`, `ReferentParent` |
+| Parent | What a document or referent belongs to: for a document, the referent it is the details of, found by its ID; for a referent, a workspace, or for a comment or a section, the document it annotates or belongs to | `Details.referentOf`, `ReferentParent` |
 | Scope tree | Which scope an ID belongs to: a text chunk to its document, a document or a referent to its parent, a link to the scope of its source. A read model built from events. Pieces have no scope of their own | `AccessIndex`, on `createScopeIndex` |
 | Creator | The actor of an ID's first event | `AccessNode.creator` |
 | Role | What an actor may do in a scope, each including the ones before it: viewer, commenter, annotator, editor, owner | `Role`, a `RoleLadder` |
