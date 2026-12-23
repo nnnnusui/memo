@@ -31,15 +31,15 @@ export const scopes = createScopeIndex<SampleRole, SampleAttributes>({
       : undefined,
 });
 
-const versions = new Map<string, number>();
+const revisions = new Map<string, number>();
 
 /** A stored event of `stream`, numbered after the ones made before it for the same stream. */
 export const event = (stream: string, kind: string, payload: unknown, actor: Actor = Actor.user("alice")): StoredEvent => {
-  const version = (versions.get(stream) ?? 0) + 1;
-  versions.set(stream, version);
+  const revision = (revisions.get(stream) ?? 0) + 1;
+  revisions.set(stream, revision);
   return {
     stream,
-    version,
+    revision,
     kind,
     payload,
     metadata: { id: DomainEvent.Id.from(crypto.randomUUID()), timestamp: DomainEvent.Timestamp.from(0), actor },
@@ -48,7 +48,7 @@ export const event = (stream: string, kind: string, payload: unknown, actor: Act
 
 /** Book `b`, owned by alice, where bob reads; bob's draft page `d` and alice's page `p` in it. */
 export const sampleIndex = () => {
-  versions.clear();
+  revisions.clear();
   return [
     event("book:b", "created", {}),
     event("access:b", "opened", { scope: "b", owner: "alice" }),

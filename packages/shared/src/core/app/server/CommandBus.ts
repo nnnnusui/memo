@@ -29,8 +29,8 @@ export type DispatchResult = { ok: true; events: StoredEvent[] } | { ok: false; 
 export type CommandBus = {
   /** Handles `command` on `target` as sent by `actor`, which the caller takes from the connection. */
   dispatch: (target: Target, command: AnyCommand, actor: Actor) => Promise<DispatchResult>;
-  /** The current state and version of `target`, built from its events. */
-  load: (target: Target) => Promise<{ state: unknown; version: number }>;
+  /** The current state and revision of `target`, built from its events. */
+  load: (target: Target) => Promise<{ state: unknown; revision: number }>;
 };
 
 /**
@@ -50,7 +50,7 @@ export type CommandBus = {
  *   matches, the system included, so a key another actor used first neither blocks nor answers the command.
  * - The aggregate's `check`, when it has one, is asked next, on every attempt, and a command it fails is answered with
  *   `rejected`, as one that `handle` refuses.
- * - A command with `expectedRevision` is rejected unless the aggregate is at that version. Text commands leave it
+ * - A command with `expectedRevision` is rejected unless the aggregate is at that revision. Text commands leave it
  *   out, since they refer to characters by ID and stay valid when other commands are accepted first.
  * - When another writer appends first, the command is handled again on the new state.
  * - `actor` replaces whatever actor the command's metadata names, and is written into the metadata of its events.
@@ -66,13 +66,13 @@ export const createCommandBus = (p: {
   now?: () => number;
 }): CommandBus => {
   const now = p.now ?? Date.now;
-  const version = p.authorizationVersion ?? (() => undefined);
+  const authorizationVersion = p.authorizationVersion ?? (() => undefined);
 
   const load = async (target: Target) => {
     const aggregate = p.aggregates[target.kind];
     const events = await p.store.read(streamOf(target));
     const state = aggregate ? events.reduce<unknown>((s, e) => aggregate.apply(s, e), undefined) : undefined;
-    return { state, version: events.length, events };
+    return { state, revision: events.length, events };
   };
 
   const dispatch = async (target: Target, sent: AnyCommand, actor: Actor): Promise<DispatchResult> => {
@@ -88,9 +88,9 @@ export const createCommandBus = (p: {
       if (issues.length > 0) return { ok: false, error: { kind: "invalid", issues } };
     }
     const authorize = p.authorize;
-    /** Decides the command, and returns the version decided on, or the error that forbids it. */
+    /** Decides the command, and returns the authorization version decided on, or the error that forbids it. */
     const decide = async (): Promise<{ ok: true; on: unknown } | { ok: false; error: BusError }> => {
-      const on = version();
+      const on = authorizationVersion();
       if (!authorize) return { ok: true, on };
       const authorization = await authorize({ actor, target, command });
       return authorization.ok ? { ok: true, on } : { ok: false, error: { kind: "forbidden", reason: authorization.reason } };
@@ -99,7 +99,7 @@ export const createCommandBus = (p: {
     let decision = await decide();
     if (!decision.ok) return decision;
     for (let attempts = 1; ; ) {
-      const { state, version: streamVersion, events: past } = await load(target);
+      const { state, revision: streamRevision, events: past } = await load(target);
       const key = command.metadata.idempotencyKey;
       const done = key === undefined
         ? []
@@ -112,8 +112,8 @@ export const createCommandBus = (p: {
       }
 
       const expected = command.metadata.expectedRevision;
-      if (expected !== undefined && expected !== streamVersion) {
-        return { ok: false, error: { kind: "revisionMismatch", expected, actual: streamVersion } };
+      if (expected !== undefined && expected !== streamRevision) {
+        return { ok: false, error: { kind: "revisionMismatch", expected, actual: streamRevision } };
       }
 
       let result: ReturnType<AnyAggregate["handle"]>;
@@ -138,16 +138,16 @@ export const createCommandBus = (p: {
           actor,
         },
       }));
-      if (version() !== decision.on) {
+      if (authorizationVersion() !== decision.on) {
         if (attempts === maxAttempts) return { ok: false, error: { kind: "contended", attempts } };
         attempts += 1;
         decision = await decide();
         if (!decision.ok) return decision;
         continue;
       }
-      const appended = await p.store.append(streamOf(target), streamVersion, events);
+      const appended = await p.store.append(streamOf(target), streamRevision, events);
       if (appended.ok) {
-        return { ok: true, events: events.map((event, index) => ({ ...event, stream: streamOf(target), version: streamVersion + index + 1 })) };
+        return { ok: true, events: events.map((event, index) => ({ ...event, stream: streamOf(target), revision: streamRevision + index + 1 })) };
       }
     }
   };
@@ -155,8 +155,8 @@ export const createCommandBus = (p: {
   return {
     dispatch,
     load: async (target) => {
-      const { state, version } = await load(target);
-      return { state, version };
+      const { state, revision } = await load(target);
+      return { state, revision };
     },
   };
 };

@@ -4,15 +4,15 @@ import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
 /** Stored events for the specs of read models, numbered per stream. */
 
-const versions = new Map<string, number>();
+const revisions = new Map<string, number>();
 
 /** A stored event of `stream`, numbered after the ones made before it for the same stream. */
 export const event = (stream: string, kind: string, payload: unknown, actor: Actor = Actor.user("alice")): StoredEvent => {
-  const version = (versions.get(stream) ?? 0) + 1;
-  versions.set(stream, version);
+  const revision = (revisions.get(stream) ?? 0) + 1;
+  revisions.set(stream, revision);
   return {
     stream,
-    version,
+    revision,
     kind,
     payload,
     metadata: { id: DomainEvent.Id.from(crypto.randomUUID()), timestamp: DomainEvent.Timestamp.from(0), actor },
@@ -20,7 +20,7 @@ export const event = (stream: string, kind: string, payload: unknown, actor: Act
 };
 
 /** Starts the numbering of every stream again. */
-export const resetVersions = () => versions.clear();
+export const resetRevisions = () => revisions.clear();
 
 const uuids = new Map<string, string>();
 const names = new Map<string, string>();

@@ -108,7 +108,7 @@ export const createScopeIndex = <R extends string, A extends object>(config: Sco
       return nextGroups ? { ...index, groups: new Map(index.groups).set(id, nextGroups) } : index;
     }
     const change = config.relations(event);
-    const first = event.version === 1;
+    const first = event.revision === 1;
     if (!change && !first) return index;
     const node: ScopeNode<A> = index.nodes.get(id) ?? ({ kind: kindOf(event.stream) } as ScopeNode<A>);
     const creator = first && event.metadata.actor ? { creator: event.metadata.actor } : {};

@@ -187,7 +187,7 @@ Backlinks (where a referent is mentioned), the tag hierarchy, search and timelin
 
 ### Data Store and Hosting
 
-The store needs only "append events to a stream with an expected version" and "read a stream from a version", plus snapshots. On Cloudflare, one Durable Object per aggregate fits this: it orders commands one at a time, stores the stream in its SQLite storage, and holds the WebSocket subscriptions. Projections across aggregates go through a queue into a database such as D1. The domain code stays free of runtime APIs, so it runs on Node.js and on Workers behind the same store interface.
+The store needs only "append events to a stream with an expected revision" and "read a stream from a revision", plus snapshots. On Cloudflare, one Durable Object per aggregate fits this: it orders commands one at a time, stores the stream in its SQLite storage, and holds the WebSocket subscriptions. Projections across aggregates go through a queue into a database such as D1. The domain code stays free of runtime APIs, so it runs on Node.js and on Workers behind the same store interface.
 
 ### Rich Text
 

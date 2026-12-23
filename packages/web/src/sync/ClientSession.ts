@@ -45,7 +45,7 @@ export type FlowStep = { target: Target; kind: string; payload: unknown };
  *
  * - The client reads only the streams it retains: a stream is subscribed while something retains it, while it has
  *   pending commands, and for `grace` milliseconds after both end. The replica is kept after unsubscribing, so
- *   subscribing again resumes after its version. What it holds is read as `cache` until the server has caught it up
+ *   subscribing again resumes after its revision. What it holds is read as `cache` until the server has caught it up
  *   again, and as `fresh` from then on.
  * - IDs that no stream leads to come from watched queries, retained the same way. The last answer of a query is kept
  *   after its watch stops, the same way.
@@ -262,8 +262,8 @@ export const connectClient = (
     if (wanted && !subscribed.has(stream)) {
       subscribed.add(stream);
       caughtUp.delete(stream);
-      // The version is read when the request leaves, so events that arrived meanwhile are not asked for again.
-      request(() => connection.subscribe([{ stream, after: replicas.get(stream)?.version ?? 0 }]));
+      // The revision is read when the request leaves, so events that arrived meanwhile are not asked for again.
+      request(() => connection.subscribe([{ stream, after: replicas.get(stream)?.revision ?? 0 }]));
       changedSoon();
     } else if (!wanted && subscribed.has(stream)) {
       subscribed.delete(stream);

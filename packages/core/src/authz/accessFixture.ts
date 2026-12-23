@@ -2,7 +2,7 @@ import { Actor } from "@/shared/core/es/Actor";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
 import { Details, ReferentId } from "@/core/domain/id";
-import { event as storedEvent, resetVersions, uuidOf } from "@/core/domain/readModel/eventFixture";
+import { event as storedEvent, resetRevisions, uuidOf } from "@/core/domain/readModel/eventFixture";
 
 import { AccessIndex } from "./AccessIndex";
 
@@ -52,7 +52,7 @@ export const indexOf = (events: readonly StoredEvent[]) => events.reduce(AccessI
  * text of `s` to `c`.
  */
 export const sampleIndex = () => {
-  resetVersions();
+  resetRevisions();
   const bob = Actor.user("bob");
   return indexOf([
     event("workspace:w", "created", { id: "w", name: "W" }),

@@ -10,7 +10,7 @@ import type { AnyEvent, StoredEvent } from "@/shared/core/es/runtime/Event";
  */
 export type Replica = {
   confirmed: unknown;
-  version: number;
+  revision: number;
   pending: readonly AnyCommand[];
   rejected: readonly AnyCommand[];
 };
@@ -44,7 +44,7 @@ const predict = (aggregate: AnyAggregate, state: unknown, command: AnyCommand): 
 };
 
 export const Replica = {
-  empty: { confirmed: undefined, version: 0, pending: [], rejected: [] } as Replica,
+  empty: { confirmed: undefined, revision: 0, pending: [], rejected: [] } as Replica,
 
   /** Queues `command`; the caller sends it to the server. */
   submit: (replica: Replica, command: AnyCommand): Replica => ({ ...replica, pending: [...replica.pending, command] }),
@@ -76,21 +76,21 @@ export const Replica = {
   },
 
   /**
-   * Applies server events in version order, skipping those already applied, and drops the pending commands they
-   * confirm. Events must arrive without gaps; a client that missed some reads the stream from `version`.
+   * Applies server events in revision order, skipping those already applied, and drops the pending commands they
+   * confirm. Events must arrive without gaps; a client that missed some reads the stream from `revision`.
    */
   receive: (aggregate: AnyAggregate, replica: Replica, events: readonly StoredEvent[]): Replica => {
-    let { confirmed, version } = replica;
+    let { confirmed, revision } = replica;
     const confirmedCommands = new Set<string>();
-    for (const event of [...events].sort((a, b) => a.version - b.version)) {
-      if (event.version <= version) continue;
-      if (event.version !== version + 1) throw new Error(`Missing events before version ${event.version}`);
+    for (const event of [...events].sort((a, b) => a.revision - b.revision)) {
+      if (event.revision <= revision) continue;
+      if (event.revision !== revision + 1) throw new Error(`Missing events before revision ${event.revision}`);
       confirmed = aggregate.apply(confirmed, event);
-      version = event.version;
+      revision = event.revision;
       if (event.metadata.causationId !== undefined) confirmedCommands.add(event.metadata.causationId);
     }
     const pending = replica.pending.filter((command) => !confirmedCommands.has(command.metadata.id));
-    return { ...replica, confirmed, version, pending };
+    return { ...replica, confirmed, revision, pending };
   },
 
   /** Moves a pending command that the server rejected to the rejected commands, after those rejected before it. */

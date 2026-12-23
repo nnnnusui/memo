@@ -57,10 +57,11 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Idempotency key | What asks for a command to take effect once: a command with a key its actor already used on the stream is answered with the events it led to | `metadata.idempotencyKey` |
 | Event | A fact an aggregate accepted, with an ID only the server makes, and `causationId`, the ID of the command it came from, and `correlationId` | `DomainEvent`, `StoredEvent` |
 | Stream | The events of one aggregate, named `{kind}:{id}` | `streamOf` |
+| Revision | How many events a stream holds: an event's place in its stream, counted from 1, and the state of an aggregate after it, 0 before the first. A command that names one is handled only at that revision | `StoredEvent.revision`, `metadata.expectedRevision` |
 | Target | The kind and ID of the aggregate a command is sent to | `Target` |
 | Command bus | Loads an aggregate, handles a command, and appends its events | `CommandBus` |
 | Check | A rule of an aggregate that reads other aggregates, which the command bus runs before `handle` and after authorization | `AnyAggregate.check`, `Checks` |
-| Event store | Appends events with an expected version, and reads a stream | `EventStore` |
+| Event store | Appends events with an expected revision, and reads a stream | `EventStore` |
 | Process manager | A pure `react(state, event)` that returns the next commands of a process across aggregates | `ProcessManager` |
 | Process runner | Feeds stored events to a process manager and sends its commands | `ProcessRunner` |
 | Replica | A client's state of one stream: confirmed state with pending and rejected commands | `Replica` |
@@ -70,7 +71,7 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Caught up | A subscription the server has made its first delivery to, so the client has every event stored then; sent even with no events | `caughtUp` in `startSubscriptionHub` |
 | Kept answer | The last answer of a query, kept after its watch stops and shown as `cache` when it is watched again, until the server answers anew | `ClientSession.answer`, `ClientSession.answerOrigin` |
 | Local answer | The IDs of streams the client's own commands bring that answer a discovery query, added to the server's answer | `LocalAnswers` |
-| Subscription | A connection's request for the events of a stream from a version, delivered while the actor may read it | `Connection.subscribe`, `startSubscriptionHub` |
+| Subscription | A connection's request for the events of a stream from a revision, delivered while the actor may read it | `Connection.subscribe`, `startSubscriptionHub` |
 | Discovery query | A question whose answer is the IDs to read, such as the links on a text chunk; watched by a connection and answered again after every stored event | `DiscoveryQuery`, `Connection.watch` |
 | Forget | The hub's message that the actor may no longer read a stream they were sent; the client drops what it holds of it | `forget` in `ServerMessage` |
 | Prediction | Showing a command's result at once by handling it on the client | `Replica.submit` |

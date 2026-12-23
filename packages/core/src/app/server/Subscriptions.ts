@@ -9,7 +9,7 @@ import type { EventStore } from "@/shared/core/infra/EventStore";
 /**
  * What the server sends a connection:
  *
- * - `events`: the next events of a subscribed stream, in version order and without gaps, with the text of the pieces
+ * - `events`: the next events of a subscribed stream, in revision order and without gaps, with the text of the pieces
  *   their `rangePlaced` places, since those were written in another stream. The first after a subscribe is sent even
  *   with no events, once the client has every event stored, so it knows its state is the server's.
  * - `answer`: the IDs that answer a watched query, sent when they change.
@@ -21,7 +21,7 @@ export type ServerMessage
     | { kind: "answer"; watch: string; ids: string[] }
     | { kind: "forget"; stream: string };
 
-/** One stream to subscribe to, with the version the client already has. */
+/** One stream to subscribe to, with the revision the client already has. */
 export type StreamFrom = { stream: string; after: number };
 
 /** The requests of one connection, the ones a WebSocket will carry. */
@@ -55,7 +55,7 @@ type Watch = { query: DiscoveryQuery; last: string | undefined };
  *
  * - Whether the actor may read a stream is asked at each delivery, not only when subscribing: a stream not created yet
  *   can be subscribed to, and a reader whose role is revoked gets no further events and is told to forget the stream.
- * - A delivery starts after the version last delivered to the subscription, so events withheld while the actor could
+ * - A delivery starts after the revision last delivered to the subscription, so events withheld while the actor could
  *   not read them follow once they can, and a replica never sees a gap.
  * - Watched answers are recomputed after every stored event, filtered by `canRead`, and sent when they change.
  *
@@ -101,7 +101,7 @@ export const startSubscriptionHub = (p: {
     const watches = new Map<string, Watch>();
 
     /**
-     * Delivers what `stream` holds after the last delivered version, if the actor may read it. One at a time. The first
+     * Delivers what `stream` holds after the last delivered revision, if the actor may read it. One at a time. The first
      * delivery of a subscription is sent even with no events, so the client knows it has caught up.
      */
     const flush = (stream: string) => {
@@ -124,7 +124,7 @@ export const startSubscriptionHub = (p: {
           return;
         }
         subscription.caughtUp = true;
-        subscription.delivered = events[events.length - 1]!.version;
+        subscription.delivered = events[events.length - 1]!.revision;
         deliver({ kind: "events", stream, events, pieces: placedPieces(events) });
       });
     };

@@ -27,7 +27,7 @@ export function ServerPane(props: { server: LocalServer }) {
         <For each={events()}>
           {(event) => (
             <li class="flex gap-2">
-              <span class="shrink-0 text-dim">{event.stream.slice(0, event.stream.indexOf(":"))}#{event.version}</span>
+              <span class="shrink-0 text-dim">{event.stream.slice(0, event.stream.indexOf(":"))}#{event.revision}</span>
               <span class="shrink-0 text-link">{event.kind}</span>
               <span class="truncate text-dim">{summary(event.payload)}</span>
             </li>

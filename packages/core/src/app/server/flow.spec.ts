@@ -108,7 +108,7 @@ describe("chunk editing", () => {
     const first = await t.bus.dispatch(t.chunk(id), command, user);
     const second = await t.bus.dispatch(t.chunk(id), command, user);
     expect(second).toEqual(first);
-    expect((await t.bus.load(t.chunk(id))).version).toBe(2);
+    expect((await t.bus.load(t.chunk(id))).revision).toBe(2);
   });
 });
 

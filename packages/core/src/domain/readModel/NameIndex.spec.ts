@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Block } from "../model/Document";
 import { StyleRef } from "../model/Vocabulary";
 import { Details, ReferentId, type TextChunkId } from "../id";
-import { event, resetVersions, uuidOf } from "./eventFixture";
+import { event, resetRevisions, uuidOf } from "./eventFixture";
 import { createNameIndex, derivedName, nameLength } from "./NameIndex";
 
 const text = (id: string, chunk: string, style?: StyleRef) => ({ id, kind: "text", chunk, ...(style ? { style } : {}) }) as Block;
@@ -24,7 +24,7 @@ describe("derivedName", () => {
 
 describe("NameIndex", () => {
   it("tells the referents an event may rename, and derives their names from what is stored", () => {
-    resetVersions();
+    resetRevisions();
     const index = createNameIndex();
     const piece = { id: "p", text: "見出し\n本文" };
     const s = ReferentId.from(uuidOf("s"));

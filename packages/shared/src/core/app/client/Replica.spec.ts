@@ -22,12 +22,12 @@ const words: AnyAggregate = {
   },
 };
 
-const stored = (version: number, word: string): StoredEvent => ({
+const stored = (revision: number, word: string): StoredEvent => ({
   kind: "added",
   payload: { word },
   stream: "words:w",
-  version,
-  metadata: { id: `e${version}`, timestamp: 0 },
+  revision,
+  metadata: { id: `e${revision}`, timestamp: 0 },
 } as unknown as StoredEvent);
 
 describe("Replica layers", () => {

@@ -161,7 +161,7 @@ describe("command bus idempotency", () => {
     const send = (actor: Actor) => bus.dispatch({ kind: "counter", id: c }, Command.create("add", {}, { idempotencyKey: "k" }), actor);
     await send(Actor.user("mallory"));
     const system = await send(Actor.system);
-    expect(system).toMatchObject({ ok: true, events: [{ version: 2, metadata: { actor: Actor.system } }] });
+    expect(system).toMatchObject({ ok: true, events: [{ revision: 2, metadata: { actor: Actor.system } }] });
     expect(await store.read(`counter:${c}`)).toHaveLength(2);
   });
 

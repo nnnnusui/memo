@@ -65,7 +65,7 @@ describe("client sessions on a local server", () => {
     expect(a.answer(query)).toHaveLength(1);
   });
 
-  it("read only what they retain, and resume a stream retained again after the version they kept", async () => {
+  it("read only what they retain, and resume a stream retained again after the revision they kept", async () => {
     const { server, chunk, a } = await setup();
     const target = { kind: "textChunk", id: chunk };
     expect(a.subscribed()).toEqual([`textChunk:${chunk}`]);

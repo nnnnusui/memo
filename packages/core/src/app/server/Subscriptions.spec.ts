@@ -53,27 +53,27 @@ const setup = async () => {
   return { send, connect, runner, workspace, document, s, t, piece };
 };
 
-const versionsOf = (received: readonly ServerMessage[], stream: string) =>
+const revisionsOf = (received: readonly ServerMessage[], stream: string) =>
   received.flatMap((message) => (message.kind === "events" && message.stream === stream ? message.events : []))
-    .map((event) => event.version);
+    .map((event) => event.revision);
 
 describe("subscription hub", () => {
-  it("sends the subscribed streams only, from the version the client has, then each new event", async () => {
+  it("sends the subscribed streams only, from the revision the client has, then each new event", async () => {
     const t = await setup();
     const a = t.connect("alice");
     a.connection.subscribe([{ stream: `textChunk:${t.s}`, after: 1 }]);
     await settle();
-    expect(versionsOf(a.received, `textChunk:${t.s}`)).toEqual([2]);
-    expect(versionsOf(a.received, `textChunk:${t.t}`)).toEqual([]);
+    expect(revisionsOf(a.received, `textChunk:${t.s}`)).toEqual([2]);
+    expect(revisionsOf(a.received, `textChunk:${t.t}`)).toEqual([]);
 
     await t.send({ kind: "textChunk", id: t.s }, "writeText", { piece: { id: PieceId.generate(), text: "!" }, after: null });
     await settle();
-    expect(versionsOf(a.received, `textChunk:${t.s}`)).toEqual([2, 3]);
+    expect(revisionsOf(a.received, `textChunk:${t.s}`)).toEqual([2, 3]);
 
     a.connection.unsubscribe([`textChunk:${t.s}`]);
     await t.send({ kind: "textChunk", id: t.s }, "writeText", { piece: { id: PieceId.generate(), text: "?" }, after: null });
     await settle();
-    expect(versionsOf(a.received, `textChunk:${t.s}`)).toEqual([2, 3]);
+    expect(revisionsOf(a.received, `textChunk:${t.s}`)).toEqual([2, 3]);
   });
 
   it("tells a client that already has every event of a stream that it has caught up, once per subscription", async () => {
@@ -99,16 +99,16 @@ describe("subscription hub", () => {
     const b = t.connect("bob");
     b.connection.subscribe([{ stream: `textChunk:${t.s}`, after: 0 }]);
     await settle();
-    expect(versionsOf(b.received, `textChunk:${t.s}`)).toEqual([]);
+    expect(revisionsOf(b.received, `textChunk:${t.s}`)).toEqual([]);
 
     await t.send({ kind: "access", id: t.workspace }, "grant", { user: "bob", role: "viewer" });
     await settle();
-    expect(versionsOf(b.received, `textChunk:${t.s}`)).toEqual([1, 2]);
+    expect(revisionsOf(b.received, `textChunk:${t.s}`)).toEqual([1, 2]);
 
     await t.send({ kind: "access", id: t.workspace }, "revoke", { user: "bob" });
     await t.send({ kind: "textChunk", id: t.s }, "writeText", { piece: { id: PieceId.generate(), text: "!" }, after: null });
     await settle();
-    expect(versionsOf(b.received, `textChunk:${t.s}`)).toEqual([1, 2]);
+    expect(revisionsOf(b.received, `textChunk:${t.s}`)).toEqual([1, 2]);
   });
 
   it("tells a reader whose role is revoked to forget the stream, and sends it from the first event once they may read again", async () => {
@@ -132,7 +132,7 @@ describe("subscription hub", () => {
     b.received.length = 0;
     await t.send({ kind: "access", id: t.workspace }, "grant", { user: "bob", role: "viewer" });
     await settle();
-    expect(versionsOf(b.received, stream)).toEqual([1, 2]);
+    expect(revisionsOf(b.received, stream)).toEqual([1, 2]);
   });
 
   it("answers a watched query, and again when the answer changes", async () => {
