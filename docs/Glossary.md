@@ -92,22 +92,24 @@ The command bus asks the policy about each command before handling it. The polic
 | Actor | Who sends a command: a user, set by the server from the connection; anonymous, a guest whose connection is not signed in, named by its guest ID; or the system, for the commands of a process manager. Recorded in the metadata of the command's events | `Actor` |
 | Guest | An anonymous actor, named by the ID the server issued with a secret token; a client that presents the token again is the same guest | `Actor.anonymous`, `createGuestRegistry` |
 | Workspace | The root scope: the referents and documents of a group of people | `Workspace` aggregate, `WorkspaceId` |
-| Scope | Something roles are granted on: a workspace or a document for now, any ID later | `Access` stream ID |
+| Scope | Something roles are granted on: any ID, once its access is opened; the web prototype opens workspaces and documents | `Access` stream ID |
+| Access | The access aggregate of one ID: its kind, its parent in the scope tree, the attributes the rules read, and the roles granted on it once opened | `Access`, made by `createAccess` |
+| Access effect | A command to the access of an ID that the application sends as the system when a domain event creates or moves the ID | `AccessChanges`, `effects` of `createCommandBus` |
 | Parent | What a document or referent belongs to: for a document, the referent it is the details of, found by its ID; for a referent, a workspace, or for a comment or a section, the document it annotates or belongs to | `Details.referentOf`, `ReferentParent` |
-| Scope tree | Which scope an ID belongs to: a text chunk to its document, a document or a referent to its parent, a link to the scope of its source. A read model built from events. Pieces have no scope of their own | `AccessIndex`, on `createScopeIndex` |
-| Creator | The actor of an ID's first event | `AccessNode.creator` |
+| Scope tree | Which scope an ID belongs to: a text chunk to its document, a document or a referent to its parent, a link to the scope of its source. Held by the parents of the accesses, read at their latest. Pieces have no scope of their own | `Access.parent`, `createScopes` |
+| Creator | The actor of an ID's first event | `facts.created.actor` |
 | Role | What an actor may do in a scope, each including the ones before it: viewer, commenter, annotator, editor, owner | `Role`, a `RoleLadder` |
 | Viewer | Reads | `"viewer"` |
 | Commenter | An annotator limited to the kind `comment`: creates comments and their annotations, and changes or removes their own, with their details | `"commenter"` |
 | Annotator | Creates and changes annotations and referents of any kind but memos, with their details | `"annotator"` |
 | Editor | Edits the text of documents, and creates and writes memos | `"editor"` |
 | Owner | Grants and revokes roles | `"owner"` |
-| Grant | A role given to a user or a group on a scope, held by the scope's access aggregate, which always keeps an owner | `Access`, made by `createAccess` |
+| Grant | A role given to a user or a group on a scope, held by the scope's access once it is opened, which then always keeps an owner | `Access` |
 | Group | Who a role can be granted to besides a named user: everyone, readers who are not signed in included, or every signed-in user. Never an owner | `Group`: `"everyone"`, `"signedIn"` |
 | Policy | The check the command bus runs before handling a command: whether the actor's role allows it on the target | `createPolicy`, on `createAuthorizer` |
-| Authorization version | What a decision was made on, such as the access index; the bus decides again when it changes before the events are appended | `authorizationVersion` of `createCommandBus` |
 | Rule | How one command of one target kind is decided, with a fallback for the other commands of the kind; a command without one is forbidden | `Rule`, `Rules` |
-| Elevation | A role raised on a node and below it by what the index knows of the node, such as for the creator of a comment | `elevate` of `createScopeIndex` |
+| Delegation | A role a node gives, on it and below it, to an actor who holds a lesser one there, as far as the domain's rule allows, such as editor on a comment to its commenters | `delegate` of `createScopes` |
+| Domain default | The authority of a command that access control passes on to the rule of its aggregate, which decides by its own state, such as who created a comment, and may refuse it as `notCreator` | `domainDefault`, `metadata.authority`, `Checks` |
 
 ## Web Prototype
 

@@ -1,9 +1,8 @@
 import { aggregates } from "@/core/app/common/aggregates";
-import { canRead } from "@/core/authz/Policy";
 import { CrossChunkMove } from "@/core/domain/editing/CrossChunkMove";
 import { SectionRemoval } from "@/core/domain/model/SectionRemoval";
 import { startNameDerivation } from "@/core/app/server/NameDerivation";
-import { startAccessControl } from "@/core/app/server/AccessControl";
+import { createAccessControl } from "@/core/app/server/AccessControl";
 import { createCommandBus, type DispatchResult } from "@/shared/core/app/server/CommandBus";
 import { createMemoryEventStore } from "@/shared/core/infra/EventStore";
 import { createGuestRegistry, type GuestSession } from "@/shared/core/app/server/Guests";
@@ -47,10 +46,9 @@ export type LocalServer = {
 /** Starts a server with an empty store. */
 export const startLocalServer = (): LocalServer => {
   const store = createMemoryEventStore();
-  // The policy reads aggregates through the bus that asks it; `bus` is read only once a command arrives.
-  const access = startAccessControl({ store });
-  const bus = createCommandBus({ store, aggregates, authorize: access.authorize, authorizationVersion: access.index });
-  const hub = startSubscriptionHub({ store, canRead: (actor, target) => canRead(access.index(), actor, target) });
+  const access = createAccessControl({ store });
+  const bus = createCommandBus({ store, aggregates, authorize: access.authorize, effects: access.effects });
+  const hub = startSubscriptionHub({ store, canRead: access.canRead });
   const log: StoredEvent[] = [];
   const listeners = new Set<ServerListener>();
   const unsubscribe = store.subscribe((events) => {
@@ -78,7 +76,6 @@ export const startLocalServer = (): LocalServer => {
       for (const runner of runners) runner.stop();
       names.stop();
       hub.stop();
-      access.stop();
       unsubscribe();
       listeners.clear();
     },

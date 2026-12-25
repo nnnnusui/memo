@@ -90,7 +90,6 @@ describe("Relations over a client session", () => {
     const workspace = WorkspaceId.generate();
     await run([
       { target: { kind: "workspace", id: workspace }, kind: "create", payload: { id: workspace, name: "W" } },
-      { target: { kind: "access", id: workspace }, kind: "open", payload: { scope: workspace, owner: "A" } },
     ]);
     const a = Annotate.referentWithDetails("topic", "Aさん", { kind: "workspace", id: workspace });
     const b = Annotate.referentWithDetails("topic", "Bさん", { kind: "workspace", id: workspace });

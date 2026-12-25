@@ -20,6 +20,12 @@ export type DomainCommandInput<Kind, Payload> = {
   payload: Payload;
 };
 
+/**
+ * How a command is allowed: `domainDefault` when access control passes it on to the rule of the aggregate it is sent
+ * to, which decides by its own state, such as who created a comment.
+ */
+export type Authority = "granted" | "domainDefault";
+
 export type DomainCommandMetadata = {
   expectedRevision?: number;
   id: typeof DomainCommandId.type;
@@ -35,4 +41,6 @@ export type DomainCommandMetadata = {
   idempotencyKey?: string;
   /** Who sent the command, set by the server; a client's own value is replaced. */
   actor?: Actor;
+  /** `domainDefault` when access control passes the command on to its aggregate's rule; set by the server only. */
+  authority?: "domainDefault";
 };

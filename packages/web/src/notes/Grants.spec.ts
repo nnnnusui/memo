@@ -9,7 +9,7 @@ const views = (grants: Record<string, Record<string, string>>) => ({
     if (target.kind !== "access" || !grants[target.id]) return undefined;
     const { everyone, signedIn, ...users } = grants[target.id]!;
     const groups = { ...(everyone ? { everyone } : {}), ...(signedIn ? { signedIn } : {}) };
-    return { scope: target.id, grants: users, groups };
+    return { scope: target.id, opened: true, grants: users, groups };
   },
   pieceText: () => undefined,
 });

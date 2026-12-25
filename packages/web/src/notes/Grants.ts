@@ -6,12 +6,18 @@ import type { Views } from "./Referents";
 
 const accessOf = (views: Views, scope: string) => views.view({ kind: "access", id: scope }) as AccessState | undefined;
 
+/** The access of `scope` once it is opened, as an access that is not inherits every role and grants none. */
+const openedOf = (views: Views, scope: string) => {
+  const access = accessOf(views, scope);
+  return access?.opened ? access : undefined;
+};
+
 /** The roles granted on `scope` by user, or `undefined` while its access is not known or was never opened. */
-const on = (views: Views, scope: string): Readonly<Record<string, Role>> | undefined => accessOf(views, scope)?.grants;
+const on = (views: Views, scope: string): Readonly<Record<string, Role>> | undefined => openedOf(views, scope)?.grants;
 
 /** The roles granted on `scope` to groups, or `undefined` while its access is not known or was never opened. */
 const groupsOn = (views: Views, scope: string): Readonly<Partial<Record<Group, Role>>> | undefined =>
-  accessOf(views, scope)?.groups;
+  openedOf(views, scope)?.groups;
 
 /** The role of `group` through `scopes`, ordered from the top: the strongest one it is granted on any of them. */
 const groupRoleOf = (views: Views, scopes: readonly string[], group: Group): Role | undefined =>

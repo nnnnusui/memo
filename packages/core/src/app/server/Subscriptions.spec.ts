@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { canRead } from "@/core/authz/Policy";
 import { aggregates } from "@/core/app/common/aggregates";
 import { Details, LinkId, MoveId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
 import { CrossChunkMove } from "@/core/domain/editing/CrossChunkMove";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, type Target } from "@/shared/core/es/runtime/Command";
 
-import { startAccessControl } from "./AccessControl";
+import { createAccessControl } from "./AccessControl";
 import { createCommandBus } from "@/shared/core/app/server/CommandBus";
 import { createMemoryEventStore } from "@/shared/core/infra/EventStore";
 import { createProcessRunner } from "@/shared/core/app/server/ProcessRunner";
@@ -18,9 +17,9 @@ const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 /** A server with a workspace that alice owns, a document in it, and two text chunks, `s` written and `t` empty. */
 const setup = async () => {
   const store = createMemoryEventStore();
-  const access = startAccessControl({ store });
-  const bus = createCommandBus({ store, aggregates, authorize: access.authorize, authorizationVersion: access.index });
-  const hub = startSubscriptionHub({ store, canRead: (actor, target) => canRead(access.index(), actor, target) });
+  const access = createAccessControl({ store });
+  const bus = createCommandBus({ store, aggregates, authorize: access.authorize, effects: access.effects });
+  const hub = startSubscriptionHub({ store, canRead: access.canRead });
   const runner = createProcessRunner({ store, bus, process: CrossChunkMove });
 
   const alice = Actor.user("alice");
@@ -35,7 +34,6 @@ const setup = async () => {
   const t = TextChunkId.generate();
   const piece = { id: PieceId.generate(), text: "Hello" };
   await send({ kind: "workspace", id: workspace }, "create", { id: workspace, name: "W" });
-  await send({ kind: "access", id: workspace }, "open", { scope: workspace, owner: "alice" });
   await send({ kind: "referent", id: memo }, "create", {
     id: memo, kind: "memo", label: "D", parent: { kind: "workspace", id: workspace },
   });
@@ -149,6 +147,7 @@ describe("subscription hub", () => {
 
     const eve = t.connect("eve");
     eve.connection.watch("w1", { kind: "linksOfChunk", chunk: t.s });
+    await settle();
     expect(eve.received).toEqual([{ kind: "answer", watch: "w1", ids: [] }]);
   });
 

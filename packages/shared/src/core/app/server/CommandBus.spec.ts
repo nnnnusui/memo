@@ -16,74 +16,46 @@ const counter: AnyAggregate = {
   apply: (state: number | undefined) => (state ?? 0) + 1,
 };
 
-/**
- * A bus whose `authorize` allows while `allowed` holds, and waits for `gate` the first time it is asked, so that a
- * test can change what it reads while a decision is in flight. `version` stands for the access index.
- */
-const setup = () => {
-  const store = createMemoryEventStore();
-  const access = { allowed: true, version: 0, asked: 0 };
-  let open!: () => void;
-  const gate = new Promise<void>((resolve) => {
-    open = resolve;
-  });
-  const bus = createCommandBus({
-    store,
-    aggregates: { counter },
-    authorize: async () => {
-      access.asked += 1;
-      const allowed = access.allowed;
-      if (access.asked === 1) await gate;
-      return allowed ? { ok: true } : { ok: false, reason: "revoked" };
-    },
-    authorizationVersion: () => access.version,
-  });
-  const target = { kind: "counter", id: c };
-  const dispatch = () => bus.dispatch(target, Command.create("add", {}), Actor.user("bob"));
-  return { store, access, open, dispatch };
+/** A counter that records each command it handles, so a test can see the metadata the bus gave it. */
+const recording = () => {
+  const handled: AnyCommand[] = [];
+  const aggregate: AnyAggregate = { ...counter, handle: (state, command) => (handled.push(command), counter.handle(state, command)) };
+  return { handled, aggregate };
 };
 
-describe("createCommandBus with an authorization version", () => {
-  it("decides again when access changes while a command is decided, and appends nothing once it is revoked", async () => {
-    const { store, access, open, dispatch } = setup();
-    const result = dispatch();
-    access.allowed = false;
-    access.version += 1;
-    open();
-    expect(await result).toEqual({ ok: false, error: { kind: "forbidden", reason: "revoked" } });
-    expect(access.asked).toBe(2);
-    expect(await store.read(`counter:${c}`)).toEqual([]);
+describe("createCommandBus authority", () => {
+  it("writes `domainDefault` into the command's metadata when authorize passes it on, and drops what the sender wrote", async () => {
+    const { handled, aggregate } = recording();
+    let authority: "granted" | "domainDefault" = "domainDefault";
+    const bus = createCommandBus({
+      store: createMemoryEventStore(),
+      aggregates: { counter: aggregate },
+      authorize: async () => ({ ok: true, authority }),
+    });
+    const target = { kind: "counter", id: c };
+    await bus.dispatch(target, Command.create("add", {}), Actor.user("bob"));
+    authority = "granted";
+    const claimed = Command.create("add", {});
+    await bus.dispatch(target, { ...claimed, metadata: { ...claimed.metadata, authority: "domainDefault" } }, Actor.user("bob"));
+    expect(handled.map((command) => command.metadata.authority)).toEqual(["domainDefault", undefined]);
   });
+});
 
-  it("appends on the second decision when access still allows the command", async () => {
-    const { store, access, open, dispatch } = setup();
-    const result = dispatch();
-    access.version += 1;
-    open();
-    expect(await result).toMatchObject({ ok: true });
-    expect(access.asked).toBe(2);
-    expect(await store.read(`counter:${c}`)).toHaveLength(1);
-  });
-
-  it("decides once when access does not change", async () => {
-    const { access, open, dispatch } = setup();
-    open();
-    expect(await dispatch()).toMatchObject({ ok: true });
-    expect(access.asked).toBe(1);
-  });
-
-  it("gives up as contended when access changes at every decision", async () => {
-    const { store, access, open } = setup();
-    open();
+describe("createCommandBus effects", () => {
+  it("sends the effects of each appended event as the system before it answers", async () => {
+    const store = createMemoryEventStore();
     const bus = createCommandBus({
       store,
-      aggregates: { counter },
-      authorize: async () => ({ ok: true }),
-      authorizationVersion: () => (access.version += 1),
+      aggregates: { counter, limit: counter },
+      effects: (event) => (event.stream === `counter:${c}`
+        ? [{ target: { kind: "limit", id: l }, command: Command.create("add", {}, { idempotencyKey: `${event.metadata.id}/limit` }) }]
+        : []),
     });
     const result = await bus.dispatch({ kind: "counter", id: c }, Command.create("add", {}), Actor.user("bob"));
-    expect(result).toEqual({ ok: false, error: { kind: "contended", attempts: 8 } });
-    expect(await store.read(`counter:${c}`)).toEqual([]);
+    expect(result).toMatchObject({ ok: true });
+    const limit = await store.read(`limit:${l}`);
+    expect(limit).toHaveLength(1);
+    expect(limit[0]!.metadata.actor).toEqual(Actor.system);
   });
 });
 

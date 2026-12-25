@@ -1,6 +1,8 @@
 import type { Actor } from "../es/Actor";
 import type { AnyCommand, Target } from "../es/runtime/Command";
-import type { ScopeIndex, ScopeIndexState, ScopeNode } from "./ScopeIndex";
+import type { AccessState } from "./Access";
+import type { Authority } from "../es/DomainCommand";
+import type { AccessLoader, Scopes } from "./Scopes";
 
 /** Whether `actor` may send `command` to `target`. */
 export type AuthorizationRequest = { actor: Actor; target: Target; command: AnyCommand };
@@ -12,12 +14,13 @@ export type EngineReason<R extends string>
     | { kind: "noRule"; target: string; command: string }
     | { kind: "malformed" };
 
-export type Decision<Reason> = { ok: true } | { ok: false; reason: Reason };
+/** Allowed with the authority it is allowed by, or forbidden with a reason to show. */
+export type Decision<Reason> = { ok: true; authority: Authority } | { ok: false; reason: Reason };
 
 /**
- * What a rule is given: the request, with the payload as a record, and the scope index to look roles up in. `user` is
- * the actor's ID when they are signed in, and `undefined` for an anonymous actor. A rule sees no aggregate's state: a
- * rule that reads one belongs to the domain, as an aggregate's `check`.
+ * What a rule is given: the request, with the payload as a record, and the latest access of any ID to look roles up
+ * in. `user` is the actor's ID when they are signed in, and `undefined` for an anonymous actor. A rule sees no
+ * aggregate's state: what one decides by its state is passed on to it as `domainDefault`.
  */
 export type RuleContext<R extends string, A extends object, Reason> = {
   actor: Actor;
@@ -26,11 +29,13 @@ export type RuleContext<R extends string, A extends object, Reason> = {
   command: AnyCommand;
   /** The command's payload, or an empty record when it is not one. */
   payload: Readonly<Record<string, unknown>>;
-  index: ScopeIndexState<R, A>;
-  node: (id: string) => ScopeNode<A> | undefined;
-  roleOf: (scope: string) => R | undefined;
-  /** Allowed when the actor holds `role` or above on `scope`. */
-  needs: (role: R, scope: string) => Decision<Reason>;
+  access: (id: string) => Promise<AccessState<R, A> | undefined>;
+  roleOf: (scope: string) => Promise<R | undefined>;
+  /**
+   * Allowed when the actor holds `role` or above on `scope`; passed on to the domain's rule when only a node above or
+   * at `scope` delegates it to them.
+   */
+  needs: (role: R, scope: string) => Promise<Decision<Reason>>;
 };
 
 export type Rule<R extends string, A extends object, Reason> =
@@ -40,11 +45,15 @@ export type Rule<R extends string, A extends object, Reason> =
 export type Rules<R extends string, A extends object, Reason> =
   Readonly<Record<string, Readonly<Record<string, Rule<R, A, Reason>>>>>;
 
-export const allowed: Decision<never> = { ok: true };
+/** Allowed by a role. */
+export const allowed: Decision<never> = { ok: true, authority: "granted" };
+/** Allowed as far as the domain's rule allows. */
+export const byDomain: Decision<never> = { ok: true, authority: "domainDefault" };
 export const forbidden = <Reason>(reason: Reason): Decision<Reason> => ({ ok: false, reason });
 
 /**
- * Runs `rules` in order and gives the first that forbids, or allowed when none does.
+ * Runs `rules` in order and gives the first that forbids, or allowed when none does: by the domain's rule when any of
+ * them passes the command on to it.
  * @example
  * ```ts
  * const move = all(writesIn("source"), writesIn("target"));
@@ -53,33 +62,35 @@ export const forbidden = <Reason>(reason: Reason): Decision<Reason> => ({ ok: fa
 const all = <R extends string, A extends object, Reason>(
   ...rules: readonly Rule<R, A, Reason>[]
 ): Rule<R, A, Reason> => async (context) => {
+  let decided: Decision<Reason> = allowed;
   for (const rule of rules) {
     const decision = await rule(context);
     if (!decision.ok) return decision;
+    if (decision.authority === "domainDefault") decided = decision;
   }
-  return allowed;
+  return decided;
 };
 
 export const Rule = { all };
 
 /**
- * Decides commands by `rules` over the index of `scopes`: the policy decision point that a command bus asks before it
- * handles a command. It is fail-closed: a target kind without rules is an unknown scope, and a command without a rule
- * or a `"*"` rule of its kind is forbidden. Commands of the system actor are allowed, since a process manager sends
- * them for a command that was checked.
+ * Decides commands by `rules` over the accesses `load` gives: the policy decision point that a command bus asks before
+ * it handles a command. It is fail-closed: a target kind without rules is an unknown scope, and a command without a
+ * rule or a `"*"` rule of its kind is forbidden. Commands of the system actor are allowed, since a process manager or
+ * an effect sends them for a command that was checked. Each access is loaded once per decision.
  * @example
  * ```ts
  * const authorize = createAuthorizer({
  *   scopes,
- *   index: () => index,
+ *   load: (id) => loadAccess(id),
  *   rules: { textChunk: { "*": ({ target, needs }) => needs("editor", target.id) } },
  * });
  * await authorize({ actor, target, command });
  * ```
  */
 export const createAuthorizer = <R extends string, A extends object, Reason = never>(p: {
-  scopes: ScopeIndex<R, A>;
-  index: () => ScopeIndexState<R, A>;
+  scopes: Scopes<R, A>;
+  load: AccessLoader<R, A>;
   rules: Rules<R, A, EngineReason<R> | Reason>;
 }) => async ({ actor, target, command }: AuthorizationRequest): Promise<Decision<EngineReason<R> | Reason>> => {
   if (actor.kind === "system") return allowed;
@@ -88,9 +99,13 @@ export const createAuthorizer = <R extends string, A extends object, Reason = ne
   const rule = byCommand[command.kind] ?? byCommand["*"];
   if (!rule) return forbidden({ kind: "noRule", target: target.kind, command: command.kind });
 
-  const index = p.index();
+  const loaded = new Map<string, Promise<AccessState<R, A> | undefined>>();
+  const load: AccessLoader<R, A> = (id) => {
+    const found = loaded.get(id) ?? p.load(id);
+    loaded.set(id, found);
+    return found;
+  };
   const user = actor.kind === "user" ? actor.id : undefined;
-  const roleOf = (scope: string) => p.scopes.roleOf(index, actor, scope);
   const payload = typeof command.payload === "object" && command.payload !== null
     ? command.payload as Record<string, unknown>
     : {};
@@ -100,11 +115,13 @@ export const createAuthorizer = <R extends string, A extends object, Reason = ne
     target,
     command,
     payload,
-    index,
-    node: (id) => p.scopes.node(index, id),
-    roleOf,
-    needs: (role, scope) => (p.scopes.roles.includes(roleOf(scope), role)
-      ? allowed
-      : forbidden({ kind: "needsRole", role, scope })),
+    access: load,
+    roleOf: async (scope) => (await p.scopes.standing(load, actor, scope)).role,
+    needs: async (role, scope) => {
+      const standing = await p.scopes.standing(load, actor, scope);
+      if (p.scopes.roles.includes(standing.role, role)) return allowed;
+      if (p.scopes.roles.includes(standing.delegated, role)) return byDomain;
+      return forbidden({ kind: "needsRole", role, scope });
+    },
   });
 };

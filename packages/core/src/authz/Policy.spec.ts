@@ -4,12 +4,11 @@ import { Actor } from "@/shared/core/es/Actor";
 import { Command } from "@/shared/core/es/runtime/Command";
 
 
-import { event, id, resolve, sampleIndex } from "./accessFixture";
-import { AccessIndex } from "./AccessIndex";
+import { event, id, loaderOf, resolve, sampleEvents } from "./accessFixture";
 import { canRead, createPolicy } from "./Policy";
 
 /**
- * The sample tree of `sampleIndex`, where alice owns `w` and bob is a commenter who commented on `d`, the text of the
+ * The sample tree of `sampleEvents`, where alice owns `w` and bob is a commenter who commented on `d`, the text of the
  * memo `m` (comment `c`, its details text chunk `cs`, link `l`), with carol as annotator, dave as editor, eve with no
  * role, a topic `t` that alice created with its details text chunk `ts`, and a text chunk `x` in the text of the memo
  * `o` of another workspace `v` that only alice can write in, which everyone, guests included, may comment on. The
@@ -19,17 +18,18 @@ import { canRead, createPolicy } from "./Policy";
  * `tnd`, `cnd` and `gnd`. `zzd` would be the details of `zz`, which does not exist. Only alice can read the workspace
  * `z` and its topic `zr`. Names stand for IDs, as `resolve` gives them. A name that starts with `guest-` names
  * a guest; `user:guest-1` is a signed-in user who happens to have the same name.
+ *
+ * An outcome of `domain` is a command passed on to the rule of its aggregate, which `Checks` decides.
  */
-const base = sampleIndex();
+const base = sampleEvents();
 const guest = Actor.anonymous("guest-1");
 const bob = Actor.user("bob");
 const inW = { kind: "workspace", id: "w" };
-const index = [
+const load = loaderOf([...base,
   event("access:w", "granted", { user: "carol", role: "annotator" }),
   event("access:w", "granted", { user: "dave", role: "editor" }),
   event("referent:t", "created", { id: "t", kind: "topic", label: "ES", parent: inW }),
   event("workspace:v", "created", { id: "v", name: "V" }),
-  event("access:v", "opened", { scope: "v", owner: "alice" }),
   event("referent:o", "created", { id: "o", kind: "memo", label: "E", parent: { kind: "workspace", id: "v" } }),
   event("document:e", "created", { id: "e" }),
   event("document:td", "created", { id: "td" }),
@@ -54,11 +54,11 @@ const index = [
   event("referent:cn", "created", { id: "cn", kind: "comment", label: "N", parent: { kind: "document", id: "d" } }, bob),
   event("referent:gn", "created", { id: "gn", kind: "comment", label: "N", parent: { kind: "document", id: "e" } }, guest),
   event("workspace:z", "created", { id: "z", name: "Z" }),
-  event("access:z", "opened", { scope: "z", owner: "alice" }),
   event("referent:zr", "created", { id: "zr", kind: "topic", label: "Z", parent: { kind: "workspace", id: "z" } }),
-].reduce(AccessIndex.apply, base);
 
-const authorize = createPolicy({ index: () => index });
+]);
+
+const authorize = createPolicy({ load });
 
 const text = (piece = "p") => ({ kind: "text", chunk: "s", start: { piece, offset: 0 }, end: { piece, offset: 0 } });
 const inX = { kind: "text", chunk: "x", start: { piece: "q", offset: 0 }, end: { piece: "q", offset: 3 } };
@@ -77,7 +77,7 @@ const cases: Case[] = [
   ["dave", "textChunk:s", "writeText", write, "ok"],
   ["carol", "textChunk:s", "writeText", write, "needsRole"],
   ["bob", "textChunk:s", "writeText", write, "needsRole"],
-  ["bob", "textChunk:cs", "writeText", write, "ok"],
+  ["bob", "textChunk:cs", "writeText", write, "domain"],
   ["carol", "textChunk:cs", "writeText", write, "ok"],
   ["eve", "textChunk:cs", "writeText", write, "needsRole"],
   ["dave", "textChunk:new", "create", { id: "new", document: "d" }, "ok"],
@@ -115,11 +115,11 @@ const cases: Case[] = [
   ["dave", "referent:n", "create", { id: "n", kind: "memo", parent: inW }, "ok"],
   ["carol", "referent:n", "create", { id: "n", kind: "memo", parent: inW }, "needsRole"],
   ["carol", "referent:m", "rename", { label: "D2" }, "ok"],
-  ["bob", "document:cnd", "create", { id: "cnd" }, "ok"],
+  ["bob", "document:cnd", "create", { id: "cnd" }, "domain"],
   ["bob", "referent:n", "create", { id: "n", kind: "comment", label: "ES", parent: { kind: "document", id: "d" } }, "ok"],
   ["bob", "referent:n", "create", { id: "n", kind: "topic", label: "ES", parent: { kind: "workspace", id: "w" } }, "needsRole"],
   ["carol", "referent:n", "create", { id: "n", kind: "topic", label: "ES", parent: { kind: "workspace", id: "w" } }, "ok"],
-  ["bob", "referent:c", "rename", { label: "ES?" }, "ok"],
+  ["bob", "referent:c", "rename", { label: "ES?" }, "domain"],
   ["bob", "referent:t", "rename", { label: "ES?" }, "needsRole"],
   ["carol", "referent:c", "rename", { label: "ES?" }, "ok"],
   ["carol", "referent:c", "promote", { parent: { kind: "workspace", id: "w" } }, "ok"],
@@ -128,27 +128,29 @@ const cases: Case[] = [
   ["carol", "referent:t", "markAsRelation", {}, "ok"],
   ["bob", "referent:t", "markAsRelation", {}, "needsRole"],
   ["carol", "referent:t", "unmarkAsRelation", {}, "ok"],
-  ["bob", "link:n", "create", { id: "n", kind: "refersTo", source: text(), target: { kind: "referent", id: "c" } }, "ok"],
-  ["bob", "link:n", "create", { id: "n", kind: "refersTo", source: text(), target: { kind: "referent", id: "t" } }, "needsRole"],
+  ["bob", "link:n", "create", { id: "n", kind: "refersTo", source: text(), target: { kind: "referent", id: "c" } }, "domain"],
+  ["bob", "link:n", "create", { id: "n", kind: "refersTo", source: text(), target: { kind: "referent", id: "t" } }, "domain"],
   ["carol", "link:n", "create", { id: "n", kind: "refersTo", source: text(), target: { kind: "referent", id: "t" } }, "ok"],
   ["carol", "link:n", "create", { id: "n", kind: "refersTo", target: { kind: "referent", id: "t" } }, "malformed"],
-  ["bob", "link:l", "delete", {}, "ok"],
-  ["bob", "link:l", "retarget", { target: { kind: "referent", id: "t" } }, "needsRole"],
+  ["bob", "link:l", "delete", {}, "domain"],
+  ["bob", "link:l", "retarget", { target: { kind: "referent", id: "t" } }, "domain"],
   ["carol", "link:l", "delete", {}, "ok"],
   ["eve", "link:l", "delete", {}, "needsRole"],
+  ["alice", "access:w", "attach", { scope: "w", kind: "workspace" }, "systemOnly"],
+  ["alice", "access:m", "reparent", { parent: "w" }, "systemOnly"],
   ["eve", "unknown:z", "do", {}, "unknownScope"],
   ["guest-1", "workspace:u", "create", { id: "u", name: "U" }, "needsSignIn"],
   ["guest-1", "access:v", "open", { scope: "v", owner: "guest-1" }, "needsSignIn"],
   ["guest-1", "textChunk:x", "writeText", write, "needsRole"],
   ["guest-1", "referent:n", "create", { id: "n", kind: "comment", label: "ES", parent: { kind: "document", id: "e" } }, "ok"],
   ["guest-1", "referent:n", "create", { id: "n", kind: "comment", label: "ES", parent: { kind: "document", id: "d" } }, "needsRole"],
-  ["guest-1", "document:gnd", "create", { id: "gnd" }, "ok"],
-  ["guest-2", "document:gnd", "create", { id: "gnd" }, "needsRole"],
-  ["guest-1", "textChunk:gs", "writeText", write, "ok"],
-  ["guest-2", "textChunk:gs", "writeText", write, "needsRole"],
-  ["user:guest-1", "textChunk:gs", "writeText", write, "needsRole"],
-  ["guest-1", "link:n", "create", { id: "n", kind: "refersTo", source: inX, target: { kind: "referent", id: "g" } }, "ok"],
-  ["guest-2", "link:n", "create", { id: "n", kind: "refersTo", source: inX, target: { kind: "referent", id: "g" } }, "needsRole"],
+  ["guest-1", "document:gnd", "create", { id: "gnd" }, "domain"],
+  ["guest-2", "document:gnd", "create", { id: "gnd" }, "domain"],
+  ["guest-1", "textChunk:gs", "writeText", write, "domain"],
+  ["guest-2", "textChunk:gs", "writeText", write, "domain"],
+  ["user:guest-1", "textChunk:gs", "writeText", write, "domain"],
+  ["guest-1", "link:n", "create", { id: "n", kind: "refersTo", source: inX, target: { kind: "referent", id: "g" } }, "domain"],
+  ["guest-2", "link:n", "create", { id: "n", kind: "refersTo", source: inX, target: { kind: "referent", id: "g" } }, "domain"],
   ["eve", "referent:n", "create", { id: "n", kind: "comment", label: "ES", parent: { kind: "document", id: "e" } }, "ok"],
   ["eve", "textChunk:x", "writeText", write, "needsRole"],
   ["alice", "access:v", "grantGroup", { group: "everyone", role: "commenter" }, "ok"],
@@ -166,23 +168,24 @@ describe("Policy", () => {
     const [targetKind, name] = stream.split(":") as [string, string];
     const target = { kind: targetKind, id: id(name) };
     const result = await authorize({ actor: actorOf(who), target, command: Command.create(kind, resolve(payload)) });
-    expect(result.ok ? "ok" : result.reason.kind).toBe(expected);
+    const outcome = result.ok ? (result.authority === "domainDefault" ? "domain" : "ok") : result.reason.kind;
+    expect(outcome).toBe(expected);
   });
 
   it("allows any command of the system actor", async () => {
     const command = Command.create("writeText", write);
-    expect(await authorize({ actor: Actor.system, target: { kind: "textChunk", id: "x" }, command })).toEqual({ ok: true });
+    expect(await authorize({ actor: Actor.system, target: { kind: "textChunk", id: "x" }, command })).toEqual({ ok: true, authority: "granted" });
   });
 
-  it("lets an actor read what they or their groups hold viewer or above on, and the system everything", () => {
-    expect(canRead(index, Actor.user("bob"), { kind: "textChunk", id: "s" })).toBe(true);
-    expect(canRead(index, Actor.user("bob"), { kind: "access", id: "w" })).toBe(true);
+  it("lets an actor read what they or their groups hold viewer or above on, and the system everything", async () => {
+    expect(await canRead(load, Actor.user("bob"), { kind: "textChunk", id: "s" })).toBe(true);
+    expect(await canRead(load, Actor.user("bob"), { kind: "access", id: "w" })).toBe(true);
     // Workspace `v` lets everyone comment, and so read.
-    expect(canRead(index, Actor.user("bob"), { kind: "textChunk", id: "x" })).toBe(true);
-    expect(canRead(index, Actor.user("eve"), { kind: "textChunk", id: "s" })).toBe(false);
-    expect(canRead(index, Actor.user("alice"), { kind: "textChunk", id: "unknown" })).toBe(false);
-    expect(canRead(index, Actor.system, { kind: "textChunk", id: "x" })).toBe(true);
-    expect(canRead(index, Actor.anonymous("guest-1"), { kind: "textChunk", id: "x" })).toBe(true);
-    expect(canRead(index, Actor.anonymous("guest-1"), { kind: "textChunk", id: "s" })).toBe(false);
+    expect(await canRead(load, Actor.user("bob"), { kind: "textChunk", id: "x" })).toBe(true);
+    expect(await canRead(load, Actor.user("eve"), { kind: "textChunk", id: "s" })).toBe(false);
+    expect(await canRead(load, Actor.user("alice"), { kind: "textChunk", id: "unknown" })).toBe(false);
+    expect(await canRead(load, Actor.system, { kind: "textChunk", id: "x" })).toBe(true);
+    expect(await canRead(load, Actor.anonymous("guest-1"), { kind: "textChunk", id: "x" })).toBe(true);
+    expect(await canRead(load, Actor.anonymous("guest-1"), { kind: "textChunk", id: "s" })).toBe(false);
   });
 });

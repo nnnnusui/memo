@@ -49,15 +49,15 @@ The attributes the policy reads from the access index now are covered this way:
 | `creator` of a comment | its creator, as a commenter, acting as an editor on it and its details | `domainDefault` for a commenter, and the comment's rule over `facts.created.actor`; an editor is `granted` |
 | `creator` of a link | its creator changing it as a commenter | `domainDefault`, and the link's rule over its facts |
 | `target` of a link, and the target's `creator` | a link to one's own comment needing commenter only | `domainDefault`, and the link's `check`, which loads the comment with its facts |
-| `referentKind` | the role writing in details needs: editor for a memo, the document's role for a section, annotator otherwise | `Access.writes`, set by the effect from the kind: a role, or `inherit` for the role of the parent |
+| `referentKind` | the role writing in details needs: editor for a memo, the document's role for a section, annotator otherwise; and the comments that delegate | `Access.attributes.referentKind`, set by the effect from the kind, and changed when a comment is promoted |
 
 ## Steps
 
 1. `@/shared/core/es`: the facts of a stream, built from the metadata of its events; the bus's `load` gives them
    beside the state, and passes them to `check`, with a loader of other aggregates' states and facts;
    `Aggregate.define` goes.
-2. `@/shared/core/authz`: the `Access` aggregate per ID: `attached` and `reparented` with the parent, `writes`, and an
-   owner only once `opened`, which keeps one from then on. The authorizer reads a loader of access states and follows
+2. `@/shared/core/authz`: the `Access` aggregate per ID: `attached` and `reparented` with the parent and the
+   attributes, and grants only once `opened`, which keeps an owner from then on. The authorizer reads a loader of access states and follows
    parents, fail-closed when one is missing; a decision carries its authority, `granted` or `domainDefault`.
 3. `@/shared/core/app/server`: the bus writes the authority into the command's metadata, and runs the access effects
    of the events it appends, as the system actor with the idempotency key `<event ID>/access`, before it answers; no
@@ -69,5 +69,6 @@ The attributes the policy reads from the access index now are covered this way:
    comment's details, which load the comment they belong to and refuse a `domainDefault` command from another actor.
 6. `@/core/app/server`: subscriptions decide by loaded access states; `AccessControl` and the access index go, or stay
    for the client only.
-7. `@/web`: `Grants` and the access panel read inheritance from `Access.parent`; the e2e tests of access.
+7. `@/web`: `Grants` reads the roles of opened accesses only, and keeps reading inheritance through the streams from
+   a text chunk up to its workspace, which name the same tree; the seed no longer opens the workspace; the e2e tests.
 8. Tests, `docs/ARCHITECTURE.md`, the glossary and `docs/TODO.md`.

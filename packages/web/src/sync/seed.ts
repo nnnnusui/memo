@@ -41,7 +41,6 @@ export const seedNote = (server: LocalServer, owner: string, members: Readonly<R
 
   const stored = (async () => {
     await send({ kind: "workspace", id: workspace }, "create", { id: workspace, name: "Learning" });
-    await send({ kind: "access", id: workspace }, "open", { scope: workspace, owner });
     for (const [user, role] of Object.entries(members)) {
       await send({ kind: "access", id: workspace }, "grant", { user, role });
     }

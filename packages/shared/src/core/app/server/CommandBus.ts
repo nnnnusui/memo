@@ -1,6 +1,7 @@
 import { Actor } from "@/shared/core/es/Actor";
 import { DomainEvent } from "@/shared/core/es/DomainEvent";
 import { Facts } from "@/shared/core/es/Facts";
+import type { Authority } from "@/shared/core/es/DomainCommand";
 import type { AnyAggregate, Loaded } from "@/shared/core/es/runtime/Aggregate";
 import { streamOf, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
 import type { AnyEvent, StoredEvent } from "@/shared/core/es/runtime/Event";
@@ -16,14 +17,19 @@ export type BusError
     | { kind: "unsupportedCommand"; command: string; message: string }
     | { kind: "revisionMismatch"; expected: number; actual: number }
     | { kind: "rejected"; error: unknown }
-    | { kind: "forbidden"; reason: unknown }
-    | { kind: "contended"; attempts: number };
+    | { kind: "forbidden"; reason: unknown };
 
 /** What `authorize` is asked: whether `actor` may send `command` to `target`. */
 export type AuthorizeRequest = { actor: Actor; target: Target; command: AnyCommand };
 
-/** The answer of `authorize`: allowed, or forbidden with a reason to show. */
-export type Authorization = { ok: true } | { ok: false; reason: unknown };
+/**
+ * The answer of `authorize`: allowed, by a role or, as `domainDefault`, as far as the rule of the aggregate allows, or
+ * forbidden with a reason to show.
+ */
+export type Authorization = { ok: true; authority?: Authority } | { ok: false; reason: unknown };
+
+/** A command the application sends as the system actor because an event was stored, such as the access of a new ID. */
+export type Effect = { target: Target; command: AnyCommand };
 
 export type DispatchResult = { ok: true; events: StoredEvent[] } | { ok: false; error: BusError };
 
@@ -41,11 +47,9 @@ export type CommandBus = {
  *   when it has one, checks the command next, which holds every other ID: an invalid command is answered with `invalid` and the issues as lines. Nothing else reads a command before, as `authorize` reads its payload.
  * - `authorize`, when given, is asked next, before anything else is read: a command it forbids is answered with
  *   `forbidden`, even when it was accepted before, so retrying reveals nothing to an actor who may not send it.
- * - `authorizationVersion`, when given, changes whenever what `authorize` reads changes, such as the access index.
- *   Just before appending, the bus compares it with the version the decision was made on, and decides again when
- *   they differ, so events are appended only on a decision that has taken in every event stored before them. The
- *   comparison and the call to `append` run in one turn; a store that awaits before it appends must make the same
- *   check inside its append. After `maxAttempts` decisions in a row the command fails as `contended`.
+ * - The authority it allows the command by is written into the command's metadata, as the actor is, when it is
+ *   `domainDefault`, and dropped otherwise, whatever the sender wrote; the aggregate's `check` decides such a command
+ *   by its own rule. What `authorize` reads may change before the events are appended, which the bus allows.
  * - A command with an `idempotencyKey` that the target's stream already holds, in the events of a command from the
  *   same actor, is answered with those events, so a command sent again takes effect once. Only the same actor
  *   matches, the system included, so a key another actor used first neither blocks nor answers the command.
@@ -55,19 +59,18 @@ export type CommandBus = {
  *   out, since they refer to characters by ID and stay valid when other commands are accepted first.
  * - When another writer appends first, the command is handled again on the new state.
  * - `actor` replaces whatever actor the command's metadata names, and is written into the metadata of its events.
+ * - `effects`, when given, names the commands each appended event leads to, such as the access of an ID it creates.
+ *   The bus sends them as the system actor before it answers, so the sender's next command finds them; one that
+ *   fails is not retried.
  */
-/** How many times in a row a command is decided before it fails as contended. */
-const maxAttempts = 8;
-
 export const createCommandBus = (p: {
   store: EventStore;
   aggregates: Readonly<Record<string, AnyAggregate>>;
   authorize?: (request: AuthorizeRequest) => Promise<Authorization>;
-  authorizationVersion?: () => unknown;
+  effects?: (event: StoredEvent) => readonly Effect[];
   now?: () => number;
 }): CommandBus => {
   const now = p.now ?? Date.now;
-  const authorizationVersion = p.authorizationVersion ?? (() => undefined);
 
   const load = async (target: Target) => {
     const aggregate = p.aggregates[target.kind];
@@ -83,7 +86,8 @@ export const createCommandBus = (p: {
   };
 
   const dispatch = async (target: Target, sent: AnyCommand, actor: Actor): Promise<DispatchResult> => {
-    const command: AnyCommand = { ...sent, metadata: { ...sent.metadata, actor } };
+    const { authority: _claimed, ...metadata } = sent.metadata;
+    let command: AnyCommand = { ...sent, metadata: { ...metadata, actor } };
     const aggregate = p.aggregates[target.kind];
     if (!aggregate) return { ok: false, error: { kind: "unknownAggregate", aggregate: target.kind } };
     if (!Id.is(target.id)) return { ok: false, error: { kind: "invalid", issues: [`target.id: expected a UUID, got ${target.id}`] } };
@@ -94,18 +98,14 @@ export const createCommandBus = (p: {
       const issues = await StandardSchema.issuesOf(aggregate.validate, command);
       if (issues.length > 0) return { ok: false, error: { kind: "invalid", issues } };
     }
-    const authorize = p.authorize;
-    /** Decides the command, and returns the authorization version decided on, or the error that forbids it. */
-    const decide = async (): Promise<{ ok: true; on: unknown } | { ok: false; error: BusError }> => {
-      const on = authorizationVersion();
-      if (!authorize) return { ok: true, on };
-      const authorization = await authorize({ actor, target, command });
-      return authorization.ok ? { ok: true, on } : { ok: false, error: { kind: "forbidden", reason: authorization.reason } };
-    };
-
-    let decision = await decide();
-    if (!decision.ok) return decision;
-    for (let attempts = 1; ; ) {
+    if (p.authorize) {
+      const authorization = await p.authorize({ actor, target, command });
+      if (!authorization.ok) return { ok: false, error: { kind: "forbidden", reason: authorization.reason } };
+      if (authorization.authority === "domainDefault") {
+        command = { ...command, metadata: { ...command.metadata, authority: "domainDefault" } };
+      }
+    }
+    for (;;) {
       const { state, facts, events: past } = await load(target);
       const streamRevision = facts.revision;
       const key = command.metadata.idempotencyKey;
@@ -146,16 +146,13 @@ export const createCommandBus = (p: {
           actor,
         },
       }));
-      if (authorizationVersion() !== decision.on) {
-        if (attempts === maxAttempts) return { ok: false, error: { kind: "contended", attempts } };
-        attempts += 1;
-        decision = await decide();
-        if (!decision.ok) return decision;
-        continue;
-      }
       const appended = await p.store.append(streamOf(target), streamRevision, events);
       if (appended.ok) {
-        return { ok: true, events: events.map((event, index) => ({ ...event, stream: streamOf(target), revision: streamRevision + index + 1 })) };
+        const stored = events.map((event, index) => ({ ...event, stream: streamOf(target), revision: streamRevision + index + 1 }));
+        for (const effect of stored.flatMap((event) => p.effects?.(event) ?? [])) {
+          await dispatch(effect.target, effect.command, Actor.system);
+        }
+        return { ok: true, events: stored };
       }
     }
   };

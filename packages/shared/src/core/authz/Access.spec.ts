@@ -23,51 +23,66 @@ const run = (commands: readonly [string, unknown][]) => {
 };
 
 describe("Access", () => {
+  const attach: [string, unknown] = ["attach", { scope: "w", kind: "workspace" }];
   const open: [string, unknown] = ["open", { scope: "w", owner: "alice" }];
+  const opened = (rest: readonly [string, unknown][]) => run([attach, open, ...rest]);
+
+  it("is attached with its kind and parent, and moved to another parent with its attributes", () => {
+    const { state } = run([
+      ["attach", { scope: "c", kind: "referent", parent: "d", attributes: { referentKind: "comment" } }],
+      ["reparent", { parent: "w", attributes: { referentKind: "topic" } }],
+    ]);
+    expect(state).toEqual({
+      scope: "c", kind: "referent", parent: "w", attributes: { referentKind: "topic" }, opened: false, grants: {}, groups: {},
+    });
+  });
+
+  it("grants nothing until it is opened, and is opened once", () => {
+    expect(run([attach, ["grant", { user: "bob", role: "editor" }]]).last).toEqual({ ok: false, error: { kind: "notOpened" } });
+    expect(opened([open]).last).toEqual({ ok: false, error: { kind: "alreadyOpened" } });
+  });
 
   it("opens with its first owner, and grants and revokes other roles", () => {
-    const { state } = run([
-      open,
+    const { state } = opened([
       ["grant", { user: "bob", role: "editor" }],
       ["grant", { user: "carol", role: "viewer" }],
       ["revoke", { user: "carol" }],
     ]);
-    expect(state).toEqual({ scope: "w", grants: { alice: "owner", bob: "editor" }, groups: {} });
+    expect(state).toMatchObject({ opened: true, grants: { alice: "owner", bob: "editor" }, groups: {} });
   });
 
   it("keeps an owner: the last one can be neither demoted nor revoked", () => {
-    expect(run([open, ["grant", { user: "alice", role: "editor" }]]).last).toEqual({
+    expect(opened([["grant", { user: "alice", role: "editor" }]]).last).toEqual({
       ok: false, error: { kind: "lastOwner", user: "alice" },
     });
-    expect(run([open, ["revoke", { user: "alice" }]]).last).toEqual({
+    expect(opened([["revoke", { user: "alice" }]]).last).toEqual({
       ok: false, error: { kind: "lastOwner", user: "alice" },
     });
-    const handedOver = run([open, ["grant", { user: "bob", role: "owner" }], ["revoke", { user: "alice" }]]);
+    const handedOver = opened([["grant", { user: "bob", role: "owner" }], ["revoke", { user: "alice" }]]);
     expect(handedOver.state?.grants).toEqual({ bob: "owner" });
   });
 
   it("rejects revoking a user who holds no role", () => {
-    expect(run([open, ["revoke", { user: "bob" }]]).last).toEqual({ ok: false, error: { kind: "notGranted", user: "bob" } });
+    expect(opened([["revoke", { user: "bob" }]]).last).toEqual({ ok: false, error: { kind: "notGranted", user: "bob" } });
   });
 
   it("grants roles to everyone and to signed-in users, apart from the users' grants, and revokes them", () => {
-    const { state } = run([
-      open,
+    const { state } = opened([
       ["grantGroup", { group: "everyone", role: "viewer" }],
       ["grantGroup", { group: "signedIn", role: "editor" }],
       ["revokeGroup", { group: "everyone" }],
     ]);
-    expect(state).toEqual({ scope: "w", grants: { alice: "owner" }, groups: { signedIn: "editor" } });
+    expect(state).toMatchObject({ grants: { alice: "owner" }, groups: { signedIn: "editor" } });
   });
 
   it("never makes a group an owner, and rejects an unknown group or one that holds no role", () => {
-    expect(run([open, ["grantGroup", { group: "everyone", role: "owner" }]]).last).toEqual({
+    expect(opened([["grantGroup", { group: "everyone", role: "owner" }]]).last).toEqual({
       ok: false, error: { kind: "groupOwner", group: "everyone" },
     });
-    expect(run([open, ["grantGroup", { group: "admins", role: "viewer" }]]).last).toEqual({
+    expect(opened([["grantGroup", { group: "admins", role: "viewer" }]]).last).toEqual({
       ok: false, error: { kind: "unknownGroup", group: "admins" },
     });
-    expect(run([open, ["revokeGroup", { group: "signedIn" }]]).last).toEqual({
+    expect(opened([["revokeGroup", { group: "signedIn" }]]).last).toEqual({
       ok: false, error: { kind: "groupNotGranted", group: "signedIn" },
     });
   });

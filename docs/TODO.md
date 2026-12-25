@@ -24,7 +24,9 @@ Remaining work, grouped by area: features, UX, infrastructure, and the server.
 
 ## Infra
 
-- A persistent event store behind the `EventStore` contract, and snapshots. A server over a store that already holds events builds the access index from them before it accepts commands. A store that awaits before it appends checks the authorization version inside its append, as the in-memory store's single turn does now.
+- A persistent event store behind the `EventStore` contract, and snapshots.
+- Retry the access effects of stored events that failed or were never sent, such as after a crash between a domain event and its access, from the events and their idempotency keys.
+- Tell the deliveries under a scope when a revoke on it changes what they may read, without checking every subscription on every access event.
 - Store process manager state durably, or rebuild it from the events of each correlation.
 - Build the name index of derived names from the stored events when a server starts over a store that already holds them.
 - Index placement for long text chunks; lookups are linear scans now.

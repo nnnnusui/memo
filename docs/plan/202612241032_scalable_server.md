@@ -16,7 +16,7 @@ client ──command──▶ Command ×N ──append──▶ Event store ─�
 ## Decided
 
 - **Authorization reads `Access` per ID, at its latest,** with no index of every ID in one process
-  ([Access per ID](202612241031_access_per_id_with_parent.md)).
+  ([Access per ID](202612241031_done_access_per_id_with_parent.md)).
 - **The gap between a decision and the append is allowed,** so the command side needs no authorization version shared
   across instances.
 

@@ -14,7 +14,7 @@ import { Actor } from "@/shared/core/es/Actor";
 import { Command, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
-import { startAccessControl } from "./AccessControl";
+import { createAccessControl } from "./AccessControl";
 import { createCommandBus, type DispatchResult } from "@/shared/core/app/server/CommandBus";
 import { createMemoryEventStore } from "@/shared/core/infra/EventStore";
 import { createProcessRunner } from "@/shared/core/app/server/ProcessRunner";
@@ -341,8 +341,8 @@ describe("domain checks", () => {
 describe("access control", () => {
   it("accepts a commenter's comment with its details, and rejects the same commenter's text edit", async () => {
     const store = createMemoryEventStore();
-    const access = startAccessControl({ store });
-    const bus = createCommandBus({ store, aggregates, authorize: access.authorize, authorizationVersion: access.index });
+    const access = createAccessControl({ store });
+    const bus = createCommandBus({ store, aggregates, authorize: access.authorize, effects: access.effects });
     const alice = Actor.user("alice");
     const bob = Actor.user("bob");
     const send = (actor: typeof alice) => async (target: Target, kind: string, payload: unknown) =>
@@ -357,7 +357,6 @@ describe("access control", () => {
     const piece = { id: PieceId.generate(), text: "ESでは状態をイベントから組み立てる" };
     for (const [target, kind, payload] of [
       [{ kind: "workspace", id: workspace }, "create", { id: workspace, name: "Learning" }],
-      [{ kind: "access", id: workspace }, "open", { scope: workspace, owner: "alice" }],
       [{ kind: "access", id: workspace }, "grant", { user: "bob", role: "commenter" }],
       [{ kind: "referent", id: memo }, "create", {
         id: memo, kind: "memo", label: "Notes", parent: { kind: "workspace", id: workspace },
@@ -390,6 +389,12 @@ describe("access control", () => {
     const edit = await asBob({ kind: "textChunk", id: chunk }, "writeText", { piece: { id: PieceId.generate(), text: "!" }, after: null });
     expect(edit).toMatchObject({ ok: false, error: { kind: "forbidden", reason: { kind: "needsRole", role: "editor" } } });
     expect(await store.read(`textChunk:${chunk}`)).toHaveLength(2);
-    access.stop();
+
+    // Another commenter passes access control on bob's comment, and its aggregate refuses them as not its creator.
+    expect(await asAlice({ kind: "access", id: workspace }, "grant", { user: "carol", role: "commenter" })).toMatchObject({ ok: true });
+    const byCarol = await send(Actor.user("carol"))(
+      { kind: "textChunk", id: detailsChunk }, "writeText", { piece: { id: PieceId.generate(), text: "!" }, after: null },
+    );
+    expect(byCarol).toEqual({ ok: false, error: { kind: "rejected", error: { kind: "notCreator" } } });
   });
 });

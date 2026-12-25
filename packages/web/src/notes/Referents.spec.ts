@@ -104,7 +104,6 @@ describe("Referents over a client session", () => {
     const { document, chunk, steps: memo } = Annotate.newMemo(workspace, { title: "D" });
     const piece = { id: PieceId.generate(), text: "ES では状態をイベントから組み立てる" };
     await send({ kind: "workspace", id: workspace }, "create", { id: workspace, name: "W" });
-    await send({ kind: "access", id: workspace }, "open", { scope: workspace, owner: "A" });
     const parent = { kind: "workspace", id: workspace };
     for (const step of memo) await send(step.target, step.kind, step.payload);
     await send({ kind: "textChunk", id: chunk }, "writeText", { piece, after: null });

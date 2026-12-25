@@ -56,6 +56,7 @@ export const aggregates: Readonly<Record<string, AnyAggregate>> = {
   textChunk: untyped(
     TextChunk,
     commandValidator(createValidate<SentKind<typeof TextChunk>>(), createValidateEquals<SentCommand<typeof TextChunk>>()),
+    Checks.textChunk,
   ),
   document: untyped(
     Document,
@@ -65,6 +66,7 @@ export const aggregates: Readonly<Record<string, AnyAggregate>> = {
   referent: untyped(
     Referent,
     commandValidator(createValidate<SentKind<typeof Referent>>(), createValidateEquals<SentCommand<typeof Referent>>()),
+    Checks.referent,
   ),
   link: untyped(
     Link,

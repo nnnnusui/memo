@@ -48,7 +48,7 @@ const answerKind = (query: DiscoveryQuery): string =>
 
 /** `caughtUp`: whether the subscription has delivered once, so the client has every event stored then. */
 type Subscription = { delivered: number; caughtUp: boolean; queue: Promise<void> };
-type Watch = { query: DiscoveryQuery; last: string | undefined };
+type Watch = { query: DiscoveryQuery; last: string | undefined; queue: Promise<void> };
 
 /**
  * Sends each connection the events of the streams it subscribes to, and the answers of the queries it watches.
@@ -57,14 +57,15 @@ type Watch = { query: DiscoveryQuery; last: string | undefined };
  *   can be subscribed to, and a reader whose role is revoked gets no further events and is told to forget the stream.
  * - A delivery starts after the revision last delivered to the subscription, so events withheld while the actor could
  *   not read them follow once they can, and a replica never sees a gap.
- * - Watched answers are recomputed after every stored event, filtered by `canRead`, and sent when they change.
+ * - Watched answers are recomputed after every stored event, filtered by `canRead`, and sent when they change, one
+ *   at a time per watch.
  *
- * The hub follows the store from when it starts, so it starts with an empty store, after the access index it reads
- * through `canRead`, which must have taken in an event before the hub delivers it.
+ * The hub follows the store from when it starts, so it starts with an empty store. `canRead` reads the latest access,
+ * so a stream whose access is not stored yet is withheld until it is.
  */
 export const startSubscriptionHub = (p: {
   store: EventStore;
-  canRead: (actor: Actor, target: Target) => boolean;
+  canRead: (actor: Actor, target: Target) => Promise<boolean>;
 }): SubscriptionHub => {
   const discovery = createDiscoveryIndex();
   const pieceTexts = new Map<string, string>();
@@ -109,7 +110,7 @@ export const startSubscriptionHub = (p: {
       if (!subscription) return;
       subscription.queue = subscription.queue.then(async () => {
         if (subscriptions.get(stream) !== subscription) return;
-        if (!readable(actor, stream)) {
+        if (!(await readable(actor, stream))) {
           if (subscription.delivered === 0) return;
           subscription.delivered = 0;
           deliver({ kind: "forget", stream });
@@ -129,13 +130,20 @@ export const startSubscriptionHub = (p: {
       });
     };
 
+    /** Sends the answer of `watch` when it changed, as the actor may read it. One at a time. */
     const answer = (id: string, watch: Watch) => {
-      const kind = answerKind(watch.query);
-      const ids = discovery.answer(watch.query).filter((found) => p.canRead(actor, { kind, id: found }));
-      const key = ids.join("\n");
-      if (key === watch.last) return;
-      watch.last = key;
-      deliver({ kind: "answer", watch: id, ids });
+      watch.queue = watch.queue.then(async () => {
+        if (watches.get(id) !== watch) return;
+        const kind = answerKind(watch.query);
+        const found = discovery.answer(watch.query);
+        const readableIds = await Promise.all(found.map((each) => p.canRead(actor, { kind, id: each })));
+        if (watches.get(id) !== watch) return;
+        const ids = found.filter((_, index) => readableIds[index]);
+        const key = ids.join("\n");
+        if (key === watch.last) return;
+        watch.last = key;
+        deliver({ kind: "answer", watch: id, ids });
+      });
     };
 
     const refresh = (events: readonly StoredEvent[]) => {
@@ -159,7 +167,7 @@ export const startSubscriptionHub = (p: {
         for (const stream of streams) subscriptions.delete(stream);
       },
       watch: (id, query) => {
-        const watch: Watch = { query, last: undefined };
+        const watch: Watch = { query, last: undefined, queue: Promise.resolve() };
         watches.set(id, watch);
         answer(id, watch);
       },
