@@ -181,7 +181,7 @@ describe("command bus check", () => {
     ...counter,
     check: async ({ target, load }) => {
       const [own, limit] = [await load(target), await load({ kind: "limit", id: l })];
-      return ((own as number | undefined) ?? 0) < ((limit as number | undefined) ?? 0)
+      return ((own.state as number | undefined) ?? 0) < ((limit.state as number | undefined) ?? 0)
         ? { ok: true }
         : { ok: false, error: { kind: "overLimit" } };
     },
@@ -202,5 +202,23 @@ describe("command bus check", () => {
 
     await bus.dispatch({ kind: "limit", id: l }, Command.create("add", {}), Actor.system);
     expect(await add()).toMatchObject({ ok: true });
+  });
+
+  it("gives the check the facts of the target's stream: who created it and who changed it last", async () => {
+    const seen: unknown[] = [];
+    const bus = createCommandBus({
+      store: createMemoryEventStore(),
+      aggregates: { counter: { ...counter, check: async ({ facts }) => (seen.push(facts), { ok: true }) } },
+      now: () => 5,
+    });
+    const add = (actor: Actor) => bus.dispatch({ kind: "counter", id: c }, Command.create("add", {}), actor);
+    await add(Actor.user("alice"));
+    await add(Actor.user("bob"));
+    await add(Actor.user("carol"));
+    expect(seen.at(-1)).toEqual({
+      revision: 2,
+      created: { actor: Actor.user("alice"), at: 5 },
+      updated: { actor: Actor.user("bob"), at: 5 },
+    });
   });
 });

@@ -19,7 +19,7 @@ const ok: CheckResult = { ok: true };
 const refused = (error: CheckError): CheckResult => ({ ok: false, error });
 
 const chunkOf = async (load: CheckRequest["load"], id: string) =>
-  (await load({ kind: "textChunk", id } satisfies Target)) as TextChunkState | undefined;
+  (await load({ kind: "textChunk", id } satisfies Target)).state as TextChunkState | undefined;
 
 /** The check of the document aggregate: a text block names a text chunk of the document it is added to. */
 const document = async ({ target, command, load }: CheckRequest): Promise<CheckResult> => {

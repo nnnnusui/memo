@@ -1,5 +1,7 @@
 import type { StandardSchemaV1 } from "@/shared/type/struct/StandardSchema";
 
+import type { StreamFacts } from "../Facts";
+
 import type { AnyCommand, Target } from "./Command";
 import type { AnyEvent } from "./Event";
 
@@ -27,8 +29,19 @@ export type AnyAggregate = {
   check?: (request: CheckRequest) => Promise<CheckResult>;
 };
 
-/** What `check` is given: the command, its target, and the current state of any aggregate. */
-export type CheckRequest = { target: Target; command: AnyCommand; load: (target: Target) => Promise<unknown> };
+/** An aggregate as loaded from its stream: its state, and the facts of the stream. */
+export type Loaded = { state: unknown; facts: StreamFacts };
+
+/**
+ * What `check` is given: the command, its target and the facts of the target's stream, such as who created it, and the
+ * current state and facts of any aggregate.
+ */
+export type CheckRequest = {
+  target: Target;
+  command: AnyCommand;
+  facts: StreamFacts;
+  load: (target: Target) => Promise<Loaded>;
+};
 
 /** The answer of `check`: the command may be handled, or is refused with an error, as `handle` refuses one. */
 export type CheckResult = { ok: true } | { ok: false; error: unknown };

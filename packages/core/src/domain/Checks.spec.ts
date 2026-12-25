@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { Facts } from "@/shared/core/es/Facts";
 import { Command, type Target } from "@/shared/core/es/runtime/Command";
 
 import { Checks } from "./Checks";
@@ -16,12 +17,14 @@ const chunks: Record<string, unknown> = {
   },
   x: { id: "x", document: "e", placement: [{ span: { piece: "q", start: 0, end: 4 }, state: { kind: "visible" } }] },
 };
-const load = async (target: Target) => (target.kind === "textChunk" ? chunks[target.id] : undefined);
+const load = async (target: Target) =>
+  ({ state: target.kind === "textChunk" ? chunks[target.id] : undefined, facts: Facts.empty });
 
 const addBlock = (block: Record<string, string>) =>
   Checks.document({
     target: { kind: "document", id: "d" },
     command: Command.create("addBlock", { block: { id: "b", ...block }, after: null }),
+    facts: Facts.empty,
     load,
   });
 
@@ -33,6 +36,7 @@ const setSource = (kind: "create" | "resource", source: unknown) =>
     command: kind === "create"
       ? Command.create(kind, { id: "l", kind: "refersTo", source, target: { kind: "referent", id: "t" } })
       : Command.create(kind, { source }),
+    facts: Facts.empty,
     load,
   });
 
@@ -46,7 +50,7 @@ describe("Checks.document", () => {
   it("leaves other blocks and commands alone", async () => {
     expect(await addBlock({ kind: "embed", referent: "t" })).toEqual({ ok: true });
     const removal = Command.create("removeBlock", { block: "b" });
-    expect(await Checks.document({ target: { kind: "document", id: "d" }, command: removal, load })).toEqual({ ok: true });
+    expect(await Checks.document({ target: { kind: "document", id: "d" }, command: removal, facts: Facts.empty, load })).toEqual({ ok: true });
   });
 });
 

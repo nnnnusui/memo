@@ -1,6 +1,7 @@
 import { Actor } from "@/shared/core/es/Actor";
 import { DomainEvent } from "@/shared/core/es/DomainEvent";
-import type { AnyAggregate } from "@/shared/core/es/runtime/Aggregate";
+import { Facts } from "@/shared/core/es/Facts";
+import type { AnyAggregate, Loaded } from "@/shared/core/es/runtime/Aggregate";
 import { streamOf, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
 import type { AnyEvent, StoredEvent } from "@/shared/core/es/runtime/Event";
 import { uuidv7 } from "@/shared/fn/uuidv7";
@@ -29,8 +30,8 @@ export type DispatchResult = { ok: true; events: StoredEvent[] } | { ok: false; 
 export type CommandBus = {
   /** Handles `command` on `target` as sent by `actor`, which the caller takes from the connection. */
   dispatch: (target: Target, command: AnyCommand, actor: Actor) => Promise<DispatchResult>;
-  /** The current state and revision of `target`, built from its events. */
-  load: (target: Target) => Promise<{ state: unknown; revision: number }>;
+  /** The current state of `target` and the facts of its stream, built from its events. */
+  load: (target: Target) => Promise<Loaded>;
 };
 
 /**
@@ -72,7 +73,13 @@ export const createCommandBus = (p: {
     const aggregate = p.aggregates[target.kind];
     const events = await p.store.read(streamOf(target));
     const state = aggregate ? events.reduce<unknown>((s, e) => aggregate.apply(s, e), undefined) : undefined;
-    return { state, revision: events.length, events };
+    return { state, facts: events.reduce(Facts.apply, Facts.empty), events };
+  };
+
+  /** `target` as `check` and the bus's callers see it, without its events. */
+  const loaded = async (target: Target): Promise<Loaded> => {
+    const { state, facts } = await load(target);
+    return { state, facts };
   };
 
   const dispatch = async (target: Target, sent: AnyCommand, actor: Actor): Promise<DispatchResult> => {
@@ -99,7 +106,8 @@ export const createCommandBus = (p: {
     let decision = await decide();
     if (!decision.ok) return decision;
     for (let attempts = 1; ; ) {
-      const { state, revision: streamRevision, events: past } = await load(target);
+      const { state, facts, events: past } = await load(target);
+      const streamRevision = facts.revision;
       const key = command.metadata.idempotencyKey;
       const done = key === undefined
         ? []
@@ -107,7 +115,7 @@ export const createCommandBus = (p: {
       if (done.length > 0) return { ok: true, events: done };
 
       if (aggregate.check) {
-        const checked = await aggregate.check({ target, command, load: async (other) => (await load(other)).state });
+        const checked = await aggregate.check({ target, command, facts, load: loaded });
         if (!checked.ok) return { ok: false, error: { kind: "rejected", error: checked.error } };
       }
 
@@ -154,9 +162,6 @@ export const createCommandBus = (p: {
 
   return {
     dispatch,
-    load: async (target) => {
-      const { state, revision } = await load(target);
-      return { state, revision };
-    },
+    load: loaded,
   };
 };

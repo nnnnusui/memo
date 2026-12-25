@@ -34,8 +34,9 @@ Authorization decide(target) = access:C → access:D → access:R → access:W, 
   each delivery, with no index from a scope to what is under it.
 - **Facts of a stream are kept by the event sourcing core,** apart from the domain's state: who created it and when,
   who changed it last and when, and its revision, taken from the metadata of its first and last events the same way
-  for every stream. `load` gives `{ state, facts }`, and `handle` and `check` are given the facts, which a rule reads
-  only where it needs them. `updated` is the last event, the system's included; an aggregate that needs another
+  for every stream. `load` gives `{ state, facts }`, and `check` is given the facts, which a rule reads only where it
+  needs them. `handle` and replicas are not, as the rules that read facts are those of `domainDefault`, which only the
+  server decides. `updated` is the last event, the system's included; an aggregate that needs another
   meaning, such as the last edit by a user, keeps it in its own state from its events. `Aggregate.define`, an unused
   wrapper that counts a revision from 0, is replaced by the facts.
 
@@ -52,8 +53,9 @@ The attributes the policy reads from the access index now are covered this way:
 
 ## Steps
 
-1. `@/shared/core/es`: the facts of a stream, built from the metadata of its events; the bus's `load` and the replica
-   keep them beside the state, and pass them to `handle` and `check`; `Aggregate.define` goes.
+1. `@/shared/core/es`: the facts of a stream, built from the metadata of its events; the bus's `load` gives them
+   beside the state, and passes them to `check`, with a loader of other aggregates' states and facts;
+   `Aggregate.define` goes.
 2. `@/shared/core/authz`: the `Access` aggregate per ID: `attached` and `reparented` with the parent, `writes`, and an
    owner only once `opened`, which keeps one from then on. The authorizer reads a loader of access states and follows
    parents, fail-closed when one is missing; a decision carries its authority, `granted` or `domainDefault`.

@@ -58,6 +58,7 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Event | A fact an aggregate accepted, with an ID only the server makes, and `causationId`, the ID of the command it came from, and `correlationId` | `DomainEvent`, `StoredEvent` |
 | Stream | The events of one aggregate, named `{kind}:{id}` | `streamOf` |
 | Revision | How many events a stream holds: an event's place in its stream, counted from 1, and the state of an aggregate after it, 0 before the first. A command that names one is handled only at that revision | `StoredEvent.revision`, `metadata.expectedRevision` |
+| Facts (of a stream) | What every stream tells of itself apart from its aggregate's state: its revision, who created it and when, and who changed it last and when, from the metadata of its first and last events | `StreamFacts`, `Facts` |
 | Target | The kind and ID of the aggregate a command is sent to | `Target` |
 | Command bus | Loads an aggregate, handles a command, and appends its events | `CommandBus` |
 | Check | A rule of an aggregate that reads other aggregates, which the command bus runs before `handle` and after authorization | `AnyAggregate.check`, `Checks` |
