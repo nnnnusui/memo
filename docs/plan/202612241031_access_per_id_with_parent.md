@@ -63,7 +63,8 @@ The attributes the policy reads from the access index now are covered this way:
 4. `@/core/authz`: the effects of this project, from the relations of `AccessIndex`; the policy over loaded access
    states, with `domainDefault` for the rules of creators.
 5. `@/core/domain`: comments and links refuse a `domainDefault` command from an actor other than their creator, by
-   their facts; the check of a link to one's own comment.
+   their facts; the check of a link to one's own comment; and the checks of the document and the text chunks of a
+   comment's details, which load the comment they belong to and refuse a `domainDefault` command from another actor.
 6. `@/core/app/server`: subscriptions decide by loaded access states; `AccessControl` and the access index go, or stay
    for the client only.
 7. `@/web`: `Grants` and the access panel read inheritance from `Access.parent`; the e2e tests of access.
