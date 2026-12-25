@@ -8,10 +8,10 @@ consistency between aggregates and nothing waits on two of them at once. This pl
 needs; each is settled here before its implementation is planned.
 
 ```text
-client ─HTTP command, subscribe, read─▶ Worker ─RPC─▶ Aggregate DO(id): its streams, idempotency, snapshots, outbox,
-                                                       │                    inbound references, subscribers
-                                       ┌───────────────┤
-                                       ├─ push, best effort ─────▶ Realtime DO, one per connection ─WebSocket─▶ client
+client ─HTTP subscribe─▶ Worker ─RPC─▶ Fanout DO(id): subscribers ─push─▶ Realtime DO, one per connection ─WebSocket─▶ client
+client ─HTTP command, read─▶ Worker ─RPC─▶ Aggregate DO(id): its streams, idempotency, snapshots, outbox, inbound references
+                                       │                      ▲
+                                       ├─ publish{ events, access }, best effort; access changes through the outbox
                                        └─ outbox → RPC, at least once
                                             ├─▶ the DOs it refers to: their inbound references
                                             ├─▶ Process DOs, one per correlation: cross-chunk moves, section removals
@@ -40,20 +40,44 @@ client ─HTTP command, subscribe, read─▶ Worker ─RPC─▶ Aggregate DO(i
   and labeled with it, a text chunk the links selected in it, and a user their workspaces. A read starts from a
   user's workspaces and follows IDs down, so no DO needs listing, which Cloudflare offers no way to do; an index added
   later is built by walking down from the workspaces.
-- **Live delivery is a push from the Aggregate DO to the Realtime DO of each connection that subscribes,** decided by
-  `canRead` at each push, which also tells a reader who lost access to forget the stream. It is best effort: every
-  event carries its revision, so a client finds a gap itself. The Aggregate DO keeps its subscribers in its SQLite,
-  each the Realtime DO of a connection and its actor, so they outlive its eviction, and drops one when its Realtime
-  DO answers that the connection is closed.
+- **Subscribers are kept by a Fanout DO of the same ID, apart from the events:** the Aggregate DO holds only what
+  event sourcing needs, and the Fanout DO, found by the same ID in a namespace of its own, holds who subscribes, so a
+  popular stream's fan-out runs beside its aggregate rather than in its thread. The Fanout DO keeps in its SQLite each
+  connection with its actor, and each topic it subscribes to, a stream of the ID or an inbound reference index, with
+  whether the reader was told to forget it, so the subscribers outlive its eviction, which no client could notice, as
+  nothing would be pushed to show a gap. It drops a connection when its Realtime DO answers that it is closed. It keeps
+  no events.
+
+  ```sql
+  connections   (connection TEXT PRIMARY KEY, actor TEXT NOT NULL, since INTEGER NOT NULL)
+  subscriptions (connection TEXT NOT NULL REFERENCES connections ON DELETE CASCADE, topic TEXT NOT NULL,
+                 forgotten INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (connection, topic))
+  ```
+- **The Aggregate DO publishes its events with the access they are read by:** each publish carries the access of the
+  ID and of its ancestors as the Aggregate DO holds them, so the Fanout DO decides `canRead` for each subscriber with
+  no other source of access, and keeps the last one only in memory. A publish of events is best effort, as a client
+  finds a gap itself. A change of that access, of the ID's own or an ancestor's, goes through the outbox, at least
+  once, as the Fanout DO then decides every subscriber again: it tells a reader who lost access to forget the topic,
+  and one who regained it to read the projection again (`resume`), so revoked content does not wait for the next
+  event to be forgotten.
+- **Live delivery is a push from the Fanout DO to the Realtime DO of each connection that may read,** of four kinds:
+  `events`, `forget`, `resume`, and `answerChanged` for an inbound reference index. Every event and every answer
+  carries its revision, so a client finds a gap itself.
 - **A Realtime DO only relays:** it holds the WebSocket of one connection and passes on what the Aggregate DOs push,
   from the server to the client only. It keeps no subscriptions, no revisions and nothing in SQLite, so hibernation
   loses nothing.
-- **A client subscribes and reads over HTTP, then catches up by itself:** it subscribes at the Aggregate DO first,
+- **A client subscribes and reads over HTTP, then catches up by itself:** it subscribes at the Fanout DO first,
   then reads its state at a revision (the projection), drops the pushed events at or before that revision and applies
   the later ones. A projection read after subscribing is at least as new as the stream was when the subscription
   began, so every later event is pushed. A gap in revisions, as a push is best effort, makes the client read the
   projection again by itself; only when that keeps failing is the reader asked to reload. The answers of discovery
-  queries are subscribed to the same way, as the inbound references of a DO.
+  queries are subscribed to the same way, as the inbound references of a DO. Reading the projection is authorized at
+  the Aggregate DO.
+- **The answers of discovery queries are not filtered by what the reader may read:** an answer names the IDs that
+  refer to the DO, such as backlinks from other branches of the tree, whose access only their own DOs hold. A client
+  subscribes to each ID it is given, and the Fanout DO of each decides whether its content is pushed and the Aggregate
+  DO whether its projection is read, so an answer reveals no more than that an ID, a UUID, refers to what the reader
+  may read.
 - **A process manager runs in a DO per correlation,** such as one per move, with its state in its own SQLite.
 - **Authorization reads `Access` per ID, at its latest,** with no index of every ID in one process
   ([Access per ID](202612241031_done_access_per_id_with_parent.md)).
@@ -72,6 +96,6 @@ client ─HTTP command, subscribe, read─▶ Worker ─RPC─▶ Aggregate DO(i
 | Ancestors' access | How a DO follows the access of its ancestors: pushed by the ancestor, which knows its children from its inbound references; asked by revision when deciding; or cached with a lifetime. Decides how fast a revoke reaches what is under its scope |
 | Search | The read models that cross the tree, such as full-text search, in D1, built by walking down from the workspaces |
 | Snapshots | Inside each DO, every N events, dropped when `apply` changes, by a schema version, which projections are read from too; old events moved to R2 |
-| Fan-out | When pushes to many Realtime DOs from a popular stream call for a Realtime DO per workspace instead |
+| Fan-out | When pushes to many Realtime DOs from a popular Fanout DO call for a Realtime DO per workspace instead |
 | Shared state | The guest registry and sessions, in a DO or in D1 |
 | Development | `LocalServer` reshaped as an in-memory stand-in for the DOs and their RPC, or development on wrangler and Miniflare |
