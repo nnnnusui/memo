@@ -11,22 +11,23 @@ needs; each is settled here before its implementation is planned.
 client ─HTTP subscribe─▶ Worker ─RPC─▶ Fanout DO(id): subscribers ─push─▶ Realtime DO, one per connection ─WebSocket─▶ client
 client ─HTTP command, read─▶ Worker ─RPC─▶ Aggregate DO(id): its streams, idempotency, snapshots, outbox, inbound references
                                        │                      ▲
-                                       ├─ publish{ events, access }, best effort; access changes through the outbox
+                                       ├─ publish{ events }, best effort; its assignment through the outbox
                                        └─ outbox → RPC, at least once
                                             ├─▶ the DOs it refers to: their inbound references
                                             ├─▶ Process DOs, one per correlation: cross-chunk moves, section removals
                                             └─▶ the referent DO whose name its text derives
+Access DO(accessId): grants ─outbox─▶ the Fanout DOs that watch it
 ```
 
 ## Decided
 
 - **A Durable Object per ID persists and runs its aggregate,** with its events in its own SQLite: the domain stream
-  and the access stream of the ID (`access:<id>`) side by side, so a command, the access it attaches, its idempotency
-  record and its outbox entries are written in one transaction. The DO is the source of truth; its revisions are per
+  and the assignment of the ID (`assignment:<id>`) side by side, so a command, the assignment of what it creates, its
+  idempotency record and its outbox entries are written in one transaction. The DO is the source of truth; its revisions are per
   stream, and nothing needs a position across streams. A DO handles one event at a time, and writes with no `await`
   between them commit together, as Cloudflare documents.
-- **Aggregates are consistent with each other only eventually:** authorization reads the access of ancestors, and a
-  `check` reads other aggregates, at whatever state they answer with, as a best effort. The gap between a decision
+- **Aggregates are consistent with each other only eventually:** authorization reads an `Access`, and a `check` reads
+  other aggregates, at whatever state they answer with, as a best effort. The gap between a decision
   and the append is allowed, so no authorization version is shared.
 - **Effects across aggregates go from DO to DO through an outbox:** written in the transaction that appends the
   events, sent in order by RPC once committed, and sent again from an alarm until the receiver accepts it. The sender
@@ -53,13 +54,17 @@ client ─HTTP command, read─▶ Worker ─RPC─▶ Aggregate DO(id): its str
   subscriptions (connection TEXT NOT NULL REFERENCES connections ON DELETE CASCADE, topic TEXT NOT NULL,
                  forgotten INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (connection, topic))
   ```
-- **The Aggregate DO publishes its events with the access they are read by:** each publish carries the access of the
-  ID and of its ancestors as the Aggregate DO holds them, so the Fanout DO decides `canRead` for each subscriber with
-  no other source of access, and keeps the last one only in memory. A publish of events is best effort, as a client
-  finds a gap itself. A change of that access, of the ID's own or an ancestor's, goes through the outbox, at least
-  once, as the Fanout DO then decides every subscriber again: it tells a reader who lost access to forget the topic,
-  and one who regained it to read the projection again (`resume`), so revoked content does not wait for the next
-  event to be forgotten.
+- **An Access DO per `Access` holds its grants,** an Aggregate DO like any other, so no ancestor is followed: a
+  decision reads the assignment in the Aggregate DO and the grants of the one `Access` it names, at its latest, by one
+  call ([Access by reference](202612260634_access_by_reference.md)). A create reads the assignment of the ID it
+  follows from that DO, to copy it and decide by it, so a new ID is decided from its first command on.
+- **The Fanout DO decides `canRead` by the `Access` its ID names:** the Aggregate DO sends it the assignment, on
+  creation and on a reassignment, through the outbox, and publishes its events alone, best effort, as a client finds
+  a gap itself. While a Fanout DO has subscribers, it watches that `Access`: the Access DO keeps its watchers in its
+  SQLite, as subscribers are kept, and sends each change of grants to them through the outbox, at least once and with
+  its revision. The Fanout DO keeps the grants in memory, reads them again on waking, and then decides every
+  subscriber again: it tells a reader who lost access to forget the topic, and one who regained it to read the
+  projection again (`resume`), so revoked content does not wait for the next event to be forgotten.
 - **Live delivery is a push from the Fanout DO to the Realtime DO of each connection that may read,** of four kinds:
   `events`, `forget`, `resume`, and `answerChanged` for an inbound reference index. Every event and every answer
   carries its revision, so a client finds a gap itself.
@@ -79,8 +84,6 @@ client ─HTTP command, read─▶ Worker ─RPC─▶ Aggregate DO(id): its str
   DO whether its projection is read, so an answer reveals no more than that an ID, a UUID, refers to what the reader
   may read.
 - **A process manager runs in a DO per correlation,** such as one per move, with its state in its own SQLite.
-- **Authorization reads `Access` per ID, at its latest,** with no index of every ID in one process
-  ([Access per ID](202612241031_done_access_per_id_with_parent.md)).
 
 ## Remaining Work
 
@@ -93,7 +96,7 @@ client ─HTTP command, read─▶ Worker ─RPC─▶ Aggregate DO(id): its str
 | Area | Decision |
 | --- | --- |
 | Moved text | How a text chunk answers the links on text moved into it, which were selected in another chunk: asking the chunks it was moved from, or moving their inbound references with the text |
-| Ancestors' access | How a DO follows the access of its ancestors: pushed by the ancestor, which knows its children from its inbound references; asked by revision when deciding; or cached with a lifetime. Decides how fast a revoke reaches what is under its scope |
+| Popular `Access` | When the reads of a workspace's `Access` by every command of the workspace call for a cache in the Aggregate DOs, invalidated as the Fanout DOs are |
 | Search | The read models that cross the tree, such as full-text search, in D1, built by walking down from the workspaces |
 | Snapshots | Inside each DO, every N events, dropped when `apply` changes, by a schema version, which projections are read from too; old events moved to R2 |
 | Fan-out | When pushes to many Realtime DOs from a popular Fanout DO call for a Realtime DO per workspace instead |
