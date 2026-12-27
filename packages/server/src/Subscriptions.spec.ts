@@ -1,31 +1,22 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { aggregates } from "@/core/app/common/aggregates";
+import type { ServerMessage } from "@/core/app/common/Connection";
 import { AccessId, WorkspaceAccess } from "@/core/authz/Access";
 import { Details, LinkId, MoveId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
-import { CrossChunkMove } from "@/core/domain/editing/CrossChunkMove";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, type Target } from "@/shared/core/es/runtime/Command";
 
-import { createAccessControl } from "./AccessControl";
-import { createCommandBus } from "@/shared/core/app/server/CommandBus";
-import { createMemoryEventStore } from "@/shared/core/infra/EventStore";
-import { createProcessRunner } from "@/shared/core/app/server/ProcessRunner";
-import { startSubscriptionHub, type ServerMessage } from "./Subscriptions";
+import { startLocalServer } from "./LocalServer";
 
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 /** A server with a workspace that alice owns, a document in it, and two text chunks, `s` written and `t` empty. */
 const setup = async () => {
-  const store = createMemoryEventStore();
-  const access = createAccessControl({ store });
-  const bus = createCommandBus({ store, aggregates, authorize: access.authorize, effects: access.effects });
-  const hub = startSubscriptionHub({ store, canRead: access.canRead });
-  const runner = createProcessRunner({ store, bus, process: CrossChunkMove });
+  const server = startLocalServer();
 
   const alice = Actor.user("alice");
   const send = async (target: Target, kind: string, payload: unknown, actor = alice) => {
-    const result = await bus.dispatch(target, Command.create(kind, payload), actor);
+    const result = await server.dispatch(target, Command.create(kind, payload), actor);
     if (!result.ok) throw new Error(JSON.stringify(result.error));
   };
   const workspace = WorkspaceId.generate();
@@ -46,17 +37,17 @@ const setup = async () => {
   /** A connection of `user`, with the messages it has received. */
   const connect = (user: string) => {
     const received: ServerMessage[] = [];
-    const connection = hub.connect(Actor.user(user), (message) => received.push(message));
+    const connection = server.connect(Actor.user(user), (message) => received.push(message));
     return { connection, received };
   };
-  return { send, connect, runner, workspace, memo, document, s, t, piece };
+  return { send, connect, workspace, memo, document, s, t, piece };
 };
 
 const revisionsOf = (received: readonly ServerMessage[], stream: string) =>
   received.flatMap((message) => (message.kind === "events" && message.stream === stream ? message.events : []))
     .map((event) => event.revision);
 
-describe("subscription hub", () => {
+describe("subscriptions, from the command side to a connection", () => {
   it("sends the subscribed streams only, from the revision the client has, then each new event", async () => {
     const t = await setup();
     const a = t.connect("alice");
@@ -184,9 +175,7 @@ describe("subscription hub", () => {
       target: t.t,
       after: null,
     });
-    await t.runner.idle();
-    await settle();
-    const placed = a.received.find((message) => message.kind === "events" && message.stream === `textChunk:${t.t}` && message.events.length > 0);
-    expect(placed).toMatchObject({ kind: "events", pieces: { [t.piece.id]: "Hello" } });
+    const placed = () => a.received.find((message) => message.kind === "events" && message.stream === `textChunk:${t.t}` && message.events.length > 0);
+    await vi.waitFor(() => expect(placed()).toMatchObject({ kind: "events", pieces: { [t.piece.id]: "Hello" } }));
   });
 });

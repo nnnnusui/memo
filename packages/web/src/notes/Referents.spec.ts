@@ -7,7 +7,7 @@ import type { ReferentKind } from "@/core/domain/model/Vocabulary";
 import { AliasId, Details, PieceId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, streamOf, type Target } from "@/shared/core/es/runtime/Command";
-import { startLocalServer } from "@/web/sync/LocalServer";
+import { startLocalServer } from "@/server/LocalServer";
 import { connectClient } from "@/web/sync/ClientSession";
 
 import { Annotate, type SelectedSpan, type Step } from "./Annotate";

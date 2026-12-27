@@ -2,7 +2,7 @@ import { createSignal, onSettled, Show } from "solid-js";
 
 import type { ReferentId, WorkspaceId } from "@/core/domain/id";
 import { connectClient, type ClientSession } from "@/web/sync/ClientSession";
-import { startLocalServer } from "@/web/sync/LocalServer";
+import { startLocalServer } from "@/server/LocalServer";
 import { pageLogger } from "@/web/logger";
 import { seedNote, seedRelations } from "@/web/sync/seed";
 import { Id } from "@/web/ui/id";

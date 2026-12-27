@@ -1,23 +1,19 @@
-import { aggregates } from "@/core/app/common/aggregates";
-import { CrossChunkMove } from "@/core/domain/editing/CrossChunkMove";
-import { SectionRemoval } from "@/core/domain/model/SectionRemoval";
-import { startNameDerivation } from "@/core/app/server/NameDerivation";
-import { createAccessControl } from "@/core/app/server/AccessControl";
-import { createCommandBus, type DispatchResult } from "@/shared/core/app/server/CommandBus";
-import { createMemoryEventStore } from "@/shared/core/infra/EventStore";
+import { startCommandSide } from "@/command/CommandSide";
+import type { Connection, ServerMessage } from "@/core/app/common/Connection";
+import { createQuerySide } from "@/query/QuerySide";
+import type { DispatchResult } from "@/shared/core/app/server/CommandBus";
 import { createGuestRegistry, type GuestSession } from "@/shared/core/app/server/Guests";
-import { createProcessRunner } from "@/shared/core/app/server/ProcessRunner";
-import { startSubscriptionHub, type Connection, type ServerMessage } from "@/core/app/server/Subscriptions";
 import type { Actor } from "@/shared/core/es/Actor";
 import type { AnyCommand, Target } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
+import { createMemoryEventStore } from "@/shared/core/infra/EventStore";
 
 /** Receives stored events in the order they were stored. */
 export type ServerListener = (events: readonly StoredEvent[]) => void;
 
 /**
- * The server, run inside the page: the command bus over an in-memory store, checked by access control, the subscription
- * hub, the processes of cross-chunk moves, of removing sections and of derived names, and the guests it issued.
+ * The server, run in the process of its clients: the command side over an in-memory store, the query side it sends its
+ * events to, and the guests it issued.
  */
 export type LocalServer = {
   /** Handles `command` as sent by `actor`, which is taken as given, not authenticated. */
@@ -45,26 +41,20 @@ export type LocalServer = {
 /** Starts a server with an empty store. */
 export const startLocalServer = (): LocalServer => {
   const store = createMemoryEventStore();
-  const access = createAccessControl({ store });
-  const bus = createCommandBus({ store, aggregates, authorize: access.authorize, effects: access.effects });
-  const hub = startSubscriptionHub({ store, canRead: access.canRead });
+  const query = createQuerySide();
+  const command = startCommandSide({ store, sink: query });
   const log: StoredEvent[] = [];
   const listeners = new Set<ServerListener>();
   const unsubscribe = store.subscribe((events) => {
     log.push(...events);
     for (const listener of listeners) listener(events);
   });
-  const runners = [
-    createProcessRunner({ store, bus, process: CrossChunkMove }),
-    createProcessRunner({ store, bus, process: SectionRemoval }),
-  ];
-  const names = startNameDerivation({ store, bus });
   const guests = createGuestRegistry();
 
   return {
-    dispatch: (target, command, actor) => bus.dispatch(target, command, actor),
+    dispatch: command.dispatch,
     signInAsGuest: (token) => guests.resume(token),
-    connect: (actor, deliver) => hub.connect(actor, deliver),
+    connect: query.connect,
     follow: (listener) => {
       listener([...log]);
       listeners.add(listener);
@@ -72,9 +62,7 @@ export const startLocalServer = (): LocalServer => {
     },
     log: () => log,
     stop: () => {
-      for (const runner of runners) runner.stop();
-      names.stop();
-      hub.stop();
+      command.stop();
       unsubscribe();
       listeners.clear();
     },

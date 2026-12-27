@@ -1,44 +1,17 @@
 import { createDiscoveryIndex, type DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
 import type { Span } from "@/core/domain/model/Piece";
+import type { Connection, ServerMessage } from "@/core/app/common/Connection";
+import type { AssignmentState } from "@/core/authz/Assignment";
 import type { Actor } from "@/shared/core/es/Actor";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
-import type { EventStore } from "@/shared/core/infra/EventStore";
-
-import { createAssignmentIndex } from "./AssignmentIndex";
-
-/**
- * What the server sends a connection:
- *
- * - `events`: the next events of a subscribed stream, in revision order and without gaps, with the text of the pieces
- *   their `rangePlaced` places, since those were written in another stream. The first after a subscribe is sent even
- *   with no events, once the client has every event stored, so it knows its state is the server's.
- * - `answer`: the IDs that answer a watched query, sent when they change.
- * - `forget`: the actor may no longer read a stream they were sent events of, so the client drops what it holds of it.
- *   If they may read it again, its events follow from the first.
- */
-export type ServerMessage
-  = | { kind: "events"; stream: string; events: StoredEvent[]; pieces: Record<string, string> }
-    | { kind: "answer"; watch: string; ids: string[] }
-    | { kind: "forget"; stream: string };
-
-/** One stream to subscribe to, with the revision the client already has. */
-export type StreamFrom = { stream: string; after: number };
-
-/** */
-export type Connection = {
-  subscribe: (streams: readonly StreamFrom[]) => void;
-  unsubscribe: (streams: readonly string[]) => void;
-  /** Watches `query` under the client's own `id`, which its answers name. */
-  watch: (id: string, query: DiscoveryQuery) => void;
-  unwatch: (id: string) => void;
-  close: () => void;
-};
+import type { StreamCopies } from "./StreamCopies";
 
 export type SubscriptionHub = {
   connect: (actor: Actor, deliver: (message: ServerMessage) => void) => Connection;
-  stop: () => void;
+  /** Sends the connections what `events`, just added to the copies, change for them. */
+  refresh: (events: readonly StoredEvent[]) => void;
 };
 
 const kindOf = (stream: string): string => stream.slice(0, stream.indexOf(":"));
@@ -64,31 +37,32 @@ type Watch = { query: DiscoveryQuery; last: string | undefined; queue: Promise<v
  * - Watched answers are recomputed after every stored event, filtered by `canRead`, and sent when they change, one
  *   at a time per watch.
  *
- * The hub follows the store from when it starts, so it starts with an empty store. `canRead` reads the latest
- * assignment, so a stream whose ID has none stored yet is withheld until it does.
+ * It reads `copies` and is given each event added to them, so it starts with empty copies. A stream whose ID has no
+ * assignment there yet is withheld until it does.
  */
-export const startSubscriptionHub = (p: {
-  store: EventStore;
+export const createSubscriptionHub = (p: {
+  copies: StreamCopies;
   canRead: (actor: Actor, target: Target) => Promise<boolean>;
 }): SubscriptionHub => {
   const discovery = createDiscoveryIndex();
-  const assignments = createAssignmentIndex();
   const pieceTexts = new Map<string, string>();
   const refreshes = new Set<(events: readonly StoredEvent[]) => void>();
 
   const readable = (actor: Actor, stream: string) => p.canRead(actor, { kind: kindOf(stream), id: idOf(stream) });
 
-  const unsubscribeStore = p.store.subscribe((events) => {
+  const refreshAll = (events: readonly StoredEvent[]) => {
     for (const event of events) {
       discovery.apply(event);
-      assignments.apply(event);
       if (event.kind === "textWritten") {
         const piece = (event.payload as { piece: { id: string; text: string } }).piece;
         pieceTexts.set(piece.id, piece.text);
       }
     }
     for (const refresh of refreshes) refresh(events);
-  });
+  };
+
+  const accessOf = (id: string): string | undefined =>
+    (p.copies.state({ kind: "assignment", id }) as AssignmentState | undefined)?.access;
 
   /** The text of the pieces that the `rangePlaced` events among `events` place. */
   const placedPieces = (events: readonly StoredEvent[]): Record<string, string> => {
@@ -122,8 +96,8 @@ export const startSubscriptionHub = (p: {
           deliver({ kind: "forget", stream });
           return;
         }
-        const events = await p.store.read(stream, subscription.delivered);
         if (subscriptions.get(stream) !== subscription) return;
+        const events = p.copies.read(stream, subscription.delivered);
         if (events.length === 0) {
           if (subscription.caughtUp) return;
           subscription.caughtUp = true;
@@ -159,7 +133,7 @@ export const startSubscriptionHub = (p: {
       const assigned = idsBy("assignment");
       for (const stream of subscriptions.keys()) {
         const id = idOf(stream);
-        const access = accesses.size === 0 ? undefined : assignments.accessOf(id);
+        const access = accesses.size === 0 ? undefined : accessOf(id);
         if (own.has(stream) || assigned.has(id) || (access !== undefined && accesses.has(access))) flush(stream);
       }
       for (const [id, watch] of watches) answer(id, watch);
@@ -193,11 +167,5 @@ export const startSubscriptionHub = (p: {
     };
   };
 
-  return {
-    connect,
-    stop: () => {
-      unsubscribeStore();
-      refreshes.clear();
-    },
-  };
+  return { connect, refresh: refreshAll };
 };

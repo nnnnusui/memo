@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@/core": "workspace:*",
+    "@/server": "workspace:*",
     "@/shared": "workspace:*",
     "@solidjs/web": "2.0.3",
     "clsx": "^2.1.1",

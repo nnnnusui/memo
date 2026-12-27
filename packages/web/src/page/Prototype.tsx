@@ -1,7 +1,7 @@
 import { createSignal, For, onSettled, Show } from "solid-js";
 
 import type { TextChunkId, WorkspaceId } from "@/core/domain/id";
-import { startLocalServer, type LocalServer } from "@/web/sync/LocalServer";
+import { startLocalServer, type LocalServer } from "@/server/LocalServer";
 import { pageLogger } from "@/web/logger";
 import { seedNote, seedRelations } from "@/web/sync/seed";
 import { connectClient, type ClientSession } from "@/web/sync/ClientSession";

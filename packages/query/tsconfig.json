@@ -1,0 +1,33 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "emitDeclarationOnly": true,
+    "paths": {
+      "@/query/*": [
+        "./src/*/index.ts",
+        "./src/*"
+      ],
+      "@/core/*": [
+        "../core/src/*/index.ts",
+        "../core/src/*"
+      ],
+      "@/shared/*": [
+        "../shared/src/*/index.ts",
+        "../shared/src/*"
+      ]
+    }
+  },
+  "include": [
+    "src/**/*"
+  ],
+  "references": [
+    {
+      "path": "../core"
+    },
+    {
+      "path": "../shared"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { startLocalServer } from "./LocalServer";
+import { startLocalServer } from "@/server/LocalServer";
 import { seedNote, seedRelations } from "./seed";
 
 describe("seedRelations", () => {

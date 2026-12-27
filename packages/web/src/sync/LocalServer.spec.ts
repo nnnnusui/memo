@@ -5,7 +5,7 @@ import { Actor } from "@/shared/core/es/Actor";
 import { Command } from "@/shared/core/es/runtime/Command";
 import { Annotate, type Step } from "@/web/notes/Annotate";
 
-import { startLocalServer } from "./LocalServer";
+import { startLocalServer } from "@/server/LocalServer";
 import { seedNote } from "./seed";
 
 const setup = async () => {

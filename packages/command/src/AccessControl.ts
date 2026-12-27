@@ -1,12 +1,11 @@
 import type { AccessState } from "@/core/authz/Access";
 import type { AssignmentState } from "@/core/authz/Assignment";
 import { assignmentChangesOf } from "@/core/authz/AssignmentChanges";
-import { canRead, createPolicy, type PolicyContext } from "@/core/authz/Policy";
+import { createPolicy, type PolicyContext } from "@/core/authz/Policy";
 import { aggregates } from "@/core/app/common/aggregates";
 
 import type { Authorization, AuthorizeRequest, Effect } from "@/shared/core/app/server/CommandBus";
-import type { Actor } from "@/shared/core/es/Actor";
-import { Command, type Target } from "@/shared/core/es/runtime/Command";
+import { Command } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 import type { EventStore } from "@/shared/core/infra/EventStore";
 
@@ -17,13 +16,11 @@ export type AccessControl = {
   authorize: (request: AuthorizeRequest) => Promise<Authorization>;
   /** The `effects` of the command bus: the commands to accesses and assignments each stored event leads to. */
   effects: (event: StoredEvent) => Promise<Effect[]>;
-  /** Whether `actor` may read the stream of `target`, for the subscription hub. */
-  canRead: (actor: Actor, target: Target) => Promise<boolean>;
 };
 
 /**
- * Access control over `store`: it decides commands and reads by the latest assignment of each ID and the access that
- * names, loaded from their streams as it is asked. The commands that events lead to are issued by the application, with
+ * Access control over `store`: it decides commands by the latest assignment of each ID and the access that names,
+ * loaded from their streams as it is asked. The commands that events lead to are issued by the application, with
  * the idempotency key of the event and the change, so one sent again takes effect once. Only whom a reassignment goes
  * on to is read from an index, which follows the store from when this is created, so it starts with an empty store.
  * @example
@@ -51,6 +48,5 @@ export const createAccessControl = (p: { store: EventStore }): AccessControl => 
         command: Command.create(kind, payload, { idempotencyKey: `${event.metadata.id}/${target.kind}/${kind}` }),
       }));
     },
-    canRead: (actor, target) => canRead(load, actor, target),
   };
 };

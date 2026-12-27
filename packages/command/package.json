@@ -1,0 +1,15 @@
+{
+  "name": "@/command",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "pnpm lint:ts && pnpm lint:oxlint",
+    "lint:ts": "tsc -b",
+    "lint:oxlint": "oxlint src --deny-warnings"
+  },
+  "dependencies": {
+    "@/core": "workspace:*",
+    "@/shared": "workspace:*"
+  }
+}

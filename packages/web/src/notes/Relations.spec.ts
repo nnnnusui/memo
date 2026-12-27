@@ -8,7 +8,7 @@ import type { LinkKind } from "@/core/domain/model/Vocabulary";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, streamOf, type Target } from "@/shared/core/es/runtime/Command";
 import { connectClient } from "@/web/sync/ClientSession";
-import { startLocalServer } from "@/web/sync/LocalServer";
+import { startLocalServer } from "@/server/LocalServer";
 
 import { Annotate, type SelectedSpan, type Step } from "./Annotate";
 import { Referents } from "./Referents";

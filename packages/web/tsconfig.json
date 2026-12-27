@@ -12,12 +12,16 @@
     "paths": {
       "@/web/*": ["./src/*/index.ts", "./src/*"],
       "@/shared/*": ["../shared/src/*/index.ts", "../shared/src/*"],
-      "@/core/*": ["../core/src/*/index.ts", "../core/src/*"]
+      "@/core/*": ["../core/src/*/index.ts", "../core/src/*"],
+      "@/command/*": ["../command/src/*/index.ts", "../command/src/*"],
+      "@/query/*": ["../query/src/*/index.ts", "../query/src/*"],
+      "@/server/*": ["../server/src/*/index.ts", "../server/src/*"]
     }
   },
   "include": ["src/**/*"],
   "references": [
     { "path": "../shared" },
-    { "path": "../core" }
+    { "path": "../core" },
+    { "path": "../server" }
   ]
 }

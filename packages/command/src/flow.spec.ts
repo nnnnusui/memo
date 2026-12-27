@@ -10,8 +10,9 @@ import type { CharRef, Piece } from "@/core/domain/model/Piece";
 import { PieceIndex } from "@/core/domain/editing/PieceIndex";
 
 import { aggregates } from "@/core/app/common/aggregates";
-import { AccessId, WorkspaceAccess } from "@/core/authz/Access";
+import { AccessId, WorkspaceAccess, type AccessState } from "@/core/authz/Access";
 import type { AssignmentState } from "@/core/authz/Assignment";
+import { canRead } from "@/core/authz/Policy";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
@@ -349,6 +350,10 @@ describe("access control", () => {
     const bob = Actor.user("bob");
     const send = (actor: typeof alice) => async (target: Target, kind: string, payload: unknown) =>
       bus.dispatch(target, Command.create(kind, payload), actor);
+    const reads = (actor: Actor, target: Target) => canRead({
+      assignment: async (id) => (await bus.load({ kind: "assignment", id })).state as AssignmentState | undefined,
+      access: async (id) => (await bus.load({ kind: "access", id })).state as AccessState | undefined,
+    }, actor, target);
     const asAlice = send(alice);
     const asBob = send(bob);
 
@@ -406,13 +411,13 @@ describe("access control", () => {
     for (const id of [memo, document, chunk, comment, details, detailsChunk, mention]) {
       expect((await bus.load({ kind: "assignment", id })).state as AssignmentState).toMatchObject({ access: own });
     }
-    expect(await access.canRead(bob, { kind: "textChunk", id: chunk })).toBe(false);
-    expect(await access.canRead(bob, { kind: "workspace", id: workspace })).toBe(true);
+    expect(await reads(bob, { kind: "textChunk", id: chunk })).toBe(false);
+    expect(await reads(bob, { kind: "workspace", id: workspace })).toBe(true);
 
     // What is created in the memo from then on is decided by its access too, whatever its creator holds elsewhere.
     expect(await asAlice({ kind: "access", id: own }, "grant", { user: "dave", role: "editor" })).toMatchObject({ ok: true });
     const later = TextChunkId.generate();
     expect(await send(Actor.user("dave"))({ kind: "textChunk", id: later }, "create", { id: later, document })).toMatchObject({ ok: true });
-    expect(await access.canRead(bob, { kind: "textChunk", id: later })).toBe(false);
+    expect(await reads(bob, { kind: "textChunk", id: later })).toBe(false);
   });
 });

@@ -7,7 +7,7 @@ import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 import { VisibleText } from "@/web/text/VisibleText";
 
 import { memoryGuestToken } from "./GuestToken";
-import { startLocalServer } from "./LocalServer";
+import { startLocalServer } from "@/server/LocalServer";
 import { seedNote } from "./seed";
 import { connectClient, type ClientSession } from "./ClientSession";
 

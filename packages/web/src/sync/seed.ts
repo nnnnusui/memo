@@ -6,7 +6,7 @@ import { Actor } from "@/shared/core/es/Actor";
 import { Command, type Target } from "@/shared/core/es/runtime/Command";
 import { Annotate, type SelectedSpan, type Step } from "@/web/notes/Annotate";
 
-import type { LocalServer } from "./LocalServer";
+import type { LocalServer } from "@/server/LocalServer";
 import { ReferentKind } from "@/core/domain/model/Vocabulary";
 
 const label = "Event Sourcing";

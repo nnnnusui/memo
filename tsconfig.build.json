@@ -6,6 +6,15 @@
     },
     {
       "path": "./packages/core"
+    },
+    {
+      "path": "./packages/command"
+    },
+    {
+      "path": "./packages/query"
+    },
+    {
+      "path": "./packages/server"
     }
   ]
 }

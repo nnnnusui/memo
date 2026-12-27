@@ -1,7 +1,7 @@
 import { createMemo, For } from "solid-js";
 
 import { createRevision } from "@/web/fn/createRevision";
-import type { LocalServer } from "@/web/sync/LocalServer";
+import type { LocalServer } from "@/server/LocalServer";
 
 /** How many of the latest events the log shows. */
 const shownEvents = 100;

@@ -8,10 +8,10 @@ import type { Piece } from "@/core/domain/model/Piece";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, streamOf, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
 
-import type { ServerMessage } from "@/core/app/server/Subscriptions";
+import type { ServerMessage } from "@/core/app/common/Connection";
 
 import { memoryGuestToken, type GuestTokenStore } from "./GuestToken";
-import type { LocalServer } from "./LocalServer";
+import type { LocalServer } from "@/server/LocalServer";
 
 /**
  * A command the server rejected, kept to show why and to be sent again or discarded. `id` is the command's ID, and

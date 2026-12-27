@@ -36,6 +36,15 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0))
 
+  packages/command:
+    dependencies:
+      '@/core':
+        specifier: workspace:*
+        version: link:../core
+      '@/shared':
+        specifier: workspace:*
+        version: link:../shared
+
   packages/core:
     dependencies:
       '@/shared':
@@ -73,6 +82,30 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0))
 
+  packages/query:
+    dependencies:
+      '@/core':
+        specifier: workspace:*
+        version: link:../core
+      '@/shared':
+        specifier: workspace:*
+        version: link:../shared
+
+  packages/server:
+    dependencies:
+      '@/command':
+        specifier: workspace:*
+        version: link:../command
+      '@/core':
+        specifier: workspace:*
+        version: link:../core
+      '@/query':
+        specifier: workspace:*
+        version: link:../query
+      '@/shared':
+        specifier: workspace:*
+        version: link:../shared
+
   packages/shared:
     dependencies:
       '@logtape/logtape':
@@ -87,6 +120,9 @@ importers:
       '@/core':
         specifier: workspace:*
         version: link:../core
+      '@/server':
+        specifier: workspace:*
+        version: link:../server
       '@/shared':
         specifier: workspace:*
         version: link:../shared
