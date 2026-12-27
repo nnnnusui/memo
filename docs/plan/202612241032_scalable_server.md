@@ -9,7 +9,7 @@ needs; each is settled here before its implementation is planned.
 
 ```text
 client ─HTTP subscribe─▶ Worker ─RPC─▶ Fanout DO(id): subscribers ─push─▶ Realtime DO, one per connection ─WebSocket─▶ client
-client ─HTTP command─▶ Worker ─RPC─▶ Aggregate DO(id): its streams, idempotency, outbox                         command side
+client ─HTTP command─▶ Worker ─RPC─▶ Aggregate DO(id): its streams, idempotency, snapshots, outbox              command side
                                        └─ outbox → RPC, at least once
                                             ├─▶ Process DOs, one per correlation: cross-chunk moves, section removals
                                             ├─▶ the referent DO whose name its text derives
@@ -93,6 +93,10 @@ Access DO(accessId): grants ─outbox─▶ its Projection DO ─▶ the Project
   may read.
 - **A process manager runs in a DO per correlation,** such as one per move, with its state in its own SQLite.
 
+- **Each DO writes its own snapshots,** with a schema version, so no process apart builds them, and development runs on
+  workerd through Cloudflare's Vite and Vitest plugins
+  ([Command side on Durable Objects](202612271402_command_side_on_durable_objects.md)).
+
 ## Remaining Work
 
 - Replicas take a confirmed state at a revision, the projection, as well as events, and the client session catches
@@ -107,7 +111,6 @@ Access DO(accessId): grants ─outbox─▶ its Projection DO ─▶ the Project
 | Moved text | How a text chunk answers the links on text moved into it, which were selected in another chunk: asking the chunks it was moved from, or moving their inbound references with the text |
 | Popular `Access` | When the reads of a workspace's `Access` by every command of the workspace call for a cache in the Aggregate DOs, invalidated as the Fanout DOs are |
 | Search | The read models that cross the tree, such as full-text search, in D1, built by walking down from the workspaces |
-| Snapshots | Inside each DO, every N events, dropped when `apply` changes, by a schema version, which projections are read from too; old events moved to R2 |
 | Fan-out | When pushes to many Realtime DOs from a popular Fanout DO call for a Realtime DO per workspace instead |
+| Archive | When old events move from a DO to R2, by its alarm |
 | Shared state | The guest registry and sessions, in a DO or in D1 |
-| Development | `LocalServer` reshaped as an in-memory stand-in for the DOs and their RPC, or development on wrangler and Miniflare |
