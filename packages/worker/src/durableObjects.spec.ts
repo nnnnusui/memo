@@ -2,7 +2,7 @@ import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from "c
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { WorkspaceAccess } from "@/core/authz/Access";
-import { Details, DocumentId, WorkspaceId } from "@/core/domain/id";
+import { Details, DocumentId, ReferentId, WorkspaceId } from "@/core/domain/id";
 import { uuidv7 } from "@/shared/fn/uuidv7";
 
 import { AggregateDO } from "./AggregateDO";
@@ -59,6 +59,84 @@ describe("Aggregate DO", () => {
     const results = await Promise.all(Array.from({ length: 20 }, (_, n) => send(alice, workspace, "rename", { name: `W${n}` })));
     expect(results.filter((result) => result.ok)).toHaveLength(20);
     expect((await aggregateOf(bindings, workspace.id).load(workspace)).facts.revision).toBe(21);
+  });
+});
+
+describe("what follows from events", () => {
+  const state = async <T>(target: { kind: string; id: string }) => (await aggregateOf(bindings, target.id).load(target)).state as T;
+  const at = (piece: string, offset: number) => ({ piece, offset });
+
+  /** A memo of alice's workspace with one text chunk, and the means to write in it and to add another. */
+  const newMemo = async () => {
+    const workspace = await newWorkspace();
+    const memo = { kind: "referent", id: uuidv7() };
+    const document = { kind: "document", id: Details.of(ReferentId.from(memo.id)) as string };
+    const accepted = async (...args: Parameters<typeof send>) => {
+      const result = await send(...args);
+      if (!result.ok) throw new Error(JSON.stringify(result.error));
+      return result;
+    };
+    const addChunk = async (in_ = document, after: string | null = null) => {
+      const chunk = { kind: "textChunk", id: uuidv7() };
+      await accepted(alice, chunk, "create", { id: chunk.id, document: in_.id });
+      await accepted(alice, in_, "addBlock", { block: { id: uuidv7(), kind: "text", chunk: chunk.id }, after });
+      return chunk;
+    };
+    const write = async (chunk: { kind: string; id: string }, text: string, after: { piece: string; offset: number } | null = null) => {
+      const piece = { id: uuidv7(), text };
+      await accepted(alice, chunk, "writeText", { piece, after });
+      return piece.id;
+    };
+    await accepted(alice, memo, "create", { id: memo.id, kind: "memo", label: "Notes", parent: workspace });
+    await accepted(alice, document, "create", { id: document.id });
+    return { workspace, memo, document, chunk: await addChunk(), accepted, addChunk, write };
+  };
+
+  it("reassigns the parts of a document with it, the later ones included, but not one given another access", async () => {
+    const { workspace, document, chunk, accepted, addChunk } = await newMemo();
+    const apart = await addChunk();
+    const accesses = [uuidv7(), uuidv7()] as const;
+    for (const id of accesses) {
+      await accepted(alice, { kind: "access", id }, "create", { workspace: workspace.id, owner: "alice" });
+    }
+    await accepted(alice, { kind: "assignment", id: apart.id }, "assign", { access: accesses[0] });
+    await accepted(alice, { kind: "assignment", id: document.id }, "assign", { access: accesses[1] });
+    const accessNamedBy = async (id: string) => (await state<{ access: string }>({ kind: "assignment", id })).access;
+    expect(await accessNamedBy(chunk.id)).toBe(accesses[1]);
+    expect(await accessNamedBy(apart.id)).toBe(accesses[0]);
+    expect(await accessNamedBy((await addChunk()).id)).toBe(accesses[1]);
+  });
+
+  it("moves text between text chunks to the end, with its text", async () => {
+    const { memo, chunk, accepted, addChunk, write } = await newMemo();
+    const target = await addChunk();
+    const piece = await write(chunk, "移す文");
+    await accepted(alice, chunk, "beginMoveOut", { moveId: uuidv7(), from: at(piece, 0), to: at(piece, 2), target: target.id, after: null });
+    expect(await state(chunk)).toMatchObject({ placement: [{ state: { kind: "movedOut", to: target.id } }] });
+    expect(await state(target)).toMatchObject({ placement: [{ span: { piece, start: 0, end: 3 }, state: { kind: "visible" } }] });
+    // The target is the first block, so its text, written elsewhere, gives the name.
+    await eventually(async () => expect(await state(memo)).toMatchObject({ derivedName: "移す文" }));
+  });
+
+  it("derives a name from the first line, and sends it only when it changes", async () => {
+    const { memo, chunk, write } = await newMemo();
+    const piece = await write(chunk, "食品\n生鮮");
+    await eventually(async () => expect(await state(memo)).toMatchObject({ derivedName: "食品" }));
+    const { revision } = (await aggregateOf(bindings, memo.id).load(memo)).facts;
+    await write(chunk, "と魚", at(piece, 4));
+    expect((await aggregateOf(bindings, memo.id).load(memo)).facts.revision).toBe(revision);
+    await write(chunk, "生鮮");
+    await eventually(async () => expect(await state(memo)).toMatchObject({ derivedName: "生鮮食品" }));
+  });
+
+  it("deletes a section with its embed", async () => {
+    const { document, accepted } = await newMemo();
+    const section = { kind: "referent", id: uuidv7() };
+    const block = uuidv7();
+    await accepted(alice, section, "create", { id: section.id, kind: "section", parent: { kind: "document", id: document.id } });
+    await accepted(alice, document, "addBlock", { block: { id: block, kind: "embed", referent: section.id }, after: null });
+    await accepted(alice, document, "removeBlock", { block });
+    expect(await state(section)).toMatchObject({ deleted: true });
   });
 });
 

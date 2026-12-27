@@ -3,9 +3,10 @@ import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
 import { Blocks, Document, type DocumentState } from "../model/Document";
 import { Details, type DocumentId, type PieceId, type ReferentId, type TextChunkId } from "../id";
-import type { Piece } from "../model/Piece";
+import { Piece } from "../model/Piece";
 import { TextChunk, type TextChunkState } from "../editing/TextChunk";
 import { PieceIndex } from "../editing/PieceIndex";
+import { Placement } from "../editing/Placement";
 import { StyleRef } from "../model/Vocabulary";
 
 /** How many characters (code points) a derived name keeps, the length of a summary. */
@@ -53,6 +54,22 @@ export const derivedName = (blocks: DocumentState["blocks"], textOf: (chunk: Tex
   if (fromHeading !== undefined) return fromHeading;
   const body = Blocks.chunksOf(blocks).find((chunk) => chunk !== heading);
   return body === undefined ? undefined : firstLine(textOf(body));
+};
+
+/** How many characters of a line `leadingLine` reads, enough for a name after the spaces that are trimmed off it. */
+const lineLength = 1000;
+
+/**
+ * The first line that `placement` shows, from the text of its pieces, for `derivedName` to read in place of the whole
+ * text. `textOf` is asked only for the pieces up to there.
+ */
+export const leadingLine = (placement: Placement, textOf: (piece: PieceId) => string | undefined): string => {
+  let line = "";
+  for (const span of Placement.visibleSpans(placement)) {
+    line += Piece.slice(textOf(span.piece) ?? "", span);
+    if (line.includes("\n") || line.length > lineLength) break;
+  }
+  return Array.from(line.split("\n")[0]!).slice(0, lineLength).join("");
 };
 
 /**

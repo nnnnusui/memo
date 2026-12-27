@@ -10,12 +10,25 @@ export type Env = {
   PROJECTION: DurableObjectNamespace;
 };
 
+/** The text of pieces, by their IDs. */
+export type PieceTexts = Readonly<Record<string, string>>;
+
+/** The event a command is sent because of. */
+export type Cause = { id: string; timestamp: number };
+
 /** What the Aggregate DO of an ID answers. */
 export type AggregateRpc = {
   /** Answers once the commands that the events lead to were sent too, or the first attempt to send them failed. */
   dispatch: (target: Target, command: AnyCommand, actor: Actor) => Promise<DispatchResult>;
   /** Handles a command that an event of another ID led to, without waiting for those it leads to itself. */
-  dispatchEffect: (target: Target, command: AnyCommand) => Promise<DispatchResult>;
+  dispatchEffect: (target: Target, command: AnyCommand, pieces?: PieceTexts) => Promise<DispatchResult>;
+  /** Tells that `follower` follows this ID from now on, or no longer. */
+  setFollower: (follower: string, follows: boolean) => Promise<void>;
+  /**
+   * Tells a document the first line of `chunk`, one of its text chunks, as `cause` left it, for the name its referent
+   * derives.
+   */
+  setLeadingLine: (document: string, chunk: string, line: string, cause: Cause) => Promise<void>;
   load: (target: Target) => Promise<Loaded>;
   /** The next events of `stream` after revision `after`, as many as one answer holds; none at its end. */
   eventsAfter: (stream: string, after: number) => Promise<StoredEvent[]>;

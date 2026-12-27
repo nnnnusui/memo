@@ -3,7 +3,7 @@ import { Command } from "@/shared/core/es/runtime/Command";
 import type { ProcessCommand, ProcessInput, ProcessManager } from "@/shared/core/es/runtime/Process";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
-import type { CommandBus } from "./CommandBus";
+import type { CommandBus, DispatchResult } from "./CommandBus";
 import type { EventFeed } from "../../infra/EventStore";
 
 export type ProcessRunner<State> = {
@@ -83,4 +83,31 @@ export const createProcessRunner = <State>(p: {
     },
     stop: unsubscribe,
   };
+};
+
+/**
+ * Runs the process that `start` begins, if any, to its end: sends each command and gives the process the events or the
+ * rejection it is answered with. For a process whose every later input comes from the commands it sent. Rejects when
+ * `send` does; run again from `start`, it sends the same commands with the same idempotency keys, so nothing takes
+ * effect twice.
+ */
+export const runProcess = async <State>(p: {
+  process: ProcessManager<State>;
+  start: StoredEvent;
+  send: (command: ProcessCommand, correlationId: string) => Promise<DispatchResult>;
+}): Promise<void> => {
+  const inputs: ProcessInput[] = [{ kind: "event", event: p.start }];
+  const id = p.process.correlate(inputs[0]!);
+  if (id === undefined) return;
+  let state: State | undefined;
+  for (let input = inputs.shift(); input; input = inputs.shift()) {
+    if (p.process.correlate(input) !== id) continue;
+    const step = p.process.step(state, input);
+    state = step.state;
+    for (const command of step.commands) {
+      const result = await p.send(command, id);
+      if (result.ok) inputs.push(...result.events.map((event): ProcessInput => ({ kind: "event", event })));
+      else inputs.push({ kind: "rejected", idempotencyKey: command.idempotencyKey, correlationId: id, error: result.error });
+    }
+  }
 };
