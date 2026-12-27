@@ -25,7 +25,7 @@ Access DO(accessId): grants ─outbox─▶ its Projection DO ─▶ the Project
   stores events and answers no read; the query side, the Projection, Fanout and Realtime DOs, answers every read from
   copies it builds of the events the outbox sends it, and never reads the command side. Reads scale and change apart
   from commands, for a copy of each stream and a read that may lag a command. The packages follow the same line
-  ([Split command and query](202612270627_split_command_and_query.md)).
+  ([Split command and query](202612270627_done_split_command_and_query.md)).
 - **A Durable Object per ID persists and runs its aggregate,** with its events in its own SQLite: the domain stream
   and the assignment of the ID (`assignment:<id>`) side by side, so a command, the assignment of what it creates, its
   idempotency record and its outbox entries are written in one transaction. The DO is the source of truth; its revisions are per

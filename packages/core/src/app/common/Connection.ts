@@ -6,7 +6,7 @@ import type { StoredEvent } from "@/shared/core/es/runtime/Event";
  *
  * - `events`: the next events of a subscribed stream, in revision order and without gaps, with the text of the pieces
  *   their `rangePlaced` places, since those were written in another stream. The first after a subscribe is sent even
- *   with no events, once the client has every event stored, so it knows its state is the server's.
+ *   with no events, once the client has every event the query side holds, so it knows it has caught up.
  * - `answer`: the IDs that answer a watched query, sent when they change.
  * - `forget`: the actor may no longer read a stream they were sent events of, so the client drops what it holds of it.
  *   If they may read it again, its events follow from the first.

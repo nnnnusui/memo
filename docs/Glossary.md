@@ -62,6 +62,9 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Target | The kind and ID of the aggregate a command is sent to | `Target` |
 | Command bus | Loads an aggregate, handles a command, and appends its events | `CommandBus` |
 | Check | A rule of an aggregate that reads other aggregates, which the command bus runs before `handle` and after authorization | `AnyAggregate.check`, `Checks` |
+| Command side | The part of the server that decides commands and stores their events; it answers no read | `startCommandSide` |
+| Query side | The part of the server that answers reads, from copies it builds of the events it is sent; it never reads the store of the command side | `createQuerySide`, `StreamCopies` |
+| Outbox | Sends the stored events to an event sink in order, each at least once | `startOutbox`, `EventSink` |
 | Event store | Appends events with an expected revision, and reads a stream | `EventStore` |
 | Process manager | A pure `react(state, event)` that returns the next commands of a process across aggregates | `ProcessManager` |
 | Process runner | Feeds stored events to a process manager and sends its commands | `ProcessRunner` |
@@ -69,10 +72,10 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Layer | One state of a replica: the confirmed state, or the state after one of its pending or rejected commands | `Layer`, `Replica.layers` |
 | View, read (of a stream) | Its state through the confirmed and pending layers, which commands are predicted on; through every layer, rejected ones included, only to show | `ClientSession.view`, `ClientSession.read` |
 | Origin | Where a read state, or a part of it, comes from: `fresh` (caught up with the server since subscribing), `cache` (held without that), or a `pending` or `rejected` command | `Origin`, `Layers.originOf`, `Layers.partsOf` |
-| Caught up | A subscription the server has made its first delivery to, so the client has every event stored then; sent even with no events | `caughtUp` in `startSubscriptionHub` |
+| Caught up | A subscription the server has made its first delivery to, so the client has every event the query side held then; sent even with no events | `caughtUp` in `createSubscriptionHub` |
 | Kept answer | The last answer of a query, kept after its watch stops and shown as `cache` when it is watched again, until the server answers anew | `ClientSession.answer`, `ClientSession.answerOrigin` |
 | Local answer | The IDs of streams the client's own commands bring that answer a discovery query, added to the server's answer | `LocalAnswers` |
-| Subscription | A connection's request for the events of a stream from a revision, delivered while the actor may read it | `Connection.subscribe`, `startSubscriptionHub` |
+| Subscription | A connection's request for the events of a stream from a revision, delivered while the actor may read it | `Connection.subscribe`, `createSubscriptionHub` |
 | Discovery query | A question whose answer is the IDs to read, such as the links on a text chunk; watched by a connection and answered again after every stored event | `DiscoveryQuery`, `Connection.watch` |
 | Forget | The hub's message that the actor may no longer read a stream they were sent; the client drops what it holds of it | `forget` in `ServerMessage` |
 | Prediction | Showing a command's result at once by handling it on the client | `Replica.submit` |
@@ -115,7 +118,7 @@ The command bus asks the policy about each command before handling it. Every ID 
 | Term | Meaning | In code |
 | --- | --- | --- |
 | Client session | One client of the server, sending as the user named after it: a replica per stream, the piece text it has seen, and its connection | `ClientSession`, `connectClient` |
-| Local server | The command bus, store, process runner and subscription hub running in the page | `LocalServer` |
+| Local server | The command side, its store and the query side running in the page | `LocalServer` |
 | Retain | A component's claim on a stream it shows; the session subscribes while any claim is held | `ClientSession.retain`, `useAggregates` |
 | Grace period | How long a released stream stays subscribed, so a view opened again is not read anew | `defaultGrace` |
 | Editable text | A text chunk's text, edited in place with its annotations shown | `EditableText` |

@@ -44,12 +44,12 @@ client ──command──▶ @/command ── store ──outbox──▶ Event
 
 ## Steps
 
-- [ ] Update the decisions of the scalable server to strict CQRS: a Projection DO per ID on the query side.
-- [ ] Add `EventSink` and the outbox to `@/shared`, and move the client's messages to `@/core/app/common`.
-- [ ] Add `@/command`, `@/query` and `@/server`, move the modules and their specs, and remove `@/core/app/server`; the
+- [x] Update the decisions of the scalable server to strict CQRS: a Projection DO per ID on the query side.
+- [x] Add `EventSink` and the outbox to `@/shared`, and move the client's messages to `@/core/app/common`.
+- [x] Add `@/command`, `@/query` and `@/server`, move the modules and their specs, and remove `@/core/app/server`; the
   web uses `@/server`.
-- [ ] Check the boundaries of the new packages with lint, and that a forbidden import fails.
-- [ ] Update the architecture, the glossary, the requirements and the TODO.
+- [x] Check the boundaries of the new packages with lint, and that a forbidden import fails.
+- [x] Update the architecture, the glossary, the requirements and the TODO.
 
 ## Test Cases
 

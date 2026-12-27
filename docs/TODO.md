@@ -27,6 +27,8 @@ Remaining work, grouped by area: features, UX, infrastructure, and the server.
 ## Infra
 
 - A persistent event store behind the `EventStore` contract, and snapshots.
+- A durable outbox, written with the events, and retried by itself rather than when the next events are stored.
+- Persist the copies of the query side, or build them from the stored events when a server starts over a store that already holds them.
 - Retry the access effects of stored events that failed or were never sent, such as after a crash between a domain event and its assignment, or partway through a reassignment, from the events and their idempotency keys.
 - Build the index of assignments from the stored events when a server starts over a store that already holds them.
 - Store process manager state durably, or rebuild it from the events of each correlation.
