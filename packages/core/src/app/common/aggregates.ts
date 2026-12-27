@@ -27,3 +27,9 @@ export const aggregates: Readonly<Record<string, AnyAggregate>> = {
     commandValidator(createValidate<SentKind<typeof Assignment>>(), createValidateEquals<SentCommand<typeof Assignment>>()),
   ),
 };
+
+/**
+ * The version of the states the aggregates' `apply` gives, which every state kept in storage is marked with. Raise it
+ * with each change to the shape or the meaning of a state, so that the states kept before are built again.
+ */
+export const stateVersion = 1;

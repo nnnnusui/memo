@@ -1,0 +1,21 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist/types",
+    "emitDeclarationOnly": true,
+    "types": ["@cloudflare/workers-types", "@cloudflare/vitest-plugin/types"],
+    "paths": {
+      "@/worker/*": ["./src/*/index.ts", "./src/*"],
+      "@/command/*": ["../command/src/*/index.ts", "../command/src/*"],
+      "@/core/*": ["../core/src/*/index.ts", "../core/src/*"],
+      "@/shared/*": ["../shared/src/*/index.ts", "../shared/src/*"]
+    }
+  },
+  "include": ["src/**/*"],
+  "references": [
+    { "path": "../shared" },
+    { "path": "../core" },
+    { "path": "../command" }
+  ]
+}
