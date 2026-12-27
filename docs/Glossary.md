@@ -65,6 +65,10 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Command side | The part of the server that decides commands and stores their events; it answers no read | `startCommandSide` |
 | Query side | The part of the server that answers reads, from copies it builds of the events it is sent; it never reads the store of the command side | `createQuerySide`, `StreamCopies` |
 | Outbox | Sends the stored events to an event sink in order, each at least once | `startOutbox`, `EventSink` |
+| Aggregate DO | The Durable Object that decides the commands to one ID and stores their events | `AggregateDO` |
+| Projection DO | The Durable Object that answers the reads of one ID, from the states it builds of the events it is sent | `ProjectionDO` |
+| Lane | One consumer's place in the stored events of an Aggregate DO, from which they are sent on until it takes them | `Lane`, `createLaneRunner` |
+| Snapshot | The state of a stream at a revision, kept so that a load applies only the events after it | `createStateTable`, `stateVersion` |
 | Event store | Appends events with an expected revision, and reads a stream | `EventStore` |
 | Process manager | A pure `react(state, event)` that returns the next commands of a process across aggregates | `ProcessManager` |
 | Process runner | Feeds stored events to a process manager and sends its commands | `ProcessRunner` |

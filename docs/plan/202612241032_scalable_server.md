@@ -95,7 +95,7 @@ Access DO(accessId): grants ─outbox─▶ its Projection DO ─▶ the Project
 
 - **Each DO writes its own snapshots,** with a schema version, so no process apart builds them, and development runs on
   workerd through Cloudflare's Vite and Vitest plugins
-  ([Command side on Durable Objects](202612271402_command_side_on_durable_objects.md)).
+  ([Command side on Durable Objects](202612271402_done_command_side_on_durable_objects.md)).
 
 ## Remaining Work
 

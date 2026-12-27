@@ -31,31 +31,33 @@ Not covered: latency between DOs, limits, and eviction and placement in producti
   files. Its `exports` map names the DO classes and their storage, in place of migrations.
 - **A package `@/worker`** holds the Worker, the DO classes and their SQLite adapters. `@/command` and `@/query` stay
   free of the runtime's APIs. Its tests run in workerd as a Vitest project of their own.
-- **The SQLite store writes events and outbox entries in one `transactionSync`.** One spec of the `EventStore` contract
-  runs over it and over the in-memory store.
-- **The bus reads its own ID from SQLite and other IDs by RPC,** behind the same `EventStore` contract: what an
-  `authorize` or a `check` reads of another aggregate comes from its Aggregate DO, at its latest.
+- **The stored events are the outbox:** each consumer has its place in them, so an append writes the events and sets the
+  alarm in one `transactionSync`. One spec of the `EventStore` contract runs over it and over the in-memory store.
+- **The bus loads its own ID from SQLite and other IDs by RPC,** through a function it is given: what an `authorize` or
+  a `check` reads of another aggregate comes from its Aggregate DO, at its latest.
 - **Effects are sent at once, and by the alarm if that fails:** a command answers after one attempt to send its outbox,
   so the sender's next command finds what it led to, such as the `Access` of a new workspace, unless a receiver was
   down. The assignment of the ID itself is stored in its own DO, with the event.
 - **A refusal crosses RPC as a value, not an exception,** as workerd reports an exception thrown over RPC as uncaught
-  even when the caller catches it. The adapter of `EventSink` turns it back into a rejection.
+  even when the caller catches it.
+- **Commands to assignments are refused over HTTP,** until an Aggregate DO keeps the IDs that follow its ID: what follows
+  a reassigned ID would stay readable by the members of its former access.
 - **The alarm handler catches every failure and sets the next alarm itself,** with a growing delay, as Cloudflare stops
   after six retries.
-- **Snapshots are the work of each DO, not of a process apart:** the Aggregate DO writes one every N events in the
-  transaction of the events, and the Projection DO holds its state at a revision, written as events arrive. Each has
-  a schema version: an Aggregate DO rebuilds from its events, and a Projection DO asks its Aggregate DO to send them
-  again. A row holds 8 MB at most, so a state larger than that is split.
+- **Snapshots are the work of each DO, not of a process apart:** the Aggregate DO writes one when a load had to apply N
+  events since the last, and the Projection DO holds its state at a revision, written as events arrive. Each has a
+  schema version: an Aggregate DO rebuilds from its events, and a Projection DO reads them from its Aggregate DO again.
+  A row holds 8 MB at most, so a state larger than that is split.
 
 ## Steps
 
-- [ ] `@/worker` with its configuration, a Vitest project in workerd, boundaries, and scripts to run it.
-- [ ] The SQLite event store with its outbox, and the shared spec of the `EventStore` contract.
-- [ ] The Aggregate DO: the command bus with access control, reads of other IDs by RPC, and effects through the outbox.
-- [ ] The Projection DO: its state at a revision, deciding who may read it, and sending again from a revision.
-- [ ] The HTTP entry for commands and reads, with the actor fixed for development until there is authentication.
-- [ ] Snapshots with a schema version in the Aggregate DO.
-- [ ] The architecture, the Readme and the TODO.
+- [x] `@/worker` with its configuration, a Vitest project in workerd, boundaries, and scripts to run it.
+- [x] The SQLite event store with its outbox, and the shared spec of the `EventStore` contract.
+- [x] The Aggregate DO: the command bus with access control, reads of other IDs by RPC, and effects through the outbox.
+- [x] The Projection DO: its state at a revision, deciding who may read it, and sending again from a revision.
+- [x] The HTTP entry for commands and reads, with the actor fixed for development until there is authentication.
+- [x] Snapshots with a schema version in the Aggregate DO.
+- [x] The architecture, the Readme and the TODO.
 
 ## Left to Later Plans
 

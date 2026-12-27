@@ -26,19 +26,15 @@ Remaining work, grouped by area: features, UX, infrastructure, and the server.
 
 ## Infra
 
-- A persistent event store behind the `EventStore` contract, and snapshots.
-- A durable outbox, written with the events, and retried by itself rather than when the next events are stored.
-- Persist the copies of the query side, or build them from the stored events when a server starts over a store that already holds them.
-- Retry the access effects of stored events that failed or were never sent, such as after a crash between a domain event and its assignment, or partway through a reassignment, from the events and their idempotency keys.
-- Build the index of assignments from the stored events when a server starts over a store that already holds them.
-- Store process manager state durably, or rebuild it from the events of each correlation.
-- Build the name index of derived names from the stored events when a server starts over a store that already holds them.
+- Keep the IDs that follow an ID in its Aggregate DO, so that a reassignment goes on to them, then take commands to assignments over HTTP.
+- Run the process managers and the derived names of `@/worker` on Durable Objects, with their state in storage.
+- Bring back what an effect that was refused leaves undone, such as an ID without an assignment.
 - Index placement for long text chunks; lookups are linear scans now.
 
 ## Server
 
-- A server that serves commands and event subscriptions over WebSocket, on Node.js first, then on Cloudflare Workers with a Durable Object per aggregate.
-- Connect the web prototype to the network server in place of `LocalServer`.
+- Subscriptions and discovery queries on Durable Objects, by the [scalable server](plan/202612241032_scalable_server.md), and a deployment.
+- Connect the web prototype to `@/worker` in place of `LocalServer`.
 - Send subscriptions and watches in batches, as one request at a time makes chained reads, such as a relation map, wait one round trip each.
 - A server-side projection of the relation graph, so a map reads its edges in one answer instead of the links of every relation and the streams up to each subject.
 - A read model of referents by label and alias for picking candidates, in place of reading every referent of the workspace while the annotate panel is open.
