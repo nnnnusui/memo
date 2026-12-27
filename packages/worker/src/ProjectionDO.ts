@@ -23,11 +23,11 @@ import { createStateTable } from "./StateTable";
 
 /**
  * What a Projection DO tells others at least once: who refers to the ID `to`, or that who may read the topics of `to`
- * may have changed, with its own assignment or with `access`.
+ * may have changed, with the assignment or the access of `watched`.
  */
 type Message
   = | { kind: "refer"; to: string; record: ReferenceRecord }
-    | { kind: "reconsider"; to: string; access?: string };
+    | { kind: "reconsider"; to: string; watched: string };
 
 /** How many of the latest commands of a stream are named with its state. */
 const namedCommands = 64;
@@ -37,8 +37,8 @@ const namedCommands = 64;
  * the Projection DOs of those tell it. An answer may be behind the Aggregate DO. A state kept as another version is
  * built again from the events of the Aggregate DO.
  *
- * What it takes, it passes on: to its Fanout DO, once, for those who follow the ID now; and, at least once, to the
- * IDs its streams refer to and to the Fanout DOs whose readers an access or an assignment decides.
+ * What it takes, it passes on: to its Fanout DO, once, while anyone subscribes there; and, at least once, to the IDs its
+ * streams refer to and to the Fanout DOs that watch it, whose readers its assignment or its access decides.
  */
 export class ProjectionDO extends DurableObject<Env> implements ProjectionRpc {
   private readonly states = createStateTable(this.ctx.storage, stateVersion);
@@ -119,9 +119,9 @@ export class ProjectionDO extends DurableObject<Env> implements ProjectionRpc {
     return this.held(stream);
   }
 
-  async watch(id: string, watcher: string): Promise<Loaded> {
+  async watch(id: string, watcher: string): Promise<{ assignment: Loaded; access: Loaded }> {
     this.sql.exec("INSERT INTO watchers (id, generation) VALUES (?, 1) ON CONFLICT DO UPDATE SET generation = generation + 1", watcher);
-    return this.load({ kind: "access", id });
+    return { assignment: await this.load({ kind: "assignment", id }), access: await this.load({ kind: "access", id }) };
   }
 
   override async alarm(): Promise<void> {
@@ -175,10 +175,9 @@ export class ProjectionDO extends DurableObject<Env> implements ProjectionRpc {
       for (const { to, ...reference } of references) this.putReference(to, { ...reference, id, revision, present });
     }
 
-    if (target.kind === "assignment") this.outgoing.put("assignment", { kind: "reconsider", to: id });
-    if (target.kind === "access") {
+    if (target.kind === "assignment" || target.kind === "access") {
       for (const { id: to } of this.sql.exec<{ id: string }>("SELECT id FROM watchers").toArray()) {
-        this.outgoing.put(`access/${to}`, { kind: "reconsider", to, access: id });
+        this.outgoing.put(`reconsider/${to}`, { kind: "reconsider", to, watched: id });
       }
     }
     if (target.kind === "textChunk" && events.some((event) => event.kind === "rangeMovedOut")) {
@@ -212,18 +211,22 @@ export class ProjectionDO extends DurableObject<Env> implements ProjectionRpc {
       await projectionOf(this.env, to).refer(to, message.record);
       return;
     }
-    const generation = this.sql.exec<{ generation: number }>("SELECT generation FROM watchers WHERE id = ?", to).toArray()[0]?.generation;
-    const depends = await fanoutOf(this.env, to).reconsider(message.access);
+    await this.whileWatched(to, () => fanoutOf(this.env, to).reconsider(message.watched));
+  }
+
+  /** Calls `tell` while the Fanout DO of `watcher` watches this ID, and ends that once `tell` answers that it need not. */
+  private async whileWatched(watcher: string, tell: () => Promise<boolean>): Promise<void> {
+    const row = this.sql.exec<{ generation: number }>("SELECT generation FROM watchers WHERE id = ?", watcher).toArray()[0];
+    if (!row || await tell()) return;
     // One that began to watch again meanwhile has a later generation, and stays.
-    if (!depends && message.access !== undefined && generation !== undefined) {
-      this.sql.exec("DELETE FROM watchers WHERE id = ? AND generation = ?", to, generation);
-    }
+    this.sql.exec("DELETE FROM watchers WHERE id = ? AND generation = ?", watcher, row.generation);
   }
 
   /** Tells those who follow the topic now. A push that is lost is found by the client, by a gap. */
   private async publish(push: Push): Promise<void> {
+    const { id } = targetOf(push.topic);
     try {
-      await fanoutOf(this.env, targetOf(push.topic).id).publish(push);
+      await this.whileWatched(id, () => fanoutOf(this.env, id).publish(push));
     } catch (error) {
       console.warn("a push was lost", push.topic, error);
     }

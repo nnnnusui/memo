@@ -61,8 +61,11 @@ export type ProjectionRpc = {
   readTopic: (topic: Topic, actor: Actor) => Promise<TopicRead>;
   /** `target` as last received, for deciding who may read; it checks no reader. */
   load: (target: Target) => Promise<Loaded>;
-  /** The access `id`, this ID, as last received. From now on, the Fanout DO of `watcher` is told when it changes. */
-  watch: (id: string, watcher: string) => Promise<Loaded>;
+  /**
+   * What decides who may read by `id`, this ID, as last received. From now on, the Fanout DO of `watcher` is told when
+   * it changes, and, when that is of this ID too, is published every change.
+   */
+  watch: (id: string, watcher: string) => Promise<{ assignment: Loaded; access: Loaded }>;
 };
 
 /** What the Fanout DO of an ID answers. */
@@ -70,13 +73,10 @@ export type FanoutRpc = {
   /** Once it resolves, a change of `topics` that is not in a read made after it is pushed to `connection`. */
   subscribe: (connection: string, actor: Actor, topics: readonly Topic[]) => Promise<void>;
   unsubscribe: (connection: string, topics: readonly Topic[]) => Promise<void>;
-  /** Passes `push` on to the subscribers that may read its topic. */
-  publish: (push: Push) => Promise<void>;
-  /**
-   * Decides again who may read, after a change of the ID's assignment, or of `access`. Answers whether it still
-   * depends on `access`.
-   */
-  reconsider: (access?: string) => Promise<boolean>;
+  /** Passes `push` on to the subscribers that may read its topic. Answers whether anyone subscribes to the ID. */
+  publish: (push: Push) => Promise<boolean>;
+  /** Decides again who may read, after a change at `watched`. Answers whether it still depends on that. */
+  reconsider: (watched: string) => Promise<boolean>;
 };
 
 /** What the Realtime DO of a connection answers. */

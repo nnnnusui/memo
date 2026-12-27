@@ -41,16 +41,17 @@ export class FanoutDO extends DurableObject<Env> implements FanoutRpc {
     for (const topic of topics) this.sql.exec("DELETE FROM subscriptions WHERE connection = ? AND topic = ?", connection, topic);
   }
 
-  async publish(push: Push): Promise<void> {
+  async publish(push: Push): Promise<boolean> {
     const rows = this.sql.exec<{ connection: string }>(
       "SELECT connection FROM subscriptions WHERE topic = ? AND allowed = 1", push.topic,
     ).toArray();
     await Promise.all(rows.map(({ connection }) => this.push(connection, push)));
+    return this.sql.exec("SELECT 1 FROM subscriptions LIMIT 1").toArray().length > 0;
   }
 
-  async reconsider(access?: string): Promise<boolean> {
+  async reconsider(watched: string): Promise<boolean> {
     await this.decideAgain();
-    return access === undefined || (this.ctx.storage.kv.get<string[]>("watched") ?? []).includes(access);
+    return (this.ctx.storage.kv.get<string[]>("watched") ?? []).includes(watched);
   }
 
   /** Decides after the decision under way, if any, which may have read what has changed since. */
@@ -67,15 +68,17 @@ export class FanoutDO extends DurableObject<Env> implements FanoutRpc {
 
   private async decide(): Promise<void> {
     const rows = this.sql.exec<Row>("SELECT connection, topic, actor, allowed FROM subscriptions").toArray();
-    const accesses = new Map<string, AccessState | undefined>();
+    const watched = new Set<string>();
     if (rows.length > 0) {
       const { id } = targetOf(rows[0]!.topic);
-      const assignment = (await projectionOf(this.env, id).load({ kind: "assignment", id })).state as AssignmentState | undefined;
-      const watch = async (access: string) => {
-        accesses.set(access, (await projectionOf(this.env, access).watch(access, id)).state as AccessState | undefined);
+      const watch = (at: string) => {
+        watched.add(at);
+        return projectionOf(this.env, at).watch(at, id);
       };
-      if (assignment) await watch(assignment.access);
-      if (rows.some(({ topic }) => targetOf(topic).kind === "access")) await watch(id);
+      const own = await watch(id);
+      const assignment = own.assignment.state as AssignmentState | undefined;
+      const accesses = new Map([[id, own.access.state as AccessState | undefined]]);
+      if (assignment) accesses.set(assignment.access, (await watch(assignment.access)).access.state as AccessState | undefined);
 
       const load = { assignment: async () => assignment, access: async (access: string) => accesses.get(access) };
       for (const { connection, topic, actor, allowed } of rows) {
@@ -85,7 +88,7 @@ export class FanoutDO extends DurableObject<Env> implements FanoutRpc {
         if (allowed !== null) await this.push(connection, { kind: readable ? "resume" : "forget", topic });
       }
     }
-    this.ctx.storage.kv.put("watched", [...accesses.keys()]);
+    this.ctx.storage.kv.put("watched", [...watched]);
   }
 
   /** Pushes to `connection`, and drops its subscriptions when it is closed. */
