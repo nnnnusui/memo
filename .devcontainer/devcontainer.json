@@ -16,11 +16,15 @@
   },
   "postCreateCommand": "pnpm install",
   "forwardPorts": [
-    3000
+    3000,
+    3100
   ],
   "portsAttributes": {
     "3000": {
       "label": "web (pnpm dev)"
+    },
+    "3100": {
+      "label": "worker (pnpm dev)"
     }
   },
   "customizations": {
