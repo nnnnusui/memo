@@ -9,18 +9,23 @@ needs; each is settled here before its implementation is planned.
 
 ```text
 client ─HTTP subscribe─▶ Worker ─RPC─▶ Fanout DO(id): subscribers ─push─▶ Realtime DO, one per connection ─WebSocket─▶ client
-client ─HTTP command, read─▶ Worker ─RPC─▶ Aggregate DO(id): its streams, idempotency, snapshots, outbox, inbound references
-                                       │                      ▲
-                                       ├─ publish{ events }, best effort; its assignment through the outbox
+client ─HTTP command─▶ Worker ─RPC─▶ Aggregate DO(id): its streams, idempotency, outbox                         command side
                                        └─ outbox → RPC, at least once
-                                            ├─▶ the DOs it refers to: their inbound references
                                             ├─▶ Process DOs, one per correlation: cross-chunk moves, section removals
-                                            └─▶ the referent DO whose name its text derives
-Access DO(accessId): grants ─outbox─▶ the Fanout DOs that watch it
+                                            ├─▶ the referent DO whose name its text derives
+                                            └─▶ Projection DO(id), and those of the IDs it refers to ──────── query side
+client ─HTTP read─▶ Worker ─RPC─▶ Projection DO(id): copies of its streams, snapshots, inbound references
+                                       └─ publish{ events }, best effort ─▶ Fanout DO(id)
+Access DO(accessId): grants ─outbox─▶ its Projection DO ─▶ the Projection and Fanout DOs that watch it
 ```
 
 ## Decided
 
+- **Commands and queries are apart, down to their storage:** the command side, the Aggregate, Access and Process DOs,
+  stores events and answers no read; the query side, the Projection, Fanout and Realtime DOs, answers every read from
+  copies it builds of the events the outbox sends it, and never reads the command side. Reads scale and change apart
+  from commands, for a copy of each stream and a read that may lag a command. The packages follow the same line
+  ([Split command and query](202612270627_split_command_and_query.md)).
 - **A Durable Object per ID persists and runs its aggregate,** with its events in its own SQLite: the domain stream
   and the assignment of the ID (`assignment:<id>`) side by side, so a command, the assignment of what it creates, its
   idempotency record and its outbox entries are written in one transaction. The DO is the source of truth; its revisions are per
@@ -35,15 +40,18 @@ Access DO(accessId): grants ─outbox─▶ the Fanout DOs that watch it
   idempotency key of the event and the effect, and takes each stream's effects in revision order.
 - **The outbox is a port,** so a delivery log can be added behind it later, such as K2 for an archive or analytics.
   K2 is not on the path: its consumers only pull, so it needs polling.
-- **Inbound references are kept by the DO referred to,** as an index of the application in its SQLite, apart from
-  the domain's state, which holds references one way only; the referring aggregate's events update it as effects.
+- **A Projection DO per ID answers what is read of the ID,** from a copy of its streams with their snapshots. It takes
+  each stream in revision order, skips what it holds, and refuses a gap, so the outbox sends again from there. It
+  publishes events to the Fanout DO only once it holds them, so a projection read after a push is never older.
+- **Inbound references are kept by the Projection DO referred to,** as an index of the application in its SQLite, apart
+  from the domain's state, which holds references one way only; the referring aggregate's events update it as effects.
   They answer what the discovery queries answer now: a workspace its referents, a referent the links from it, to it
   and labeled with it, a text chunk the links selected in it, and a user their workspaces. A read starts from a
   user's workspaces and follows IDs down, so no DO needs listing, which Cloudflare offers no way to do; an index added
   later is built by walking down from the workspaces.
-- **Subscribers are kept by a Fanout DO of the same ID, apart from the events:** the Aggregate DO holds only what
-  event sourcing needs, and the Fanout DO, found by the same ID in a namespace of its own, holds who subscribes, so a
-  popular stream's fan-out runs beside its aggregate rather than in its thread. The Fanout DO keeps in its SQLite each
+- **Subscribers are kept by a Fanout DO of the same ID, apart from the events:** the Projection DO holds only what
+  is read, and the Fanout DO, found by the same ID in a namespace of its own, holds who subscribes, so a
+  popular stream's fan-out runs beside its projection rather than in its thread. The Fanout DO keeps in its SQLite each
   connection with its actor, and each topic it subscribes to, a stream of the ID or an inbound reference index, with
   whether the reader was told to forget it, so the subscribers outlive its eviction, which no client could notice, as
   nothing would be pushed to show a gap. It drops a connection when its Realtime DO answers that it is closed. It keeps
@@ -58,17 +66,17 @@ Access DO(accessId): grants ─outbox─▶ the Fanout DOs that watch it
   decision reads the assignment in the Aggregate DO and the grants of the one `Access` it names, at its latest, by one
   call ([Access by reference](202612260634_done_access_by_reference.md)). A create reads the assignment of the ID it
   follows from that DO, to copy it and decide by it, so a new ID is decided from its first command on.
-- **The Fanout DO decides `canRead` by the `Access` its ID names:** the Aggregate DO sends it the assignment, on
-  creation and on a reassignment, through the outbox, and publishes its events alone, best effort, as a client finds
-  a gap itself. While a Fanout DO has subscribers, it watches that `Access`: the Access DO keeps its watchers in its
-  SQLite, as subscribers are kept, and sends each change of grants to them through the outbox, at least once and with
-  its revision. The Fanout DO keeps the grants in memory, reads them again on waking, and then decides every
+- **The Fanout DO decides `canRead` by the `Access` its ID names:** the Projection DO sends it the assignment, on
+  creation and on a reassignment, at least once, and publishes its events alone, best effort, as a client finds
+  a gap itself. While a Fanout DO has subscribers, it watches that `Access`: the Projection DO of the `Access` keeps its
+  watchers in its SQLite, as subscribers are kept, and sends each change of grants to them, at least once and with its
+  revision. The Fanout DO keeps the grants in memory, reads them again on waking, and then decides every
   subscriber again: it tells a reader who lost access to forget the topic, and one who regained it to read the
   projection again (`resume`), so revoked content does not wait for the next event to be forgotten.
 - **Live delivery is a push from the Fanout DO to the Realtime DO of each connection that may read,** of four kinds:
   `events`, `forget`, `resume`, and `answerChanged` for an inbound reference index. Every event and every answer
   carries its revision, so a client finds a gap itself.
-- **A Realtime DO only relays:** it holds the WebSocket of one connection and passes on what the Aggregate DOs push,
+- **A Realtime DO only relays:** it holds the WebSocket of one connection and passes on what the Fanout DOs push,
   from the server to the client only. It keeps no subscriptions, no revisions and nothing in SQLite, so hibernation
   loses nothing.
 - **A client subscribes and reads over HTTP, then catches up by itself:** it subscribes at the Fanout DO first,
@@ -77,10 +85,10 @@ Access DO(accessId): grants ─outbox─▶ the Fanout DOs that watch it
   began, so every later event is pushed. A gap in revisions, as a push is best effort, makes the client read the
   projection again by itself; only when that keeps failing is the reader asked to reload. The answers of discovery
   queries are subscribed to the same way, as the inbound references of a DO. Reading the projection is authorized at
-  the Aggregate DO.
+  the Projection DO, by its copy of the assignment and the grants of the `Access` as the query side holds them.
 - **The answers of discovery queries are not filtered by what the reader may read:** an answer names the IDs that
   refer to the DO, such as backlinks from other branches of the tree, whose access only their own DOs hold. A client
-  subscribes to each ID it is given, and the Fanout DO of each decides whether its content is pushed and the Aggregate
+  subscribes to each ID it is given, and the Fanout DO of each decides whether its content is pushed and the Projection
   DO whether its projection is read, so an answer reveals no more than that an ID, a UUID, refers to what the reader
   may read.
 - **A process manager runs in a DO per correlation,** such as one per move, with its state in its own SQLite.
@@ -89,7 +97,8 @@ Access DO(accessId): grants ─outbox─▶ the Fanout DOs that watch it
 
 - Replicas take a confirmed state at a revision, the projection, as well as events, and the client session catches
   up by subscribing, reading the projection and dropping the events it already holds, in place of the hub's catch-up.
-- The Aggregate DO reads its projection: its snapshot and the events after it.
+- The Projection DO reads its projection: its snapshot and the events after it.
+- The Aggregate DO keeps the IDs that follow its ID, for whom a reassignment goes on to.
 
 ## Open
 
