@@ -75,7 +75,7 @@ describe("Relations.layersOf", () => {
 describe("Relations over a client session", () => {
   it("builds the graph from an annotation in a referent's details, with the inverse it derives", async () => {
     const server = startLocalServer();
-    const session = connectClient(server, "A", { latency: 0, grace: 0 });
+    const session = connectClient(server, Actor.user("A"), { latency: 0, grace: 0 });
     const run = async (steps: readonly Step[]) => {
       for (const step of steps) {
         const result = await server.dispatch(step.target, Command.create(step.kind, step.payload), Actor.user("A"));

@@ -32,8 +32,9 @@ export const select = (editor: Locator, index: number, end = index) =>
     document.getSelection()!.setBaseAndExtent(from.node, from.offset, to.node, to.offset);
   }, [index, end] as const);
 
-/** Selects the first occurrence of `text` in `editor`. */
+/** Selects the first occurrence of `text` in `editor`, once it is shown. */
 export const selectText = async (editor: Locator, text: string) => {
+  await expect.poll(() => textOf(editor)).toContain(text);
   const start = (await textOf(editor)).indexOf(text);
   await select(editor, start, start + text.length);
 };

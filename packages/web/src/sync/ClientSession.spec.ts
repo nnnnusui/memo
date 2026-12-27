@@ -10,6 +10,7 @@ import { memoryGuestToken } from "./GuestToken";
 import { startLocalServer } from "@/server/LocalServer";
 import { seedNote } from "./seed";
 import { connectClient, type ClientSession } from "./ClientSession";
+import { signInAsGuest } from "./Server";
 
 /** Resolves once timers of `ms` and the promises they start have run. */
 const settle = (ms = 20) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -31,8 +32,8 @@ const setup = async () => {
   const server = startLocalServer();
   const { workspace, chunk, stored } = seedNote(server, "A", { B: "editor" });
   await stored;
-  const a = connectClient(server, "A", { latency: 0, grace: 0 });
-  const b = connectClient(server, "B", { latency: 0, grace: 0 });
+  const a = connectClient(server, Actor.user("A"), { latency: 0, grace: 0 });
+  const b = connectClient(server, Actor.user("B"), { latency: 0, grace: 0 });
   const target = { kind: "textChunk", id: chunk };
   a.retain(target);
   b.retain(target);
@@ -41,12 +42,12 @@ const setup = async () => {
 };
 
 describe("client sessions on a local server", () => {
-  it("come back as the same guest with the token they kept, and as a new one without it", () => {
+  it("come back as the same guest with the token they kept, and as a new one without it", async () => {
     const server = startLocalServer();
     const kept = memoryGuestToken();
-    const first = connectClient(server, undefined, { guestToken: kept });
-    const again = connectClient(server, undefined, { guestToken: kept });
-    const other = connectClient(server, undefined);
+    const first = connectClient(server, await signInAsGuest(server, kept));
+    const again = connectClient(server, await signInAsGuest(server, kept));
+    const other = connectClient(server, await signInAsGuest(server, memoryGuestToken()));
     expect(first.actor.kind).toBe("anonymous");
     expect(Actor.same(again.actor, first.actor)).toBe(true);
     expect(Actor.same(other.actor, first.actor)).toBe(false);
@@ -71,7 +72,7 @@ describe("client sessions on a local server", () => {
     const target = { kind: "textChunk", id: chunk };
     expect(a.subscribed()).toEqual([`textChunk:${chunk}`]);
 
-    const c = connectClient(server, "A", { latency: 0, grace: 0 });
+    const c = connectClient(server, Actor.user("A"), { latency: 0, grace: 0 });
     const release = c.retain(target);
     await settle();
     const before = textOf(c, chunk);
@@ -89,7 +90,7 @@ describe("client sessions on a local server", () => {
 
   it("keep a stream with pending commands subscribed until they are confirmed, and a released one for the grace period", async () => {
     const { server, chunk } = await setup();
-    const c = connectClient(server, "A", { latency: 10, grace: 30 });
+    const c = connectClient(server, Actor.user("A"), { latency: 10, grace: 30 });
     const release = c.retain({ kind: "textChunk", id: chunk });
     await settle(40);
     release();
@@ -163,7 +164,7 @@ describe("client sessions on a local server", () => {
 
   it("send a rejected command again once it is allowed, or discard it", async () => {
     const { server, workspace, chunk, a } = await setup();
-    const c = connectClient(server, "C", { latency: 0, grace: 0 });
+    const c = connectClient(server, Actor.user("C"), { latency: 0, grace: 0 });
     const target = { kind: "textChunk", id: chunk };
     const piece = { id: PieceId.generate(), text: "C!" };
     c.submit(target, "writeText", { piece, after: null });
@@ -186,7 +187,7 @@ describe("client sessions on a local server", () => {
 
   it("tell where an operation stands, and each rejection once as it arrives", async () => {
     const { server, workspace, chunk, a } = await setup();
-    const c = connectClient(server, "C", { latency: 0, grace: 0 });
+    const c = connectClient(server, Actor.user("C"), { latency: 0, grace: 0 });
     const told: string[] = [];
     const stop = c.onRejected((rejection) => told.push(rejection.id));
     const target = { kind: "textChunk", id: chunk };
@@ -212,7 +213,7 @@ describe("client sessions on a local server", () => {
 
   it("send the rejected commands of a flow again together, in the order they were sent", async () => {
     const { server, workspace, chunk, a } = await setup();
-    const c = connectClient(server, "C", { latency: 0, grace: 0 });
+    const c = connectClient(server, Actor.user("C"), { latency: 0, grace: 0 });
     const target = { kind: "textChunk", id: chunk };
     const first = { id: PieceId.generate(), text: "1" };
     const flow = c.submitFlow([
@@ -236,7 +237,7 @@ describe("client sessions on a local server", () => {
     const { server, workspace, chunk, a } = await setup();
     a.submit({ kind: "access", id: WorkspaceAccess.of(workspace) }, "grant", { user: "C", role: "viewer" });
     await settle();
-    const c = connectClient(server, "C", { latency: 0, grace: 0 });
+    const c = connectClient(server, Actor.user("C"), { latency: 0, grace: 0 });
     const target = { kind: "textChunk", id: chunk };
     c.retain(target);
     await settle();
@@ -281,7 +282,7 @@ describe("client sessions on a local server", () => {
 
   it("tell a stream the server has caught them up with from one they only hold", async () => {
     const { server, chunk } = await setup();
-    const c = connectClient(server, "A", { latency: 0, grace: 0 });
+    const c = connectClient(server, Actor.user("A"), { latency: 0, grace: 0 });
     const target = { kind: "textChunk", id: chunk };
     const release = c.retain(target);
     await settle();
@@ -299,7 +300,7 @@ describe("client sessions on a local server", () => {
 
   it("keep the last answer of a query after its watch stops, as cached until the server answers it again", async () => {
     const { server, chunk } = await setup();
-    const c = connectClient(server, "A", { latency: 0, grace: 0 });
+    const c = connectClient(server, Actor.user("A"), { latency: 0, grace: 0 });
     const query = { kind: "linksOfChunk", chunk } as const;
     expect(c.answerOrigin(query)).toBeUndefined();
     const stop = c.watch(query);
@@ -318,7 +319,7 @@ describe("client sessions on a local server", () => {
 
   it("discard the rejected commands of a flow together", async () => {
     const { server, chunk } = await setup();
-    const c = connectClient(server, "C", { latency: 0, grace: 0 });
+    const c = connectClient(server, Actor.user("C"), { latency: 0, grace: 0 });
     const target = { kind: "textChunk", id: chunk };
     const step = () => ({ target, kind: "writeText", payload: { piece: { id: PieceId.generate(), text: "!" }, after: null } });
     c.submitFlow([step(), step()]);

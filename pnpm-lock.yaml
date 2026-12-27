@@ -120,9 +120,6 @@ importers:
       '@/core':
         specifier: workspace:*
         version: link:../core
-      '@/server':
-        specifier: workspace:*
-        version: link:../server
       '@/shared':
         specifier: workspace:*
         version: link:../shared
@@ -139,6 +136,9 @@ importers:
         specifier: ^3.7.3
         version: 3.7.3
     devDependencies:
+      '@/server':
+        specifier: workspace:*
+        version: link:../server
       '@playwright/test':
         specifier: 1.66.0
         version: 1.66.0

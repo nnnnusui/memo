@@ -6,7 +6,7 @@ import { Actor } from "@/shared/core/es/Actor";
 import { Command, type Target } from "@/shared/core/es/runtime/Command";
 import { Annotate, type SelectedSpan, type Step } from "@/web/notes/Annotate";
 
-import type { LocalServer } from "@/server/LocalServer";
+import type { Server } from "./Server";
 import { ReferentKind } from "@/core/domain/model/Vocabulary";
 
 const label = "Event Sourcing";
@@ -27,7 +27,7 @@ export type Seeded = {
  * holds its role, a memo in it whose text is the document of one text chunk, and a topic with details linked from the
  * text. The IDs are returned at once; the commands are sent in order and are stored by the time the promise resolves.
  */
-export const seedNote = (server: LocalServer, owner: string, members: Readonly<Record<string, Role>> = {}): Seeded => {
+export const seedNote = (server: Server, owner: string, members: Readonly<Record<string, Role>> = {}): Seeded => {
   const author = Actor.user(owner);
   const workspace = WorkspaceId.generate();
   const memo = Annotate.newMemo(workspace, { title: "Learning notes" });
@@ -80,20 +80,24 @@ const spanOf = (chunk: TextChunkId, piece: Piece, word: string): SelectedSpan =>
  * with no relation, as a map of concepts. The layers are 部分 of the model, whose inverse is 全体; the inverse of 分野 is
  * left undefined, to show how a missing inverse is drawn.
  */
-export const seedRelations = async (server: LocalServer, owner: string, workspace: WorkspaceId): Promise<void> => {
+export const seedRelations = async (server: Server, owner: string, workspace: WorkspaceId): Promise<void> => {
   const author = Actor.user(owner);
   const parent = { kind: "workspace", id: workspace } as const;
-  const steps: Step[] = [];
+  // The referents, each by steps that follow one another, then the relations between them, which need them all.
+  const referents: Step[][] = [];
+  const relations: Step[][] = [];
   const relation = (label: string): ReferentId => {
     const created = Annotate.newRelation(label, workspace);
-    steps.push(...created.steps);
+    referents.push([...created.steps]);
     return created.relation;
   };
   const topic = (label: string, text?: string) => {
     const created = Annotate.referentWithDetails(ReferentKind.topic, label, parent);
-    steps.push(...created.steps);
     const piece: Piece | undefined = text === undefined ? undefined : { id: PieceId.generate(), text };
-    if (piece) steps.push({ target: { kind: "textChunk", id: created.chunk }, kind: "writeText", payload: { piece, after: null } });
+    referents.push([
+      ...created.steps,
+      ...(piece ? [{ target: { kind: "textChunk", id: created.chunk }, kind: "writeText", payload: { piece, after: null } }] : []),
+    ]);
     return { id: created.referent, span: (word: string) => spanOf(created.chunk, piece!, word) };
   };
 
@@ -108,17 +112,17 @@ export const seedRelations = async (server: LocalServer, owner: string, workspac
   const part = relation("部分");
   const whole = relation("全体");
   const field = relation("分野");
-  steps.push(
-    Annotate.defineBroader(father, parentOf),
-    Annotate.defineBroader(mother, parentOf),
-    Annotate.defineBroader(parentOf, kin),
-    Annotate.defineBroader(child, kin),
-    Annotate.defineBroader(sibling, kin),
-    Annotate.defineInverse(parentOf, child),
-    Annotate.defineInverse(sibling, sibling),
-    Annotate.defineInverse(spouse, spouse),
-    Annotate.defineInverse(friend, friend),
-    Annotate.defineInverse(part, whole),
+  relations.push(
+    [Annotate.defineBroader(father, parentOf)],
+    [Annotate.defineBroader(mother, parentOf)],
+    [Annotate.defineBroader(parentOf, kin)],
+    [Annotate.defineBroader(child, kin)],
+    [Annotate.defineBroader(sibling, kin)],
+    [Annotate.defineInverse(parentOf, child)],
+    [Annotate.defineInverse(sibling, sibling)],
+    [Annotate.defineInverse(spouse, spouse)],
+    [Annotate.defineInverse(friend, friend)],
+    [Annotate.defineInverse(part, whole)],
   );
 
   const taro = topic("太郎", "父は一郎、母は花子。弟に次郎がいる。大学で知り合った健とは今も付き合いがある。");
@@ -127,13 +131,13 @@ export const seedRelations = async (server: LocalServer, owner: string, workspac
   const jiro = topic("次郎");
   const ken = topic("健");
   const grandfather = topic("源一");
-  steps.push(
-    ...Annotate.toExisting(taro.span("一郎"), ichiro.id, undefined, { subject: taro.id, relation: father }),
-    ...Annotate.toExisting(taro.span("花子"), hanako.id, undefined, { subject: taro.id, relation: mother }),
-    ...Annotate.toExisting(taro.span("次郎"), jiro.id, undefined, { subject: taro.id, relation: sibling }),
-    ...Annotate.toExisting(taro.span("健"), ken.id, undefined, { subject: taro.id, relation: friend }),
+  relations.push(
+    Annotate.toExisting(taro.span("一郎"), ichiro.id, undefined, { subject: taro.id, relation: father }),
+    Annotate.toExisting(taro.span("花子"), hanako.id, undefined, { subject: taro.id, relation: mother }),
+    Annotate.toExisting(taro.span("次郎"), jiro.id, undefined, { subject: taro.id, relation: sibling }),
+    Annotate.toExisting(taro.span("健"), ken.id, undefined, { subject: taro.id, relation: friend }),
   );
-  steps.push(Annotate.relate(ichiro.id, spouse, hanako.id), Annotate.relate(ichiro.id, father, grandfather.id));
+  relations.push([Annotate.relate(ichiro.id, spouse, hanako.id)], [Annotate.relate(ichiro.id, father, grandfather.id)]);
 
   const osi = topic(
     "OSI参照モデル",
@@ -144,16 +148,20 @@ export const seedRelations = async (server: LocalServer, owner: string, workspac
   const physical = topic("物理層");
   const network = topic("ネットワーク技術");
   const tcpip = topic("TCP/IP");
-  steps.push(
-    ...Annotate.toExisting(osi.span("アプリケーション層"), application.id, undefined, { subject: osi.id, relation: part }),
-    ...Annotate.toExisting(osi.span("トランスポート層"), transport.id, undefined, { subject: osi.id, relation: part }),
-    ...Annotate.toExisting(osi.span("物理層"), physical.id, undefined, { subject: osi.id, relation: part }),
-    ...Annotate.toExisting(osi.span("TCP/IP"), tcpip.id),
+  relations.push(
+    Annotate.toExisting(osi.span("アプリケーション層"), application.id, undefined, { subject: osi.id, relation: part }),
+    Annotate.toExisting(osi.span("トランスポート層"), transport.id, undefined, { subject: osi.id, relation: part }),
+    Annotate.toExisting(osi.span("物理層"), physical.id, undefined, { subject: osi.id, relation: part }),
+    Annotate.toExisting(osi.span("TCP/IP"), tcpip.id),
   );
-  steps.push(Annotate.relate(osi.id, field, network.id));
+  relations.push([Annotate.relate(osi.id, field, network.id)]);
 
-  for (const step of steps) {
-    const result = await server.dispatch(step.target, Command.create(step.kind, step.payload), author);
-    if (!result.ok) throw new Error(`Seeding relations failed at ${step.kind}: ${JSON.stringify(result.error)}`);
-  }
+  const run = async (steps: readonly Step[]): Promise<void> => {
+    for (const step of steps) {
+      const result = await server.dispatch(step.target, Command.create(step.kind, step.payload), author);
+      if (!result.ok) throw new Error(`Seeding relations failed at ${step.kind}: ${JSON.stringify(result.error)}`);
+    }
+  };
+  await Promise.all(referents.map(run));
+  await Promise.all(relations.map(run));
 };

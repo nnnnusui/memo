@@ -5,13 +5,12 @@ import type { PieceId } from "@/core/domain/id";
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
 import { LocalAnswers, type Held } from "@/core/app/client/LocalAnswers";
 import type { Piece } from "@/core/domain/model/Piece";
-import { Actor } from "@/shared/core/es/Actor";
+import type { Actor } from "@/shared/core/es/Actor";
 import { Command, streamOf, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
 
 import type { ServerMessage } from "@/core/app/common/Connection";
 
-import { memoryGuestToken, type GuestTokenStore } from "./GuestToken";
-import type { LocalServer } from "@/server/LocalServer";
+import type { Server } from "./Server";
 
 /**
  * A command the server rejected, kept to show why and to be sent again or discarded. `id` is the command's ID, and
@@ -59,7 +58,7 @@ export type FlowStep = { target: Target; kind: string; payload: unknown };
 export type ClientSession = {
   /** The signed-in user's name, or `undefined` when the client is not signed in. */
   name: string | undefined;
-  /** Who the server takes this client for: the signed-in user, or the guest it issued. */
+  /** Who the server takes this client for: the signed-in user, or the guest of its token. */
   actor: Actor;
   /** The displayed state of `target`: confirmed plus predicted. `undefined` until its events arrive. */
   view: (target: Target) => unknown;
@@ -150,27 +149,18 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 /** How long a released stream or query stays subscribed, by default. */
 export const defaultGrace = 3000;
 
-/** The guest `store`'s token names, saving the token the server answers with. */
-const signInAsGuest = (server: LocalServer, store: GuestTokenStore): Actor => {
-  const { token, actor } = server.signInAsGuest(store.load());
-  store.save(token);
-  return actor;
-};
-
 /** `current`: whether the server has answered this watch, so the kept answer of its query is the server's now. */
 type WatchEntry = { id: string; query: DiscoveryQuery; count: number; current: boolean };
 
 /**
- * Connects a new client to `server`, as the user `name`, or as a guest when `name` is `undefined`. A guest presents the
- * token in `guestToken` and keeps the one the server answers with, so it comes back as the same guest; without a store
- * it is a new guest. It reads nothing until something retains a stream or watches a query.
+ * Connects a new client to `server` as `actor`, a user, or a guest that `signInAsGuest` gave. It reads nothing until
+ * something retains a stream or watches a query.
  */
 export const connectClient = (
-  server: LocalServer,
-  name: string | undefined,
-  options: { latency?: number; grace?: number; guestToken?: GuestTokenStore } = {},
+  server: Server,
+  actor: Actor,
+  options: { latency?: number; grace?: number } = {},
 ): ClientSession => {
-  const actor = name === undefined ? signInAsGuest(server, options.guestToken ?? memoryGuestToken()) : Actor.user(name);
   const grace = options.grace ?? defaultGrace;
   const replicas = new Map<string, Replica>();
   const pieces = new Map<PieceId, string>();
@@ -461,7 +451,7 @@ export const connectClient = (
   };
 
   return {
-    name,
+    name: actor.kind === "user" ? actor.id : undefined,
     actor,
     view: (target) => {
       const stream = streamOf(target);

@@ -14,7 +14,6 @@
   },
   "dependencies": {
     "@/core": "workspace:*",
-    "@/server": "workspace:*",
     "@/shared": "workspace:*",
     "@solidjs/web": "2.0.3",
     "clsx": "^2.1.1",
@@ -22,6 +21,7 @@
     "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
+    "@/server": "workspace:*",
     "@playwright/test": "1.66.0",
     "@solidjs/diagnostics": "2.0.3",
     "@solidjs/vite-plugin": "3.0.1",

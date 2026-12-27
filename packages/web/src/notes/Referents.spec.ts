@@ -80,7 +80,7 @@ describe("Referents.search", () => {
 describe("Referents over a client session", () => {
   const setup = async () => {
     const server = startLocalServer();
-    const session = connectClient(server, "A", { latency: 0, grace: 0 });
+    const session = connectClient(server, Actor.user("A"), { latency: 0, grace: 0 });
     const send = async (target: Target, kind: string, payload: unknown) => {
       const result = await server.dispatch(target, Command.create(kind, payload), Actor.user("A"));
       if (!result.ok) throw new Error(`${streamOf(target)} ${kind}: ${JSON.stringify(result.error)}`);

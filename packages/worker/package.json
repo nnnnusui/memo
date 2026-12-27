@@ -4,11 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite dev",
+    "dev": "X_LOCAL_OBSERVABILITY=false vite dev",
     "build": "vite build",
+    "build:e2e": "NODE_ENV=development vite build -c e2e/vite.config.ts",
+    "serve:e2e": "X_LOCAL_OBSERVABILITY=false X_LOCAL_EXPLORER=false NODE_ENV=development vite preview -c e2e/vite.config.ts --bypass-lock",
     "lint": "pnpm lint:ts && pnpm lint:oxlint",
     "lint:ts": "tsc -b && tsc -p tsconfig.dev.json",
-    "lint:oxlint": "oxlint src *.ts --deny-warnings"
+    "lint:oxlint": "oxlint src e2e *.ts --deny-warnings"
   },
   "dependencies": {
     "@/command": "workspace:*",

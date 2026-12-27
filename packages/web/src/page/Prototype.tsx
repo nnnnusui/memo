@@ -1,17 +1,17 @@
 import { createSignal, For, onSettled, Show } from "solid-js";
 
-import type { TextChunkId, WorkspaceId } from "@/core/domain/id";
-import { startLocalServer, type LocalServer } from "@/server/LocalServer";
-import { pageLogger } from "@/web/logger";
-import { seedNote, seedRelations } from "@/web/sync/seed";
+import { Actor } from "@/shared/core/es/Actor";
 import { connectClient, type ClientSession } from "@/web/sync/ClientSession";
 import { localGuestToken } from "@/web/sync/GuestToken";
+import { openSample, type Sample } from "@/web/sync/openSample";
+import { signInAsGuest } from "@/web/sync/Server";
+import { browserNetwork, createWorkerServer, type WorkerServer } from "@/web/sync/WorkerServer";
 import { ClientPane } from "@/web/ui/ClientPane";
 import { ServerPane } from "@/web/ui/ServerPane";
 import { SubscriptionProvider } from "@/web/ui/subscription";
 import { ToastProvider } from "@/web/ui/toast/Toasts";
 
-type Demo = { server: LocalServer; workspace: WorkspaceId; chunk: TextChunkId };
+type Demo = Pick<Sample, "workspace" | "chunk"> & { server: WorkerServer };
 
 /**
  * One client pane. Each pane stands for its own browser, so it keeps its guest token under its own key, by its slot:
@@ -19,43 +19,50 @@ type Demo = { server: LocalServer; workspace: WorkspaceId; chunk: TextChunkId };
  */
 type Pane = { slot: number; session: ClientSession };
 
-const connectPane = (server: LocalServer, slot: number, name: string | undefined): Pane => ({
-  slot,
-  session: connectClient(server, name, { guestToken: localGuestToken(`memo.guestToken.${slot}`) }),
-});
-
-/** Starts the in-page server with a sample note, and sample relations after it. */
-const startDemo = (): Demo => {
-  const server = startLocalServer();
-  const { workspace, chunk, stored } = seedNote(server, "A", { B: "editor" });
-  stored.then(() => seedRelations(server, "A", workspace)).catch((error: unknown) => pageLogger.error("Could not store the sample relations: {error}", { error }));
-  return { server, workspace, chunk };
+const connectPane = async (server: WorkerServer, slot: number, name: string | undefined): Promise<Pane> => {
+  const actor = name === undefined ? await signInAsGuest(server, localGuestToken(`memo.guestToken.${slot}`)) : Actor.user(name);
+  return { slot, session: connectClient(server, actor) };
 };
 
 /**
- * The prototype, at `#/prototype`: clients editing the same text chunk through a server that runs in the page, A and B
- * to start with. A pane signs in or out by replacing its session with a new one, since what it may read changes;
- * another pane can be added, signed out as a guest. The toasts of every pane show at the bottom right of the screen.
- * Starting the demo waits until the app runs in the browser, so prerendering the shell starts nothing.
+ * The prototype, at `#/prototype`: clients editing the same text chunk through the server, A and B to start with, in a
+ * sample workspace that the browser keeps under `memo.prototype`. A pane signs in or out by replacing its session with
+ * a new one, since what it may read changes; another pane can be added, signed out as a guest. The toasts of every pane
+ * show at the bottom right of the screen. Starting the demo waits until the app runs in the browser, so prerendering
+ * the shell starts nothing.
  */
 export function Prototype() {
   const [demo, setDemo] = createSignal<Demo>();
   const [panes, setPanes] = createSignal<readonly Pane[]>([]);
+  let left = false;
+  let nextSlot = 2;
   onSettled(() => {
-    const started = startDemo();
-    setDemo(started);
-    setPanes([connectPane(started.server, 0, "A"), connectPane(started.server, 1, "B")]);
+    const server = createWorkerServer(browserNetwork("/api"));
+    void openSample(server, "memo.prototype", "A", { B: "editor" }).then(async ({ workspace, chunk }) => {
+      const started = await Promise.all([connectPane(server, 0, "A"), connectPane(server, 1, "B")]);
+      if (left) {
+        for (const pane of started) pane.session.disconnect();
+        return;
+      }
+      setDemo({ server, workspace, chunk });
+      setPanes(started);
+    });
     return () => {
+      left = true;
       for (const pane of panes()) pane.session.disconnect();
-      started.server.stop();
     };
   });
 
-  /** Replaces the session of `pane` with a new one as `name`, or as its guest when `name` is `undefined`. */
-  const signAs = (server: LocalServer, pane: Pane, name: string | undefined) => {
-    pane.session.disconnect();
-    const next = connectPane(server, pane.slot, name);
-    setPanes(panes().map((it) => (it === pane ? next : it)));
+  /** Shows `pane` once it is connected, in place of the one of its slot, if any. */
+  const show = async (connecting: Promise<Pane>) => {
+    const pane = await connecting;
+    if (left) {
+      pane.session.disconnect();
+      return;
+    }
+    const replaced = panes().find(({ slot }) => slot === pane.slot);
+    replaced?.session.disconnect();
+    setPanes(replaced ? panes().map((it) => (it === replaced ? pane : it)) : [...panes(), pane]);
   };
 
   return (
@@ -72,7 +79,7 @@ export function Prototype() {
             同じテキストチャンクを複数のクライアントで編集します。入力は一呼吸おくかフォーカスを外すと確定し、offline にすると送信と受信が止まります。
           </p>
         </header>
-        <Show when={demo()}>
+        <Show when={demo()} fallback={<p class="text-sm text-dim">準備しています…</p>}>
           {(current) => (
             <>
               <div class="flex flex-col md:flex-row md:flex-wrap gap-4">
@@ -80,7 +87,7 @@ export function Prototype() {
                   {(pane) => (
                     <SubscriptionProvider session={pane.session}>
                       <ClientPane session={pane.session} workspace={current().workspace} chunk={current().chunk}
-                        onSignAs={(name) => signAs(current().server, pane, name)}
+                        onSignAs={(name) => void show(connectPane(current().server, pane.slot, name))}
                       />
                     </SubscriptionProvider>
                   )}
@@ -88,7 +95,7 @@ export function Prototype() {
               </div>
               <button class="self-start px-2 py-0.5 border border-dim/40 rounded text-sm text-dim hover:text-main"
                 type="button"
-                onClick={() => setPanes([...panes(), connectPane(current().server, panes().length, undefined)])}
+                onClick={() => void show(connectPane(current().server, nextSlot++, undefined))}
               >
                 クライアントを追加
               </button>

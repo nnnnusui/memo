@@ -1,6 +1,7 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 import { annotate, expectText, menuOf, select, selectText, textOf } from "./text";
+import { samplesStored, test } from "./test";
 
 /** The pane of client `name`, `(anonymous)` for one that is signed out, and its parts. */
 const pane = (page: Page, name: string) => {
@@ -75,8 +76,13 @@ const seeded = /^Event Sourcing では/;
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/#/prototype");
-  await expectText(pane(page, "A").editor, seeded);
-  await expectText(pane(page, "B").editor, seeded);
+  await expect(pane(page, "A").editor).toBeVisible(samplesStored);
+  for (const { root, editor, role } of [pane(page, "A"), pane(page, "B")]) {
+    await expectText(editor, seeded);
+    // The text shows before the role and the names of the referents arrive, which make it editable and move it.
+    await expect(role).toHaveText(/^role (owner|editor)$/);
+    await expect(root.getByRole("button", { name: "TCP/IP", exact: true })).toBeVisible();
+  }
 });
 
 test("an edit in one pane shows in the other", async ({ page }) => {
@@ -254,11 +260,14 @@ test("a new topic is highlighted in both panes, and its details edited in one sh
   await expect(b.marks).toHaveCount(2, annotationArrives);
   await expect(b.root.getByRole("button", { name: "コマンド", exact: true })).toBeVisible();
 
+  // What the pane has yet to receive could move the text away from the pointer.
+  await expect(a.pending).toHaveText(/^pending 0/);
   await a.marks.filter({ hasText: "コマンド" }).hover();
   await expect(tooltip(page, "詳細はまだありません")).toBeVisible();
   await tooltip(page, "コマンド").getByRole("button", { name: "詳細を開く" }).click();
   const details = a.detail.getByTestId("editable-text").first();
   await a.detail.getByRole("button", { name: "参照先を編集" }).click();
+  await expect(details).toBeEditable();
   await details.click();
   await page.keyboard.type("集約に送る操作の要求");
   await details.blur();
@@ -694,6 +703,7 @@ test("a relation stated by an annotation opens the side panel, which defines the
   await openReferent(a.root, "一郎");
   const details = a.detail.getByTestId("editable-text").first();
   await a.detail.getByRole("button", { name: "参照先を編集" }).click();
+  await expect(details).toBeEditable();
   await details.click();
   await page.keyboard.type("同僚の健");
   await details.blur();

@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 import { annotate, expectText } from "./text";
+import { samplesStored, test } from "./test";
 
 /** The parts of the notebook page. */
 const notebook = (page: Page) => {
@@ -38,7 +39,22 @@ const toolbarOf = async (page: Page, block: ReturnType<Page["locator"]>) => {
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
+  await expect(notebook(page).editor).toBeVisible(samplesStored);
   await expectText(notebook(page).editor, seeded);
+  // The text shows before the role and the names of the topics arrive, which make it editable and move it.
+  await expect(notebook(page).editor).toBeEditable();
+  await expect(notebook(page).topics.getByRole("button", { name: "TCP/IP", exact: true })).toBeVisible();
+});
+
+test("a reload shows what was written before", async ({ page }) => {
+  const n = notebook(page);
+  await n.editor.click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type("追記");
+  await n.editor.blur();
+  await expect(n.editor.locator('[data-status="pending"]')).toHaveCount(0);
+  await page.reload();
+  await expectText(n.editor, /変わらない。追記$/);
 });
 
 test("the top page opens the sample memo, listing the memos above the topics", async ({ page }) => {

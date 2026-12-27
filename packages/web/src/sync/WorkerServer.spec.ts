@@ -1,0 +1,146 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { ServerMessage } from "@/core/app/common/Connection";
+import type { Push, Topic, TopicRead } from "@/core/app/common/Topic";
+import { Actor } from "@/shared/core/es/Actor";
+import { Command } from "@/shared/core/es/runtime/Command";
+import type { StoredEvent } from "@/shared/core/es/runtime/Event";
+
+import { createWorkerServer, type Socket } from "./WorkerServer";
+
+type Sent = { path: string; body: { topics: Topic[]; command: { metadata: { idempotencyKey: string } } } };
+
+/** A network that answers as `answer` says, 200 with what it returns, and records what is sent. */
+const fakeNetwork = (answer: (sent: Sent) => unknown) => {
+  const sent: Sent[] = [];
+  const sockets: Socket[] = [];
+  return {
+    sent,
+    sockets,
+    network: {
+      fetch: async (path: string, init?: RequestInit) => {
+        const request = { path, body: JSON.parse(init?.body as string) } as Sent;
+        sent.push(request);
+        return Response.json(await answer(request));
+      },
+      open: () => {
+        const socket: Socket = { send: () => {}, close: () => {}, onopen: null, onclose: null, onmessage: null };
+        sockets.push(socket);
+        return socket;
+      },
+    },
+    push: (push: Push) => sockets.at(-1)!.onmessage!({ data: JSON.stringify(push) }),
+    topicsOf: (path: string) => sent.filter((each) => each.path === path).map((each) => each.body.topics),
+  };
+};
+
+const stream = "workspace:w";
+const eventsOf = (...revisions: number[]): Push => ({
+  kind: "events", topic: stream, events: revisions.map((revision) => ({ revision }) as StoredEvent), pieces: {},
+});
+const stateAt = (revision: number): TopicRead => ({ kind: "state", state: {}, revision, commands: [], pieces: {} });
+/** The revisions `messages` bring, a state as `=`. */
+const revisionsOf = (messages: ServerMessage[]) => messages.map((message) => {
+  if (message.kind === "state") return `=${message.revision}`;
+  return message.kind === "events" ? message.events.map((event) => event.revision).join() : message.kind;
+});
+
+/** A connection subscribed to `stream`, whose reads answer what `read` returns. */
+const subscribed = async (read: () => TopicRead | Promise<TopicRead>) => {
+  const fake = fakeNetwork(async ({ path, body }) =>
+    (path === "/unsubscribe" ? {} : Promise.all(body.topics.map(async (topic) => ({ topic, read: await read() })))));
+  const messages: ServerMessage[] = [];
+  const connection = createWorkerServer(fake.network).connect(Actor.user("A"), (message) => messages.push(message));
+  connection.subscribe([{ stream, after: 0 }]);
+  fake.sockets[0]!.onopen!();
+  await vi.advanceTimersByTimeAsync(1);
+  return { ...fake, messages, connection };
+};
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+describe("a connection to the worker", () => {
+  it("reads a stream as it subscribes, then follows its events, once each", async () => {
+    const { push, messages } = await subscribed(() => stateAt(3));
+    push(eventsOf(3, 4));
+    push(eventsOf(4));
+    push(eventsOf(5));
+    expect(revisionsOf(messages)).toEqual(["=3", "4", "5"]);
+  });
+
+  it("reads a stream again on a gap in its events", async () => {
+    let revision = 1;
+    const { push, messages, topicsOf } = await subscribed(() => stateAt(revision));
+    revision = 4;
+    push(eventsOf(4));
+    await vi.advanceTimersByTimeAsync(1);
+    expect(topicsOf("/read")).toEqual([[stream]]);
+    expect(revisionsOf(messages)).toEqual(["=1", "=4"]);
+  });
+
+  it("holds the events that arrive during a read until it is answered", async () => {
+    let answer: (read: TopicRead) => void = () => {};
+    const { push, messages } = await subscribed(() => new Promise((resolve) => (answer = resolve)));
+    push(eventsOf(2));
+    push(eventsOf(3));
+    expect(messages).toEqual([]);
+    answer(stateAt(2));
+    await vi.advanceTimersByTimeAsync(1);
+    expect(revisionsOf(messages)).toEqual(["=2", "3"]);
+  });
+
+  it("forgets a stream that may no longer be read, and reads it once it may again", async () => {
+    const { push, messages } = await subscribed(() => stateAt(1));
+    push({ kind: "forget", topic: stream });
+    push({ kind: "resume", topic: stream });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(revisionsOf(messages)).toEqual(["=1", "forget", "=1"]);
+  });
+
+  it("opens another socket when it closes, and subscribes to every topic anew", async () => {
+    let revision = 1;
+    const { sockets, messages, topicsOf } = await subscribed(() => stateAt(revision));
+    revision = 2;
+    sockets[0]!.onclose!();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(sockets).toHaveLength(2);
+    sockets[1]!.onopen!();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(topicsOf("/subscribe")).toEqual([[stream], [stream]]);
+    expect(revisionsOf(messages)).toEqual(["=1", "=2"]);
+  });
+
+  it("opens another socket when it stops answering", async () => {
+    const { sockets } = await subscribed(() => stateAt(1));
+    await vi.advanceTimersByTimeAsync(45_000);
+    expect(sockets).toHaveLength(2);
+  });
+
+  it("answers every watch of the same query", async () => {
+    const { connection, messages } = await subscribed(() => ({ kind: "answer", ids: ["r"], version: 1 }));
+    connection.watch("first", { kind: "referentsOf", workspace: "w" });
+    await vi.advanceTimersByTimeAsync(1);
+    connection.watch("second", { kind: "referentsOf", workspace: "w" });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(messages).toContainEqual({ kind: "answer", watch: "first", ids: ["r"] });
+    expect(messages).toContainEqual({ kind: "answer", watch: "second", ids: ["r"] });
+  });
+});
+
+describe("a command to the worker", () => {
+  it("is sent again under the same idempotency key until it is answered", async () => {
+    let failing = 2;
+    const { sent, network } = fakeNetwork(() => {
+      if (failing-- > 0) throw new TypeError("Failed to fetch");
+      return { ok: true, events: [{ revision: 1 }] };
+    });
+    const server = createWorkerServer(network);
+    const answer = server.dispatch({ kind: "workspace", id: "w" }, Command.create("rename", { name: "W" }), Actor.user("A"));
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect((await answer).ok).toBe(true);
+    expect(sent).toHaveLength(3);
+    expect(new Set(sent.map(({ body }) => body.command.metadata.idempotencyKey)).size).toBe(1);
+    expect(server.log()).toHaveLength(1);
+  });
+});
