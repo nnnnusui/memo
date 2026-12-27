@@ -1,47 +1,68 @@
-import type { AccessState } from "@/core/authz/Access";
-import type { Group } from "@/shared/core/authz/Access";
+import { AccessId, type AccessState } from "@/core/authz/Access";
+import type { AssignmentState } from "@/core/authz/Assignment";
 import { Role } from "@/core/authz/Role";
+import { groups, type Group } from "@/shared/core/authz/Access";
+import { Standing } from "@/shared/core/authz/Standing";
+import { Actor } from "@/shared/core/es/Actor";
+import type { Target } from "@/shared/core/es/runtime/Command";
 
+import type { Step } from "./Annotate";
 import type { Views } from "./Referents";
 
-const accessOf = (views: Views, scope: string) => views.view({ kind: "access", id: scope }) as AccessState | undefined;
+const assignmentOf = (views: Views, id: string) => views.view({ kind: "assignment", id }) as AssignmentState | undefined;
 
-/** The access of `scope` once it is opened, as an access that is not inherits every role and grants none. */
-const openedOf = (views: Views, scope: string) => {
-  const access = accessOf(views, scope);
-  return access?.opened ? access : undefined;
+/** The access that decides `id`, or `undefined` while its assignment is not known. */
+const accessIdOf = (views: Views, id: string): AccessId | undefined => assignmentOf(views, id)?.access;
+
+/** The grants on the access that decides `id`, or `undefined` while either is not known. */
+const on = (views: Views, id: string): AccessState | undefined => {
+  const access = accessIdOf(views, id);
+  return access && (views.view({ kind: "access", id: access }) as AccessState | undefined);
 };
 
-/** The roles granted on `scope` by user, or `undefined` while its access is not known or was never opened. */
-const on = (views: Views, scope: string): Readonly<Record<string, Role>> | undefined => openedOf(views, scope)?.grants;
-
-/** The roles granted on `scope` to groups, or `undefined` while its access is not known or was never opened. */
-const groupsOn = (views: Views, scope: string): Readonly<Partial<Record<Group, Role>>> | undefined =>
-  openedOf(views, scope)?.groups;
-
-/** The role of `group` through `scopes`, ordered from the top: the strongest one it is granted on any of them. */
-const groupRoleOf = (views: Views, scopes: readonly string[], group: Group): Role | undefined =>
-  scopes.reduce<Role | undefined>((role, scope) => Role.stronger(role, groupsOn(views, scope)?.[group]), undefined);
+/** The streams the role on `id` is read from, as far as they are known: its assignment, and the access that names. */
+const targetsOf = (views: Views, id: string): Target[] => {
+  const access = accessIdOf(views, id);
+  return [{ kind: "assignment", id }, ...(access ? [{ kind: "access", id: access }] : [])];
+};
 
 /**
- * The role of `user` through `scopes`, ordered from the top, such as a workspace and then a document: the strongest
- * one granted on any of them to the user, to signed-in users, or to everyone. A `user` of `undefined` is a reader
- * who is not signed in, who holds only what everyone is granted. The creator rule of comments is not applied, since
- * the client has no scope index.
+ * The role of `user` on `id`: the strongest one the access it names grants to the user, to signed-in users, or to
+ * everyone. A `user` of `undefined` is a reader who is not signed in, who holds only what everyone is granted. The
+ * creator rule of comments is not applied, as it is the domain's.
  * @example
  * ```ts
- * Grants.roleOf(session, [workspace, document], "B"); // "editor" when B is a viewer of the workspace and an editor of the document
+ * Grants.roleOf(session, chunk, "B"); // "editor"
  * ```
  */
-const roleOf = (views: Views, scopes: readonly string[], user: string | undefined): Role | undefined =>
-  scopes.reduce<Role | undefined>((role, scope) => {
-    const groups = groupsOn(views, scope);
-    const own = user === undefined ? undefined : Role.stronger(on(views, scope)?.[user], groups?.signedIn);
-    return Role.stronger(role, Role.stronger(own, groups?.everyone));
-  }, undefined);
+const roleOf = (views: Views, id: string, user: string | undefined): Role | undefined =>
+  // Who an anonymous actor is does not matter to their role, so any name stands for them.
+  Standing.on(Role, on(views, id), user === undefined ? Actor.anonymous("") : Actor.user(user));
 
-/** The users with a role on any of `scopes`, in order of name. */
-const users = (views: Views, scopes: readonly string[]): string[] =>
-  [...new Set(scopes.flatMap((scope) => Object.keys(on(views, scope) ?? {})))].sort();
+/** The users with a role on `id`, in order of name. */
+const users = (views: Views, id: string): string[] => Object.keys(on(views, id)?.grants ?? {}).sort();
 
-export const Grants = { on, groupsOn, groupRoleOf, roleOf, users };
+/**
+ * The steps by which `owner`, an owner of `id`, gives it an access of its own that starts with the grants of the one it
+ * has; none while that is not known. The new access is granted in full before it is assigned, so no reader loses `id`
+ * on the way.
+ */
+const separate = (views: Views, id: string, owner: string): Step[] => {
+  const assignment = assignmentOf(views, id);
+  const current = on(views, id);
+  if (!assignment || !current) return [];
+  const access = AccessId.generate();
+  const target = { kind: "access", id: access };
+  return [
+    { target, kind: "create", payload: { workspace: assignment.workspace, owner } },
+    ...Object.entries(current.grants).filter(([user]) => user !== owner)
+      .map(([user, role]): Step => ({ target, kind: "grant", payload: { user, role } })),
+    ...groups.flatMap((group: Group): Step[] => {
+      const role = current.groups[group];
+      return role === undefined ? [] : [{ target, kind: "grantGroup", payload: { group, role } }];
+    }),
+    { target: { kind: "assignment", id }, kind: "assign", payload: { access, from: assignment.access } },
+  ];
+};
+
+export const Grants = { accessIdOf, on, targetsOf, roleOf, users, separate };

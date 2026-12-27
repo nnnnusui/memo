@@ -197,7 +197,7 @@ const isRelational = (link: LinkState): boolean =>
 
 /**
  * The detail view of `referent`, read until the icon button beside its label starts editing it, whatever the mode of
- * the pane, by a user who may write on the scopes it is in: its workspace, and the document of a comment.
+ * the pane, by a user who may write in it.
  */
 export function ReferentDetail(props: {
   session: ClientSession;
@@ -206,14 +206,12 @@ export function ReferentDetail(props: {
   onClose: () => void;
 }) {
   const revision = createRevision((listener) => props.session.subscribe(listener));
-  const scopes = createMemo((): string[] => {
+  const role = useRole(() => props.session, () => {
     revision();
+    const above = Referents.referentChain(props.session, props.referent).slice(1).map((target) => target.id);
     const workspace = Referents.workspaceOf(props.session, props.referent);
-    const parents = Referents.referentChain(props.session, props.referent).slice(1).map((target) => target.id).reverse();
-    return workspace ? [workspace, ...parents] : parents;
+    return [props.referent, ...above, ...(workspace ? [workspace] : [])];
   });
-  useAggregates(() => scopes().map((id): Target => ({ kind: "access", id })));
-  const role = useRole(() => props.session, scopes);
   return (
     <EditMode label="参照先" writable={mayWrite(role())}>
       <DetailBody {...props} />

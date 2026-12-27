@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { AccessId } from "@/core/authz/Access";
 import { DocumentId, LinkId, PieceId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
 import { Command, type AnyCommand } from "@/shared/core/es/runtime/Command";
 import { StandardSchema } from "@/shared/type/struct/StandardSchema";
@@ -84,6 +85,21 @@ describe("aggregates' command validators", () => {
     ]);
     const create = Command.create("create", { id: ReferentId.generate(), kind: "topic", label: "T", parent: { kind: "workspace", id: "w" } });
     expect(await issuesOf("referent", create)).toEqual([expect.stringMatching(/^payload\.parent\.id: /)]);
+  });
+
+  it("accepts creating an access and assigning it, of IDs that are UUIDs alone", async () => {
+    const workspace = WorkspaceId.generate();
+    expect(await issuesOf("access", Command.create("create", { workspace, owner: "alice" }))).toEqual([]);
+    expect(await issuesOf("access", Command.create("create", { workspace: "w", owner: "alice" }))).toEqual([
+      expect.stringMatching(/^payload\.workspace: /),
+    ]);
+    const access = AccessId.generate();
+    expect(await issuesOf("assignment", Command.create("assign", { access }))).toEqual([]);
+    expect(await issuesOf("assignment", Command.create("assign", { access: "a" }))).toEqual([expect.stringMatching(/^payload\.access: /)]);
+    expect(await issuesOf("assignment", Command.create("create", {
+      access, follows: workspace, workspace, attributes: { writes: "editor", referentKind: "memo" },
+    }))).toEqual([]);
+    expect(await issuesOf("assignment", Command.create("follow", { follows: workspace, attributes: { inComment: false } }))).toEqual([]);
   });
 
   it("refuses a property the command's type does not name, since the payload is stored as it is", async () => {

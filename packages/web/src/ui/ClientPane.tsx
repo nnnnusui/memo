@@ -1,7 +1,6 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 
 import type { ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
-import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { createRevision } from "@/web/fn/createRevision";
 import { Referents } from "@/web/notes/Referents";
@@ -16,7 +15,7 @@ import { RelationMapPanel } from "./relation/RelationMapPanel";
 import { RelationSidePanel } from "./relation/RelationSidePanel";
 import { TextChunkView } from "./TextChunkView";
 import { mayWrite, useRole } from "./role";
-import { useAggregate, useAggregates, useWatch } from "./subscription";
+import { useAggregates, useWatch } from "./subscription";
 import { cn } from "@/web/fn/cn";
 import { EditMode, EditToggle } from "./EditScope";
 
@@ -45,15 +44,6 @@ export function ClientPane(props: {
   const [settings, setSettings] = createSignal(false);
   const [map, setMap] = createSignal(false);
 
-  useAggregate(() => ({ kind: "access", id: props.workspace }));
-  const document = createMemo(() => {
-    revision();
-    return (props.session.view({ kind: "textChunk", id: props.chunk }) as TextChunkState | undefined)?.document;
-  });
-  useAggregate(() => {
-    const id = document();
-    return id ? { kind: "access", id } : undefined;
-  });
   // The referents of the workspace leave out comments, which belong to the documents they annotate.
   const referentIds = useWatch(() => ({ kind: "referentsOf", workspace: props.workspace }));
   useAggregates(() => (referentIds() ?? []).map((id): Target => ({ kind: "referent", id })));
@@ -72,11 +62,7 @@ export function ClientPane(props: {
     };
   });
 
-  // The role on the text chunk: the strongest one granted on its workspace or its document.
-  const role = useRole(() => props.session, () => {
-    const id = document();
-    return id ? [props.workspace, id] : [props.workspace];
-  });
+  const role = useRole(() => props.session, () => [props.chunk]);
 
   return (
     <RelationFocusProvider>

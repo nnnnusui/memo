@@ -23,7 +23,7 @@ export type Block = { id: BlockId } & BlockContent;
  *
  * `blocks` is the order of the body, and each text chunk's `document` its membership: two facts, not one held both
  * ways. The order is kept here, so one aggregate keeps a chunk in one block; which document a chunk belongs to is set
- * once on the chunk, as the scope access control checks, and a text block names only a chunk of its own document, by
+ * once on the chunk, and a text block names only a chunk of its own document, by
  * `Checks.document`.
  */
 export type DocumentState = {

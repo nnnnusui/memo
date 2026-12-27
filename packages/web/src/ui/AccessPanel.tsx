@@ -31,14 +31,14 @@ const showHeld = (select: HTMLSelectElement, role: string | undefined) => {
   select.value = role ?? "";
 };
 
-/** One scope of the panel: its ID, its name, and the scopes above it, from the top. */
-type Scope = { id: string; label: string; above: readonly string[] };
+/** One ID of the panel, a workspace or a referent, with its name and, for a referent, the workspace it may share with. */
+type Assigned = { id: string; label: string; workspace?: string };
 
 /**
- * The roles on the workspace and on the document of `chunk`, for listing, granting, changing and revoking, to
- * everyone, to signed-in users, and to each user. Only an owner of a scope changes its roles; the others see them. A role on the document adds to the one it inherits from
- * the workspace and cannot take it away, so the inherited role is shown beside it. A document without its own access
- * inherits everything, until an owner opens it.
+ * The accesses that decide the workspace and the document of `chunk`, for listing, granting, changing and revoking
+ * roles, to everyone, to signed-in users, and to each user. Only an owner of an access changes its roles; the others see
+ * them. While the document's referent names the access of the workspace, the two share their roles, until an owner gives
+ * the referent an access of its own, which starts with the same grants and then decides the document alone.
  */
 export function AccessPanel(props: {
   session: ClientSession;
@@ -53,25 +53,27 @@ export function AccessPanel(props: {
     revision();
     return (props.session.view({ kind: "textChunk", id: props.chunk }) as TextChunkState | undefined)?.document;
   });
-  const scopes = createMemo((): Scope[] => {
+  const assigned = createMemo((): Assigned[] => {
     revision();
     const workspaceName = (props.session.view({ kind: "workspace", id: props.workspace }) as WorkspaceState | undefined)?.name;
-    const list: Scope[] = [{ id: props.workspace, label: `ワークスペース「${workspaceName ?? "…"}」`, above: [] }];
+    const list: Assigned[] = [{ id: props.workspace, label: `ワークスペース「${workspaceName ?? "…"}」` }];
     const id = document();
-    if (id) {
-      const referent = Details.referentOf(id);
-      const owner = referent && Referents.nameOfId(props.session, referent);
-      list.push({ id, label: `ドキュメント「${owner ?? "…"}」`, above: [props.workspace] });
+    const referent = id && Details.referentOf(id);
+    if (referent) {
+      const name = Referents.nameOfId(props.session, referent);
+      list.push({ id: referent, label: `ドキュメント「${name ?? "…"}」`, workspace: props.workspace });
     }
     return list;
   });
-  // The names of the scopes, and the access of each.
+  // The names of the IDs, and the access each names.
   useAggregates((): (Target | undefined)[] => {
+    revision();
     const id = document();
+    const referent = id && Details.referentOf(id);
     return [
       { kind: "workspace", id: props.workspace },
-      id ? { kind: "document", id } : undefined,
-      ...scopes().map((scope): Target => ({ kind: "access", id: scope.id })),
+      referent ? { kind: "referent", id: referent } : undefined,
+      ...assigned().flatMap((it) => Grants.targetsOf(props.session, it.id)),
     ];
   });
 
@@ -88,35 +90,38 @@ export function AccessPanel(props: {
           閉じる
         </button>
       </header>
-      {/* Keyed by ID, since the list is built anew on each change: a scope's half-filled grant must survive it. */}
-      <For each={scopes()} keyed={(scope) => scope.id}>
-        {(scope) => <ScopeAccess session={props.session} scope={scope()} me={me} revision={revision} />}
+      {/* Keyed by ID, since the list is built anew on each change: a half-filled grant must survive it. */}
+      <For each={assigned()} keyed={(it) => it.id}>
+        {(it) => <AssignedAccess session={props.session} assigned={it()} me={me} revision={revision} />}
       </For>
     </section>
   );
 }
 
-/** The roles of one scope, with the controls of an owner. */
-function ScopeAccess(props: { session: ClientSession; scope: Scope; me: string | undefined; revision: () => number }) {
+/** The roles of the access that decides one ID, with the controls of an owner. */
+function AssignedAccess(props: { session: ClientSession; assigned: Assigned; me: string | undefined; revision: () => number }) {
   const [user, setUser] = createSignal("");
   const [role, setRole] = createSignal<Role>("viewer");
-  const target = () => ({ kind: "access", id: props.scope.id });
-
-  const grants = createMemo(() => (props.revision(), Grants.on(props.session, props.scope.id)));
-  const groupGrants = createMemo(() => (props.revision(), Grants.groupsOn(props.session, props.scope.id) ?? {}));
-  const inheritedByGroup = (group: Group) => (props.revision(), Grants.groupRoleOf(props.session, props.scope.above, group));
-  const inherited = (name: string) => (props.revision(), Grants.roleOf(props.session, props.scope.above, name));
-  const owner = createMemo(() => {
+  const access = createMemo(() => (props.revision(), Grants.accessIdOf(props.session, props.assigned.id)));
+  /** Whether the ID is decided by the access of its workspace, whose roles the panel already shows. */
+  const shared = createMemo(() => {
     props.revision();
-    return Grants.roleOf(props.session, [...props.scope.above, props.scope.id], props.me) === "owner";
+    const { workspace } = props.assigned;
+    return workspace !== undefined && access() !== undefined && access() === Grants.accessIdOf(props.session, workspace);
   });
-  const users = createMemo(() => (props.revision(), Grants.users(props.session, [...props.scope.above, props.scope.id])));
 
-  const grant = (name: string, next: Role) => props.session.submit(target(), "grant", { user: name, role: next });
+  const grants = createMemo(() => (props.revision(), shared() ? undefined : Grants.on(props.session, props.assigned.id)));
+  const owner = createMemo(() => (props.revision(), Grants.roleOf(props.session, props.assigned.id, props.me) === "owner"));
+  const users = createMemo(() => (props.revision(), Grants.users(props.session, props.assigned.id)));
+
+  /** Sends a command to the access, which is known wherever its roles are shown. */
+  const submit = (kind: string, payload: unknown) => {
+    const id = access();
+    if (id) props.session.submit({ kind: "access", id }, kind, payload);
+  };
+  const grant = (name: string, next: Role) => submit("grant", { user: name, role: next });
   const grantGroup = (group: Group, next: string) =>
-    (next === ""
-      ? props.session.submit(target(), "revokeGroup", { group })
-      : props.session.submit(target(), "grantGroup", { group, role: next }));
+    (next === "" ? submit("revokeGroup", { group }) : submit("grantGroup", { group, role: next }));
   const add = () => {
     const name = user().trim();
     if (name === "") return;
@@ -126,18 +131,18 @@ function ScopeAccess(props: { session: ClientSession; scope: Scope; me: string |
 
   return (
     <section class="flex flex-col gap-2"
-      aria-label={`${props.scope.label} の権限`}
+      aria-label={`${props.assigned.label} の権限`}
     >
-      <h4 class="font-bold text-xs text-dim">{props.scope.label}</h4>
+      <h4 class="font-bold text-xs text-dim">{props.assigned.label}</h4>
       <Show
         when={grants()}
-        fallback={(
+        fallback={shared() && (
           <div class="flex flex-wrap items-center gap-2 text-sm text-dim">
-            上の階層の権限を引き継いでいます
+            ワークスペースと同じ権限を使っています
             <Show when={owner()}>
               <button class={button}
                 type="button"
-                onClick={() => props.me && props.session.submit(target(), "open", { scope: props.scope.id, owner: props.me })}
+                onClick={() => props.me && props.session.submitFlow(Grants.separate(props.session, props.assigned.id, props.me))}
               >
                 ここで個別に設定する
               </button>
@@ -151,10 +156,7 @@ function ScopeAccess(props: { session: ClientSession; scope: Scope; me: string |
               <thead class="text-xs text-dim">
                 <tr>
                   <th class="pr-3 text-left font-normal">対象</th>
-                  <Show when={props.scope.above.length > 0}>
-                    <th class="pr-3 text-left font-normal">引き継いだ権限</th>
-                  </Show>
-                  <th class="pr-3 text-left font-normal">ここでの権限</th>
+                  <th class="pr-3 text-left font-normal">権限</th>
                   <th />
                 </tr>
               </thead>
@@ -163,21 +165,18 @@ function ScopeAccess(props: { session: ClientSession; scope: Scope; me: string |
                   {(group) => (
                     <tr>
                       <td class="pr-3 whitespace-nowrap">{groupLabels[group]}</td>
-                      <Show when={props.scope.above.length > 0}>
-                        <td class="pr-3 text-dim">{inheritedByGroup(group) ?? "—"}</td>
-                      </Show>
                       <td class="pr-3">
                         <select class={select}
                           aria-label={`role of ${group}`}
                           disabled={!owner()}
                           onChange={(event) => {
                             grantGroup(group, event.currentTarget.value);
-                            showHeld(event.currentTarget, Grants.groupsOn(props.session, props.scope.id)?.[group]);
+                            showHeld(event.currentTarget, Grants.on(props.session, props.assigned.id)?.groups[group]);
                           }}
                         >
-                          <option value="" selected={groupGrants()[group] === undefined}>—</option>
+                          <option value="" selected={current().groups[group] === undefined}>—</option>
                           <For each={groupRoles}>
-                            {(option) => <option value={option} selected={option === groupGrants()[group]}>{option}</option>}
+                            {(option) => <option value={option} selected={option === current().groups[group]}>{option}</option>}
                           </For>
                         </select>
                       </td>
@@ -189,32 +188,29 @@ function ScopeAccess(props: { session: ClientSession; scope: Scope; me: string |
                   {(name) => (
                     <tr>
                       <td class="pr-3 whitespace-nowrap">{name}{name === props.me ? "（自分）" : ""}</td>
-                      <Show when={props.scope.above.length > 0}>
-                        <td class="pr-3 text-dim">{inherited(name) ?? "—"}</td>
-                      </Show>
                       <td class="pr-3">
                         <select class={select}
                           aria-label={`role of ${name}`}
                           disabled={!owner()}
                           onChange={(event) => {
                             grant(name, event.currentTarget.value as Role);
-                            showHeld(event.currentTarget, Grants.on(props.session, props.scope.id)?.[name]);
+                            showHeld(event.currentTarget, Grants.on(props.session, props.assigned.id)?.grants[name]);
                           }}
                         >
-                          <Show when={current()[name] === undefined}>
+                          <Show when={current().grants[name] === undefined}>
                             <option value="" selected>—</option>
                           </Show>
                           <For each={Role.all}>
-                            {(option) => <option value={option} selected={option === current()[name]}>{option}</option>}
+                            {(option) => <option value={option} selected={option === current().grants[name]}>{option}</option>}
                           </For>
                         </select>
                       </td>
                       <td>
-                        <Show when={owner() && current()[name] !== undefined}>
+                        <Show when={owner() && current().grants[name] !== undefined}>
                           <button class={button}
                             type="button"
                             aria-label={`revoke ${name}`}
-                            onClick={() => props.session.submit(target(), "revoke", { user: name })}
+                            onClick={() => submit("revoke", { user: name })}
                           >
                             外す
                           </button>
@@ -225,9 +221,6 @@ function ScopeAccess(props: { session: ClientSession; scope: Scope; me: string |
                 </For>
               </tbody>
             </table>
-            <Show when={props.scope.above.length > 0}>
-              <p class="text-xs text-dim">ここでの権限は引き継いだ権限に加わるだけで、それより弱くはできません</p>
-            </Show>
             <Show when={owner()}>
               <form class="flex flex-wrap items-center gap-2 text-sm"
                 onSubmit={(event) => {

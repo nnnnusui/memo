@@ -24,7 +24,7 @@ import { useId } from "../id";
 import { usePersistence } from "../layout";
 import { closeLeftIcon, openLeftIcon } from "../icon/names";
 import { Scroll } from "../scroll";
-import { useAggregate, useAggregates, useWatch } from "../subscription";
+import { useAggregates, useWatch } from "../subscription";
 import { useRejectionToasts } from "../toast/RejectionToasts";
 import { MemoEditor } from "./MemoEditor";
 import { ReferentKind } from "@/core/domain/model/Vocabulary";
@@ -45,7 +45,6 @@ const byLabel = (a: ReferentState, b: ReferentState) => Referents.nameOf(a).loca
 export function NotebookView(props: { session: ClientSession; workspace: WorkspaceId; initial?: ReferentId }) {
   useRejectionToasts(() => props.session);
   const revision = createRevision((listener) => props.session.subscribe(listener));
-  useAggregate(() => ({ kind: "access", id: props.workspace }));
   const role = useRole(() => props.session, () => [props.workspace]);
   const referentIds = useWatch(() => ({ kind: "referentsOf", workspace: props.workspace }));
   useAggregates(() => (referentIds() ?? []).map((id): Target => ({ kind: "referent", id })));

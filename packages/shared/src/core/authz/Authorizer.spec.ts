@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Actor } from "../es/Actor";
 import { Command } from "../es/runtime/Command";
 import { allowed, byDomain, createAuthorizer, forbidden, Rule, type EngineReason, type Rules } from "./Authorizer";
-import { sample, scopes, type SampleAttributes, type SampleRole } from "./sample";
+import { roles, sample, type SampleAttributes, type SampleRole } from "./sample";
 
 type Reason = { kind: "locked"; page: string };
 
@@ -12,17 +12,23 @@ const locked = new Set(["p"]);
 const rules: Rules<SampleRole, SampleAttributes, EngineReason<SampleRole> | Reason> = {
   page: {
     read: ({ target, needs }) => needs("reader", target.id),
+    write: async ({ target, assignment, needs }) => {
+      const decision = await needs("writer", target.id);
+      if (decision.ok || !(await assignment(target.id))?.attributes.draft) return decision;
+      return (await needs("reader", target.id)).ok ? byDomain : decision;
+    },
     "*": Rule.all(
       ({ target, needs }) => needs("writer", target.id),
       ({ target }) => (locked.has(target.id) ? forbidden({ kind: "locked", page: target.id }) : allowed),
     ),
   },
   book: { rename: ({ target, needs }) => needs("owner", target.id) },
+  access: { "*": ({ target, needsOn }) => needsOn("owner", target.id) },
 };
 
 const setup = () => {
   const made = sample();
-  const authorize = createAuthorizer<SampleRole, SampleAttributes, Reason>({ scopes, load: made.load, rules });
+  const authorize = createAuthorizer<SampleRole, SampleAttributes, Reason>({ roles, load: made.load, rules });
   return { ...made, authorize };
 };
 
@@ -40,7 +46,7 @@ describe("createAuthorizer", () => {
     });
   });
 
-  it("passes a command on to the domain's rule where only a delegation allows it", async () => {
+  it("passes a command on to the domain's rule where a rule says so", async () => {
     const { authorize } = setup();
     expect(await ask(authorize, Actor.user("bob"), "page:d", "write")).toEqual(byDomain);
     expect(await ask(authorize, Actor.user("alice"), "page:d", "write")).toEqual(allowed);
@@ -49,8 +55,8 @@ describe("createAuthorizer", () => {
 
   it("stops at the first rule of `Rule.all` that forbids", async () => {
     const { authorize } = setup();
-    expect(await ask(authorize, Actor.user("bob"), "page:p", "write")).toMatchObject({ reason: { kind: "needsRole", role: "writer" } });
-    expect(await ask(authorize, Actor.user("alice"), "page:p", "write")).toEqual({ ok: false, reason: { kind: "locked", page: "p" } });
+    expect(await ask(authorize, Actor.user("bob"), "page:p", "turn")).toMatchObject({ reason: { kind: "needsRole", role: "writer" } });
+    expect(await ask(authorize, Actor.user("alice"), "page:p", "turn")).toEqual({ ok: false, reason: { kind: "locked", page: "p" } });
   });
 
   it("is fail-closed: a kind without rules is an unknown scope, and a command without a rule is forbidden", async () => {
@@ -62,17 +68,23 @@ describe("createAuthorizer", () => {
   });
 
   it("decides an anonymous actor by what everyone is granted, and gives the rule no user", async () => {
-    const { authorize, send, load } = setup();
+    const { authorize, access, load } = setup();
     const byEveryone = createAuthorizer<SampleRole, SampleAttributes, Reason>({
-      scopes,
+      roles,
       load,
       rules: { page: { "*": ({ user, target, needs }) => (user === undefined ? needs("reader", target.id) : forbidden({ kind: "malformed" })) } },
     });
     const guest = Actor.anonymous("guest-1");
     expect(await ask(byEveryone, guest, "page:p", "read")).toMatchObject({ reason: { kind: "needsRole" } });
-    send("b", "grantGroup", { group: "everyone", role: "reader" });
+    access("a", "grantGroup", { group: "everyone", role: "reader" });
     expect(await ask(byEveryone, guest, "page:p", "read")).toEqual(allowed);
     expect(await ask(authorize, guest, "page:p", "write")).toMatchObject({ reason: { kind: "needsRole" } });
+  });
+
+  it("decides a command to an access by the grants it holds", async () => {
+    const { authorize } = setup();
+    expect(await ask(authorize, Actor.user("alice"), "access:a", "grant")).toEqual(allowed);
+    expect(await ask(authorize, Actor.user("bob"), "access:a", "grant")).toMatchObject({ reason: { kind: "needsRole", scope: "a" } });
   });
 
   it("allows any command of the system actor", async () => {

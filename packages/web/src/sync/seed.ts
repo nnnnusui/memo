@@ -1,3 +1,4 @@
+import { WorkspaceAccess } from "@/core/authz/Access";
 import type { Role } from "@/core/authz/Role";
 import { PieceId, WorkspaceId, type DocumentId, type ReferentId, type TextChunkId } from "@/core/domain/id";
 import type { Piece } from "@/core/domain/model/Piece";
@@ -42,7 +43,7 @@ export const seedNote = (server: LocalServer, owner: string, members: Readonly<R
   const stored = (async () => {
     await send({ kind: "workspace", id: workspace }, "create", { id: workspace, name: "Learning" });
     for (const [user, role] of Object.entries(members)) {
-      await send({ kind: "access", id: workspace }, "grant", { user, role });
+      await send({ kind: "access", id: WorkspaceAccess.of(workspace) }, "grant", { user, role });
     }
     const parent = { kind: "workspace", id: workspace } as const;
     for (const step of memo.steps) await send(step.target, step.kind, step.payload);

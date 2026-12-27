@@ -6,6 +6,8 @@ import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
 import type { EventStore } from "@/shared/core/infra/EventStore";
 
+import { createAssignmentIndex } from "./AssignmentIndex";
+
 /**
  * What the server sends a connection:
  *
@@ -57,17 +59,20 @@ type Watch = { query: DiscoveryQuery; last: string | undefined; queue: Promise<v
  *   can be subscribed to, and a reader whose role is revoked gets no further events and is told to forget the stream.
  * - A delivery starts after the revision last delivered to the subscription, so events withheld while the actor could
  *   not read them follow once they can, and a replica never sees a gap.
+ * - A change of grants flushes the streams of the IDs that name the access, and a change of an assignment those of its
+ *   ID, so only the streams whose readers may have changed are asked about.
  * - Watched answers are recomputed after every stored event, filtered by `canRead`, and sent when they change, one
  *   at a time per watch.
  *
- * The hub follows the store from when it starts, so it starts with an empty store. `canRead` reads the latest access,
- * so a stream whose access is not stored yet is withheld until it is.
+ * The hub follows the store from when it starts, so it starts with an empty store. `canRead` reads the latest
+ * assignment, so a stream whose ID has none stored yet is withheld until it does.
  */
 export const startSubscriptionHub = (p: {
   store: EventStore;
   canRead: (actor: Actor, target: Target) => Promise<boolean>;
 }): SubscriptionHub => {
   const discovery = createDiscoveryIndex();
+  const assignments = createAssignmentIndex();
   const pieceTexts = new Map<string, string>();
   const refreshes = new Set<(events: readonly StoredEvent[]) => void>();
 
@@ -76,6 +81,7 @@ export const startSubscriptionHub = (p: {
   const unsubscribeStore = p.store.subscribe((events) => {
     for (const event of events) {
       discovery.apply(event);
+      assignments.apply(event);
       if (event.kind === "textWritten") {
         const piece = (event.payload as { piece: { id: string; text: string } }).piece;
         pieceTexts.set(piece.id, piece.text);
@@ -147,10 +153,15 @@ export const startSubscriptionHub = (p: {
     };
 
     const refresh = (events: readonly StoredEvent[]) => {
-      // A change of grants may make any subscribed stream readable; other events concern their own stream.
-      const grantsChanged = events.some((event) => kindOf(event.stream) === "access");
-      const streams = grantsChanged ? [...subscriptions.keys()] : [...new Set(events.map((event) => event.stream))];
-      for (const stream of streams) flush(stream);
+      const own = new Set(events.map((event) => event.stream));
+      const idsBy = (kind: string) => new Set([...own].filter((stream) => kindOf(stream) === kind).map(idOf));
+      const accesses = idsBy("access");
+      const assigned = idsBy("assignment");
+      for (const stream of subscriptions.keys()) {
+        const id = idOf(stream);
+        const access = accesses.size === 0 ? undefined : assignments.accessOf(id);
+        if (own.has(stream) || assigned.has(id) || (access !== undefined && accesses.has(access))) flush(stream);
+      }
       for (const [id, watch] of watches) answer(id, watch);
     };
     refreshes.add(refresh);

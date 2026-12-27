@@ -1,32 +1,39 @@
 import { Actor } from "@/shared/core/es/Actor";
-import type { AccessLoader } from "@/shared/core/authz/Scopes";
+import type { AnyAggregate } from "@/shared/core/es/runtime/Aggregate";
+import { Command } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
-import { Details, ReferentId } from "@/core/domain/id";
+import { Details, ReferentId, WorkspaceId } from "@/core/domain/id";
 import { event as storedEvent, resetRevisions, uuidOf } from "@/core/domain/readModel/eventFixture";
 
-import { Access, type AccessAttributes, type AccessState } from "./Access";
-import { accessChangesOf } from "./AccessChanges";
-import type { Role } from "./Role";
+import { Access, WorkspaceAccess, type AccessState } from "./Access";
+import { Assignment, type AssignmentState } from "./Assignment";
+import { assignmentChangesOf, type AssignmentReader } from "./AssignmentChanges";
+import type { PolicyContext } from "./Policy";
 
-/** Events and a sample scope tree for the specs of access control. */
+/** Events and a sample workspace for the specs of access control. */
 
 /** The referents of the specs that have details, or whose details a spec creates: their IDs must be UUIDs. */
-const described = ["m", "c", "t", "o", "g", "sec", "tsec", "mn", "tn", "cn", "gn", "zz"] as const;
+const described = ["m", "c", "t", "o", "g", "sec", "tsec", "mn", "tn", "cn", "gn", "zz", "pm"] as const;
 
 /** The documents of the specs, by the referent whose details each holds. */
 const documents: Readonly<Record<string, (typeof described)[number]>> = {
-  d: "m", cd: "c", td: "t", e: "o", gd: "g", sd: "sec", tsd: "tsec", mnd: "mn", tnd: "tn", cnd: "cn", gnd: "gn", zzd: "zz",
+  d: "m", cd: "c", td: "t", e: "o", gd: "g", sd: "sec", tsd: "tsec", mnd: "mn", tnd: "tn", cnd: "cn", gnd: "gn", zzd: "zz", pd: "pm",
 };
 
+/** The workspaces of the specs, whose accesses are named after them: `wa` is that of `w`. */
+const workspaces = ["w", "v", "z"] as const;
+
 const ids = new Map<string, string>([
+  ...workspaces.flatMap((name): [string, string][] =>
+    [[name, uuidOf(name)], [`${name}a`, WorkspaceAccess.of(WorkspaceId.from(uuidOf(name)))]]),
   ...described.map((name): [string, string] => [name, uuidOf(name)]),
   ...Object.entries(documents).map(([name, owner]): [string, string] => [name, Details.of(ReferentId.from(uuidOf(owner)))]),
 ]);
 
 /**
- * The ID a spec names `name` by: a UUID for a referent with details and for the document of its details, which
- * `Details` derives from the referent's, and `name` itself for anything else, so the specs read by names.
+ * The ID a spec names `name` by: a UUID for a workspace, a referent with details, and the access and the document
+ * whose IDs are derived from theirs, and `name` itself for anything else, so the specs read by names.
  */
 export const id = (name: string): string => ids.get(name) ?? name;
 
@@ -47,30 +54,46 @@ export const resolve = <T>(value: T): T => {
 export const event = (stream: string, kind: string, payload: unknown, actor?: Actor): StoredEvent =>
   storedEvent(resolve(stream), kind, resolve(payload), actor);
 
-/** The event an access change appends, as the access aggregate accepts it. */
-const eventKinds = { attach: "attached", reparent: "reparented", open: "opened" } as const;
+/** The states that `events` leave: the accesses and the assignments, by ID. */
+export type Accesses = { access: Map<string, AccessState>; assignment: Map<string, AssignmentState> };
+
+const entities = { access: Access, assignment: Assignment } as unknown as Record<keyof Accesses, AnyAggregate>;
 
 /**
- * The accesses that `events` leave: the access events among them, and the changes each domain event leads to, as the
- * effects of the command bus would append them.
+ * The accesses and assignments that `events` leave: the events of either among them, and the changes each event leads
+ * to, handled as the effects of the command bus would be.
  */
-export const accessesOf = (events: readonly StoredEvent[]): Map<string, AccessState> => {
-  const accesses = new Map<string, AccessState>();
-  const apply = (id: string, kind: string, payload: unknown) => {
-    const next = Access.apply(accesses.get(id) as never, { kind, payload, metadata: events[0]!.metadata } as never);
-    accesses.set(id, next as AccessState);
+export const accessesOf = async (events: readonly StoredEvent[]): Promise<Accesses> => {
+  const states: Accesses = { access: new Map(), assignment: new Map() };
+  const take = async (stored: StoredEvent): Promise<void> => {
+    const [kind, target] = [stored.stream.slice(0, stored.stream.indexOf(":")), stored.stream.slice(stored.stream.indexOf(":") + 1)];
+    if (kind === "access" || kind === "assignment") {
+      const map = states[kind] as Map<string, unknown>;
+      map.set(target, entities[kind].apply(map.get(target), stored));
+    }
+    for (const change of await assignmentChangesOf(stored, readerOf(states))) {
+      const result = entities[change.target.kind].handle(states[change.target.kind].get(change.target.id), Command.create(change.kind, change.payload));
+      if (!result.ok) throw new Error(`${change.kind} on ${change.target.id}: ${JSON.stringify(result.error)}`);
+      for (const input of result.events) {
+        await take(storedEvent(`${change.target.kind}:${change.target.id}`, input.kind, input.payload, Actor.system));
+      }
+    }
   };
-  for (const event of events) {
-    if (event.stream.startsWith("access:")) apply(event.stream.slice("access:".length), event.kind, event.payload);
-    for (const change of accessChangesOf(event)) apply(change.scope, eventKinds[change.kind], change.payload);
-  }
-  return accesses;
+  for (const stored of events) await take(stored);
+  return states;
 };
 
-/** Loads the accesses of `events`. */
-export const loaderOf = (events: readonly StoredEvent[]): AccessLoader<Role, AccessAttributes> => {
-  const accesses = accessesOf(events);
-  return async (id) => accesses.get(id);
+/** Reads `states` as the changes an event leads to do. */
+export const readerOf = (states: Accesses): AssignmentReader => ({
+  assignment: async (target) => states.assignment.get(target),
+  followersOf: (target, access) =>
+    [...states.assignment].filter(([, state]) => state.follows === target && state.access === access).map(([follower]) => follower),
+});
+
+/** Loads the assignments and accesses of `events`. */
+export const loaderOf = async (events: readonly StoredEvent[]): Promise<PolicyContext["load"]> => {
+  const states = await accessesOf(events);
+  return { assignment: async (target) => states.assignment.get(target), access: async (target) => states.access.get(target) };
 };
 
 /**
@@ -83,7 +106,7 @@ export const sampleEvents = (): StoredEvent[] => {
   const bob = Actor.user("bob");
   return [
     event("workspace:w", "created", { id: "w", name: "W" }),
-    event("access:w", "granted", { user: "bob", role: "commenter" }),
+    event("access:wa", "granted", { user: "bob", role: "commenter" }),
     event("referent:m", "created", { id: "m", kind: "memo", label: "D", parent: { kind: "workspace", id: "w" } }),
     event("document:d", "created", { id: "d" }),
     event("textChunk:s", "created", { id: "s", document: "d" }),

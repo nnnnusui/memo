@@ -27,11 +27,12 @@ const byCommand: Readonly<Record<string, string>> = {
   "document.removeBlock": "ブロックの削除",
   "workspace.create": "ワークスペースの作成",
   "workspace.rename": "ワークスペース名の変更",
-  "access.open": "アクセスの開始",
+  "access.create": "権限の作成",
   "access.grant": "権限の付与",
   "access.revoke": "権限の取り消し",
   "access.grantGroup": "グループへの権限の付与",
   "access.revokeGroup": "グループの権限の取り消し",
+  "assignment.assign": "権限の割り当て",
 };
 
 /** The names of creating and deleting a link, by its kind. */

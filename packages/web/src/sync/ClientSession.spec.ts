@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { WorkspaceAccess } from "@/core/authz/Access";
 import { Actor } from "@/shared/core/es/Actor";
 import { PieceId, type TextChunkId } from "@/core/domain/id";
 import type { TextChunkState } from "@/core/domain/editing/TextChunk";
@@ -106,7 +107,7 @@ describe("client sessions on a local server", () => {
 
   it("forget a stream and its text when their access is revoked, and read it again from the start once it is back", async () => {
     const { workspace, chunk, a, b } = await setup();
-    const access = { kind: "access", id: workspace };
+    const access = { kind: "access", id: WorkspaceAccess.of(workspace) };
     const before = textOf(b, chunk);
     const pieces = (b.view({ kind: "textChunk", id: chunk }) as TextChunkState).placement.map((range) => range.span.piece);
 
@@ -170,7 +171,7 @@ describe("client sessions on a local server", () => {
     await settle();
     expect(c.rejections().map((rejection) => rejection.target)).toEqual([target, target]);
 
-    a.submit({ kind: "access", id: workspace }, "grant", { user: "C", role: "editor" });
+    a.submit({ kind: "access", id: WorkspaceAccess.of(workspace) }, "grant", { user: "C", role: "editor" });
     await settle();
     const [first, second] = c.rejections();
     c.resend(first!.id);
@@ -198,7 +199,7 @@ describe("client sessions on a local server", () => {
     expect(told).toEqual([rejected]);
     expect(c.statusOf(rejected!)).toEqual(status);
 
-    a.submit({ kind: "access", id: workspace }, "grant", { user: "C", role: "editor" });
+    a.submit({ kind: "access", id: WorkspaceAccess.of(workspace) }, "grant", { user: "C", role: "editor" });
     await settle();
     c.resend(rejected!);
     expect(c.statusOf(flow)).toEqual({ kind: "pending" });
@@ -221,7 +222,7 @@ describe("client sessions on a local server", () => {
     await settle();
     expect(c.rejections().map((rejection) => rejection.flow)).toEqual([flow, flow]);
 
-    a.submit({ kind: "access", id: workspace }, "grant", { user: "C", role: "editor" });
+    a.submit({ kind: "access", id: WorkspaceAccess.of(workspace) }, "grant", { user: "C", role: "editor" });
     await settle();
     c.resend(c.rejections()[1]!.id);
     expect(c.rejections()).toEqual([]);
@@ -233,7 +234,7 @@ describe("client sessions on a local server", () => {
 
   it("read a rejected command on a layer of its own, apart from the view commands build on", async () => {
     const { server, workspace, chunk, a } = await setup();
-    a.submit({ kind: "access", id: workspace }, "grant", { user: "C", role: "viewer" });
+    a.submit({ kind: "access", id: WorkspaceAccess.of(workspace) }, "grant", { user: "C", role: "viewer" });
     await settle();
     const c = connectClient(server, "C", { latency: 0, grace: 0 });
     const target = { kind: "textChunk", id: chunk };

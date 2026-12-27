@@ -10,6 +10,8 @@ import type { CharRef, Piece } from "@/core/domain/model/Piece";
 import { PieceIndex } from "@/core/domain/editing/PieceIndex";
 
 import { aggregates } from "@/core/app/common/aggregates";
+import { AccessId, WorkspaceAccess } from "@/core/authz/Access";
+import type { AssignmentState } from "@/core/authz/Assignment";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
@@ -357,7 +359,7 @@ describe("access control", () => {
     const piece = { id: PieceId.generate(), text: "ESでは状態をイベントから組み立てる" };
     for (const [target, kind, payload] of [
       [{ kind: "workspace", id: workspace }, "create", { id: workspace, name: "Learning" }],
-      [{ kind: "access", id: workspace }, "grant", { user: "bob", role: "commenter" }],
+      [{ kind: "access", id: WorkspaceAccess.of(workspace) }, "grant", { user: "bob", role: "commenter" }],
       [{ kind: "referent", id: memo }, "create", {
         id: memo, kind: "memo", label: "Notes", parent: { kind: "workspace", id: workspace },
       }],
@@ -391,10 +393,26 @@ describe("access control", () => {
     expect(await store.read(`textChunk:${chunk}`)).toHaveLength(2);
 
     // Another commenter passes access control on bob's comment, and its aggregate refuses them as not its creator.
-    expect(await asAlice({ kind: "access", id: workspace }, "grant", { user: "carol", role: "commenter" })).toMatchObject({ ok: true });
+    expect(await asAlice({ kind: "access", id: WorkspaceAccess.of(workspace) }, "grant", { user: "carol", role: "commenter" })).toMatchObject({ ok: true });
     const byCarol = await send(Actor.user("carol"))(
       { kind: "textChunk", id: detailsChunk }, "writeText", { piece: { id: PieceId.generate(), text: "!" }, after: null },
     );
     expect(byCarol).toEqual({ ok: false, error: { kind: "rejected", error: { kind: "notCreator" } } });
+
+    // Given an access of its own, the memo and all that follows it are decided by that alone.
+    const own = AccessId.generate();
+    expect(await asAlice({ kind: "access", id: own }, "create", { workspace, owner: "alice" })).toMatchObject({ ok: true });
+    expect(await asAlice({ kind: "assignment", id: memo }, "assign", { access: own })).toMatchObject({ ok: true });
+    for (const id of [memo, document, chunk, comment, details, detailsChunk, mention]) {
+      expect((await bus.load({ kind: "assignment", id })).state as AssignmentState).toMatchObject({ access: own });
+    }
+    expect(await access.canRead(bob, { kind: "textChunk", id: chunk })).toBe(false);
+    expect(await access.canRead(bob, { kind: "workspace", id: workspace })).toBe(true);
+
+    // What is created in the memo from then on is decided by its access too, whatever its creator holds elsewhere.
+    expect(await asAlice({ kind: "access", id: own }, "grant", { user: "dave", role: "editor" })).toMatchObject({ ok: true });
+    const later = TextChunkId.generate();
+    expect(await send(Actor.user("dave"))({ kind: "textChunk", id: later }, "create", { id: later, document })).toMatchObject({ ok: true });
+    expect(await access.canRead(bob, { kind: "textChunk", id: later })).toBe(false);
   });
 });

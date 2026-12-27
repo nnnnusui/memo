@@ -28,7 +28,7 @@ export type AuthorizeRequest = { actor: Actor; target: Target; command: AnyComma
  */
 export type Authorization = { ok: true; authority?: Authority } | { ok: false; reason: unknown };
 
-/** A command the application sends as the system actor because an event was stored, such as the access of a new ID. */
+/** A command the application sends as the system actor because an event was stored, such as the assignment of a new ID. */
 export type Effect = { target: Target; command: AnyCommand };
 
 export type DispatchResult = { ok: true; events: StoredEvent[] } | { ok: false; error: BusError };
@@ -59,15 +59,15 @@ export type CommandBus = {
  *   out, since they refer to characters by ID and stay valid when other commands are accepted first.
  * - When another writer appends first, the command is handled again on the new state.
  * - `actor` replaces whatever actor the command's metadata names, and is written into the metadata of its events.
- * - `effects`, when given, names the commands each appended event leads to, such as the access of an ID it creates.
- *   The bus sends them as the system actor before it answers, so the sender's next command finds them; one that
- *   fails is not retried.
+ * - `effects`, when given, names the commands each appended event leads to, such as the assignment of an ID it
+ *   creates, read from what is stored once the event is. The bus sends them as the system actor, with the effects of
+ *   their own events, before it answers, so the sender's next command finds them; one that fails is not retried.
  */
 export const createCommandBus = (p: {
   store: EventStore;
   aggregates: Readonly<Record<string, AnyAggregate>>;
   authorize?: (request: AuthorizeRequest) => Promise<Authorization>;
-  effects?: (event: StoredEvent) => readonly Effect[];
+  effects?: (event: StoredEvent) => Promise<readonly Effect[]> | readonly Effect[];
   now?: () => number;
 }): CommandBus => {
   const now = p.now ?? Date.now;
@@ -149,8 +149,8 @@ export const createCommandBus = (p: {
       const appended = await p.store.append(streamOf(target), streamRevision, events);
       if (appended.ok) {
         const stored = events.map((event, index) => ({ ...event, stream: streamOf(target), revision: streamRevision + index + 1 }));
-        for (const effect of stored.flatMap((event) => p.effects?.(event) ?? [])) {
-          await dispatch(effect.target, effect.command, Actor.system);
+        for (const event of stored) {
+          for (const effect of await p.effects?.(event) ?? []) await dispatch(effect.target, effect.command, Actor.system);
         }
         return { ok: true, events: stored };
       }

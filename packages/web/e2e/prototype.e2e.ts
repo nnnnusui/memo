@@ -24,7 +24,7 @@ const pane = (page: Page, name: string) => {
   };
 };
 
-/** Grants `role` on the scope of `access` to `user`, from the row for a new grant. */
+/** Grants `role` in `access`, a region of the panel, to `user`, from the row for a new grant. */
 const grantIn = async (access: Locator, user: string, role: string) => {
   await access.getByLabel("付与するユーザー").fill(user);
   await access.getByLabel("付与する権限").selectOption(role);
@@ -416,27 +416,37 @@ test("an owner grants, changes and revokes roles, and a revoked pane loses the t
   await expectText(b.editor, /^Event Sourcing では/);
 });
 
-test("a document can be given roles of its own, which add to the workspace's", async ({ page }) => {
+test("a document can be given roles of its own, which then decide it in place of the workspace's", async ({ page }) => {
   const a = pane(page, "A");
   const b = pane(page, "B");
   await a.settings.click();
-  await expect(a.documentAccess.getByText("上の階層の権限を引き継いでいます")).toBeVisible();
+  await expect(a.documentAccess.getByText("ワークスペースと同じ権限を使っています")).toBeVisible();
   await a.workspaceAccess.getByLabel("role of B").selectOption("viewer");
   await expect(b.role).toHaveText("role viewer");
 
+  // It starts with the grants of the workspace.
   await a.documentAccess.getByRole("button", { name: "ここで個別に設定する" }).click();
   await expect(a.documentAccess.getByLabel("role of A")).toHaveValue("owner");
-  await expect(a.documentAccess.getByRole("row", { name: /^B viewer/ })).toBeVisible();
-  await grantIn(a.documentAccess, "B", "editor");
+  await expect(a.documentAccess.getByLabel("role of B")).toHaveValue("viewer");
+  await a.documentAccess.getByLabel("role of B").selectOption("editor");
   await expect(b.role).toHaveText("role editor");
+  await expect(a.workspaceAccess.getByLabel("role of B")).toHaveValue("viewer");
 
   // B sees the roles, but only an owner changes them.
   await b.settings.click();
   await expect(b.workspaceAccess.getByLabel("role of B")).toBeDisabled();
   await expect(b.documentAccess.getByLabel("role of B")).toHaveValue("editor");
+
+  // Taken off the document alone, B loses its text and keeps the rest of the workspace.
+  await a.documentAccess.getByRole("button", { name: "revoke B" }).click();
+  await expect(b.role).toHaveText("role none");
+  await expectText(b.editor, /^$/);
+  await expect(b.workspaceAccess.getByLabel("role of B")).toHaveValue("viewer");
+  await expect(b.root.getByRole("button", { name: "Event Sourcing", exact: true })).toBeVisible();
+  await expect(a.root.getByText(/rejected/)).toHaveCount(0);
 });
 
-test("the last owner of a scope cannot give up the role", async ({ page }) => {
+test("the last owner of an access cannot give up the role", async ({ page }) => {
   const a = pane(page, "A");
   await a.settings.click();
   await a.workspaceAccess.getByLabel("role of A").selectOption("editor");

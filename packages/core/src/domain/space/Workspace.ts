@@ -3,8 +3,8 @@ import { DomainEntity } from "@/shared/core/es/DomainEntity";
 import type { WorkspaceId } from "../id";
 
 /**
- * The root scope of access control: the documents and referents of a group of people. Who may do what in it is kept
- * by the `Access` aggregate of its ID, not here.
+ * The container of the documents and referents of a group of people. Who may do what in it is kept by access control,
+ * not here.
  */
 export type WorkspaceState = { id: WorkspaceId; name: string };
 

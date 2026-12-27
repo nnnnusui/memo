@@ -1,7 +1,7 @@
 import { RoleLadder } from "@/shared/core/authz/RoleLadder";
 
 /**
- * What an actor may do in a scope. Each role includes the ones before it:
+ * What an actor may do on the IDs an access decides. Each role includes the ones before it:
  *
  * - `viewer` reads.
  * - `commenter` adds comments, and changes or removes their own.

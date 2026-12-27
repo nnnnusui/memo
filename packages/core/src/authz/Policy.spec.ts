@@ -8,7 +8,7 @@ import { event, id, loaderOf, resolve, sampleEvents } from "./accessFixture";
 import { canRead, createPolicy } from "./Policy";
 
 /**
- * The sample tree of `sampleEvents`, where alice owns `w` and bob is a commenter who commented on `d`, the text of the
+ * The sample of `sampleEvents`, where alice owns `w` and bob is a commenter who commented on `d`, the text of the
  * memo `m` (comment `c`, its details text chunk `cs`, link `l`), with carol as annotator, dave as editor, eve with no
  * role, a topic `t` that alice created with its details text chunk `ts`, and a text chunk `x` in the text of the memo
  * `o` of another workspace `v` that only alice can write in, which everyone, guests included, may comment on. The
@@ -25,9 +25,9 @@ const base = sampleEvents();
 const guest = Actor.anonymous("guest-1");
 const bob = Actor.user("bob");
 const inW = { kind: "workspace", id: "w" };
-const load = loaderOf([...base,
-  event("access:w", "granted", { user: "carol", role: "annotator" }),
-  event("access:w", "granted", { user: "dave", role: "editor" }),
+const load = await loaderOf([...base,
+  event("access:wa", "granted", { user: "carol", role: "annotator" }),
+  event("access:wa", "granted", { user: "dave", role: "editor" }),
   event("referent:t", "created", { id: "t", kind: "topic", label: "ES", parent: inW }),
   event("workspace:v", "created", { id: "v", name: "V" }),
   event("referent:o", "created", { id: "o", kind: "memo", label: "E", parent: { kind: "workspace", id: "v" } }),
@@ -36,8 +36,8 @@ const load = loaderOf([...base,
   event("textChunk:ts", "created", { id: "ts", document: "td" }),
   event("textChunk:x", "created", { id: "x", document: "e" }),
   event("textChunk:x", "textWritten", { piece: { id: "q", text: "CQRS" }, after: null }),
-  event("access:v", "groupGranted", { group: "everyone", role: "commenter" }),
-  event("access:v", "groupGranted", { group: "signedIn", role: "commenter" }),
+  event("access:va", "groupGranted", { group: "everyone", role: "commenter" }),
+  event("access:va", "groupGranted", { group: "signedIn", role: "commenter" }),
   event("referent:g", "created", {
     id: "g", kind: "comment", label: "CQRS", parent: { kind: "document", id: "e" },
   }, guest),
@@ -55,7 +55,16 @@ const load = loaderOf([...base,
   event("referent:gn", "created", { id: "gn", kind: "comment", label: "N", parent: { kind: "document", id: "e" } }, guest),
   event("workspace:z", "created", { id: "z", name: "Z" }),
   event("referent:zr", "created", { id: "zr", kind: "topic", label: "Z", parent: { kind: "workspace", id: "z" } }),
-
+  // The memo `pm` of `w` has an access of its own, `pa`, owned by alice, where frank is an editor and carol a viewer.
+  event("referent:pm", "created", { id: "pm", kind: "memo", parent: inW }),
+  event("document:pd", "created", { id: "pd" }),
+  event("textChunk:ps", "created", { id: "ps", document: "pd" }),
+  event("referent:pc", "created", { id: "pc", kind: "comment", label: "P", parent: { kind: "document", id: "pd" } }),
+  event("access:pa", "created", { workspace: "w", owner: "alice" }),
+  event("access:pa", "granted", { user: "frank", role: "editor" }),
+  event("access:pa", "granted", { user: "carol", role: "viewer" }),
+  event("assignment:pm", "reassigned", { access: "pa", from: "wa" }),
+  event("access:oa", "created", { workspace: "w", owner: "frank" }),
 ]);
 
 const authorize = createPolicy({ load });
@@ -69,11 +78,25 @@ type Case = [who: string, target: string, command: string, payload: unknown, exp
 
 const cases: Case[] = [
   ["eve", "workspace:u", "create", { id: "u", name: "U" }, "ok"],
-  ["alice", "access:w", "open", { scope: "w", owner: "alice" }, "ok"],
-  ["eve", "access:w", "open", { scope: "w", owner: "eve" }, "needsRole"],
-  ["alice", "access:w", "open", { scope: "w", owner: "bob" }, "malformed"],
-  ["alice", "access:w", "grant", { user: "eve", role: "viewer" }, "ok"],
-  ["bob", "access:w", "grant", { user: "eve", role: "viewer" }, "needsRole"],
+  ["alice", "access:n", "create", { workspace: "w", owner: "alice" }, "ok"],
+  ["eve", "access:n", "create", { workspace: "w", owner: "eve" }, "needsRole"],
+  ["alice", "access:n", "create", { workspace: "w", owner: "bob" }, "malformed"],
+  ["alice", "access:n", "create", { workspace: "m", owner: "alice" }, "unknownScope"],
+  ["alice", "access:va", "create", { workspace: "w", owner: "alice" }, "malformed"],
+  ["alice", "assignment:t", "assign", { access: "pa" }, "ok"],
+  ["alice", "assignment:t", "assign", {}, "malformed"],
+  ["alice", "assignment:t", "assign", { access: "oa" }, "needsRole"],
+  ["alice", "assignment:t", "assign", { access: "va" }, "notInScope"],
+  ["frank", "assignment:pm", "assign", { access: "oa" }, "needsRole"],
+  ["dave", "assignment:t", "assign", { access: "pa" }, "needsRole"],
+  ["frank", "textChunk:ps", "writeText", write, "ok"],
+  ["dave", "textChunk:ps", "writeText", write, "needsRole"],
+  ["frank", "textChunk:s", "writeText", write, "needsRole"],
+  ["carol", "referent:pc", "promote", { parent: inW }, "needsRole"],
+  ["frank", "referent:pc", "promote", { parent: inW }, "needsRole"],
+  ["alice", "referent:pc", "promote", { parent: inW }, "ok"],
+  ["alice", "access:wa", "grant", { user: "eve", role: "viewer" }, "ok"],
+  ["bob", "access:wa", "grant", { user: "eve", role: "viewer" }, "needsRole"],
   ["dave", "textChunk:s", "writeText", write, "ok"],
   ["carol", "textChunk:s", "writeText", write, "needsRole"],
   ["bob", "textChunk:s", "writeText", write, "needsRole"],
@@ -136,11 +159,11 @@ const cases: Case[] = [
   ["bob", "link:l", "retarget", { target: { kind: "referent", id: "t" } }, "domain"],
   ["carol", "link:l", "delete", {}, "ok"],
   ["eve", "link:l", "delete", {}, "needsRole"],
-  ["alice", "access:w", "attach", { scope: "w", kind: "workspace" }, "systemOnly"],
-  ["alice", "access:m", "reparent", { parent: "w" }, "systemOnly"],
+  ["alice", "assignment:m", "create", {}, "systemOnly"],
+  ["alice", "assignment:m", "follow", { follows: "w" }, "systemOnly"],
   ["eve", "unknown:z", "do", {}, "unknownScope"],
   ["guest-1", "workspace:u", "create", { id: "u", name: "U" }, "needsSignIn"],
-  ["guest-1", "access:v", "open", { scope: "v", owner: "guest-1" }, "needsSignIn"],
+  ["guest-1", "access:n", "create", { workspace: "v", owner: "guest-1" }, "needsSignIn"],
   ["guest-1", "textChunk:x", "writeText", write, "needsRole"],
   ["guest-1", "referent:n", "create", { id: "n", kind: "comment", label: "ES", parent: { kind: "document", id: "e" } }, "ok"],
   ["guest-1", "referent:n", "create", { id: "n", kind: "comment", label: "ES", parent: { kind: "document", id: "d" } }, "needsRole"],
@@ -153,9 +176,9 @@ const cases: Case[] = [
   ["guest-2", "link:n", "create", { id: "n", kind: "refersTo", source: inX, target: { kind: "referent", id: "g" } }, "domain"],
   ["eve", "referent:n", "create", { id: "n", kind: "comment", label: "ES", parent: { kind: "document", id: "e" } }, "ok"],
   ["eve", "textChunk:x", "writeText", write, "needsRole"],
-  ["alice", "access:v", "grantGroup", { group: "everyone", role: "commenter" }, "ok"],
-  ["bob", "access:v", "grantGroup", { group: "everyone", role: "commenter" }, "needsRole"],
-  ["alice", "access:v", "revokeGroup", { group: "signedIn" }, "ok"],
+  ["alice", "access:va", "grantGroup", { group: "everyone", role: "commenter" }, "ok"],
+  ["bob", "access:va", "grantGroup", { group: "everyone", role: "commenter" }, "needsRole"],
+  ["alice", "access:va", "revokeGroup", { group: "signedIn" }, "ok"],
 ];
 
 const actorOf = (who: string) => {
@@ -179,7 +202,12 @@ describe("Policy", () => {
 
   it("lets an actor read what they or their groups hold viewer or above on, and the system everything", async () => {
     expect(await canRead(load, Actor.user("bob"), { kind: "textChunk", id: "s" })).toBe(true);
-    expect(await canRead(load, Actor.user("bob"), { kind: "access", id: "w" })).toBe(true);
+    expect(await canRead(load, Actor.user("bob"), { kind: "access", id: id("wa") })).toBe(true);
+    expect(await canRead(load, Actor.user("bob"), { kind: "assignment", id: "s" })).toBe(true);
+    // The memo `pm` is decided by its own access, whatever its readers hold in the workspace.
+    expect(await canRead(load, Actor.user("bob"), { kind: "textChunk", id: "ps" })).toBe(false);
+    expect(await canRead(load, Actor.user("frank"), { kind: "textChunk", id: "ps" })).toBe(true);
+    expect(await canRead(load, Actor.user("frank"), { kind: "access", id: id("wa") })).toBe(false);
     // Workspace `v` lets everyone comment, and so read.
     expect(await canRead(load, Actor.user("bob"), { kind: "textChunk", id: "x" })).toBe(true);
     expect(await canRead(load, Actor.user("eve"), { kind: "textChunk", id: "s" })).toBe(false);
