@@ -54,7 +54,7 @@ Examples:
 
 - **Sync and concurrent editing** are required.
 - **Event sourcing for every operation:** the server accepts a command, issues the matching events, and forwards them to the subscribed clients. Each client applies the events to its aggregates to build its state.
-- **Shared domain code:** client and server use the same event sourcing definitions, based on [legacity_util `core/es`](https://github.com/nnnnusui/legacity_util/tree/main/packages/shared/src/core/es), where `handle(state, command)` returns events or an error and `apply(state, event)` returns the next state, both pure.
+- **Shared domain code:** client and server use the same event sourcing definitions, where `handle(state, command)` returns events or an error and `apply(state, event)` returns the next state, both pure.
 - **Server-centered:** local editing is handled later by an extension of the same event flow.
 - **Web application, on Node.js first.** Hosting on Cloudflare Workers is a goal.
 - **Partial loading:** data is split into documents, sections and text chunks. Viewing and editing load only the parts in use.
