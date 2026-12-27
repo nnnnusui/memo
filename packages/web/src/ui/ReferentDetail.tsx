@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 
-import type { ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
+import type { ReferentId, WorkspaceId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/model/Link";
 import type { RelationEdge } from "@/core/domain/readModel/RelationGraph";
 import { isRelation, type ReferentState } from "@/core/domain/model/Referent";
@@ -28,15 +28,14 @@ import { BodyView } from "./document/BodyView";
 import { useAggregate, useAggregates, useDetails, useWatch } from "./subscription";
 import { LinkKind, ReferentKind } from "@/core/domain/model/Vocabulary";
 
-/** One mention, read in the text chunks that place the piece its span starts in. */
+/** One mention, read in the text chunks its span was moved through, from the one it was made in. */
 const Mention = (props: { session: ClientSession; link: LinkState }) => {
   const revision = createRevision((listener) => props.session.subscribe(listener));
-  const chunkIds = useWatch(() =>
-    (props.link.source.kind === "text" ? { kind: "chunksOfPiece", piece: props.link.source.start.piece } : undefined));
-  useAggregates(() => (chunkIds() ?? []).map((id): Target => ({ kind: "textChunk", id })));
+  const chunkIds = createMemo(() => (revision(), Referents.mentionTrail(props.session, props.link)));
+  useAggregates(() => chunkIds().map((id): Target => ({ kind: "textChunk", id })));
   const text = createMemo(() => {
     revision();
-    return Referents.mentionText(props.session, props.link, (chunkIds() ?? []) as readonly TextChunkId[]);
+    return Referents.mentionText(props.session, props.link, chunkIds());
   });
   return <li>「{text() ?? "(表示されていない範囲)"}」</li>;
 };

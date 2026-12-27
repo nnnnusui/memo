@@ -33,8 +33,6 @@ describe("LocalAnswers", () => {
     expect(LocalAnswers.of({ kind: "referentsOf", workspace: "w" }, [], [details, referent], stateOf)).toEqual(["r"]);
     const labeled = [link("f", { relation: "father" }), link("g"), link("h", { relation: "father", deleted: true })];
     expect(LocalAnswers.of({ kind: "linksLabeled", relation: "father" }, [], labeled, stateOf)).toEqual(["f"]);
-    expect(LocalAnswers.of({ kind: "chunksOfPiece", piece: "p" }, [], [{ target: { kind: "textChunk", id: "s" }, state: chunk }], stateOf))
-      .toEqual(["s"]);
   });
 
   it("answers before the server about a stream only the client's own commands bring", () => {

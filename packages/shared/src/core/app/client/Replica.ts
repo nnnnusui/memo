@@ -93,6 +93,24 @@ export const Replica = {
     return { ...replica, confirmed, revision, pending };
   },
 
+  /**
+   * Takes the state the server has after event `revision`, in place of the events up to there, and drops the pending
+   * commands that `commands` names, whose events it holds. An older state than the confirmed one is passed over.
+   */
+  adopt: (replica: Replica, server: { state: unknown; revision: number; commands: readonly string[] }): Replica => {
+    const held = new Set(server.commands);
+    const pending = replica.pending.filter((command) => !held.has(command.metadata.id));
+    return server.revision < replica.revision
+      ? replica
+      : { ...replica, confirmed: server.state, revision: server.revision, pending };
+  },
+
+  /** Drops a pending command whose events the confirmed state holds, or that led to none. */
+  confirm: (replica: Replica, commandId: string): Replica => ({
+    ...replica,
+    pending: replica.pending.filter((command) => command.metadata.id !== commandId),
+  }),
+
   /** Moves a pending command that the server rejected to the rejected commands, after those rejected before it. */
   reject: (replica: Replica, commandId: string): Replica => {
     const command = replica.pending.find((it) => it.metadata.id === commandId);

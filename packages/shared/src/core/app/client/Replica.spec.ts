@@ -64,3 +64,21 @@ describe("Replica layers", () => {
     expect(Layers.originOf(layers, (state) => (state as string[]).includes("z"))).toBeUndefined();
   });
 });
+
+describe("a replica that takes a state in place of events", () => {
+  const write = Command.create("add", { word: "c" });
+  const later = Command.create("add", { word: "d" });
+  const replica = Replica.submit(Replica.submit(Replica.receive(words, Replica.empty, [stored(1, "a")]), write), later);
+
+  it("goes on from its revision, without the commands it holds", () => {
+    const adopted = Replica.adopt(replica, { state: ["a", "b", "c"], revision: 3, commands: [write.metadata.id] });
+    expect(adopted).toMatchObject({ confirmed: ["a", "b", "c"], revision: 3, pending: [later] });
+    expect(Replica.receive(words, adopted, [stored(3, "c"), stored(4, "e")]).confirmed).toEqual(["a", "b", "c", "e"]);
+    expect(Replica.confirm(adopted, later.metadata.id).pending).toEqual([]);
+  });
+
+  it("passes over an older state than its own", () => {
+    const newer = Replica.receive(words, replica, [stored(2, "b")]);
+    expect(Replica.adopt(newer, { state: ["a"], revision: 1, commands: [] })).toBe(newer);
+  });
+});

@@ -1,5 +1,5 @@
 import type { LinkState } from "@/core/domain/model/Link";
-import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
+import { subjectOf, type DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
 import type { ReferentState } from "@/core/domain/model/Referent";
 import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 import type { Target } from "@/shared/core/es/runtime/Command";
@@ -43,25 +43,6 @@ const answers = (query: DiscoveryQuery, held: Held, stateOf: (target: Target) =>
       const referent = state as ReferentState;
       return !referent.deleted && referent.parent.kind === "workspace" && referent.parent.id === query.workspace;
     }
-    case "chunksOfPiece":
-      return target.kind === "textChunk" && placesPiece(state as TextChunkState, query.piece);
-  }
-};
-
-/** The ID of the stream `query` asks about, when it asks about one. */
-const subjectOf = (query: DiscoveryQuery): string | undefined => {
-  switch (query.kind) {
-    case "linksOfChunk":
-      return query.chunk;
-    case "linksFrom":
-    case "linksTo":
-      return query.id;
-    case "linksLabeled":
-      return query.relation;
-    case "referentsOf":
-      return query.workspace;
-    case "chunksOfPiece":
-      return undefined;
   }
 };
 

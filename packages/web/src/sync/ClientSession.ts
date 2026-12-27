@@ -176,6 +176,8 @@ export const connectClient = (
   const pieces = new Map<PieceId, string>();
   const outbox: { target: Target; command: AnyCommand }[] = [];
   const inbox: ServerMessage[] = [];
+  // The accepted commands whose events have not arrived, by ID, with the revision of the last.
+  const accepted = new Map<string, { stream: string; revision: number }>();
   let rejections: readonly Rejection[] = [];
   const listeners = new Set<() => void>();
   const rejectionListeners = new Set<(rejection: Rejection) => void>();
@@ -293,6 +295,16 @@ export const connectClient = (
     }
   };
 
+  /** Drops the accepted commands of `stream` that its confirmed state holds: a state names only the latest of them. */
+  const confirmAccepted = (stream: string) => {
+    for (const [id, command] of accepted) {
+      const replica = replicas.get(stream);
+      if (command.stream !== stream || !replica || replica.revision < command.revision) continue;
+      replicas.set(stream, Replica.confirm(replica, id));
+      accepted.delete(id);
+    }
+  };
+
   const receive = (messages: readonly ServerMessage[]) => {
     for (const message of messages) {
       if (message.kind === "answer") {
@@ -309,12 +321,18 @@ export const connectClient = (
         continue;
       }
       for (const [id, text] of Object.entries(message.pieces)) notePiece(id as PieceId, text, stream);
-      for (const event of message.events) {
-        if (event.kind !== "textWritten") continue;
-        const { piece } = event.payload as { piece: Piece };
-        notePiece(piece.id, piece.text, stream);
+      const replica = replicas.get(stream) ?? Replica.empty;
+      if (message.kind === "state") {
+        replicas.set(stream, Replica.adopt(replica, message));
+      } else {
+        for (const event of message.events) {
+          if (event.kind !== "textWritten") continue;
+          const { piece } = event.payload as { piece: Piece };
+          notePiece(piece.id, piece.text, stream);
+        }
+        replicas.set(stream, Replica.receive(aggregateOf(stream), replica, message.events));
       }
-      replicas.set(stream, Replica.receive(aggregateOf(stream), replicas.get(stream) ?? Replica.empty, message.events));
+      confirmAccepted(stream);
       if (subscribed.has(stream)) caughtUp.add(stream);
       settledPending(stream);
     }
@@ -338,9 +356,14 @@ export const connectClient = (
         await wait(latency);
         outbox.shift();
         // The command is no longer pending, which a view of the pending commands shows.
-        if (result.ok) changed();
+        const stream = streamOf(next.target);
+        if (result.ok) {
+          accepted.set(next.command.metadata.id, { stream, revision: result.events.at(-1)?.revision ?? 0 });
+          confirmAccepted(stream);
+          settledPending(stream);
+          changed();
+        }
         if (!result.ok) {
-          const stream = streamOf(next.target);
           replicas.set(stream, Replica.reject(replicas.get(stream) ?? Replica.empty, next.command.metadata.id));
           const flow = next.command.metadata.correlationId;
           const rejection = { id: next.command.metadata.id, target: next.target, command: next.command, error: result.error };

@@ -1,6 +1,7 @@
 import { Details, type DocumentId, type PieceId, type ReferentId, type TextChunkId, type WorkspaceId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/model/Link";
 import { type ReferentParent, type ReferentState } from "@/core/domain/model/Referent";
+import { Placement } from "@/core/domain/editing/Placement";
 import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
@@ -205,8 +206,17 @@ const search = (all: readonly ReferentState[], text: string, limit = searchLimit
 const isMention = (link: LinkState): boolean => link.kind === LinkKind.refersTo && link.source.kind === "text";
 
 /**
- * The text of a mention's span, read in whichever of `chunks` shows both its ends, such as the text chunks that place
- * its piece. `undefined` when none of them shows it.
+ * The text chunks that a mention's span was moved through, from the one it was made in to where it is now, as far as
+ * `views` holds them: reading the chunks given leads to the next, if any.
+ */
+const mentionTrail = (views: Views, link: LinkState): readonly TextChunkId[] => {
+  if (link.source.kind !== "text") return [];
+  const placementOf = (chunk: TextChunkId) => (views.view({ kind: "textChunk", id: chunk }) as TextChunkState | undefined)?.placement;
+  return Placement.trail(link.source.chunk, link.source.start, placementOf).chunks;
+};
+
+/**
+ * The text of a mention's span, read in whichever of `chunks` shows both its ends, such as those of its trail. `undefined` when none of them shows it.
  */
 const mentionText = (views: Views, link: LinkState, chunks: readonly TextChunkId[]): string | undefined => {
   if (link.source.kind !== "text") return undefined;
@@ -262,5 +272,5 @@ const marks = (
 /** */
 export const Referents = {
   get, referentsOf, linksOf, chars, placeChain, placeOf, referentChain, workspaceOf, nameOf, nameOfId, textOfChunks, summarize, candidates, search,
-  isMention, mentionText, related, marks,
+  isMention, mentionTrail, mentionText, related, marks,
 };

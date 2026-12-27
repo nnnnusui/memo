@@ -33,7 +33,6 @@ describe("DiscoveryIndex", () => {
     expect(index.answer({ kind: "linksOfChunk", chunk: "s" })).toEqual(["l"]);
     expect(index.answer({ kind: "linksOfChunk", chunk: "t" })).toEqual(["l"]);
     expect(index.answer({ kind: "linksOfChunk", chunk: "unknown" })).toEqual([]);
-    expect(index.answer({ kind: "chunksOfPiece", piece: "p" })).toEqual(["s", "t"]);
   });
 
   it("finds links by the referent or document at either end", () => {

@@ -11,15 +11,28 @@ import type { Span } from "../model/Piece";
  * - `linksFrom`, `linksTo`: the links from or to the referent `id`.
  * - `linksLabeled`: the links labeled with the relation `relation`.
  * - `referentsOf`: the referents whose parent is `workspace`, which leaves out comments.
- * - `chunksOfPiece`: the text chunks that place `piece`.
  */
 export type DiscoveryQuery
   = | { kind: "linksOfChunk"; chunk: string }
     | { kind: "linksFrom"; id: string }
     | { kind: "linksTo"; id: string }
     | { kind: "linksLabeled"; relation: string }
-    | { kind: "referentsOf"; workspace: string }
-    | { kind: "chunksOfPiece"; piece: string };
+    | { kind: "referentsOf"; workspace: string };
+
+/** The ID that `query` asks about. */
+export const subjectOf = (query: DiscoveryQuery): string => {
+  switch (query.kind) {
+    case "linksOfChunk":
+      return query.chunk;
+    case "linksFrom":
+    case "linksTo":
+      return query.id;
+    case "linksLabeled":
+      return query.relation;
+    case "referentsOf":
+      return query.workspace;
+  }
+};
 
 export type DiscoveryIndex = {
   /** Takes in a stored event; events that answer nothing are ignored. */
@@ -50,15 +63,11 @@ const add = (map: Map<string, Set<string>>, key: string, value: string) => {
  */
 export const createDiscoveryIndex = (): DiscoveryIndex => {
   const piecesOfChunk = new Map<string, Set<string>>();
-  const chunksOfPiece = new Map<string, Set<string>>();
   const links = new Map<string, LinkEntry>();
   const referentsOf = new Map<string, Set<string>>();
   const referentParents = new Map<string, string>();
 
-  const place = (chunk: string, piece: string) => {
-    add(piecesOfChunk, chunk, piece);
-    add(chunksOfPiece, piece, chunk);
-  };
+  const place = (chunk: string, piece: string) => add(piecesOfChunk, chunk, piece);
 
   const apply = (event: StoredEvent) => {
     const id = idOf(event.stream);
@@ -129,8 +138,6 @@ export const createDiscoveryIndex = (): DiscoveryIndex => {
         return linksWhere((link) => link.relation === query.relation);
       case "referentsOf":
         return [...(referentsOf.get(query.workspace) ?? [])];
-      case "chunksOfPiece":
-        return [...(chunksOfPiece.get(query.piece) ?? [])];
     }
   };
 
