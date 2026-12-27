@@ -5,7 +5,9 @@ Remaining work, grouped by area: features, UX, infrastructure, and the server.
 ## Feature
 
 - Deleting an annotation.
-- Sharing one memo: roles are granted on documents, while the label of a memo, as of any referent, is in its workspace's scope, so a reader granted only its text does not see the memo in the list. Grant roles on a referent, as on any ID.
+- Choosing an `Access` other than the followed one as an ID is created, such as for a private memo.
+- Listing the workspaces of a user, by the accesses that grant them a role.
+- Granting roles to a group of users, once it is decided how its members are known to a decision.
 - Mentions that name where they are, such as the memo a topic is mentioned in, besides the text of the span.
 - Filters of the candidates of a span and of the lists by kind, replacing the default kinds left out.
 - Relations composed of others, such as 叔母 as a sister of a parent, and the transitive closure of a relation, such as 祖先.
@@ -25,8 +27,8 @@ Remaining work, grouped by area: features, UX, infrastructure, and the server.
 ## Infra
 
 - A persistent event store behind the `EventStore` contract, and snapshots.
-- Retry the access effects of stored events that failed or were never sent, such as after a crash between a domain event and its access, from the events and their idempotency keys.
-- Tell the deliveries under a scope when a revoke on it changes what they may read, without checking every subscription on every access event.
+- Retry the access effects of stored events that failed or were never sent, such as after a crash between a domain event and its assignment, or partway through a reassignment, from the events and their idempotency keys.
+- Build the index of assignments from the stored events when a server starts over a store that already holds them.
 - Store process manager state durably, or rebuild it from the events of each correlation.
 - Build the name index of derived names from the stored events when a server starts over a store that already holds them.
 - Index placement for long text chunks; lookups are linear scans now.

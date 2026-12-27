@@ -27,7 +27,7 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Topic | トピック | A referent of kind `topic`, such as a term or a subject: the kind of a new referent registered from a selected span | `TopicState` |
 | Comment | コメント | A referent of kind `comment`, labeled with the span it annotates, with its text in its details | `CommentState` |
 | Memo | メモ | A referent of kind `memo`, a page of its workspace: its details are its text, which editors write, so it is named by its heading, when its first block is made one, else by its first line. The subject of the spans in its text, but states no relation | `MemoState`, `Annotate.newMemo` |
-| Section | セクション | A referent of kind `section`, a part of a document, without a heading until its first block is made one: its details are its body, embedded in the document it belongs to, whose roles it inherits; removing that embed deletes it | `SectionState`, `Annotate.newSection`, `SectionRemoval` |
+| Section | セクション | A referent of kind `section`, a part of a document, without a heading until its first block is made one: its details are its body, embedded in the document it belongs to, whose access and writing role it takes; removing that embed deletes it | `SectionState`, `Annotate.newSection`, `SectionRemoval` |
 | Label | 名前 | A referent's name, optional: without one, a referent is shown by its derived name, else by what its kind is called, such as 無題のメモ | `ReferentState.label`, `Referents.nameOf` |
 | Derived name | | The name the system writes from a referent's body, the first line of its heading or of its first text block, whenever an edit changes it | `ReferentState.derivedName`, `startNameDerivation`, `NameIndex` |
 | Promotion | 昇格 | Turning a comment into a topic of its workspace, which goes one way, or marking a topic as a relation, which is taken off again once no link uses it | `Referent.promote`, `Referent.markAsRelation`, `Referent.unmarkAsRelation` |
@@ -85,30 +85,29 @@ The terms of this project, in the domain, in event sourcing, in access control a
 
 ## Access Control
 
-The command bus asks the policy about each command before handling it. The policy decides by the actor's role on the command's scope: the strongest role granted on the scope or on any scope above it in the scope tree. The workspace is the root scope for now, to be revisited once referents record who created them and can be tagged.
+The command bus asks the policy about each command before handling it. Every ID has an assignment, which names one access, a set of grants that many IDs share. The policy decides by the actor's role on that access, whatever the ID is in.
 
 | Term | Meaning | In code |
 | --- | --- | --- |
 | Actor | Who sends a command: a user, set by the server from the connection; anonymous, a guest whose connection is not signed in, named by its guest ID; or the system, for the commands of a process manager. Recorded in the metadata of the command's events | `Actor` |
 | Guest | An anonymous actor, named by the ID the server issued with a secret token; a client that presents the token again is the same guest | `Actor.anonymous`, `createGuestRegistry` |
-| Workspace | The root scope: the referents and documents of a group of people | `Workspace` aggregate, `WorkspaceId` |
-| Scope | Something roles are granted on: any ID, once its access is opened; the web prototype opens workspaces and documents | `Access` stream ID |
-| Access | The access aggregate of one ID: its kind, its parent in the scope tree, the attributes the rules read, and the roles granted on it once opened | `Access`, made by `createAccess` |
-| Access effect | A command to the access of an ID that the application sends as the system when a domain event creates or moves the ID | `AccessChanges`, `effects` of `createCommandBus` |
+| Workspace | A container: the referents and documents of a group of people | `Workspace` aggregate, `WorkspaceId` |
+| Access | A set of grants by user and by group, shared by the IDs whose assignments name it, and belonging to one workspace: what a user calls a permission tag. A workspace is created with one of its own | `Access`, made by `createAccess`; `WorkspaceAccess` |
+| Assignment | What decides one ID: the access it names, the ID it follows, its workspace, and the attributes the rules read, such as the role that writing in it needs | `Assignment`, made by `createAssignment`; `AssignmentAttributes` |
+| Access effect | A command to an access or an assignment that the application sends as the system when an event creates, moves or reassigns an ID | `AssignmentChanges`, `effects` of `createCommandBus` |
 | Parent | What a document or referent belongs to: for a document, the referent it is the details of, found by its ID; for a referent, a workspace, or for a comment or a section, the document it annotates or belongs to | `Details.referentOf`, `ReferentParent` |
-| Scope tree | Which scope an ID belongs to: a text chunk to its document, a document or a referent to its parent, a link to the scope of its source. Held by the parents of the accesses, read at their latest. Pieces have no scope of their own | `Access.parent`, `createScopes` |
+| Follow | What an ID copies its assignment from as it is created, and is reassigned with while both name the same access: a text chunk its document, a document its referent, a referent its parent, a link the ID of its source. Pieces have no assignment | `follows`, `AssignmentIndex` |
 | Creator | The actor of an ID's first event | `facts.created.actor` |
-| Role | What an actor may do in a scope, each including the ones before it: viewer, commenter, annotator, editor, owner | `Role`, a `RoleLadder` |
+| Role | What an actor may do on the IDs an access decides, each including the ones before it: viewer, commenter, annotator, editor, owner | `Role`, a `RoleLadder` |
 | Viewer | Reads | `"viewer"` |
 | Commenter | An annotator limited to the kind `comment`: creates comments and their annotations, and changes or removes their own, with their details | `"commenter"` |
 | Annotator | Creates and changes annotations and referents of any kind but memos, with their details | `"annotator"` |
 | Editor | Edits the text of documents, and creates and writes memos | `"editor"` |
 | Owner | Grants and revokes roles | `"owner"` |
-| Grant | A role given to a user or a group on a scope, held by the scope's access once it is opened, which then always keeps an owner | `Access` |
+| Grant | A role given to a user or a group by an access, which always keeps an owner | `Access` |
 | Group | Who a role can be granted to besides a named user: everyone, readers who are not signed in included, or every signed-in user. Never an owner | `Group`: `"everyone"`, `"signedIn"` |
 | Policy | The check the command bus runs before handling a command: whether the actor's role allows it on the target | `createPolicy`, on `createAuthorizer` |
 | Rule | How one command of one target kind is decided, with a fallback for the other commands of the kind; a command without one is forbidden | `Rule`, `Rules` |
-| Delegation | A role a node gives, on it and below it, to an actor who holds a lesser one there, as far as the domain's rule allows, such as editor on a comment to its commenters | `delegate` of `createScopes` |
 | Domain default | The authority of a command that access control passes on to the rule of its aggregate, which decides by its own state, such as who created a comment, and may refuse it as `notCreator` | `domainDefault`, `metadata.authority`, `Checks` |
 
 ## Web Prototype

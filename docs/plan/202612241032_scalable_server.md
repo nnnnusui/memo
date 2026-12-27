@@ -56,7 +56,7 @@ Access DO(accessId): grants ─outbox─▶ the Fanout DOs that watch it
   ```
 - **An Access DO per `Access` holds its grants,** an Aggregate DO like any other, so no ancestor is followed: a
   decision reads the assignment in the Aggregate DO and the grants of the one `Access` it names, at its latest, by one
-  call ([Access by reference](202612260634_access_by_reference.md)). A create reads the assignment of the ID it
+  call ([Access by reference](202612260634_done_access_by_reference.md)). A create reads the assignment of the ID it
   follows from that DO, to copy it and decide by it, so a new ID is decided from its first command on.
 - **The Fanout DO decides `canRead` by the `Access` its ID names:** the Aggregate DO sends it the assignment, on
   creation and on a reassignment, through the outbox, and publishes its events alone, best effort, as a client finds

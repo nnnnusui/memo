@@ -92,7 +92,7 @@ memo
 ```
 
 - **A section is a referent of kind `section`**, headed or not: a break between scenes of a novel has no heading. The level of a heading comes from how deep its section is embedded, with no fixed levels.
-- **A section belongs to the document it is first embedded in**, its parent, as a comment belongs to the document it annotates: it inherits that document's roles, writing its body needs the role of writing that document, and it stays out of the workspace's referents. Sections are not moved to another document for now.
+- **A section belongs to the document it is first embedded in**, its parent, as a comment belongs to the document it annotates: it takes that document's `Access` and the role that writing in it needs, and it stays out of the workspace's referents. Sections are not moved to another document for now.
 - **An embed is a reference**: a section may be embedded in several places besides the one it belongs to, and every embed is read with the document that shows it. Cycles are detected when reading, where the UI builds the tree. Removing the embed in the document a section belongs to deletes the section, its events kept in the store; an embed elsewhere then shows that it was deleted, and removing one elsewhere only removes the reference.
 - **A block is a text block or an embed**: a text block is a text chunk with an optional style, such as a heading, so a heading is written, styled and annotated as any text is. The heading of a body is its first block, when that block is styled as a heading; a heading style further in is a style only.
 - **The kind of a line is held in its text chunk, by the line break that ends the line**, as an entry to a style, the system's such as `list` or a referent of the user's, so kinds grow as a vocabulary and typing anywhere in the line keeps it. It arrives with the text, in the same order, and adds no stream. No referent is created per line, and lines have no depth, so a list is flat for now.
@@ -161,8 +161,9 @@ An aggregate is the unit of ordering and consistency. Smaller aggregates process
 | Aggregate | Contains |
 | --- | --- |
 | TextChunk | The placement of one text chunk, and the kinds of its lines |
-| Workspace | The root scope: a name |
-| Access | The roles granted on one scope, by user |
+| Workspace | A container of documents and referents: a name |
+| Access | The grants, by user and by group, that the IDs naming it share |
+| Assignment | What decides one ID: the `Access` it names, the ID it follows, and what the rules read of it |
 | Document | The ordered blocks of the body of the referent its ID is derived from: text blocks, each a text chunk with an optional style, and embedded sections |
 | Referent | One referent, a state per kind: kind, an optional label, a derived name, aliases, whether a topic is marked as a relation, and its parent: a workspace for a topic or a memo, or a document, the one a comment annotates or a section belongs to |
 | Link | One link: a source (a span of text in a named text chunk, or a referent), a target referent, a kind of a closed set, the relation it states if it is a relation, and optionally a period of validity |
@@ -202,7 +203,7 @@ Inline styles are marks: links whose target is a style referent, comparable to a
 - **Semantic conflicts:** for example, two users renaming the same referent. Decide between last-writer-wins and rejecting the command and showing the conflict.
 - **Relation inference:** relations composed of others, such as 叔母 as a sister of a parent, and the transitive closure of a relation, such as 祖先. Decide how they are defined and how far the graph derives them.
 - **Timeline model:** story time differs from narration order, and facts hold for periods. Decide how far the generic relation model covers this before a dedicated model is needed.
-- **Read permissions:** commands are authorized by role before the command bus handles them (see the [glossary](Glossary.md)). How `follow` and rendering hide what a viewer cannot read is open, such as an annotation shown over text that a cross-chunk move placed in another document, whose link keeps the scope of the chunk it was selected in.
+- **Read permissions:** commands are authorized by role before the command bus handles them (see the [glossary](Glossary.md)). How `follow` and rendering hide what a viewer cannot read is open, such as an annotation shown over text that a cross-chunk move placed in another document, whose link keeps the `Access` of the chunk it was selected in.
 - **User-defined types:** the kinds of referent are a closed set the system behaves on; types and fields a user defines, such as a field 生年月日, would be links labeled with relations. Decide how such a type is declared and shown.
 - **Nested lists:** lines have no depth, so a nested list may become a referent of a kind of its own, whose body holds its items, as a section's body holds its blocks.
 - **Styles of blocks against kinds of lines:** a heading is the style of a text block, while lists and quotes are kinds of lines. Decide where the line between the two lies, and whether one of them is enough.

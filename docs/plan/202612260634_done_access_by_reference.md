@@ -33,11 +33,14 @@ decide(actor, target) = role of actor on access:<assignment(target).access>, by 
   document the referent it is the details of, a referent its parent (a workspace, or the document a comment annotates
   or a section belongs to), and a link the ID of its source end. The copy takes the `Access`, the workspace and
   `writes`; the ID keeps referring to the same `Access` afterwards, so a change to its grants reaches every ID that
-  names it at once. A promoted comment follows the workspace, and a link given another source follows that source.
+  names it at once. A promoted comment follows the workspace, and a link given another source follows that source,
+  each keeping its `Access`, as naming another needs the owners of both; so promoting needs annotator on the comment
+  as well as on the workspace.
 - **A workspace is created with an `Access` of its own,** whose ID derives from the workspace's, owned by the user
   who created it. The workspace is a container: its referents follow it, so they share that `Access` until one is
   given another, and adding a member is one grant.
-- **Assigning another `Access` needs owner on both,** the one the ID has and the one it is given. Its followers that
+- **Assigning another `Access` needs owner on both,** the one the ID has and the one it is given, which must be of the
+  ID's workspace. Its followers that
   still name the old one are reassigned with it, as effects, one step at a time; a follower given another `Access`
   of its own stops there. Revoking a reader is a change of grants, which takes effect at once; only a reassignment
   takes effect step by step.
@@ -55,8 +58,9 @@ decide(actor, target) = role of actor on access:<assignment(target).access>, by 
 1. `@/shared/core/authz`:
    - Make `createAccess` the shared grant set: `created { workspace, owner }`, `granted`, `revoked`, `groupGranted`,
      `groupRevoked`, keeping the last owner. Drop `attach`, `reparent`, `open`, the kind and the parent.
-   - Add `createAssignment<A>`: `assigned { access, follows, workspace, attributes }`, `reassigned { access }`,
-     `followed { follows }`.
+   - Add `createAssignment<A>`: `assigned { access, follows, workspace, attributes }`, `reassigned { access, from }`,
+     `followed { follows, attributes }`. `from`, the access replaced, tells which followers go with it, and an ID the
+     system assigned is compared with the one it follows again, so changes that overtake each other converge.
    - Give the authorizer a loader of an ID's assignment and of an `Access`; the rule context gets `assignment(id)`,
      `roleOf(id)` and `needs(role, id)`, each one assignment and one `Access` deep.
    - Remove `Scopes`, and reshape the specs and the sample.
