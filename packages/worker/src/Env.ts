@@ -1,17 +1,24 @@
+import type { Push, Topic, TopicRead } from "@/core/app/common/Topic";
+import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
 import type { DispatchResult } from "@/shared/core/app/server/CommandBus";
 import type { Actor } from "@/shared/core/es/Actor";
 import type { Loaded } from "@/shared/core/es/runtime/Aggregate";
 import type { AnyCommand, Target } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
-/** The Durable Objects the Worker is bound to, one of each for every ID. */
+/** The Durable Objects the Worker is bound to: `REALTIME` one for every connection, the others for every ID. */
 export type Env = {
   AGGREGATE: DurableObjectNamespace;
   PROJECTION: DurableObjectNamespace;
+  FANOUT: DurableObjectNamespace;
+  REALTIME: DurableObjectNamespace;
 };
 
 /** The text of pieces, by their IDs. */
 export type PieceTexts = Readonly<Record<string, string>>;
+
+/** Events with the text that they place from another stream. */
+export type EventBatch = { events: StoredEvent[]; pieces: PieceTexts };
 
 /** The event a command is sent because of. */
 export type Cause = { id: string; timestamp: number };
@@ -31,20 +38,51 @@ export type AggregateRpc = {
   setLeadingLine: (document: string, chunk: string, line: string, cause: Cause) => Promise<void>;
   load: (target: Target) => Promise<Loaded>;
   /** The next events of `stream` after revision `after`, as many as one answer holds; none at its end. */
-  eventsAfter: (stream: string, after: number) => Promise<StoredEvent[]>;
+  eventsAfter: (stream: string, after: number) => Promise<EventBatch>;
 };
 
 /** `gap`: `stream` is held up to the revision before `expected`, and none of the events were taken. */
 export type Receipt = { ok: true } | { ok: false; error: { kind: "gap"; stream: string; expected: number } };
 
+/**
+ * That the stream of `id` answers `query` about the ID this is sent to, or no longer, as of its event `revision`.
+ * `piece` is the one its text end starts in.
+ */
+export type ReferenceRecord = { query: DiscoveryQuery["kind"]; id: string; revision: number; present: boolean; piece?: string };
+
 /** What the Projection DO of an ID answers. */
 export type ProjectionRpc = {
   /** Takes events of the ID's streams, sent at least once, and skips those it holds. */
-  receive: (events: readonly StoredEvent[]) => Promise<Receipt>;
+  receive: (batch: EventBatch) => Promise<Receipt>;
+  /** Takes a reference to `id`, this ID, in any order, and keeps the latest of each. */
+  refer: (id: string, record: ReferenceRecord) => Promise<void>;
   /** `undefined` when `actor` may not read `target`, or there is no such stream. */
   read: (target: Target, actor: Actor) => Promise<Loaded | undefined>;
+  readTopic: (topic: Topic, actor: Actor) => Promise<TopicRead>;
   /** `target` as last received, for deciding who may read; it checks no reader. */
   load: (target: Target) => Promise<Loaded>;
+  /** The access `id`, this ID, as last received. From now on, the Fanout DO of `watcher` is told when it changes. */
+  watch: (id: string, watcher: string) => Promise<Loaded>;
+};
+
+/** What the Fanout DO of an ID answers. */
+export type FanoutRpc = {
+  /** Once it resolves, a change of `topics` that is not in a read made after it is pushed to `connection`. */
+  subscribe: (connection: string, actor: Actor, topics: readonly Topic[]) => Promise<void>;
+  unsubscribe: (connection: string, topics: readonly Topic[]) => Promise<void>;
+  /** Passes `push` on to the subscribers that may read its topic. */
+  publish: (push: Push) => Promise<void>;
+  /**
+   * Decides again who may read, after a change of the ID's assignment, or of `access`. Answers whether it still
+   * depends on `access`.
+   */
+  reconsider: (access?: string) => Promise<boolean>;
+};
+
+/** What the Realtime DO of a connection answers. */
+export type RealtimeRpc = {
+  /** Whether the connection is open, so that `push` was sent. */
+  push: (push: Push) => Promise<boolean>;
 };
 
 // The types that a stub derives from a class replace `unknown` payloads by `never`, so the contracts are named here.
@@ -54,6 +92,13 @@ export const aggregateOf = (env: Env, id: string): AggregateRpc => env.AGGREGATE
 
 /** */
 export const projectionOf = (env: Env, id: string): ProjectionRpc => env.PROJECTION.getByName(id) as unknown as ProjectionRpc;
+
+/** */
+export const fanoutOf = (env: Env, id: string): FanoutRpc => env.FANOUT.getByName(id) as unknown as FanoutRpc;
+
+/** */
+export const realtimeOf = (env: Env, connection: string): RealtimeRpc =>
+  env.REALTIME.getByName(connection) as unknown as RealtimeRpc;
 
 /** The target whose stream is named `stream`. */
 export const targetOf = (stream: string): Target => {

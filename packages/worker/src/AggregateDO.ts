@@ -12,7 +12,7 @@ import { Command, type AnyCommand, type Target } from "@/shared/core/es/runtime/
 import type { ProcessCommand, ProcessManager } from "@/shared/core/es/runtime/Process";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
-import { aggregateOf, projectionOf, targetOf, type AggregateRpc, type Cause, type Env, type PieceTexts } from "./Env";
+import { aggregateOf, projectionOf, targetOf, type AggregateRpc, type Cause, type Env, type EventBatch, type PieceTexts } from "./Env";
 import { createFollowers } from "./Followers";
 import { createLaneRunner, retryDelay } from "./LaneRunner";
 import { createNameSource } from "./NameSource";
@@ -69,7 +69,7 @@ export class AggregateDO extends DurableObject<Env> implements AggregateRpc {
     lane: this.projection,
     consume: async (events) => {
       const { id } = targetOf(events[0]!.stream);
-      const receipt = await projectionOf(this.env, id).receive(events);
+      const receipt = await projectionOf(this.env, id).receive({ events: [...events], pieces: this.pieces.placedIn(events) });
       if (receipt.ok) this.projection.consumed(events.at(-1)!);
       else this.projection.rewind(receipt.error.stream, receipt.error.expected);
     },
@@ -99,8 +99,9 @@ export class AggregateDO extends DurableObject<Env> implements AggregateRpc {
     return this.store.load(target);
   }
 
-  async eventsAfter(stream: string, after: number): Promise<StoredEvent[]> {
-    return this.store.page(stream, after);
+  async eventsAfter(stream: string, after: number): Promise<EventBatch> {
+    const events = this.store.page(stream, after);
+    return { events, pieces: this.pieces.placedIn(events) };
   }
 
   /** Never throws, as the platform gives an alarm up after a few failures. */

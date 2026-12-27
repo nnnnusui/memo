@@ -167,8 +167,8 @@ describe("Projection DO", () => {
     const workspace = await newWorkspace();
     await eventually(async () => expect(await read(alice, workspace)).toBeDefined());
     const projection = projectionOf(bindings, workspace.id);
-    const [created] = await aggregateOf(bindings, workspace.id).eventsAfter(`workspace:${workspace.id}`, 0);
-    expect(await projection.receive([{ ...created!, revision: 3 }]))
+    const { events: [created] } = await aggregateOf(bindings, workspace.id).eventsAfter(`workspace:${workspace.id}`, 0);
+    expect(await projection.receive({ events: [{ ...created!, revision: 3 }], pieces: {} }))
       .toEqual({ ok: false, error: { kind: "gap", stream: `workspace:${workspace.id}`, expected: 2 } });
 
     await runInDurableObject(stubOf("PROJECTION", workspace.id), (_, { storage }) => {
