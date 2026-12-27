@@ -11,7 +11,7 @@ needs; each is settled here before its implementation is planned.
 client ─HTTP subscribe─▶ Worker ─RPC─▶ Fanout DO(id): subscribers ─push─▶ Realtime DO, one per connection ─WebSocket─▶ client
 client ─HTTP command─▶ Worker ─RPC─▶ Aggregate DO(id): its streams, idempotency, snapshots, outbox              command side
                                        └─ outbox → RPC, at least once
-                                            ├─▶ Process DOs, one per correlation: cross-chunk moves, section removals
+                                            ├─▶ the Aggregate DOs that its process managers command: moves, section removals
                                             ├─▶ the referent DO whose name its text derives
                                             └─▶ Projection DO(id), and those of the IDs it refers to ──────── query side
 client ─HTTP read─▶ Worker ─RPC─▶ Projection DO(id): copies of its streams, snapshots, inbound references
@@ -21,7 +21,7 @@ Access DO(accessId): grants ─outbox─▶ its Projection DO ─▶ the Project
 
 ## Decided
 
-- **Commands and queries are apart, down to their storage:** the command side, the Aggregate, Access and Process DOs,
+- **Commands and queries are apart, down to their storage:** the command side, the Aggregate and Access DOs,
   stores events and answers no read; the query side, the Projection, Fanout and Realtime DOs, answers every read from
   copies it builds of the events the outbox sends it, and never reads the command side. Reads scale and change apart
   from commands, for a copy of each stream and a read that may lag a command. The packages follow the same line
@@ -53,14 +53,13 @@ Access DO(accessId): grants ─outbox─▶ its Projection DO ─▶ the Project
   is read, and the Fanout DO, found by the same ID in a namespace of its own, holds who subscribes, so a
   popular stream's fan-out runs beside its projection rather than in its thread. The Fanout DO keeps in its SQLite each
   connection with its actor, and each topic it subscribes to, a stream of the ID or an inbound reference index, with
-  whether the reader was told to forget it, so the subscribers outlive its eviction, which no client could notice, as
+  whether the reader may read it, so the subscribers outlive its eviction, which no client could notice, as
   nothing would be pushed to show a gap. It drops a connection when its Realtime DO answers that it is closed. It keeps
   no events.
 
   ```sql
-  connections   (connection TEXT PRIMARY KEY, actor TEXT NOT NULL, since INTEGER NOT NULL)
-  subscriptions (connection TEXT NOT NULL REFERENCES connections ON DELETE CASCADE, topic TEXT NOT NULL,
-                 forgotten INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (connection, topic))
+  subscriptions (connection TEXT NOT NULL, topic TEXT NOT NULL, actor TEXT NOT NULL, allowed INTEGER,
+                 PRIMARY KEY (connection, topic))
   ```
 - **An Access DO per `Access` holds its grants,** an Aggregate DO like any other, so no ancestor is followed: a
   decision reads the assignment in the Aggregate DO and the grants of the one `Access` it names, at its latest, by one
@@ -74,7 +73,7 @@ Access DO(accessId): grants ─outbox─▶ its Projection DO ─▶ the Project
   subscriber again: it tells a reader who lost access to forget the topic, and one who regained it to read the
   projection again (`resume`), so revoked content does not wait for the next event to be forgotten.
 - **Live delivery is a push from the Fanout DO to the Realtime DO of each connection that may read,** of four kinds:
-  `events`, `forget`, `resume`, and `answerChanged` for an inbound reference index. Every event and every answer
+  `events`, `forget`, `resume`, and `answer` for an inbound reference index. Every event and every answer
   carries its revision, so a client finds a gap itself.
 - **A Realtime DO only relays:** it holds the WebSocket of one connection and passes on what the Fanout DOs push,
   from the server to the client only. It keeps no subscriptions, no revisions and nothing in SQLite, so hibernation
@@ -91,26 +90,24 @@ Access DO(accessId): grants ─outbox─▶ its Projection DO ─▶ the Project
   subscribes to each ID it is given, and the Fanout DO of each decides whether its content is pushed and the Projection
   DO whether its projection is read, so an answer reveals no more than that an ID, a UUID, refers to what the reader
   may read.
-- **A process manager runs in a DO per correlation,** such as one per move, with its state in its own SQLite.
-
+- **A process manager runs in the Aggregate DO whose event starts it,** in the lane of its effects, and keeps no state
+  ([Web on Durable Objects](202612271516_done_web_on_durable_objects.md)).
+- **The links on moved text go with it:** the text chunk it left tells the one it went to who refers to it, as a
+  tombstone there names where it went.
 - **Each DO writes its own snapshots,** with a schema version, so no process apart builds them, and development runs on
   workerd through Cloudflare's Vite and Vitest plugins
   ([Command side on Durable Objects](202612271402_done_command_side_on_durable_objects.md)).
 
 ## Remaining Work
 
-- Replicas take a confirmed state at a revision, the projection, as well as events, and the client session catches
-  up by subscribing, reading the projection and dropping the events it already holds, in place of the hub's catch-up.
-- The Projection DO reads its projection: its snapshot and the events after it.
-- The Aggregate DO keeps the IDs that follow its ID, for whom a reassignment goes on to.
+- Authentication, then a deployment.
 
 ## Open
 
 | Area | Decision |
 | --- | --- |
-| Moved text | How a text chunk answers the links on text moved into it, which were selected in another chunk: asking the chunks it was moved from, or moving their inbound references with the text |
 | Popular `Access` | When the reads of a workspace's `Access` by every command of the workspace call for a cache in the Aggregate DOs, invalidated as the Fanout DOs are |
 | Search | The read models that cross the tree, such as full-text search, in D1, built by walking down from the workspaces |
 | Fan-out | When pushes to many Realtime DOs from a popular Fanout DO call for a Realtime DO per workspace instead |
 | Archive | When old events move from a DO to R2, by its alarm |
-| Shared state | The guest registry and sessions, in a DO or in D1 |
+| Shared state | The sessions of signed-in users, in a DO or in D1 |

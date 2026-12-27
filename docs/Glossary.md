@@ -67,6 +67,9 @@ The terms of this project, in the domain, in event sourcing, in access control a
 | Outbox | Sends the stored events to an event sink in order, each at least once | `startOutbox`, `EventSink` |
 | Aggregate DO | The Durable Object that decides the commands to one ID and stores their events | `AggregateDO` |
 | Projection DO | The Durable Object that answers the reads of one ID, from the states it builds of the events it is sent | `ProjectionDO` |
+| Fanout DO | The Durable Object that keeps who subscribes to the topics of one ID, and passes on to them what its Projection DO publishes | `FanoutDO` |
+| Realtime DO | The Durable Object that holds the WebSocket of one connection | `RealtimeDO` |
+| Topic (of a subscription) | What a client subscribes to and reads over the network: a stream, or the answer of a discovery query about an ID | `Topic`, `topicOf` |
 | Lane | One consumer's place in the stored events of an Aggregate DO, from which they are sent on until it takes them | `Lane`, `createLaneRunner` |
 | Snapshot | The state of a stream at a revision, kept so that a load applies only the events after it | `createStateTable`, `stateVersion` |
 | Event store | Appends events with an expected revision, and reads a stream | `EventStore` |
@@ -122,7 +125,8 @@ The command bus asks the policy about each command before handling it. Every ID 
 | Term | Meaning | In code |
 | --- | --- | --- |
 | Client session | One client of the server, sending as the user named after it: a replica per stream, the piece text it has seen, and its connection | `ClientSession`, `connectClient` |
-| Local server | The command side, its store and the query side running in the page | `LocalServer` |
+| Server | What a client session is connected to: `@/worker` over the network, or, in the specs, the local server | `Server`, `createWorkerServer` |
+| Local server | The command side, its store and the query side running in one process | `LocalServer` |
 | Retain | A component's claim on a stream it shows; the session subscribes while any claim is held | `ClientSession.retain`, `useAggregates` |
 | Grace period | How long a released stream stays subscribed, so a view opened again is not read anew | `defaultGrace` |
 | Editable text | A text chunk's text, edited in place with its annotations shown | `EditableText` |

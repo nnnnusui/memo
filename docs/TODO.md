@@ -26,16 +26,14 @@ Remaining work, grouped by area: features, UX, infrastructure, and the server.
 
 ## Infra
 
-- Keep the IDs that follow an ID in its Aggregate DO, so that a reassignment goes on to them, then take commands to assignments over HTTP.
-- Run the process managers and the derived names of `@/worker` on Durable Objects, with their state in storage.
 - Bring back what an effect that was refused leaves undone, such as an ID without an assignment.
 - Index placement for long text chunks; lookups are linear scans now.
 
 ## Server
 
-- Subscriptions and discovery queries on Durable Objects, by the [scalable server](plan/202612241032_scalable_server.md), and a deployment.
-- Connect the web prototype to `@/worker` in place of `LocalServer`.
-- Send subscriptions and watches in batches, as one request at a time makes chained reads, such as a relation map, wait one round trip each.
+- A deployment of `@/worker` with the web, by the [scalable server](plan/202612241032_scalable_server.md); it waits for authentication, without which a production build answers no request.
+- Fewer round trips for chained reads, such as a relation map or the role on a text, which wait for one subscription after another.
+- Finding the loss of the last push of a stream without waiting for its next event.
 - A server-side projection of the relation graph, so a map reads its edges in one answer instead of the links of every relation and the streams up to each subject.
 - A read model of referents by label and alias for picking candidates, in place of reading every referent of the workspace while the annotate panel is open.
-- Authentication: actors from authenticated connections, in place of the names of the prototype's clients, with the signed-in session in an `HttpOnly` cookie. The guest registry keeps its guests in the persistent store, so a guest's token outlives a server restart.
+- Authentication: actors from authenticated connections, in place of the names of the prototype's clients, with the signed-in session in an `HttpOnly` cookie.

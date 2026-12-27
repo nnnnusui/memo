@@ -9,10 +9,10 @@ Open the folder in the dev container (`.devcontainer`), which provides Node.js, 
 ```sh
 pnpm install
 pnpm dev    # the web prototype at http://localhost:3000, and the server on Cloudflare's runtime at http://127.0.0.1:3100
-pnpm dev:web     # the web prototype alone
+pnpm dev:web     # the web prototype alone, which needs the server
 pnpm dev:worker  # the server alone
 pnpm lint   # build the lint plugin, then tsc -b and oxlint in every package
 pnpm test   # vitest over every package but the lint plugin
 pnpm test:lint-plugins  # the lint plugin's tests, which run Oxlint
-pnpm test:e2e  # browser tests of the web prototype (Playwright)
+pnpm test:e2e  # browser tests of the web prototype (Playwright), on servers of their own
 ```

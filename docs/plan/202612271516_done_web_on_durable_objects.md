@@ -42,11 +42,11 @@ browser ─POST /command──────────▶ Aggregate DO(id) ─ef
 
 ## Steps
 
-- [ ] Command side: followers, processes, derived names and guests.
-- [ ] What both ends share: topics, a replica that takes a projection, and mentions found by the trail.
-- [ ] Query side: references, the Fanout and Realtime DOs, and the HTTP entry for them.
-- [ ] Web: the client of `@/worker`, the pages on it, and the development and browser tests with both servers.
-- [ ] The architecture, the Glossary, the Readme and the TODO.
+- [x] Command side: followers, processes, derived names and guests.
+- [x] What both ends share: topics, a replica that takes a projection, and mentions found by the trail.
+- [x] Query side: references, the Fanout and Realtime DOs, and the HTTP entry for them.
+- [x] Web: the client of `@/worker`, the pages on it, and the development and browser tests with both servers.
+- [x] The architecture, the Glossary, the Readme and the TODO.
 
 ## Test Cases
 
