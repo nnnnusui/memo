@@ -14,7 +14,7 @@ import type { Role } from "./Role";
 
 type Events = AssignmentEvents<AssignmentAttributes>;
 
-/** A command to an access or to the assignment of an ID, that a stored event leads to. */
+/** A command that a stored event leads to. */
 export type AssignmentChange
   = | { target: { kind: "access"; id: string }; kind: "create"; payload: AccessEvents<Role>["created"] }
     | { target: { kind: "assignment"; id: string }; kind: "create"; payload: Events["assigned"] }
@@ -23,7 +23,6 @@ export type AssignmentChange
 
 /** What the changes are decided by, read after the event is stored. */
 export type AssignmentReader = {
-  /** The latest assignment of an ID. */
   assignment: (id: string) => Promise<AssignmentState | undefined>;
   /** The IDs that follow `id` and name `access`. */
   followersOf: (id: string, access: string) => readonly string[];

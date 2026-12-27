@@ -39,7 +39,6 @@ const roleOf = (views: Views, id: string, user: string | undefined): Role | unde
   // Who an anonymous actor is does not matter to their role, so any name stands for them.
   Standing.on(Role, on(views, id), user === undefined ? Actor.anonymous("") : Actor.user(user));
 
-/** The users with a role on `id`, in order of name. */
 const users = (views: Views, id: string): string[] => Object.keys(on(views, id)?.grants ?? {}).sort();
 
 /**

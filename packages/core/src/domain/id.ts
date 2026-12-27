@@ -40,16 +40,16 @@ const withVersion = (id: string, version: string): string =>
  * takes it.
  */
 export const DerivedId = {
-  /** The ID derived from `id`, a UUID v7. */
+  /** `id` is a UUID v7. */
   of: (id: string): string => withVersion(id, "8"),
-  /** The ID `derived` is derived from, or `undefined` for one that is not derived. */
+  /** `undefined` for an ID that is not derived. */
   sourceOf: (derived: string): string | undefined => (derived[versionAt] === "8" ? withVersion(derived, "7") : undefined),
 };
 
 /**
  * The one document that holds the details of each referent, whose ID `DerivedId` derives from the referent's, so the
- * referent and its details name each other without either holding the other's ID, and no other document can take it. Every referent may have details;
- * whether it has them is whether that document exists.
+ * referent and its details name each other without either holding the other's ID, and no other document can take it.
+ * Every referent may have details; whether it has them is whether that document exists.
  * @example
  *   Details.of(ReferentId.from("0195f3a1-7c2e-7a10-9b3d-1f2e3d4c5b6a")); // "0195f3a1-7c2e-8a10-9b3d-1f2e3d4c5b6a"
  *   Details.referentOf(Details.of(referent)); // referent

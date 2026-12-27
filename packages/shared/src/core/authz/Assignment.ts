@@ -20,10 +20,10 @@ export type AssignmentError
   = | { kind: "notNamed"; access: AccessId }
     | { kind: "alreadyNamed"; access: AccessId };
 
-/** The payloads of the events of an assignment stream. */
+/** */
 export type AssignmentEvents<A extends object> = {
   assigned: AssignmentState<A>;
-  /** `from` is the access replaced, so the followers that still name it are found without the state before. */
+  /** `from` is the access replaced, which tells the followers to reassign with the ID. */
   reassigned: { access: AccessId; from: AccessId };
   followed: { follows: Id; attributes?: Partial<A> };
 };
@@ -71,7 +71,6 @@ export const createAssignment = <A extends object>() => {
       if (access === state.access) return { ok: false, error: { kind: "alreadyNamed", access } };
       return { ok: true, events: [{ kind: "reassigned", payload: { access, from: state.access } }] };
     }),
-    /** Follows another ID, with the attributes that change with it. */
     follow: define.handle<Events["followed"], ["followed"]>()(({ command }) => ({
       ok: true,
       events: [{ kind: "followed", payload: command.payload }],

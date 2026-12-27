@@ -46,8 +46,7 @@ const IdScopeProvider = (p: ParentProps<{ segments: readonly string[] }>) => {
 
 /**
  * Adds a segment to the ids declared under it, claiming it in the enclosing scope, so that the ids follow the logical
- * structure, and what is keyed by an id, such as a saved size, stays apart from the same part elsewhere. Ported from
- * legacity_util `shared-web`:
+ * structure, and what is keyed by an id, such as a saved size, stays apart from the same part elsewhere:
  * ```tsx
  * <Id id="notebook">
  *   <Resizable id="side" /> {/* notebook-side *\/}

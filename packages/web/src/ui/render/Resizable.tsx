@@ -116,9 +116,9 @@ const Resizer = <Start,>(p: {
 };
 
 /**
- * An element resized by dragging its edges, or by the arrow keys on a focused edge, ported from legacity_util
- * `shared-web`. With an `id` under a `<LayoutPersistence>`, the size is saved and restored when it mounts. When the opposite edge is resizable too, it grows by twice the drag, as if
- * anchored at its center. Only the dragged axes get a fixed size; the others keep following the element's classes
+ * An element resized by dragging its edges, or by the arrow keys on a focused edge. With an `id` under a
+ * `<LayoutPersistence>`, the size is saved, and restored when it mounts. When the opposite edge is resizable too, it
+ * grows by twice the drag, as if anchored at its center. Only the dragged axes get a fixed size; the others keep following the element's classes
  * (e.g. `h-full`), and `min-*`/`max-*` classes still apply. `as` makes another element, or a component, the one
  * resized.
  * @example

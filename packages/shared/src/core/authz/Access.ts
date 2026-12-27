@@ -10,7 +10,7 @@ export type Group = "everyone" | "signedIn";
 
 export const groups: readonly Group[] = ["everyone", "signedIn"];
 
-/** The ID of an access, which the assignments of the IDs it decides name. */
+/** */
 export const AccessId = Id.define("AccessId");
 export type AccessId = typeof AccessId.type;
 
@@ -31,7 +31,7 @@ export type AccessError
     | { kind: "groupNotGranted"; group: Group }
     | { kind: "unknownGroup"; group: string };
 
-/** The payloads of the events of an access stream. */
+/** */
 export type AccessEvents<R extends string> = {
   created: { workspace: Id; owner: string };
   granted: { user: string; role: R };
@@ -42,8 +42,7 @@ export type AccessEvents<R extends string> = {
 
 /**
  * The access aggregate for roles of type `R`, where `owner` is the role that grants and revokes. It is created with its
- * first owner, and always keeps an owner; a group never is one. Roles are granted to users and to groups, and a change
- * reaches every ID that names the access at once, as nothing copies its grants.
+ * first owner, and always keeps an owner; a group never is one.
  * @example
  * ```ts
  * const Access = createAccess<"viewer" | "owner">("owner");
@@ -62,7 +61,6 @@ export const createAccess = <R extends string>(owner: R) => {
       groups: {},
     })),
   }))((define) => ({
-    /** Starts an access of `workspace`, with `owner` as its first owner. */
     create: define.handle<Events["created"], ["created"]>()(({ command }) => ({
       ok: true,
       events: [{ kind: "created", payload: command.payload }],

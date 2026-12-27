@@ -39,7 +39,6 @@ export type RuleContext<R extends string, A extends object, Reason> = {
   access: (accessId: string) => Promise<AccessState<R> | undefined>;
   /** The actor's role on `id`, by the access its assignment names. */
   roleOf: (id: string) => Promise<R | undefined>;
-  /** Allowed when the actor holds `role` or above on `id`. */
   needs: (role: R, id: string) => Promise<Decision<Reason>>;
   /** Allowed when the actor holds `role` or above on the access `accessId` itself. */
   needsOn: (role: R, accessId: string) => Promise<Decision<Reason>>;
@@ -80,7 +79,6 @@ const all = <R extends string, A extends object, Reason>(
 
 export const Rule = { all };
 
-/** `load`, asked once for each ID. */
 const once = <T>(load: (id: string) => Promise<T>) => {
   const loaded = new Map<string, Promise<T>>();
   return (id: string): Promise<T> => {

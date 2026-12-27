@@ -4,10 +4,7 @@ import { createLayoutPersistence, type LayoutPersistenceApi } from "./createLayo
 
 export type { LayoutPersistenceApi } from "./createLayoutPersistence";
 
-/**
- * The persistence the layout's components save to, such as `Resizable`, ported from legacity_util `shared-web`; they persist nothing without one. `null`
- * outside a provider, as Solid takes `undefined` for no default and throws.
- */
+/** `null` outside a provider, where nothing is persisted, as Solid takes `undefined` for no default and throws. */
 export const LayoutPersistenceContext = createContext<LayoutPersistenceApi | null>(null);
 
 /**

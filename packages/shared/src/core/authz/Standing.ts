@@ -3,7 +3,7 @@ import type { AccessState } from "./Access";
 import type { AssignmentState } from "./Assignment";
 import type { RoleLadder } from "./RoleLadder";
 
-/** Loads the latest assignment of an ID, and the latest state of an access; `undefined` when there is none. */
+/** Each loads the latest state. */
 export type AccessLoaders<R extends string, A extends object> = {
   assignment: (id: string) => Promise<AssignmentState<A> | undefined>;
   access: (accessId: string) => Promise<AccessState<R> | undefined>;
@@ -12,7 +12,7 @@ export type AccessLoaders<R extends string, A extends object> = {
 /**
  * The role `actor` holds on `access`: the strongest of their own grant, `signedIn`'s and `everyone`'s for a user, and
  * `everyone`'s for an anonymous actor. The system holds no role, as it is allowed apart. A grant of a role that is not
- * on the ladder, such as one the project no longer has, gives nothing.
+ * on the ladder gives nothing.
  */
 const on = <R extends string>(roles: RoleLadder<R>, access: AccessState<R> | undefined, actor: Actor): R | undefined => {
   if (!access || actor.kind === "system") return undefined;
