@@ -20,8 +20,9 @@ const endingBox = (range: Range): DOMRect => {
 /**
  * The menu: a toolbar rendered in a portal while there is a selection, above the box of the selection (below it when
  * there is no room above), centered on where the selection ends, and kept in the viewport. Placed above the whole
- * selection rather than its last line, so that it never covers selected text when the selection spans lines. Pressing in it keeps the selection.
- * Escape and a press outside it close it. Styled by `class`; `data-side` is its side of the selection.
+ * selection rather than its last line, so that it never covers selected text when the selection spans lines. Pressing
+ * in it keeps the selection. Escape and a press outside it close it. Styled by `class`; `data-side` is its side of the
+ * selection.
  */
 export const Content = (p: ParentProps<{ class?: string; "aria-label": string; gap?: number }>) => {
   const wrappedProps = omit(p, "class", "children", "gap");

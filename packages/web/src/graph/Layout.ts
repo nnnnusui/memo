@@ -207,5 +207,5 @@ const layered = (nodes: readonly string[], edges: readonly LayerEdge[]): Layout 
   return fit(positions);
 };
 
-/** The layouts of a relation map: pure functions of their input. */
+/** */
 export const Layout = { force, layered, ranks };

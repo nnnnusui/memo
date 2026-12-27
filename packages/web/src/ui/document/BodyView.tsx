@@ -41,8 +41,8 @@ type BlockProps = {
 };
 
 /**
- * The text chunk whose block takes the focus once it is shown, as a block just added does: asked for before the
- * command that adds the block is sent, and taken by the block once it is on the page. One request at a time, shared by the
+ * The text chunk whose block takes the focus once it is shown, as a block just added does: asked for before the command
+ * that adds the block is sent, and taken by the block once it is on the page. One request at a time, shared by the
  * outermost body and the bodies embedded in it.
  */
 type FocusRequest = { ask: (chunk: TextChunkId) => void; take: (chunk: TextChunkId) => boolean };
@@ -210,10 +210,10 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
 }
 
 /**
- * An embed: the body of the referent it shows, in place and one level deeper, with a toolbar that removes it and adds
- * a block right before it while the body is written, shown while its frame, focused by a click on its rail in the gutter or by
- * Tab, holds the focus. A referent already on the way down, the one whose body this is included, is not shown again,
- * so a cycle of embeds stops at its first repeat; one that is deleted or not read shows so.
+ * An embed: the body of the referent it shows, in place and one level deeper, with a toolbar that removes it and adds a
+ * block right before it while the body is written, shown while its frame, focused by a click on its rail in the gutter
+ * or by Tab, holds the focus. A referent already on the way down, the one whose body this is included, is not shown
+ * again, so a cycle of embeds stops at its first repeat; one that is deleted or not read shows so.
  */
 function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" }> }) {
   const readOnly = useReadOnly();
@@ -276,10 +276,10 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
 /**
  * The body of `referent`, its details, as the blocks of its document in order: text blocks edited and annotated in
  * place, a heading sized by `depth`, and embeds shown in place one level deeper, each with its toolbar while it is
- * written, shown for the block that holds the focus. While it is written, a body ends with buttons that add a text block
- * or a section after its last block. The outermost body lays its blocks out on a grid of a gutter and the text, which
- * the bodies embedded in it share (see `blockRowClass`). `ancestors` are the referents whose bodies show this one,
- * outermost first, for stopping a cycle of embeds. Every embed is read with the body that shows it.
+ * written, shown for the block that holds the focus. While it is written, a body ends with buttons that add a text
+ * block or a section after its last block. The outermost body lays its blocks out on a grid of a gutter and the text,
+ * which the bodies embedded in it share (see `blockRowClass`). `ancestors` are the referents whose bodies show this
+ * one, outermost first, for stopping a cycle of embeds. Every embed is read with the body that shows it.
  * @example
  *   <BodyView session={session} referent={memo} depth={0} ancestors={[]} onOpen={open} />
  */

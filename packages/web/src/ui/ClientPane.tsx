@@ -22,13 +22,10 @@ import { EditMode, EditToggle } from "./EditScope";
 const latencies = [0, 300, 1500];
 
 /**
- * One client: its connection controls, its role on the text chunk, the text chunk to edit and annotate, its referents, the
- * relation map of the workspace, the detail view of the referent opened from the list or from a tooltip, the side
- * panel of the relations in focus, and the settings of the roles. Its `EditToggle` makes the pane read-only, as it always
- * is for a user who may not write, which hides the means of editing; the parts that are read by default are edited on
- * their own, through `EditScope`, either way. The settings of the roles are not content, and stay. An owner sets
- * the roles of the others there, as switching who is signed in would. It reads what it shows, inside a
- * `SubscriptionProvider` of its session. Signing in or out is asked of the owner of the session, which replaces it.
+ * One client, which reads what it shows inside a `SubscriptionProvider` of its session. Its `EditToggle` makes the pane
+ * read-only, as it always is for a user who may not write, which hides the means of editing; the parts that are read by
+ * default are edited on their own, through `EditScope`, either way. The settings of the roles are not content, and
+ * stay. Signing in or out is asked of the owner of the session, which replaces it.
  */
 export function ClientPane(props: {
   session: ClientSession;

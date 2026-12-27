@@ -208,7 +208,6 @@ const setState = (placement: Placement, spans: readonly Span[], state: EntryStat
   return normalize(next);
 };
 
-/** The visible spans in placement order. */
 const visibleSpans = (placement: Placement): Span[] =>
   placement.filter((entry) => entry.state.kind === "visible").map((entry) => entry.span);
 
@@ -252,7 +251,7 @@ const check = (placement: Placement, char: CharRef | null): PlacementError | und
   return found.ok ? undefined : found.error;
 };
 
-/** Pure operations on placement. Each returns a new placement and never changes its argument. */
+/** */
 export const Placement = {
   empty: [] as Placement,
   insertAfter,

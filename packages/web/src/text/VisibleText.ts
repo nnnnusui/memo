@@ -63,5 +63,5 @@ const diff = (base: readonly VisibleChar[], next: string, newPieceId: () => Piec
   return commands;
 };
 
-/** The visible text of a text chunk as characters with their IDs, and the edits on it. */
+/** */
 export const VisibleText = { of, indexOf, diff };

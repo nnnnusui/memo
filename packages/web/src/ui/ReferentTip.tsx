@@ -74,14 +74,14 @@ const AddPairRelation = (props: {
 };
 
 /**
- * The relations of `referent` in its tooltip, as they are stated: `→ 父親 源一` for one from it, `← 父親 太郎` for one
- * to it. Derived inverses are left out, as the arrow already reads the stated edge both ways. With a `subject`, the
- * referent whose details hold the mark, the relations between the two come first, as `← 父親` with neither end named,
- * as both are plain where the tooltip is opened: each with a select to change it and an icon button to remove it, and
- * the last with one to add a relation from the subject, alone when there is none. They are read, with the name of each
- * relation in place of its select, until they are edited on their own, by a user who may write on the workspace. The others follow, as many as
- * `tipRelations`, and how many more there are. It reads the relation graph of the referent's workspace while the
- * tooltip is open.
+ * The relations of `referent` in its tooltip, as they are stated: `→ 父親 源一` for one from it, `← 父親 太郎` for one to it.
+ * Derived inverses are left out, as the arrow already reads the stated edge both ways. With a `subject`, the referent
+ * whose details hold the mark, the relations between the two come first, as `← 父親` with neither end named, as both are
+ * plain where the tooltip is opened: each with a select to change it and an icon button to remove it, and the last with
+ * one to add a relation from the subject, alone when there is none. They are read, with the name of each relation in
+ * place of its select, until they are edited on their own, by a user who may write on the workspace. The others follow,
+ * as many as `tipRelations`, and how many more there are. It reads the relation graph of the referent's workspace while
+ * the tooltip is open.
  */
 const TipRelations = (props: { session: ClientSession; referent: ReferentState; subject: ReferentId | undefined }) => {
   const revision = createRevision((listener) => props.session.subscribe(listener));
@@ -293,12 +293,12 @@ const Item = (props: ItemProps) => {
 
 /**
  * The tooltip of an annotated span: for each referent its marks link to, its label (or that it is a comment), its
- * relations, those with the referent whose details hold the span first and editable, and the summary of its details, with a button that opens its detail view. The details are read only while it is open. A
- * mark of the client's own link says that it is being sent while it is pending; once rejected, it gives the reason and
- * the buttons to send the annotation again or discard it, above the label and the text it sent. A rejected referent
- * has no detail view to open. Details the client kept from an earlier opening show at once, with an indicator that
- * they are being refreshed until the server's arrive; it fades in only when the refresh takes a while, and stays a
- * moment once shown.
+ * relations, those with the referent whose details hold the span first and editable, and the summary of its details,
+ * with a button that opens its detail view. The details are read only while it is open. A mark of the client's own link
+ * says that it is being sent while it is pending; once rejected, it gives the reason and the buttons to send the
+ * annotation again or discard it, above the label and the text it sent. A rejected referent has no detail view to open.
+ * Details the client kept from an earlier opening show at once, with an indicator that they are being refreshed until
+ * the server's arrive; it fades in only when the refresh takes a while, and stays a moment once shown.
  */
 export function ReferentTip(props: {
   session: ClientSession;

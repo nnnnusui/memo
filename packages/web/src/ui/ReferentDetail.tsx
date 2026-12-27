@@ -135,7 +135,6 @@ const AddRelation = (props: {
   );
 };
 
-/** What `referent` is, as its detail view names it. */
 const kindLabel = (referent: ReferentState): string => {
   if (referent.kind === ReferentKind.comment) return "コメント";
   if (referent.kind === ReferentKind.memo) return "メモ";
@@ -219,11 +218,7 @@ export function ReferentDetail(props: {
   );
 }
 
-/**
- * The detail view of a referent: its label, kind and aliases, its details as editable text chunks, the spans that mention
- * it, its relations, stated and derived, the properties of a relation, and the other referents it is linked with. It
- * reads all of these while it is open. Its means of editing are not drawn while it is read-only.
- */
+/** What `ReferentDetail` shows, read while it is open. Its means of editing are not drawn while it is read-only. */
 function DetailBody(props: {
   session: ClientSession;
   referent: ReferentId;

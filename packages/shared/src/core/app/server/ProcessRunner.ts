@@ -7,7 +7,6 @@ import type { CommandBus } from "./CommandBus";
 import type { EventStore } from "../../infra/EventStore";
 
 export type ProcessRunner<State> = {
-  /** The state of the process with ID `id`. */
   get: (id: string) => State | undefined;
   /** Failures that stopped the handling of an input, such as a command that failed on every attempt. */
   errors: () => readonly unknown[];
@@ -22,8 +21,7 @@ export type ProcessRunner<State> = {
  *
  * The commands are sent as the system actor: the command that started the process was checked when it was sent.
  *
- * Inputs are handled one at a time, in the order they arrive. Process states are kept in memory for now; a durable
- * runner would store them, or rebuild them from the events of each correlation.
+ * Inputs are handled one at a time, in the order they arrive. Process states are kept in memory only.
  */
 export const createProcessRunner = <State>(p: {
   store: EventStore;

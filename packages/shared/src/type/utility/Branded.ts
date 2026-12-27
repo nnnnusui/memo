@@ -4,22 +4,17 @@ import { Ifs } from "./Ifs";
 import { Simplify } from "./Simplify";
 
 /**
- * Utility type for branding primitive types (nominal typing).
- *
- * If T is already Branded, merges the __brand property (union of brands).
- *
+ * `T` branded with `Brand`, so that types of one shape are not interchangeable. Branding a branded type keeps its
+ * brands.
  * @example
  *   declare const __brandId: unique symbol;
  *   type Id = Branded<string, typeof __brandId>;
  *   declare const __brandUserId: unique symbol;
- *   type UserId = Branded<Id, typeof __brandUserId>;
- *   const id: UserId = Branded.from<UserId>("abc")
- *
+ *   type UserId = Branded<Id, typeof __brandUserId>; // an Id too
  * @scope *
  */
 export type Branded<T, Brand extends AnyBrand>
   = T extends { readonly [__brand]: infer B }
-    // ? Branded<Unbrand<T>, keyof B | Brand>
     ? SimplifyIfObject<
       Unbrand<T> & { readonly [__brand]: Simplify<B & { readonly [K in Brand]: unknown }> },
       Unbrand<T>
@@ -30,11 +25,6 @@ export type Branded<T, Brand extends AnyBrand>
     >;
 
 export const Branded = (() => {
-  /**
-   * Type-safe conversion to a branded type. Enforces the base type of the brand.
-   * @example
-   *   Branded.from<Branded<string, typeof __brandId>>("abc") // value must be string
-   */
   const from = <Raw, Brand extends AnyBrand>(value: Raw): Branded<Raw, Brand> => value as Branded<Raw, Brand>;
 
   const unbrand = <B extends Branded<unknown, AnyBrand>>(from: B): Unbrand<B> => from as Unbrand<B>;

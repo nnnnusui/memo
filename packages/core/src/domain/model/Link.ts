@@ -98,7 +98,7 @@ const Present = DomainEntity.on<LinkState>()(({ apply }) => ({
       : { ok: true, events: [{ kind: "deleted", payload: {} }] }),
 }));
 
-/** The link aggregate. */
+/** */
 export const Link = DomainEntity.combine({
   parts: { absent: Absent, present: Present },
   getKind: (state) => (state === undefined ? "absent" : "present"),

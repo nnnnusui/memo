@@ -25,8 +25,7 @@ export type Seeded = {
 /**
  * Stores a sample learning note, written by the user `owner`: a workspace that `owner` owns, where each of `members`
  * holds its role, a memo in it whose text is the document of one text chunk, and a topic with details linked from the
- * text. The IDs are returned at once; the commands are sent
- * in order and are stored by the time the promise resolves.
+ * text. The IDs are returned at once; the commands are sent in order and are stored by the time the promise resolves.
  */
 export const seedNote = (server: LocalServer, owner: string, members: Readonly<Record<string, Role>> = {}): Seeded => {
   const author = Actor.user(owner);
@@ -75,11 +74,11 @@ const spanOf = (chunk: TextChunkId, piece: Piece, word: string): SelectedSpan =>
 };
 
 /**
- * Stores sample relations in `workspace` as the user `owner`: a family and a friend, whose relations are stated as
- * the details of 太郎 are annotated and between other referents, so the map draws a family tree over 血縁 and a chart of people over every
- * relation; and the OSI reference model with its layers, its field, and TCP/IP, which its details mention with no
- * relation, as a map of concepts. The layers are 部分 of the model, whose inverse is 全体; the inverse of 分野 is left
- * undefined, to show how a missing inverse is drawn.
+ * Stores sample relations in `workspace` as the user `owner`: a family and a friend, whose relations are stated as the
+ * details of 太郎 are annotated and between other referents, so the map draws a family tree over 血縁 and a chart of people
+ * over every relation; and the OSI reference model with its layers, its field, and TCP/IP, which its details mention
+ * with no relation, as a map of concepts. The layers are 部分 of the model, whose inverse is 全体; the inverse of 分野 is
+ * left undefined, to show how a missing inverse is drawn.
  */
 export const seedRelations = async (server: LocalServer, owner: string, workspace: WorkspaceId): Promise<void> => {
   const author = Actor.user(owner);

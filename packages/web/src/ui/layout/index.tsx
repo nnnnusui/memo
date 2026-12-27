@@ -18,8 +18,8 @@ export const LayoutPersistence = (p: ParentProps<{ storageKey?: string }>) => (
 );
 
 /**
- * The persistence of a component's full id (see `useId`), its own value under the id and others under `${id}:${suffix}`;
- * `undefined` without an id or a `<LayoutPersistence>`.
+ * The persistence of a component's full id (see `useId`), its own value under the id and others under
+ * `${id}:${suffix}`; `undefined` without an id or a `<LayoutPersistence>`.
  */
 export const usePersistence = (id: string | undefined) => {
   const persistence = useContext(LayoutPersistenceContext);

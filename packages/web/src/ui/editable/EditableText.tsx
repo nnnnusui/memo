@@ -43,8 +43,7 @@ const keyOf = (marks: readonly TextMark[], status: CharStatus | undefined): stri
 /**
  * Splits `chars` into runs covered by the same marks and of the same status, with what is shown only for a status
  * between them, after the character it follows, and the mark of each styled line at its start, before them. A mark
- * whose ends are not both visible, or are out of order after a move, is left out: how to render such spans is still
- * open.
+ * whose ends are not both visible, or are out of order after a move, is left out.
  */
 const itemsOf = (
   chars: readonly VisibleChar[],
@@ -282,16 +281,15 @@ const Runs = (p: {
  * during IME composition. On commit, `onEdit` gets the characters the draft started from and the new text, and the
  * element is rebuilt from the model with the selection kept where it was.
  *
- * Changes from elsewhere wait while the draft is dirty. While the element holds the selection they rebuild it with
- * the selection after the same characters; otherwise they update the runs in place, so an open tooltip stays open.
- * The status of the client's own edits is shown in the text: pending text faded, removals not yet accepted struck
- * through, rejected writes in the warning color struck through in gray, and the text of rejected removals dimmed and
- * struck through in the warning color, each showing in a popover while hovered the buttons to send it again or discard
- * it; what only a status shows is not part of the text. A line `lineStyles` gives a kind starts with its mark, such as a
+ * Changes from elsewhere wait while the draft is dirty. While the element holds the selection they rebuild it with the
+ * selection after the same characters; otherwise they update the runs in place, so an open tooltip stays open. The
+ * status of the client's own edits is shown in the text: pending text faded, removals not yet accepted struck through,
+ * rejected writes in the warning color struck through in gray, and the text of rejected removals dimmed and struck
+ * through in the warning color, each showing in a popover while hovered the buttons to send it again or discard it;
+ * what only a status shows is not part of the text. A line `lineStyles` gives a kind starts with its mark, such as a
  * bullet for a list item, which is not part of the text either. An empty text shows `placeholder` until something is
- * typed.
- * Hovering an annotated span shows `tip` of its marks, built once per span and given the marks as they change, so a
- * tooltip keeps its state while the text around it updates; selecting text shows a toolbar whose button passes the
+ * typed. Hovering an annotated span shows `tip` of its marks, built once per span and given the marks as they change,
+ * so a tooltip keeps its state while the text around it updates; selecting text shows a toolbar whose button passes the
  * first and last characters of the selection to `onAnnotate`. The browser's own undo is off, as it would replay edits
  * on rebuilt nodes. While `useReadOnly()` is, the text is not editable; a draft is committed as it becomes read-only.
  * The toolbar shows whenever the user of the nearest `EditMode` may write, with a button that switches it, a pen or a
@@ -308,7 +306,10 @@ export function EditableText(props: {
   actions?: StatusActions;
   /** What an empty text shows until something is typed, such as 見出し; nothing by default. */
   placeholder?: string | undefined;
-  /** The kinds of the lines, by the line break that ends each, shown as a mark at the start of the line; none by default. */
+  /**
+   * The kinds of the lines, by the line break that ends each, shown as a mark at the start of the line; none by
+   * default.
+   */
   lineStyles?: Readonly<Record<string, LineStyle>> | undefined;
   tip: (marks: Accessor<readonly TextMark[]>) => JSX.Element;
   onEdit: (base: readonly VisibleChar[], next: string) => void;

@@ -173,7 +173,7 @@ const Present = DomainEntity.on<TextChunkState>()(({ apply }) => ({
   })),
 }));
 
-/** The text chunk aggregate: the placement of one text chunk's text. */
+/** */
 export const TextChunk = DomainEntity.combine({
   parts: { absent: Absent, present: Present },
   getKind: (state) => (state === undefined ? "absent" : "present"),

@@ -1,9 +1,8 @@
 import type { GroupDefinition } from "./classes.js";
 
 /**
- * Curated Tailwind utility order adapted from nnnnusui/homepage's
- * .stylelintrc.yml property groups. Patterns match normalized base utilities.
- * Specific forms precede ambiguous color and theme-value fallbacks.
+ * Tailwind utilities by property group, in the order they are sorted. Patterns match utilities without variants, `!` and
+ * a leading `-`, and the first match decides, so specific forms precede ambiguous color and theme-value fallbacks.
  * @scope *
  */
 export const defaultGroups = [

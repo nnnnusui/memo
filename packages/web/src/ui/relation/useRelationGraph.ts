@@ -44,5 +44,5 @@ export const useRelationGraph = (workspace: () => WorkspaceId | undefined, menti
   return { referents, relations, links, vocabulary, edges, mentions: mentionEdges };
 };
 
-/** The graph `useRelationGraph` reads. */
+/** */
 export type RelationGraphReader = ReturnType<typeof useRelationGraph>;

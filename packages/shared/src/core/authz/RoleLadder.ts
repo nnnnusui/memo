@@ -11,7 +11,6 @@ export type RoleLadder<R extends string> = {
   all: readonly R[];
   /** Whether `role` includes `needed`. No role includes nothing. */
   includes: (role: R | undefined, needed: R) => boolean;
-  /** The stronger of two roles. */
   stronger: (a: R | undefined, b: R | undefined) => R | undefined;
   is: (value: unknown) => value is R;
 };

@@ -10,9 +10,8 @@ const arrowStyleOf = (placement: Placement | undefined): Record<string, string> 
 };
 
 /**
- * An arrow on the edge of the Popover.Content facing the anchor, pointing at it; in Popover.Content.
- * `data-side` is the content's side of the anchor: `bottom` when it is below, `right` when it is to its right. Colored by
- * `class`.
+ * An arrow on the edge of the Popover.Content facing the anchor, pointing at it; in Popover.Content. `data-side` is the
+ * content's side of the anchor: `bottom` when it is below, `right` when it is to its right. Colored by `class`.
  */
 export const Arrow = (p: { class?: string }) => {
   const placement = usePlacement();

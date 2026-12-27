@@ -51,7 +51,7 @@ export const untyped = (
 export const commandValidator = (kind: StandardSchemaV1, whole: StandardSchemaV1): StandardSchemaV1 =>
   StandardSchema.first(kind, whole);
 
-/** Every aggregate of the domain, by the kind that names its streams. Access is not one: see `@/core/app/common/aggregates`. */
+/** By the kind that names their streams. Access is not one: see `@/core/app/common/aggregates`. */
 export const aggregates: Readonly<Record<string, AnyAggregate>> = {
   textChunk: untyped(
     TextChunk,

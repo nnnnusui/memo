@@ -29,8 +29,6 @@ import { useRejectionToasts } from "../toast/RejectionToasts";
 import { MemoEditor } from "./MemoEditor";
 import { ReferentKind } from "@/core/domain/model/Vocabulary";
 
-/** The title a new memo starts with, as a referent needs a label. */
-
 /** What the right column shows: the detail view of a referent, or the relation map; nothing while it is closed. */
 type Side = { kind: "detail"; referent: ReferentId } | { kind: "map" } | undefined;
 
@@ -253,7 +251,9 @@ function ReferentList(props: {
   );
 }
 
-/** The right column: what `side` names, and the side panel of the relations in focus; not drawn while both are closed. */
+/**
+ * The right column: what `side` names, and the side panel of the relations in focus; not drawn while both are closed.
+ */
 function SideColumn(props: {
   session: ClientSession;
   workspace: WorkspaceId;

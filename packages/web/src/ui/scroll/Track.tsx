@@ -6,8 +6,8 @@ import { createElementSize } from "@/web/fn/createElementSize";
 import { useScrollContext } from "./context";
 
 /**
- * The scrollbar's track, drawn while the viewport can scroll: a press moves the thumb there at once,
- * and drags on. Positioned by its `class`, e.g. along the viewport's side.
+ * The scrollbar's track, drawn while the viewport can scroll: a press moves the thumb there at once, and drags on.
+ * Positioned by its `class`, e.g. along the viewport's side.
  */
 export const TrackFactory = () => <const As extends PolymorphicAs = "div">(p: PolymorphicProps<As, ParentProps<{ class?: string }>>) => {
   const api = useScrollContext();

@@ -1,7 +1,6 @@
 /**
  * A validator by the Standard Schema (v1, https://standardschema.dev), which validation libraries implement, such as
- * Typia's `createValidate`. Code that validates takes one of these, so it depends on no library. The types are
- * copied from the spec, as it intends.
+ * Typia's `createValidate`. Code that validates takes one of these, so it depends on no library.
  * @scope *
  */
 export type StandardSchemaV1<Input = unknown, Output = Input> = {
@@ -13,12 +12,12 @@ export type StandardSchemaV1<Input = unknown, Output = Input> = {
   };
 };
 
-/** The result of a validation: the value, or the issues that refuse it. */
+/** */
 export type StandardResult<Output>
   = | { readonly value: Output; readonly issues?: undefined }
     | { readonly issues: readonly StandardIssue[] };
 
-/** Why a value was refused: what, and where in the value. */
+/** */
 export type StandardIssue = {
   readonly message: string;
   readonly path?: readonly (PropertyKey | { readonly key: PropertyKey })[] | undefined;

@@ -23,9 +23,7 @@ const stampOf = (event: StoredEvent): Stamp => ({
 });
 
 export const Facts = {
-  /** The facts of a stream that holds no event. */
   empty: { revision: 0 } as StreamFacts,
-  /** `facts` with the next event of its stream taken in. */
   apply: (facts: StreamFacts, event: StoredEvent): StreamFacts => {
     const stamp = stampOf(event);
     return { revision: event.revision, created: facts.created ?? stamp, updated: stamp };

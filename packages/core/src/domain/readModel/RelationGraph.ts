@@ -177,8 +177,8 @@ const edges = (sources: RelationSources, words: RelationVocabulary = vocabulary(
 };
 
 /**
- * The mentions among the links of `sources`: annotations from a span in the details of a referent to another. A mention between two referents that a stated edge already links, either way, is left out, as
- * that edge says more.
+ * The mentions among the links of `sources`: annotations from a span in the details of a referent to another. A mention
+ * between two referents that a stated edge already links, either way, is left out, as that edge says more.
  * @example
  *   // 「アプリケーション層」 annotated in the details of OSI参照モデル, with no relation
  *   RelationGraph.mentions(sources); // [{ kind: "mention", subject: osi, object: application, link }]

@@ -5,7 +5,7 @@ import { initLogging } from "@/web/logger";
 import { Prototype } from "@/web/page/Prototype";
 import "./App.css";
 
-/** The pages, by the hash of the URL: `#/prototype` for the prototype of side-by-side clients, the notebook otherwise. */
+/** By the hash of the URL: `#/prototype` for the prototype of side-by-side clients, the notebook otherwise. */
 type Page = "notebook" | "prototype";
 
 const pageOf = (hash: string): Page => (hash === "#/prototype" ? "prototype" : "notebook");

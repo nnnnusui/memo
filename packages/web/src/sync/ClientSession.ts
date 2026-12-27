@@ -54,8 +54,7 @@ export type FlowStep = { target: Target; kind: string; payload: unknown };
  * - Every command is predicted at once and queued; the queue is sent one command at a time, in order.
  * - Offline, commands and subscription requests wait, and so do server messages; all flow again when the client goes
  *   online.
- * - `latency` delays each request and each delivery, one way, to imitate the network. It is 0 ms unless given, so a
- *   network as slow as a real one is something a pane or a test asks for.
+ * - `latency` delays each request and each delivery, one way, to imitate the network. It is 0 ms unless given.
  */
 export type ClientSession = {
   /** The signed-in user's name, or `undefined` when the client is not signed in. */
@@ -114,8 +113,8 @@ export type ClientSession = {
   /** Drops the rejection of command `id`, and those of the other rejected commands of its flow. */
   discard: (id: string) => void;
   /**
-   * The rejection that tells why command `id` was rejected: the first rejection of its flow, such as the creation of the
-   * referent a rejected link links to, or its own when it was sent alone. `undefined` when it is not rejected.
+   * The rejection that tells why command `id` was rejected: the first rejection of its flow, such as the creation of
+   * the referent a rejected link links to, or its own when it was sent alone. `undefined` when it is not rejected.
    */
   rejectionOf: (id: string) => Rejection | undefined;
   /**
@@ -188,7 +187,7 @@ export const connectClient = (
   const subscribed = new Set<string>();
   const lingering = new Map<string, ReturnType<typeof setTimeout>>();
   const watches = new Map<string, WatchEntry>();
-  // The last answer of each query the server answered, kept after its watch stops, so it shows at once when watched again.
+  // The last answer of each query, kept after its watch stops, so it shows at once when watched again.
   const answers = new Map<string, readonly string[]>();
   // The subscribed streams the server has caught the client up with since it subscribed.
   const caughtUp = new Set<string>();

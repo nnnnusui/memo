@@ -23,10 +23,10 @@ import { WorkspaceAccess } from "./Access";
 import type { AssignmentAttributes } from "./Assignment";
 import { Role } from "./Role";
 
-/** Whether `actor` may send `command` to `target`. */
+/** */
 export type PolicyRequest = AuthorizationRequest;
 
-/** Why a command is forbidden. */
+/** */
 export type PolicyReason
   = | EngineReason<Role>
     | { kind: "needsSignIn" }
@@ -65,8 +65,8 @@ const parentOf = (payload: Readonly<Record<string, unknown>>): string | undefine
   isRecord(payload.parent) && isString(payload.parent.id) ? payload.parent.id : undefined;
 
 /**
- * Allowed when the actor holds `role` on `id`. In a comment, a commenter on its access is passed on to the domain's rule
- * for what an editor may do, which allows the creator of the comment, a user or a guest.
+ * Allowed when the actor holds `role` on `id`. In a comment, a commenter on its access is passed on to the domain's
+ * rule for what an editor may do, which allows the creator of the comment, a user or a guest.
  */
 const needsIn = async (context: Context, role: Role, id: string): Promise<PolicyResult> => {
   const decision = await context.needs(role, id);
@@ -246,7 +246,7 @@ const rules: Rules<Role, AssignmentAttributes, PolicyReason> = {
   },
 };
 
-/** Decides whether a command may be sent, by the rules of this project over the latest assignments and accesses. */
+/** */
 export const createPolicy = (context: PolicyContext) =>
   createAuthorizer<Role, AssignmentAttributes, PolicyReason>({ roles: Role, load: context.load, rules });
 

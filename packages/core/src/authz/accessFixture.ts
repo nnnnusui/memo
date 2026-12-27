@@ -11,8 +11,6 @@ import { Assignment, type AssignmentState } from "./Assignment";
 import { assignmentChangesOf, type AssignmentReader } from "./AssignmentChanges";
 import type { PolicyContext } from "./Policy";
 
-/** Events and a sample workspace for the specs of access control. */
-
 /** The referents of the specs that have details, or whose details a spec creates: their IDs must be UUIDs. */
 const described = ["m", "c", "t", "o", "g", "sec", "tsec", "mn", "tn", "cn", "gn", "zz", "pm"] as const;
 
@@ -37,7 +35,9 @@ const ids = new Map<string, string>([
  */
 export const id = (name: string): string => ids.get(name) ?? name;
 
-/** `value` with every name `id` knows replaced by its ID, in strings, arrays and objects, and in `kind:name` streams. */
+/**
+ * `value` with every name `id` knows replaced by its ID, in strings, arrays and objects, and in `kind:name` streams.
+ */
 export const resolve = <T>(value: T): T => {
   if (typeof value === "string") {
     const at = value.indexOf(":");

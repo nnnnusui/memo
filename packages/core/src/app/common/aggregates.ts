@@ -12,7 +12,10 @@ import {
 import { Access } from "@/core/authz/Access";
 import { Assignment } from "@/core/authz/Assignment";
 
-/** Every aggregate that the server handles and the client replicates: the domain's, the accesses, and the assignment of each ID. */
+/**
+ * Every aggregate that the server handles and the client replicates: the domain's, the accesses, and the assignment of
+ * each ID.
+ */
 export const aggregates: Readonly<Record<string, AnyAggregate>> = {
   ...domain,
   access: untyped(

@@ -19,7 +19,7 @@ export type BusError
     | { kind: "rejected"; error: unknown }
     | { kind: "forbidden"; reason: unknown };
 
-/** What `authorize` is asked: whether `actor` may send `command` to `target`. */
+/** */
 export type AuthorizeRequest = { actor: Actor; target: Target; command: AnyCommand };
 
 /**
@@ -28,7 +28,9 @@ export type AuthorizeRequest = { actor: Actor; target: Target; command: AnyComma
  */
 export type Authorization = { ok: true; authority?: Authority } | { ok: false; reason: unknown };
 
-/** A command the application sends as the system actor because an event was stored, such as the assignment of a new ID. */
+/**
+ * A command the application sends as the system actor because an event was stored, such as the assignment of a new ID.
+ */
 export type Effect = { target: Target; command: AnyCommand };
 
 export type DispatchResult = { ok: true; events: StoredEvent[] } | { ok: false; error: BusError };
@@ -36,32 +38,32 @@ export type DispatchResult = { ok: true; events: StoredEvent[] } | { ok: false; 
 export type CommandBus = {
   /** Handles `command` on `target` as sent by `actor`, which the caller takes from the connection. */
   dispatch: (target: Target, command: AnyCommand, actor: Actor) => Promise<DispatchResult>;
-  /** The current state of `target` and the facts of its stream, built from its events. */
   load: (target: Target) => Promise<Loaded>;
 };
 
 /**
  * Accepts commands for the server: loads the aggregate, handles the command, and appends the resulting events.
  *
- * - The target's ID and the command's ID must be UUIDs, as every ID is (see `Id.is`). The aggregate's `validate`,
- *   when it has one, checks the command next, which holds every other ID: an invalid command is answered with `invalid` and the issues as lines. Nothing else reads a command before, as `authorize` reads its payload.
+ * - The target's ID and the command's ID must be UUIDs, as every ID is (see `Id.is`). The aggregate's `validate`, when
+ *   it has one, checks the command next, which holds every other ID: an invalid command is answered with `invalid` and
+ *   the issues as lines. Nothing else reads a command before, as `authorize` reads its payload.
  * - `authorize`, when given, is asked next, before anything else is read: a command it forbids is answered with
  *   `forbidden`, even when it was accepted before, so retrying reveals nothing to an actor who may not send it.
  * - The authority it allows the command by is written into the command's metadata, as the actor is, when it is
  *   `domainDefault`, and dropped otherwise, whatever the sender wrote; the aggregate's `check` decides such a command
  *   by its own rule. What `authorize` reads may change before the events are appended, which the bus allows.
- * - A command with an `idempotencyKey` that the target's stream already holds, in the events of a command from the
- *   same actor, is answered with those events, so a command sent again takes effect once. Only the same actor
- *   matches, the system included, so a key another actor used first neither blocks nor answers the command.
+ * - A command with an `idempotencyKey` that the target's stream already holds, in the events of a command from the same
+ *   actor, is answered with those events, so a command sent again takes effect once. Only the same actor matches, the
+ *   system included, so a key another actor used first neither blocks nor answers the command.
  * - The aggregate's `check`, when it has one, is asked next, on every attempt, and a command it fails is answered with
  *   `rejected`, as one that `handle` refuses.
- * - A command with `expectedRevision` is rejected unless the aggregate is at that revision. Text commands leave it
- *   out, since they refer to characters by ID and stay valid when other commands are accepted first.
+ * - A command with `expectedRevision` is rejected unless the aggregate is at that revision. Text commands leave it out,
+ *   since they refer to characters by ID and stay valid when other commands are accepted first.
  * - When another writer appends first, the command is handled again on the new state.
  * - `actor` replaces whatever actor the command's metadata names, and is written into the metadata of its events.
- * - `effects`, when given, names the commands each appended event leads to, such as the assignment of an ID it
- *   creates, read from what is stored once the event is. The bus sends them as the system actor, with the effects of
- *   their own events, before it answers, so the sender's next command finds them; one that fails is not retried.
+ * - `effects`, when given, names the commands each appended event leads to, such as the assignment of an ID it creates,
+ *   read from what is stored once the event is. The bus sends them as the system actor, with the effects of their own
+ *   events, before it answers, so the sender's next command finds them; one that fails is not retried.
  */
 export const createCommandBus = (p: {
   store: EventStore;

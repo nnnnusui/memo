@@ -16,8 +16,8 @@ const leaveDelayMs = 150;
  * With `pinnable={false}`, as in text being edited where a click places the caret and keys edit, the text shows the
  * tooltip only while hovered, and takes no focus, clicks or keys of its own. Either way the tooltip stays open while
  * the focus is inside it, so that a select or an input in it can be used once the pointer leaves, as it does to a
- * select's options. `compact` drops the arrow and the padding
- * and rounds the corners more, for a tooltip of icon buttons that fill it, as the toolbar on a selection does.
+ * select's options. `compact` drops the arrow and the padding and rounds the corners more, for a tooltip of icon
+ * buttons that fill it, as the toolbar on a selection does.
  * @example
  * ```tsx
  * <TextTip tip={<p>Building state from a sequence of events.</p>}>Event Sourcing</TextTip>

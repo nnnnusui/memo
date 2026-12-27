@@ -19,9 +19,10 @@ const button = "rounded border border-link/60 px-2 py-0.5 text-sm text-link hove
 
 /**
  * The choices for annotating `span`: link it to a candidate referent (adding the span as an alias when it reads
- * otherwise), register it as a new topic, or add a comment. Linking may also state a relation, an existing one or a
- * new one, from the referent whose details hold the span to the referent, by a link between the two unless it is
- * stated already; once it is sent, the side panel opens on the referent whose details hold the span. `onDone` is called once the commands are submitted, or when the panel is closed.
+ * otherwise), register it as a new topic, or add a comment. Linking may also state a relation, an existing one or a new
+ * one, from the referent whose details hold the span to the referent, by a link between the two unless it is stated
+ * already; once it is sent, the side panel opens on the referent whose details hold the span. `onDone` is called once
+ * the commands are submitted, or when the panel is closed.
  */
 export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpan; onDone: () => void }) {
   const revision = createRevision((listener) => props.session.subscribe(listener));

@@ -23,8 +23,7 @@ export type Block = { id: BlockId } & BlockContent;
  *
  * `blocks` is the order of the body, and each text chunk's `document` its membership: two facts, not one held both
  * ways. The order is kept here, so one aggregate keeps a chunk in one block; which document a chunk belongs to is set
- * once on the chunk, and a text block names only a chunk of its own document, by
- * `Checks.document`.
+ * once on the chunk, and a text block names only a chunk of its own document, by `Checks.document`.
  */
 export type DocumentState = {
   id: DocumentId;
@@ -66,7 +65,6 @@ const insertAfter = (blocks: readonly Block[], block: Block, after: BlockId | nu
 
 const without = (blocks: readonly Block[], id: BlockId): Block[] => blocks.filter((it) => it.id !== id);
 
-/** `content` without the block's ID. */
 const contentOf = ({ id: _id, ...content }: Block): BlockContent => content;
 
 /** `block` styled with `style`, or with no style when it is `null`. */
@@ -137,7 +135,7 @@ const Present = DomainEntity.on<DocumentState>()(({ apply }) => ({
 const chunksOf = (blocks: readonly Block[]): TextChunkId[] =>
   blocks.flatMap((block) => (block.kind === "text" ? [block.chunk] : []));
 
-/** The document aggregate. */
+/** */
 export const Document = DomainEntity.combine({
   parts: { absent: Absent, present: Present },
   getKind: (state) => (state === undefined ? "absent" : "present"),

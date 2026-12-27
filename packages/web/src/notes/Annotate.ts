@@ -211,7 +211,9 @@ const undefine = (link: LinkId): Step => ({ target: { kind: "link", id: link }, 
 const promote = (referent: ReferentId, workspace: WorkspaceId): Step =>
   ({ target: { kind: "referent", id: referent }, kind: "promote", payload: { parent: { kind: "workspace", id: workspace } } });
 
-/** A link of a system kind between two referents, such as the inverse of a relation, labeled with `relation` if given. */
+/**
+ * A link of a system kind between two referents, such as the inverse of a relation, labeled with `relation` if given.
+ */
 const between = (kind: string, from: ReferentId, to: ReferentId, relation?: ReferentId): Step => {
   const id = LinkId.generate();
   const ends = { source: { kind: "referent", id: from }, target: { kind: "referent", id: to } };

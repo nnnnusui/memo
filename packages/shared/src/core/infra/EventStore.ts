@@ -5,10 +5,7 @@ export type AppendResult = { ok: true; revision: number } | { ok: false; error: 
 
 export type EventListener = (events: readonly StoredEvent[]) => void;
 
-/**
- * Where events are kept. This is the whole contract a store must meet, so an adapter for Durable Object storage, or
- * for a database, implements only these.
- */
+/** Where events are kept: the whole contract that an adapter for a store meets. */
 export type EventStore = {
   /** The events of `stream` after revision `after`, in order. */
   read: (stream: string, after?: number) => Promise<StoredEvent[]>;

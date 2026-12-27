@@ -1,9 +1,9 @@
 import { configureLogging, defineLogModule, getConsoleSink } from "@/shared/logging";
 
-/** The log module of the web frontend: its loggers are under `["web"]`, then the part they belong to. */
+/** */
 export const WebLog = defineLogModule("web");
 
-/** The logger of the pages, such as a sample that failed to be stored. */
+/** */
 export const pageLogger = WebLog.getLogger(["page"]);
 
 /**

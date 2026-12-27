@@ -107,5 +107,5 @@ const of = (p: {
   return { chars: status, statusOnly };
 };
 
-/** The status of the client's own text edits, to show in the text. */
+/** */
 export const EditStatus = { of };

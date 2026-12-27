@@ -14,8 +14,8 @@ import { RelationProperties } from "./RelationProperties";
 import { useRelationGraph } from "./useRelationGraph";
 
 /**
- * The side panel of a pane: the relations and mentions of the focused referent, one edge away, as a map and as a list. An inverse
- * that is not defined shows as 「未定」, with the form to define it for the relation it is derived from.
+ * The side panel of a pane: the relations and mentions of the focused referent, one edge away, as a map and as a list.
+ * An inverse that is not defined shows as 「未定」, with the form to define it for the relation it is derived from.
  */
 export function RelationSidePanel(props: {
   session: ClientSession;

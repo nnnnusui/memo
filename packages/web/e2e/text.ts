@@ -1,7 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-/** Helpers of the browser tests for reading, selecting and annotating the text of an editable view. */
-
 /**
  * The text of an editable view, as the model has it: its text nodes, without the placeholder `<br>` and without what
  * is shown only for the status of an edit.

@@ -60,7 +60,7 @@ export type SectionState = Common & { kind: "section"; parent: InDocument };
  */
 export type ReferentState = TopicState | CommentState | MemoState | SectionState;
 
-/** Whether `referent` is a relation: a topic marked as one. */
+/** */
 export const isRelation = (referent: ReferentState): boolean => referent.kind === "topic" && referent.asRelation === true;
 
 type Creation = { id: ReferentId; label?: string };
@@ -188,7 +188,7 @@ const Section = DomainEntity.on<SectionState>()(() => ({ ...common<SectionState>
 /** A deleted referent: kept so that what pointed at it can tell, and taking no command. */
 const Deleted = DomainEntity.on<ReferentState>()(() => ({}))(() => ({}));
 
-/** The referent aggregate, a part per state. */
+/** */
 export const Referent = DomainEntity.combine({
   parts: { absent: Absent, topic: Topic, relation: RelationPart, comment: Comment, memo: Memo, section: Section, deleted: Deleted },
   getKind: (state: ReferentState | undefined) => {
@@ -199,5 +199,5 @@ export const Referent = DomainEntity.combine({
   },
 });
 
-/** The kinds of referent, re-exported for the readers of a referent's state. */
+/** */
 export type { ReferentKind };

@@ -7,7 +7,8 @@ import { cn } from "@/web/fn/cn";
 import { useScrollContext } from "./context";
 
 /**
- * The scrolling element, its native scrollbar hidden: `as` makes another element the one scrolled. Its own `ref` and `onScroll` are called too.
+ * The scrolling element, its native scrollbar hidden: `as` makes another element the one scrolled. Its own `ref` and
+ * `onScroll` are called too.
  */
 export const ViewportFactory = () => <const As extends PolymorphicAs = "div">(p: PolymorphicProps<As, {
   class?: string;

@@ -8,8 +8,8 @@ import { TrackFactory } from "./Track";
 import { ViewportFactory } from "./Viewport";
 
 /**
- * A scroll with its own scrollbar, in parts: the root holds the state, `<Scroll.Viewport>` is what
- * scrolls, and `<Scroll.Track>` with `<Scroll.Thumb/>` in it is the bar.
+ * A scroll with its own scrollbar, in parts: the root holds the state, `<Scroll.Viewport>` is what scrolls, and
+ * `<Scroll.Track>` with `<Scroll.Thumb/>` in it is the bar.
  */
 export const createScroll = () => {
   const api = createApi();

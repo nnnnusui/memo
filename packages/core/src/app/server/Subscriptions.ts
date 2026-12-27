@@ -26,7 +26,7 @@ export type ServerMessage
 /** One stream to subscribe to, with the revision the client already has. */
 export type StreamFrom = { stream: string; after: number };
 
-/** The requests of one connection, the ones a WebSocket will carry. */
+/** */
 export type Connection = {
   subscribe: (streams: readonly StreamFrom[]) => void;
   unsubscribe: (streams: readonly string[]) => void;
@@ -108,8 +108,8 @@ export const startSubscriptionHub = (p: {
     const watches = new Map<string, Watch>();
 
     /**
-     * Delivers what `stream` holds after the last delivered revision, if the actor may read it. One at a time. The first
-     * delivery of a subscription is sent even with no events, so the client knows it has caught up.
+     * Delivers what `stream` holds after the last delivered revision, if the actor may read it. One at a time. The
+     * first delivery of a subscription is sent even with no events, so the client knows it has caught up.
      */
     const flush = (stream: string) => {
       const subscription = subscriptions.get(stream);

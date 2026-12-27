@@ -6,7 +6,7 @@ import type { AssignmentState } from "./Assignment";
 import type { RoleLadder } from "./RoleLadder";
 import { Standing, type AccessLoaders } from "./Standing";
 
-/** Whether `actor` may send `command` to `target`. */
+/** */
 export type AuthorizationRequest = { actor: Actor; target: Target; command: AnyCommand };
 
 /**

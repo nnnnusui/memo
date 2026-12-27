@@ -2,8 +2,6 @@ import { Actor } from "@/shared/core/es/Actor";
 import { DomainEvent } from "@/shared/core/es/DomainEvent";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
-/** Stored events for the specs of read models, numbered per stream. */
-
 const revisions = new Map<string, number>();
 
 /** A stored event of `stream`, numbered after the ones made before it for the same stream. */

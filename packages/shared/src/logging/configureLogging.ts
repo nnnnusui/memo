@@ -4,8 +4,8 @@ import type { LogModule } from "./defineLogModule";
 
 /**
  * Configures the loggers of `modules`, once, from the entry of the product: every module at `lowestLevel` unless
- * `levels` names its own, all to `sink`. LogTape's own meta logger only tells of warnings and worse, which also keeps it
- * from announcing itself on start. Configuring again replaces what was configured before.
+ * `levels` names its own, all to `sink`. LogTape's own meta logger only tells of warnings and worse, which also keeps
+ * it from announcing itself on start. Configuring again replaces what was configured before.
  * @example
  *   configureLogging({ sink: getConsoleSink(), modules: [WebLog], lowestLevel: "info" });
  */

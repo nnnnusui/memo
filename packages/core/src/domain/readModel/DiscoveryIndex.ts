@@ -8,7 +8,7 @@ import type { Span } from "../model/Piece";
  * A question whose answer is IDs that no stream leads to, so a client can subscribe to their streams:
  *
  * - `linksOfChunk`: the links whose text source starts in a piece that `chunk` places.
- * - `linksFrom`, `linksTo`: the links from or to the referent or document `id`.
+ * - `linksFrom`, `linksTo`: the links from or to the referent `id`.
  * - `linksLabeled`: the links labeled with the relation `relation`.
  * - `referentsOf`: the referents whose parent is `workspace`, which leaves out comments.
  * - `chunksOfPiece`: the text chunks that place `piece`.
@@ -33,7 +33,6 @@ type LinkEntry = { source: LinkEnd; target: LinkEnd; relation: string | undefine
 const kindOf = (stream: string): string => stream.slice(0, stream.indexOf(":"));
 const idOf = (stream: string): string => stream.slice(stream.indexOf(":") + 1);
 
-/** Adds `value` to the set of `key`. */
 const add = (map: Map<string, Set<string>>, key: string, value: string) => {
   const set = map.get(key) ?? new Set<string>();
   set.add(value);

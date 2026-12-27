@@ -10,8 +10,8 @@ export const scrollTakeoverEvent = "scrolltakeover";
 const minThumbHeight = 16;
 
 /**
- * The state of one `<Scroll>`: its viewport's scroll, as measured on every scroll and resize of it or
- * of its content, and its track's height, from which the thumb is placed and sized.
+ * The state of one `<Scroll>`: its viewport's scroll, as measured on every scroll and resize of it or of its content,
+ * and its track's height, from which the thumb is placed and sized.
  */
 export const createApi = () => {
   const [state, setState] = createStore({ scrollTop: 0, scrollHeight: 0, clientHeight: 0, trackHeight: 0 });
@@ -88,7 +88,10 @@ export const createApi = () => {
     },
     setTrackHeight: (height: number) => setState((s) => { s.trackHeight = height; }),
 
-    /** A press on the track: the thumb's center moves there at once, unless the thumb is pressed; it drags on from there. */
+    /**
+     * A press on the track: the thumb's center moves there at once, unless the thumb is pressed; it drags on from
+     * there.
+     */
     pressTrack: (e: PointerEvent) => {
       if (!viewport || e.button !== 0) return;
       e.preventDefault();

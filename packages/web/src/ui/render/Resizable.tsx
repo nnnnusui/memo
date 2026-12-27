@@ -54,7 +54,6 @@ const Resizer = <Start,>(p: {
   onDrag: (event: { phase: DragPhase; start: Start; delta: { x: number; y: number } }) => void;
   /** Pixels an arrow key moves the handle. */
   keyStep: number;
-  /** The handle's `aria-label`. */
   label?: string | undefined;
 }) => {
   const onKeyDown = (event: KeyboardEvent) => {
@@ -118,9 +117,9 @@ const Resizer = <Start,>(p: {
 /**
  * An element resized by dragging its edges, or by the arrow keys on a focused edge. With an `id` under a
  * `<LayoutPersistence>`, the size is saved, and restored when it mounts. When the opposite edge is resizable too, it
- * grows by twice the drag, as if anchored at its center. Only the dragged axes get a fixed size; the others keep following the element's classes
- * (e.g. `h-full`), and `min-*`/`max-*` classes still apply. `as` makes another element, or a component, the one
- * resized.
+ * grows by twice the drag, as if anchored at its center. Only the dragged axes get a fixed size; the others keep
+ * following the element's classes (e.g. `h-full`), and `min-*`/`max-*` classes still apply. `as` makes another element,
+ * or a component, the one resized.
  * @example
  * ```tsx
  * <Resizable as="nav" class="w-64 min-w-40" resizable={["right"]} handleLabel="幅を変える">...</Resizable>

@@ -85,13 +85,13 @@ const StackCards = (props: { count: number }) => (
 );
 
 /**
- * Gives the components below the toasts of the page, at the bottom right of the screen, outside any pane, as the
- * panes share one screen: a notice icon, always in front, with a badge of their count, and the toasts to its left,
- * which the icon brings out and puts away. Folded, the newest shows in front of cards that tell there are more; they
- * spread into a list, the newest at the bottom, scrolled within a maximum height by a scrollbar of its own, while the
- * focus is in them, as after a click on them, also as one of them is closed; hovering them only holds them out. They stay out for one period, `toastMs`, from when the last
- * arrives, when the icon brings them out, or when they are left, and are then put away.
- * A toast is gone only once it is closed.
+ * Gives the components below the toasts of the page, at the bottom right of the screen, outside any pane, as the panes
+ * share one screen: a notice icon, always in front, with a badge of their count, and the toasts to its left, which the
+ * icon brings out and puts away. Folded, the newest shows in front of cards that tell there are more; they spread into
+ * a list, the newest at the bottom, scrolled within a maximum height by a scrollbar of its own, while the focus is in
+ * them, as after a click on them, also as one of them is closed; hovering them only holds them out. They stay out for
+ * one period, `toastMs`, from when the last arrives, when the icon brings them out, or when they are left, and are then
+ * put away. A toast is gone only once it is closed.
  */
 export const ToastProvider = (props: ParentProps) => {
   const [toasts, setToasts] = createSignal<readonly Shown[]>([]);
@@ -112,7 +112,7 @@ export const ToastProvider = (props: ParentProps) => {
   };
   let stack: HTMLElement | undefined;
   const close = (id: number) => {
-    // The focus moves to the stack first, so that it stays in it as the toast pressed in goes, and the stack stays spread.
+    // The focus moves to the stack first, so that the stack stays spread as the toast pressed in goes.
     if (stack?.contains(document.activeElement)) stack.focus();
     const rest = toasts().filter((toast) => toast.id !== id);
     setToasts(rest);

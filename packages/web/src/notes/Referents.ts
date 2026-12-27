@@ -42,7 +42,9 @@ const chars = (views: Views, chunk: TextChunkId): VisibleChar[] => {
   return state ? VisibleText.of(state.placement, views.pieceText) : [];
 };
 
-/** Where a text chunk is: its document, and the workspace that document belongs to, through any referents in between. */
+/**
+ * Where a text chunk is: its document, and the workspace that document belongs to, through any referents in between.
+ */
 export type Place = { document: DocumentId; workspace: WorkspaceId };
 
 /** How many parents `placeOf` follows before it gives up, so a malformed cycle cannot hang it. */
@@ -112,7 +114,10 @@ const placeOf = (views: Views, chunk: TextChunkId): Place | undefined => {
  */
 const referentChain = (views: Views, referent: ReferentId): Target[] => chainFrom(views, { kind: "referent", id: referent });
 
-/** The workspace `referent` is in, through the document of a comment. `undefined` while a stream on the way is not known. */
+/**
+ * The workspace `referent` is in, through the document of a comment. `undefined` while a stream on the way is not
+ * known.
+ */
 const workspaceOf = (views: Views, referent: ReferentId): WorkspaceId | undefined =>
   topOf(views, { kind: "referent", id: referent });
 
@@ -158,8 +163,8 @@ const normalize = (text: string): string => text.trim().toLowerCase();
 
 /**
  * The kinds of referent a span is not linked to by default, as what it is about: comments, and memos and sections,
- * which are pages and parts of them rather than what a text is about. A filter of the candidates replaces this list by passing `kinds`; the domain allows
- * a link to either. A relation is a topic, so a span may be about it too.
+ * which are pages and parts of them rather than what a text is about. `candidates` takes other `kinds` in place of this
+ * list; the domain allows a link to any. A relation is a topic, so a span may be about it too.
  */
 const notCandidates: readonly ReferentKind[] = [ReferentKind.comment, ReferentKind.memo, ReferentKind.section];
 
@@ -254,7 +259,7 @@ const marks = (
     return [{ link, start, end, referent, status: statusOf(link) }];
   });
 
-/** Lookups of referents, their details and the text that mentions them, over the streams a client holds. */
+/** */
 export const Referents = {
   get, referentsOf, linksOf, chars, placeChain, placeOf, referentChain, workspaceOf, nameOf, nameOfId, textOfChunks, summarize, candidates, search,
   isMention, mentionText, related, marks,

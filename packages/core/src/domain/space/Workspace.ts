@@ -30,7 +30,7 @@ const Present = DomainEntity.on<WorkspaceState>()(({ apply }) => ({
       : { ok: false, error: { kind: "emptyName" } }),
 }));
 
-/** The workspace aggregate. */
+/** */
 export const Workspace = DomainEntity.combine({
   parts: { absent: Absent, present: Present },
   getKind: (state) => (state === undefined ? "absent" : "present"),

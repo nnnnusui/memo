@@ -19,7 +19,6 @@ export const undefinedRelationLabel = "未定";
 /** The label of a mention, which states no relation: the span refers to the referent. */
 export const mentionLabel = "言及";
 
-/** The relations among `all`: the topics marked as relations. */
 const relationsOf = (all: readonly ReferentState[]): ReferentState[] => all.filter(isRelation);
 
 /**
@@ -110,7 +109,10 @@ const describe = (views: Views, edge: RelationEdge): string => {
   return `${label(edge.subject)} -(${edgeLabelOf(views, edge)})-> ${label(edge.object)}`;
 };
 
-/** The label `edge` is drawn with: its relation, `undefinedRelationLabel` for an inverse not defined, `mentionLabel` for a mention. */
+/**
+ * The label `edge` is drawn with: its relation, `undefinedRelationLabel` for an inverse not defined, `mentionLabel` for
+ * a mention.
+ */
 const edgeLabelOf = (views: Views, edge: RelationEdge): string =>
   (edge.kind === "mention" ? mentionLabel : labelOf(views, edge.relation));
 
@@ -124,9 +126,9 @@ const edgesOf = (referent: ReferentId, edges: readonly RelationEdge[]): Relation
 const noRelationFrom: readonly string[] = [ReferentKind.comment, ReferentKind.memo];
 
 /**
- * The referent a relation stated in `chunk` is from: the one whose details the text chunk is in, as far as the
- * streams up to it are known. `undefined` for a text chunk of a memo or of a comment's details: a memo is the subject of
- * its mentions, but states no relation.
+ * The referent a relation stated in `chunk` is from: the one whose details the text chunk is in, as far as the streams
+ * up to it are known. `undefined` for a text chunk of a memo or of a comment's details: a memo is the subject of its
+ * mentions, but states no relation.
  */
 const subjectOfChunk = (views: Views, chunk: TextChunkId): ReferentId | undefined => {
   const state = views.view({ kind: "textChunk", id: chunk }) as TextChunkState | undefined;
@@ -164,7 +166,7 @@ const withoutKinds = (edges: readonly RelationEdge[], referents: readonly Refere
   return edges.filter((edge) => !out.has(edge.subject) && !out.has(edge.object));
 };
 
-/** Lookups of relations and the graph they make, over the streams a client holds. */
+/** */
 export const Relations = {
   relationsOf, candidates, queriesOf, mentionQueriesOf, subjectChain, sourcesOf, states, usesOf, labelOf, edgeLabelOf, describe, edgesOf,
   subjectOfChunk, layersOf, withoutKinds,

@@ -7,9 +7,8 @@ const scaled = (size: string, ratio: number) => (ratio === 1 ? size : `calc(${si
 
 /**
  * An icon by its Iconify name (`mdi:close`), drawn inline once `loadIcon` has fetched it; nothing is drawn until then,
- * or when it cannot be loaded, so a button with only an icon needs its own label. Sized 1em high by default; given
- * only one of `width` and `height`, the other follows the icon's aspect ratio.
- * The icons are fetched from the Iconify API, not bundled at build time.
+ * or when it cannot be loaded, so a button with only an icon needs its own label. Sized 1em high by default; given only
+ * one of `width` and `height`, the other follows the icon's aspect ratio.
  * @example
  * ```tsx
  * <button type="button" aria-label="閉じる"><Icon icon="mdi:close" /></button>

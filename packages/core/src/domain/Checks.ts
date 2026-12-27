@@ -133,7 +133,6 @@ const after = (rule: (request: CheckRequest) => Promise<CheckResult>, check?: (r
     return check(request);
   };
 
-/** The check of the document aggregate: a text block names a text chunk of the document it is added to. */
 const document = async ({ target, command, load }: CheckRequest): Promise<CheckResult> => {
   if (command.kind !== "addBlock") return ok;
   const { block } = command.payload as { block: { kind: string; chunk?: string } };
@@ -142,7 +141,6 @@ const document = async ({ target, command, load }: CheckRequest): Promise<CheckR
   return chunk?.document === target.id ? ok : refused({ kind: "notInDocument", chunk: block.chunk });
 };
 
-/** The check of the link aggregate: a text source, as it is set, is visible in the text chunk it names. */
 const link = async ({ command, load }: CheckRequest): Promise<CheckResult> => {
   if (command.kind !== "create" && command.kind !== "resource") return ok;
   const { source } = command.payload as { source: LinkEnd };

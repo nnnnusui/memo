@@ -55,7 +55,10 @@ const sourcesOf = (links: LinkState[], deleted: string[] = []): RelationSources 
 const show = (sources: RelationSources) =>
   RelationGraph.edges(sources).map(text);
 
-/** An edge as `subject -(relation)-> object`, derived ones marked with `~`, `?` for an undefined relation, `…` for a mention. */
+/**
+ * An edge as `subject -(relation)-> object`, derived ones marked with `~`, `?` for an undefined relation, `…` for a
+ * mention.
+ */
 const text = (edge: RelationEdge) => {
   const relation = edge.kind === "mention" ? "…" : edge.relation ?? "?";
   return `${edge.kind === "derived" ? "~" : ""}${nameOf(edge.subject)}-${nameOf(relation)}->${nameOf(edge.object)}`;

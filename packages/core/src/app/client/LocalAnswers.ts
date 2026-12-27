@@ -70,9 +70,9 @@ const subjectOf = (query: DiscoveryQuery): string | undefined => {
  * has confirmed nothing of, such as a link whose creation is pending or rejected, and that answer it. They follow the
  * server's answer, in the order the streams are given.
  *
- * Without the server's answer yet, it is `undefined`, unless `query` asks about one of those streams: the server
- * stores nothing that names a stream it has not stored, so the client's own streams are the whole answer, such as
- * the links from a comment whose creation is rejected.
+ * Without the server's answer yet, it is `undefined`, unless `query` asks about one of those streams: the server stores
+ * nothing that names a stream it has not stored, so the client's own streams are the whole answer, such as the links
+ * from a comment whose creation is rejected.
  * @example
  *   LocalAnswers.of({ kind: "linksOfChunk", chunk }, serverAnswer, ownStreams, (target) => session.read(target)?.value);
  */
@@ -90,5 +90,5 @@ const of = (
   return [...answer, ...added];
 };
 
-/** Answers of discovery queries with what the client's own commands add. */
+/** */
 export const LocalAnswers = { of, answers };

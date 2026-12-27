@@ -27,7 +27,6 @@ export const Piece = {
   /** The number of characters (code points) in `text`. */
   length: (text: string): number => Array.from(text).length,
 
-  /** The span of every character of `piece`. */
   span: (piece: Piece): Span => ({ piece: piece.id, start: 0, end: Piece.length(piece.text) }),
 
   /**

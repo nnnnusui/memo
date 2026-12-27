@@ -16,10 +16,8 @@ import { useAggregates } from "./subscription";
 const button = "whitespace-nowrap rounded border border-link/60 px-2 py-0.5 text-sm text-link hover:bg-link/10 disabled:opacity-40";
 const select = "rounded border border-dim/40 bg-base px-1 disabled:opacity-60";
 
-/** How each group reads in the panel. */
 const groupLabels: Readonly<Record<Group, string>> = { everyone: "全員（未ログインも）", signedIn: "ログイン済みユーザー" };
 
-/** The roles a group may hold: any but owner. */
 const groupRoles = Role.all.filter((role) => role !== "owner");
 
 /**
@@ -31,14 +29,16 @@ const showHeld = (select: HTMLSelectElement, role: string | undefined) => {
   select.value = role ?? "";
 };
 
-/** One ID of the panel, a workspace or a referent, with its name and, for a referent, the workspace it may share with. */
+/**
+ * One ID of the panel, a workspace or a referent, with its name and, for a referent, the workspace it may share with.
+ */
 type Assigned = { id: string; label: string; workspace?: string };
 
 /**
  * The accesses that decide the workspace and the document of `chunk`, for listing, granting, changing and revoking
- * roles, to everyone, to signed-in users, and to each user. Only an owner of an access changes its roles; the others see
- * them. While the document's referent names the access of the workspace, the two share their roles, until an owner gives
- * the referent an access of its own, which starts with the same grants and then decides the document alone.
+ * roles, to everyone, to signed-in users, and to each user. Only an owner of an access changes its roles; the others
+ * see them. While the document's referent names the access of the workspace, the two share their roles, until an owner
+ * gives the referent an access of its own, which starts with the same grants and then decides the document alone.
  */
 export function AccessPanel(props: {
   session: ClientSession;

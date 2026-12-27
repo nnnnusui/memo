@@ -56,5 +56,5 @@ export type Origin = { kind: "fresh" } | { kind: "cache" } | { kind: "pending" |
 const originFrom = (source: LayerSource | undefined, live: boolean): Origin =>
   source === undefined ? { kind: live ? "fresh" : "cache" } : { kind: source.layer, command: source.command };
 
-/** Reading where the parts of a replica's state come from, through its layers. */
+/** */
 export const Layers = { partsOf, originOf, originFrom };

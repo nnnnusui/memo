@@ -71,7 +71,9 @@ export const assignmentChangesOf = async (event: StoredEvent, reader: Assignment
   const kind = kindOf(event.stream);
   const target = { kind: "assignment", id } as const;
 
-  /** The assignment of a new ID as a copy of that of `followed`; none when that has none, so the ID stays unreadable. */
+  /**
+   * The assignment of a new ID as a copy of that of `followed`; none when that has none, so the ID stays unreadable.
+   */
   const copy = async (
     followed: string | undefined, attributesOf: (followed: AssignmentAttributes) => AssignmentAttributes,
   ): Promise<AssignmentChange[]> => {

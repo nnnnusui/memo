@@ -33,10 +33,10 @@ const startDemo = (): Demo => {
 };
 
 /**
- * The prototype, at `#/prototype`: clients editing the same text chunk through a server that runs in the page, A and B to start with.
- * A pane signs in or out by replacing its session with a new one, since what it may read changes; another pane can
- * be added, signed out as a guest. The toasts of every pane show at the bottom right of the screen. Starting the demo waits until the app runs in the browser, so prerendering the shell starts
- * nothing.
+ * The prototype, at `#/prototype`: clients editing the same text chunk through a server that runs in the page, A and B
+ * to start with. A pane signs in or out by replacing its session with a new one, since what it may read changes;
+ * another pane can be added, signed out as a guest. The toasts of every pane show at the bottom right of the screen.
+ * Starting the demo waits until the app runs in the browser, so prerendering the shell starts nothing.
  */
 export function Prototype() {
   const [demo, setDemo] = createSignal<Demo>();

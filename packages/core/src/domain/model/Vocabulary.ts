@@ -48,9 +48,7 @@ export type SystemStyle = (typeof SystemStyle)[keyof typeof SystemStyle];
 export type StyleRef = { kind: "system"; name: SystemStyle } | { kind: "referent"; id: ReferentId };
 
 export const StyleRef = {
-  /** The system's style `name`. */
   system: (name: SystemStyle): StyleRef => ({ kind: "system", name }),
-  /** Whether `style` is the system's style `name`. */
   is: (style: StyleRef | undefined, name: SystemStyle): boolean => style?.kind === "system" && style.name === name,
   /**
    * A string that names `style`, for a key or an attribute.

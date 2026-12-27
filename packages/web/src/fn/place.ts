@@ -6,7 +6,6 @@ export type PlaceRect = { left: number; top: number; right: number; bottom: numb
 /**
  * Where a box goes, on which side of the anchor, and where along the box an arrow points at the anchor: across it
  * (`arrowX`) below or above the anchor, down it (`arrowY`) beside it.
- *
  */
 export type Placement
   = | { x: number; y: number; side: "top" | "bottom"; arrowX: number }
@@ -14,9 +13,8 @@ export type Placement
 
 /**
  * Places a box of `size` next to `anchor` like a tooltip: below it, above it when only that fits, otherwise on the
- * roomier side; aligned to its left edge, and clamped into the viewport keeping `margin` where it fits.
- * The arrow points at the middle of the span the box shares with the anchor horizontally, `arrowInset` from its ends.
- *
+ * roomier side; aligned to its left edge, and clamped into the viewport keeping `margin` where it fits. The arrow
+ * points at the middle of the span the box shares with the anchor horizontally, `arrowInset` from its ends.
  */
 export const placeNear = (
   anchor: PlaceRect,
@@ -82,7 +80,6 @@ export const placeAboveStart = (
  * Places a box of `size` beside `anchor` like a tooltip: to its right, to its left when only that fits, otherwise on
  * the roomier side; centered on it vertically, and clamped into the viewport keeping `margin` where it fits. The arrow
  * points at the middle of the span the box shares with the anchor vertically, `arrowInset` from its ends.
- *
  */
 export const placeBeside = (
   anchor: PlaceRect,
@@ -105,7 +102,6 @@ export const placeBeside = (
 /**
  * A `clip-path` covering the viewport except `rect` grown by `padding`, for a backdrop leaving the anchor uncovered
  * (and reachable by the pointer): the viewport, then the hole traced the other way round.
- *
  */
 export const spotlightClipPath = (rect: PlaceRect, padding = 4) => {
   const [left, top, right, bottom] = [rect.left - padding, rect.top - padding, rect.right + padding, rect.bottom + padding];

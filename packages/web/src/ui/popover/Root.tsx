@@ -25,7 +25,6 @@ export const usePopoverContext = () => {
 /**
  * Holds whether the popover is open, uncontrolled unless `open` is given; `onOpenChange` is told every change asked
  * for, such as closing by Escape or a press outside. Renders no element of its own.
- *
  */
 export const Root = (p: ParentProps<{
   open?: boolean;

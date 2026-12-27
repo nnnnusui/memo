@@ -5,7 +5,8 @@ export type SteadyTiming = { delay: number; minimum: number };
 
 /**
  * A switch that follows `update` without flickering: it turns on only once the input has held for `delay`, so a brief
- * one never shows, and once on it stays on for `minimum` at least, so it never blinks. `set` is called with each change.
+ * one never shows, and once on it stays on for `minimum` at least, so it never blinks. `set` is called with each
+ * change.
  * @example
  *   const indicator = steadySwitch((on) => (element.hidden = !on), { delay: 300, minimum: 600 });
  *   indicator.update(true); // turns on 300 ms later, unless updated to false before

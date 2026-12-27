@@ -33,8 +33,9 @@ const markStatusOf = (session: ClientSession, link: LinkState): MarkStatus | und
 
 /**
  * One text chunk to edit and annotate: its text, edited in place with tooltips on its annotated spans, and below it the
- * annotate panel for a selection, which works while the text is read as long as the user may write. The client's own pending and rejected edits are shown in the text. The main text and the details of a referent are both shown this way. It reads the
- * text chunk, the links on it, and the referents of its marks, while it is shown.
+ * annotate panel for a selection, which works while the text is read as long as the user may write. The client's own
+ * pending and rejected edits are shown in the text. The main text and the details of a referent are both shown this
+ * way. It reads the text chunk, the links on it, and the referents of its marks, while it is shown.
  */
 export function TextChunkView(props: {
   session: ClientSession;

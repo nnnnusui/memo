@@ -310,7 +310,7 @@ describe("learning notes", () => {
     expect(link.target).toEqual({ kind: "referent", id: topic, alias });
     expect(referent.aliases[alias]).toBe("ES");
 
-    // The anchor survives a move of the annotated text, since it refers to the piece, not to an offset in the text chunk.
+    // The anchor survives a move of the annotated text, since it refers to the piece, not to an offset in the chunk.
     await t.send(t.chunk(id), "moveRange", { from: at(sentence, 0), to: at(sentence, 3), after: at(sentence, 17) });
     expect(await t.text(id)).toBe("状態をイベントから組み立てるESでは");
     expect(link.source).toEqual({ kind: "text", chunk: id, start: at(sentence, 0), end: at(sentence, 1) });

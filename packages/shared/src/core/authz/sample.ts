@@ -30,7 +30,9 @@ const createStates = <State>(aggregate: AnyAggregate) => {
   return { send, load: async (id: string) => states.get(id) };
 };
 
-/** Book `b` with the access `a`, owned by alice, where bob reads, which its page `p` and its draft page `d` name too. */
+/**
+ * Book `b` with the access `a`, owned by alice, where bob reads, which its page `p` and its draft page `d` name too.
+ */
 export const sample = () => {
   const accesses = createStates<AccessState<SampleRole>>(createAccess<SampleRole>("owner") as unknown as AnyAggregate);
   const assignments = createStates<AssignmentState<SampleAttributes>>(createAssignment<SampleAttributes>() as unknown as AnyAggregate);
