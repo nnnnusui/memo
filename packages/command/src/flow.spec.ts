@@ -18,7 +18,8 @@ import { Command, type AnyCommand, type Target } from "@/shared/core/es/runtime/
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
 import { createAccessControl } from "./AccessControl";
-import { createCommandBus, type DispatchResult } from "@/shared/core/app/server/CommandBus";
+import { createAssignmentIndex } from "./AssignmentIndex";
+import { createCommandBus, createLoader, type DispatchResult } from "@/shared/core/app/server/CommandBus";
 import { createMemoryEventStore } from "@/shared/core/infra/EventStore";
 import { createProcessRunner } from "@/shared/core/app/server/ProcessRunner";
 
@@ -203,7 +204,7 @@ describe("concurrent clients", () => {
 describe("cross-chunk move", () => {
   const setupMove = () => {
     const t = setup();
-    const runner = createProcessRunner<MoveState>({ store: t.store, bus: t.bus, process: CrossChunkMove });
+    const runner = createProcessRunner<MoveState>({ feed: t.store, bus: t.bus, process: CrossChunkMove });
     return { ...t, runner };
   };
 
@@ -344,8 +345,13 @@ describe("domain checks", () => {
 describe("access control", () => {
   it("accepts a commenter's comment with its details, and rejects the same commenter's text edit", async () => {
     const store = createMemoryEventStore();
-    const access = createAccessControl({ store });
-    const bus = createCommandBus({ store, aggregates, authorize: access.authorize, effects: access.effects });
+    const load = createLoader({ store, aggregates });
+    const index = createAssignmentIndex();
+    store.subscribe((events) => {
+      for (const event of events) index.apply(event);
+    });
+    const access = createAccessControl({ load, followersOf: index.followersOf });
+    const bus = createCommandBus({ store, aggregates, load, authorize: access.authorize, effects: access.effects });
     const alice = Actor.user("alice");
     const bob = Actor.user("bob");
     const send = (actor: typeof alice) => async (target: Target, kind: string, payload: unknown) =>

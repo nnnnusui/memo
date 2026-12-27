@@ -1,9 +1,9 @@
 import type { StandardSchemaV1 } from "@/shared/type/struct/StandardSchema";
 
-import type { StreamFacts } from "../Facts";
+import { Facts, type StreamFacts } from "../Facts";
 
 import type { AnyCommand, Target } from "./Command";
-import type { AnyEvent } from "./Event";
+import type { AnyEvent, StoredEvent } from "./Event";
 
 /**
  * An aggregate as the bus and the replicas see it: the `handle` and `apply` of a domain entity, with the state left
@@ -31,6 +31,16 @@ export type AnyAggregate = {
 
 /** An aggregate as loaded from its stream: its state, and the facts of the stream. */
 export type Loaded = { state: unknown; facts: StreamFacts };
+
+export const Loaded = {
+  /** A stream with no events. */
+  empty: { state: undefined, facts: Facts.empty } as Loaded,
+  /** `loaded` after `events`, the next ones of its stream. Without `aggregate` only the facts change. */
+  fold: (aggregate: AnyAggregate | undefined, loaded: Loaded, events: readonly StoredEvent[]): Loaded => ({
+    state: aggregate ? events.reduce<unknown>((state, event) => aggregate.apply(state, event), loaded.state) : loaded.state,
+    facts: events.reduce(Facts.apply, loaded.facts),
+  }),
+};
 
 /**
  * What `check` is given: the command, its target and the facts of the target's stream, such as who created it, and the

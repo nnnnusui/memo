@@ -9,14 +9,20 @@ export type EventListener = (events: readonly StoredEvent[]) => void;
 export type EventStore = {
   /** The events of `stream` after revision `after`, in order. */
   read: (stream: string, after?: number) => Promise<StoredEvent[]>;
-  /** Appends `events` if the stream is still at `expectedRevision`, and notifies the listeners. */
+  /** Appends `events` if the stream is still at `expectedRevision`. */
   append: (stream: string, expectedRevision: number, events: readonly AnyEvent[]) => Promise<AppendResult>;
+  /** The events of `stream` that came from commands with `idempotencyKey`, of any actor, in order. */
+  findByKey: (stream: string, idempotencyKey: string) => Promise<StoredEvent[]>;
+};
+
+/** Tells of the events appended to a store that runs in the same process. */
+export type EventFeed = {
   /** Calls `listener` with the events of every later append. Returns the function that stops it. */
   subscribe: (listener: EventListener) => () => void;
 };
 
 /** An event store in memory, for tests and local development. */
-export const createMemoryEventStore = (): EventStore => {
+export const createMemoryEventStore = (): EventStore & EventFeed => {
   const streams = new Map<string, StoredEvent[]>();
   const listeners = new Set<EventListener>();
   return {
@@ -31,6 +37,8 @@ export const createMemoryEventStore = (): EventStore => {
       for (const listener of listeners) listener(stored);
       return { ok: true, revision: expectedRevision + events.length };
     },
+    findByKey: async (stream, idempotencyKey) =>
+      (streams.get(stream) ?? []).filter((event) => event.metadata.idempotencyKey === idempotencyKey),
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);

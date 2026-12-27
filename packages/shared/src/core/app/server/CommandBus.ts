@@ -1,8 +1,7 @@
 import { Actor } from "@/shared/core/es/Actor";
 import { DomainEvent } from "@/shared/core/es/DomainEvent";
-import { Facts } from "@/shared/core/es/Facts";
 import type { Authority } from "@/shared/core/es/DomainCommand";
-import type { AnyAggregate, Loaded } from "@/shared/core/es/runtime/Aggregate";
+import { Loaded, type AnyAggregate } from "@/shared/core/es/runtime/Aggregate";
 import { streamOf, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
 import type { AnyEvent, StoredEvent } from "@/shared/core/es/runtime/Event";
 import { uuidv7 } from "@/shared/fn/uuidv7";
@@ -35,10 +34,19 @@ export type Effect = { target: Target; command: AnyCommand };
 
 export type DispatchResult = { ok: true; events: StoredEvent[] } | { ok: false; error: BusError };
 
+/** Reads what a target is now. */
+export type Loader = (target: Target) => Promise<Loaded>;
+
+/** A loader that applies every event of the target's stream in `store`. */
+export const createLoader = (p: {
+  store: Pick<EventStore, "read">;
+  aggregates: Readonly<Record<string, AnyAggregate>>;
+}): Loader => async (target) => Loaded.fold(p.aggregates[target.kind], Loaded.empty, await p.store.read(streamOf(target)));
+
 export type CommandBus = {
   /** Handles `command` on `target` as sent by `actor`, which the caller takes from the connection. */
   dispatch: (target: Target, command: AnyCommand, actor: Actor) => Promise<DispatchResult>;
-  load: (target: Target) => Promise<Loaded>;
+  load: Loader;
 };
 
 /**
@@ -64,28 +72,19 @@ export type CommandBus = {
  * - `effects`, when given, names the commands each appended event leads to, such as the assignment of an ID it creates,
  *   read from what is stored once the event is. The bus sends them as the system actor, with the effects of their own
  *   events, before it answers, so the sender's next command finds them; one that fails is not retried.
+ * - `load` reads the target and what `check` asks for, by default from every event of the stream in `store`. One that
+ *   is behind the store for the target makes the append conflict, and is asked again.
  */
 export const createCommandBus = (p: {
   store: EventStore;
   aggregates: Readonly<Record<string, AnyAggregate>>;
+  load?: Loader;
   authorize?: (request: AuthorizeRequest) => Promise<Authorization>;
   effects?: (event: StoredEvent) => Promise<readonly Effect[]> | readonly Effect[];
   now?: () => number;
 }): CommandBus => {
   const now = p.now ?? Date.now;
-
-  const load = async (target: Target) => {
-    const aggregate = p.aggregates[target.kind];
-    const events = await p.store.read(streamOf(target));
-    const state = aggregate ? events.reduce<unknown>((s, e) => aggregate.apply(s, e), undefined) : undefined;
-    return { state, facts: events.reduce(Facts.apply, Facts.empty), events };
-  };
-
-  /** `target` as `check` and the bus's callers see it, without its events. */
-  const loaded = async (target: Target): Promise<Loaded> => {
-    const { state, facts } = await load(target);
-    return { state, facts };
-  };
+  const load = p.load ?? createLoader(p);
 
   const dispatch = async (target: Target, sent: AnyCommand, actor: Actor): Promise<DispatchResult> => {
     const { authority: _claimed, ...metadata } = sent.metadata;
@@ -108,16 +107,16 @@ export const createCommandBus = (p: {
       }
     }
     for (;;) {
-      const { state, facts, events: past } = await load(target);
+      const { state, facts } = await load(target);
       const streamRevision = facts.revision;
       const key = command.metadata.idempotencyKey;
       const done = key === undefined
         ? []
-        : past.filter((event) => event.metadata.idempotencyKey === key && Actor.is(event.metadata.actor, actor));
+        : (await p.store.findByKey(streamOf(target), key)).filter((event) => Actor.is(event.metadata.actor, actor));
       if (done.length > 0) return { ok: true, events: done };
 
       if (aggregate.check) {
-        const checked = await aggregate.check({ target, command, facts, load: loaded });
+        const checked = await aggregate.check({ target, command, facts, load });
         if (!checked.ok) return { ok: false, error: { kind: "rejected", error: checked.error } };
       }
 
@@ -161,6 +160,6 @@ export const createCommandBus = (p: {
 
   return {
     dispatch,
-    load: loaded,
+    load,
   };
 };

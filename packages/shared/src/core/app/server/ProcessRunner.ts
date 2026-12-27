@@ -4,7 +4,7 @@ import type { ProcessCommand, ProcessInput, ProcessManager } from "@/shared/core
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
 import type { CommandBus } from "./CommandBus";
-import type { EventStore } from "../../infra/EventStore";
+import type { EventFeed } from "../../infra/EventStore";
 
 export type ProcessRunner<State> = {
   get: (id: string) => State | undefined;
@@ -24,7 +24,7 @@ export type ProcessRunner<State> = {
  * Inputs are handled one at a time, in the order they arrive. Process states are kept in memory only.
  */
 export const createProcessRunner = <State>(p: {
-  store: EventStore;
+  feed: EventFeed;
   bus: CommandBus;
   process: ProcessManager<State>;
   maxAttempts?: number;
@@ -62,7 +62,7 @@ export const createProcessRunner = <State>(p: {
     for (const command of result.commands) await send(command, id, cause);
   };
 
-  const unsubscribe = p.store.subscribe((events) => {
+  const unsubscribe = p.feed.subscribe((events) => {
     for (const event of events) {
       queue = queue.then(() => handle({ kind: "event", event })).catch((error: unknown) => {
         errors.push(error);

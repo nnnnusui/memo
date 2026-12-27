@@ -18,7 +18,7 @@ describe("outbox", () => {
     const store = createMemoryEventStore();
     const log: string[] = [];
     startOutbox({
-      store,
+      feed: store,
       sink: {
         receive: async ([event]) => {
           log.push(`start ${event!.stream}`);
@@ -40,7 +40,7 @@ describe("outbox", () => {
     const received: StoredEvent[] = [];
     let failing = true;
     const outbox = startOutbox({
-      store,
+      feed: store,
       sink: {
         receive: async (events) => {
           if (failing) throw new Error("down");

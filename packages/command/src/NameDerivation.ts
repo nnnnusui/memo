@@ -2,7 +2,7 @@ import { Actor } from "@/shared/core/es/Actor";
 import { Command } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 import type { CommandBus } from "@/shared/core/app/server/CommandBus";
-import type { EventStore } from "@/shared/core/infra/EventStore";
+import type { EventFeed } from "@/shared/core/infra/EventStore";
 
 import type { ReferentId } from "@/core/domain/id";
 import { createNameIndex } from "@/core/domain/readModel/NameIndex";
@@ -16,7 +16,7 @@ export type NameDerivation = {
 };
 
 /**
- * Keeps each referent's derived name in step with the body of its details: it follows the events of `store` in a name
+ * Keeps each referent's derived name in step with the body of its details: it follows the events of `feed` in a name
  * index and, when an event changes the name a referent derives, sends it `deriveName` as the system actor, which only
  * the system may send. It reads what the server stored, so the name follows the final text whoever wrote it, and it
  * sends a name only when it differs from the one the referent holds and from the last it sent, so typing further in
@@ -25,7 +25,7 @@ export type NameDerivation = {
  * Like the process runner, it handles events one batch at a time, in the order they arrive, and keeps its index in
  * memory, so it starts with an empty store.
  */
-export const startNameDerivation = (p: { store: EventStore; bus: CommandBus }): NameDerivation => {
+export const startNameDerivation = (p: { feed: EventFeed; bus: CommandBus }): NameDerivation => {
   const index = createNameIndex();
   const sent = new Map<ReferentId, string | undefined>();
   const errors: unknown[] = [];
@@ -48,7 +48,7 @@ export const startNameDerivation = (p: { store: EventStore; bus: CommandBus }): 
     }
   };
 
-  const unsubscribe = p.store.subscribe((events) => {
+  const unsubscribe = p.feed.subscribe((events) => {
     queue = queue.then(() => handle(events)).catch((error: unknown) => {
       errors.push(error);
     });

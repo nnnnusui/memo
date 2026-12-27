@@ -1,6 +1,6 @@
 import type { StoredEvent } from "../../es/runtime/Event";
 import type { EventSink } from "../../es/runtime/EventSink";
-import type { EventStore } from "../../infra/EventStore";
+import type { EventFeed } from "../../infra/EventStore";
 
 export type Outbox = {
   /** Why the sink refused a batch, one entry per failed attempt. */
@@ -9,11 +9,11 @@ export type Outbox = {
 };
 
 /**
- * Sends `sink` each batch appended to `store` from now on, one at a time, in the order they were stored. A batch the
+ * Sends `sink` each batch `feed` tells of from now on, one at a time, in the order they were stored. A batch the
  * sink rejects is kept, and sent again before the later ones when the next one is stored. Batches are kept in memory,
  * so those not yet accepted are lost with it.
  */
-export const startOutbox = (p: { store: EventStore; sink: EventSink }): Outbox => {
+export const startOutbox = (p: { feed: EventFeed; sink: EventSink }): Outbox => {
   const batches: (readonly StoredEvent[])[] = [];
   const errors: unknown[] = [];
   let sending = false;
@@ -34,7 +34,7 @@ export const startOutbox = (p: { store: EventStore; sink: EventSink }): Outbox =
     }
   };
 
-  const unsubscribe = p.store.subscribe((events) => {
+  const unsubscribe = p.feed.subscribe((events) => {
     batches.push(events);
     void send();
   });
