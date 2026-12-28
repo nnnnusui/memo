@@ -66,7 +66,7 @@ browser ─each request, with the cookie─▶ worker ─▶ User DO: is the ses
 - [x] `workspacesOf`.
 - [x] Web: signing in and out in the notebook, the account menu with the user's ID and sessions, what shows when a
   session ends, and choosing a workspace.
-- [ ] The architecture, the Glossary, the Readme and the TODO.
+- [x] The architecture, the Glossary, the Readme and the TODO.
 - [ ] A login with Google itself.
 
 ## Test Cases

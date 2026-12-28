@@ -100,6 +100,8 @@ The command bus asks the policy about each command before handling it. Every ID 
 | Term | Meaning | In code |
 | --- | --- | --- |
 | Actor | Who sends a command: a user, set by the server from the connection; anonymous, a guest whose connection is not signed in, named by its guest ID; or the system, for the commands of a process manager. Recorded in the metadata of the command's events | `Actor` |
+| User ID | What names a user in grants and events: a hash of the provider and of its ID for the user, in the form of a UUID | `userIdOf` |
+| Session | A browser in which a user is signed in, until they sign out, there or from another, or do not use it for 30 days | `Session`, `UserDO` |
 | Guest | An anonymous actor, named by the ID the server issued with a secret token; a client that presents the token again is the same guest | `Actor.anonymous`, `createGuestRegistry` |
 | Workspace | A container: the referents and documents of a group of people | `Workspace` aggregate, `WorkspaceId` |
 | Access | A set of grants by user and by group, shared by the IDs whose assignments name it, and belonging to one workspace: what a user calls a permission tag. A workspace is created with one of its own | `Access`, made by `createAccess`; `WorkspaceAccess` |

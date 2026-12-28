@@ -16,3 +16,10 @@ pnpm test   # vitest over every package but the lint plugin
 pnpm test:lint-plugins  # the lint plugin's tests, which run Oxlint
 pnpm test:e2e  # browser tests of the web prototype (Playwright), on servers of their own
 ```
+
+In development you sign in by any name. To sign in with Google too, register an OAuth client of the type "Web application" in the [Google Cloud console](https://console.cloud.google.com/auth/clients) with the redirect URI `http://localhost:3000/api/login/callback`, and write it to `packages/worker/.dev.vars`, which Git ignores:
+
+```sh
+GOOGLE_CLIENT_ID=...
+GOOGLE_CLIENT_SECRET=...
+```
