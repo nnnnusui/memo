@@ -10,12 +10,14 @@ export default defineConfig({
       PROJECTION: bindings.durableObject({ worker: "memo", exportName: "ProjectionDO" }),
       FANOUT: bindings.durableObject({ worker: "memo", exportName: "FanoutDO" }),
       REALTIME: bindings.durableObject({ worker: "memo", exportName: "RealtimeDO" }),
+      USER: bindings.durableObject({ worker: "memo", exportName: "UserDO" }),
     },
     exports: {
       AggregateDO: exports.durableObject({ storage: "sqlite" }),
       ProjectionDO: exports.durableObject({ storage: "sqlite" }),
       FanoutDO: exports.durableObject({ storage: "sqlite" }),
       RealtimeDO: exports.durableObject({ storage: "sqlite" }),
+      UserDO: exports.durableObject({ storage: "sqlite" }),
     },
   },
 });

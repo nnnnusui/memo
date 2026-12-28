@@ -6,13 +6,20 @@ import type { Loaded } from "@/shared/core/es/runtime/Aggregate";
 import type { AnyCommand, Target } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
-/** The Durable Objects the Worker is bound to: `REALTIME` one for every connection, the others for every ID. */
-export type Env = {
+/**
+ * The Durable Objects the Worker is bound to: `REALTIME` one for every connection, `USER` for every user, and the others
+ * for every ID.
+ */
+export type DurableObjects = {
   AGGREGATE: DurableObjectNamespace;
   PROJECTION: DurableObjectNamespace;
   FANOUT: DurableObjectNamespace;
   REALTIME: DurableObjectNamespace;
+  USER: DurableObjectNamespace;
 };
+
+/** */
+export type Env = DurableObjects;
 
 /** The text of pieces, by their IDs. */
 export type PieceTexts = Readonly<Record<string, string>>;
@@ -83,6 +90,26 @@ export type FanoutRpc = {
 export type RealtimeRpc = {
   /** Whether the connection is open, so that `push` was sent. */
   push: (push: Push) => Promise<boolean>;
+  /** Closes the connection, as the session it was opened with ended. */
+  end: () => Promise<void>;
+};
+
+/** A session of a user. `browser` is the `User-Agent` it began with, and `used` is exact to a day. */
+export type SessionSummary = { id: string; browser: string; began: number; used: number };
+
+/** What the User DO of a user answers. */
+export type UserRpc = {
+  /** Begins a session of the user, who is called `name` from now on. `secret` is told this once. */
+  signIn: (name: string, browser: string) => Promise<{ session: string; secret: string }>;
+  /** The user, if `session` has not ended and `secret` is its own. Counts as a use of it. */
+  resume: (session: string, secret: string) => Promise<{ name: string } | undefined>;
+  /** The latest used first. */
+  sessions: () => Promise<SessionSummary[]>;
+  /** Ends each of `sessions`, and closes the connections opened with it. */
+  end: (sessions: readonly string[]) => Promise<void>;
+  /** Tells that `connection` was opened with `session`. Answers whether the session is there still. */
+  connected: (connection: string, session: string) => Promise<boolean>;
+  disconnected: (connection: string) => Promise<void>;
 };
 
 // The types that a stub derives from a class replace `unknown` payloads by `never`, so the contracts are named here.
@@ -99,6 +126,9 @@ export const fanoutOf = (env: Env, id: string): FanoutRpc => env.FANOUT.getByNam
 /** */
 export const realtimeOf = (env: Env, connection: string): RealtimeRpc =>
   env.REALTIME.getByName(connection) as unknown as RealtimeRpc;
+
+/** */
+export const userOf = (env: Env, id: string): UserRpc => env.USER.getByName(id) as unknown as UserRpc;
 
 /** The target whose stream is named `stream`. */
 export const targetOf = (stream: string): Target => {

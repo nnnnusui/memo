@@ -1,4 +1,3 @@
-import { exports } from "cloudflare:workers";
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { expect, it } from "vitest";
 
@@ -8,10 +7,7 @@ import { Details, ReferentId, WorkspaceId } from "@/core/domain/id";
 import type { Actor } from "@/shared/core/es/Actor";
 import { uuidv7 } from "@/shared/fn/uuidv7";
 
-import { alice, eventually, newWorkspace, send, stubOf } from "./testing";
-
-type Entry = { default: { fetch: (url: string, init?: RequestInit) => Promise<Response> } };
-const request = (path: string, init?: RequestInit) => (exports as unknown as Entry).default.fetch(`http://memo.test${path}`, init);
+import { alice, eventually, newWorkspace, request, send, stubOf } from "./testing";
 
 /** A client of `user` with an open connection, and every push it got. */
 const connect = async (user: string) => {

@@ -1,4 +1,4 @@
-import { createValidate } from "typia";
+import { createValidate, type tags } from "typia";
 
 import { aggregates } from "@/core/app/common/aggregates";
 import { isAnswerKind, type Topic, type TopicRead } from "@/core/app/common/Topic";
@@ -6,13 +6,16 @@ import { Actor } from "@/shared/core/es/Actor";
 import type { AnyCommand, Target } from "@/shared/core/es/runtime/Command";
 import { Id } from "@/shared/type/struct/Id";
 
-import { aggregateOf, fanoutOf, projectionOf, targetOf, type Env } from "./Env";
+import { aggregateOf, fanoutOf, projectionOf, targetOf, userOf, type Env } from "./Env";
 import { guestOf } from "./Guest";
+import { connectRequest } from "./RealtimeDO";
+import { Session, userIdOf } from "./Session";
 
 export { AggregateDO } from "./AggregateDO";
 export { FanoutDO } from "./FanoutDO";
 export { ProjectionDO } from "./ProjectionDO";
 export { RealtimeDO } from "./RealtimeDO";
+export { UserDO } from "./UserDO";
 
 /** What the entry itself reads; the aggregate the command is sent to validates the rest. */
 type CommandRequest = {
@@ -25,16 +28,21 @@ const validateRequest = createValidate<CommandRequest>();
 const validateGuest = createValidate<{ token?: string }>();
 
 /**
- * Who sends `request`, in development only, as nobody is authenticated yet and a production build answers no request:
- * the user the `Development-User` header names, percent-encoded, else the guest whose token the `Guest-Token` header
- * holds, else the user `developer`.
+ * Who the headers of the prototype name, in a development build only: the user in `Development-User`, percent-encoded,
+ * else the guest whose token is in `Guest-Token`.
  */
-const actorOf = async (request: Request): Promise<Actor | undefined> => {
+const namedActorOf = async (request: Request): Promise<Actor | undefined> => {
   if (!import.meta.env.DEV) return undefined;
   const user = request.headers.get("Development-User");
   if (user) return Actor.user(decodeURIComponent(user));
   const token = request.headers.get("Guest-Token");
-  return token ? (await guestOf(token)).actor : Actor.user("developer");
+  return token ? (await guestOf(token)).actor : undefined;
+};
+
+/** Whether `request` may change something for its cookie: a browser names the page that sends it, if not in a `GET`. */
+const fromOwnPage = (request: Request, url: URL): boolean => {
+  if (request.method === "GET" && request.headers.get("Upgrade") === null) return true;
+  return [null, url.origin].includes(request.headers.get("Origin"));
 };
 
 const known = (target: Target): boolean => Object.hasOwn(aggregates, target.kind) && Id.is(target.id);
@@ -86,18 +94,67 @@ const handleTopics = async (request: Request, env: Env, actor: Actor, path: stri
   return new Response(null, { status: 204 });
 };
 
-const handleConnect = (request: Request, env: Env, connection: string): Response | Promise<Response> => {
+const handleConnect = async (request: Request, env: Env, session: Session | undefined, params: URLSearchParams): Promise<Response> => {
   if (request.headers.get("Upgrade") !== "websocket") return refuse(426, { kind: "webSocketOnly" });
-  return Id.is(connection) ? env.REALTIME.getByName(connection).fetch(request) : refuse(400, { kind: "invalid" });
+  const connection = params.get("connection") ?? "";
+  if (!Id.is(connection)) return refuse(400, { kind: "invalid" });
+  const user = params.get("user");
+  // The prototype names no user: a browser sends no headers of the page's choosing as it opens a WebSocket.
+  const allowed = user === null ? import.meta.env.DEV : session?.user === user;
+  if (!allowed) return refuse(401, { kind: "unauthenticated" });
+  return env.REALTIME.getByName(connection).fetch(connectRequest(request, connection, user === null ? undefined : session));
+};
+
+const handleSession = (request: Request, session: Session | undefined): Response => {
+  const logins = import.meta.env.DEV ? ["development"] : [];
+  if (!session) return Response.json({ user: null, logins });
+  return Response.json({ user: { id: session.user, name: session.name }, logins }, { headers: { "Set-Cookie": Session.renew(request) } });
+};
+
+const validateLogin = createValidate<{ name: string & tags.MinLength<1> & tags.MaxLength<100> }>();
+
+const handleDevelopmentLogin = async (request: Request, env: Env): Promise<Response> => {
+  const body = validateLogin(await request.json().catch(() => undefined));
+  if (!body.success) return refuse(400, { kind: "invalid" });
+  const { name } = body.data;
+  const user = { id: await userIdOf("development", name), name };
+  return Response.json({ user }, { headers: { "Set-Cookie": await Session.begin(request, env, user) } });
+};
+
+const validateEnd = createValidate<{ sessions: string[] }>();
+
+/** The requests about the session itself, which nobody but its user sends. `undefined` for any other. */
+const handleAccount = async (request: Request, env: Env, route: string, session: Session): Promise<Response | undefined> => {
+  const account = userOf(env, session.user);
+  switch (route) {
+    case "POST /logout":
+      await account.end([session.id]);
+      return new Response(null, { status: 204, headers: { "Set-Cookie": Session.clear(request) } });
+    case "GET /sessions":
+      return Response.json((await account.sessions()).map((each) => ({ ...each, current: each.id === session.id })));
+    case "POST /sessions/end": {
+      const body = validateEnd(await request.json().catch(() => undefined));
+      if (!body.success) return refuse(400, { kind: "invalid" });
+      await account.end(body.data.sessions);
+      return new Response(null, { status: 204 });
+    }
+  }
 };
 
 /**
- * The HTTP entry:
+ * The HTTP entry. A request comes from the user of its session cookie, if it has one, and is refused with status 401
+ * without, except where told. `Expected-User` names the user the page shows, and a cookie of another is as none.
  *
+ * - `GET /session` answers `{ user, logins }`: the user, `null` when nobody is signed in, and the ways to sign in.
+ * - `POST /login/development` with `{ name }` signs in as the user of that name, in a development build only.
+ * - `POST /logout` ends the session.
+ * - `GET /sessions` answers the sessions of the user, one of them `current`, and `POST /sessions/end` with `{ sessions }`
+ *   ends those.
  * - `POST /command` with `{ target, command }` answers what the command bus decided, a refusal too, with status 200.
- * - `POST /guest` with `{ token }`, or without a token, answers the guest it names and the token to keep.
- * - `GET /connect?connection=<id>` opens the WebSocket of a connection, which the client names by a new UUID that it
- *   tells no one. It carries each `Push`, and nothing from the client but `ping`.
+ * - `POST /guest` with `{ token }`, or without a token, answers the guest it names and the token to keep, in a
+ *   development build only.
+ * - `GET /connect?connection=<id>&user=<id>` opens the WebSocket of a connection, which the client names by a new UUID
+ *   that it tells no one. It carries each `Push`, and nothing from the client but `ping`. It closes when the session ends.
  * - `POST /subscribe` with `{ connection, topics }` has the topics pushed to an open connection from now on, and answers
  *   what each is now, as `[{ topic, read }]`. `POST /read` answers the same without subscribing.
  * - `POST /unsubscribe` with `{ connection, topics }` ends it.
@@ -106,18 +163,30 @@ const handleConnect = (request: Request, env: Env, connection: string): Response
  */
 export default {
   fetch: async (request, env) => {
-    const actor = await actorOf(request);
-    if (!actor) return refuse(401, { kind: "unauthenticated" });
-    const { pathname, searchParams } = new URL(request.url);
-    if (request.method === "POST" && pathname === "/command") return handleCommand(request, env, actor);
-    if (request.method === "GET" && pathname === "/connect") return handleConnect(request, env, searchParams.get("connection") ?? "");
-    if (request.method === "POST" && ["/subscribe", "/unsubscribe", "/read"].includes(pathname)) {
-      return handleTopics(request, env, actor, pathname);
-    }
-    if (request.method === "POST" && pathname === "/guest") {
+    const url = new URL(request.url);
+    const { pathname } = url;
+    const route = `${request.method} ${pathname}`;
+    if (!fromOwnPage(request, url)) return refuse(403, { kind: "otherOrigin" });
+
+    if (import.meta.env.DEV && route === "POST /login/development") return handleDevelopmentLogin(request, env);
+    if (import.meta.env.DEV && route === "POST /guest") {
       const body = validateGuest(await request.json().catch(() => undefined));
       return body.success ? Response.json(await guestOf(body.data.token)) : refuse(400, { kind: "invalid" });
     }
+
+    const named = await namedActorOf(request);
+    const held = named ? undefined : await Session.of(request, env);
+    if (route === "GET /session") return handleSession(request, held);
+    const expected = request.headers.get("Expected-User");
+    const session = expected === null || expected === held?.user ? held : undefined;
+    if (route === "GET /connect") return handleConnect(request, env, session, url.searchParams);
+
+    const actor = named ?? (session && Actor.user(session.user));
+    if (!actor) return refuse(401, { kind: "unauthenticated" });
+    const answer = session && await handleAccount(request, env, route, session);
+    if (answer) return answer;
+    if (route === "POST /command") return handleCommand(request, env, actor);
+    if (["POST /subscribe", "POST /unsubscribe", "POST /read"].includes(route)) return handleTopics(request, env, actor, pathname);
     const [, kind, id] = /^\/streams\/([^/]+)\/([^/]+)$/.exec(pathname) ?? [];
     if (request.method === "GET" && kind !== undefined && id !== undefined) return handleRead({ kind, id }, env, actor);
     return refuse(404, { kind: "notFound" });
