@@ -1,0 +1,156 @@
+import { Actor } from "@/shared/core/es/Actor";
+import { streamOf } from "@/shared/core/es/runtime/Command";
+import type { StoredEvent } from "@/shared/core/es/runtime/Event";
+
+import type { DocumentId } from "../id";
+import type { Block } from "../model/Document";
+
+/** By stream, the revision of its oldest event read so far. A stream that is missing had no event to read then. */
+export type HistoryCursor = Readonly<Record<string, number>>;
+
+/** `from` and `to` are inclusive. */
+export type StreamChange = { stream: string; from: number; to: number };
+
+/** `actor` is missing when nobody made the changes but the system. */
+export type HistoryEntry = { actor?: Actor; began: number; ended: number; changes: readonly StreamChange[] };
+
+/** The latest entry first. `next` is missing at the end of the history. */
+export type HistoryPage = { entries: readonly HistoryEntry[]; next?: HistoryCursor };
+
+/**
+ * The latest events of `stream` before revision `before`, or of all when it is `undefined`, the latest first. As many
+ * as is convenient, and none only when there are none.
+ */
+export type ReadBefore = (stream: string, before: number | undefined) => Promise<readonly StoredEvent[]>;
+
+/** In milliseconds. */
+const longestPause = 10 * 60 * 1000;
+
+const isWithinPause = (later: StoredEvent, earlier: StoredEvent): boolean =>
+  later.metadata.timestamp - earlier.metadata.timestamp <= longestPause;
+
+const isOfSystem = ({ metadata: { actor } }: StoredEvent): boolean => actor === undefined || actor.kind === "system";
+
+async function* streamLatestFirst(read: ReadBefore, stream: string, before: number | undefined): AsyncGenerator<StoredEvent> {
+  for (let at = before; ;) {
+    const events = await read(stream, at);
+    if (events.length === 0) return;
+    yield* events;
+    at = events.at(-1)!.revision;
+  }
+}
+
+/** By time, but never against the order of a stream, whose times may go back a little. */
+async function* mergeLatestFirst(sources: readonly AsyncGenerator<StoredEvent>[]): AsyncGenerator<StoredEvent> {
+  const heads = await Promise.all(sources.map(async (source) => ({ source, event: (await source.next()).value as StoredEvent | undefined })));
+  for (;;) {
+    let latest: { source: AsyncGenerator<StoredEvent>; event: StoredEvent | undefined } | undefined;
+    for (const head of heads) {
+      if (head.event && (!latest?.event || head.event.metadata.timestamp > latest.event.metadata.timestamp)) latest = head;
+    }
+    if (!latest?.event) return;
+    yield latest.event;
+    latest.event = (await latest.source.next()).value as StoredEvent | undefined;
+  }
+}
+
+/**
+ * Each event of an actor with those of the system that followed from it, which come first. Those of the system that
+ * follow nothing within the pause are a run of their own.
+ */
+async function* runsOf(events: AsyncIterable<StoredEvent>): AsyncGenerator<StoredEvent[]> {
+  let run: StoredEvent[] = [];
+  for await (const event of events) {
+    const last = run.at(-1);
+    if (last && !isWithinPause(last, event)) {
+      yield run;
+      run = [];
+    }
+    run.push(event);
+    if (isOfSystem(event)) continue;
+    yield run;
+    run = [];
+  }
+  if (run.length > 0) yield run;
+}
+
+const joins = (entry: readonly StoredEvent[], run: readonly StoredEvent[]): boolean => {
+  const [later, latest] = [entry.at(-1)!, run[0]!];
+  const [actor, other] = [later.metadata.actor, run.at(-1)!.metadata.actor];
+  return isWithinPause(later, latest) && (Actor.is(actor, other) || (actor === undefined && other === undefined));
+};
+
+const entryOf = (events: readonly StoredEvent[]): HistoryEntry => {
+  const changes = new Map<string, StreamChange>();
+  for (const { stream, revision } of events) {
+    changes.set(stream, { stream, from: revision, to: changes.get(stream)?.to ?? revision });
+  }
+  const times = events.map(({ metadata }): number => metadata.timestamp);
+  const oldest = events.at(-1)!;
+  return {
+    ...(isOfSystem(oldest) ? {} : { actor: oldest.metadata.actor! }),
+    began: times.reduce((a, b) => Math.min(a, b)),
+    ended: times.reduce((a, b) => Math.max(a, b)),
+    changes: [...changes.values()],
+  };
+};
+
+const readAll = async (read: ReadBefore, stream: string): Promise<StoredEvent[]> => {
+  const events: StoredEvent[] = [];
+  for await (const event of streamLatestFirst(read, stream, undefined)) events.push(event);
+  return events;
+};
+
+/** Those that a block of the document holds or ever held. */
+const chunkStreamsOf = (events: readonly StoredEvent[]): string[] => {
+  const chunks = events.flatMap(({ kind, payload }) => {
+    if (kind !== "blockAdded") return [];
+    const { block } = payload as { block: Block };
+    return block.kind === "text" ? [streamOf({ kind: "textChunk", id: block.chunk })] : [];
+  });
+  return [...new Set(chunks)];
+};
+
+/**
+ * Up to `limit` entries before `before`, the `next` of the page read last, or the latest ones without it. Entries are
+ * joined by neighbors alone, so where a page starts does not change them. A stream that `read` gives nothing of, as the
+ * reader may not read it, is left out.
+ */
+const page = async (p: { document: DocumentId; before?: HistoryCursor | undefined; limit: number; read: ReadBefore }): Promise<HistoryPage> => {
+  const documentStream = streamOf({ kind: "document", id: p.document });
+  const documentEvents = await readAll(p.read, documentStream);
+  const next: Record<string, number> = {};
+  const sources = [documentStream, ...chunkStreamsOf(documentEvents)].flatMap((stream) => {
+    const before = p.before?.[stream];
+    if (p.before && before === undefined) return [];
+    if (before !== undefined) next[stream] = before;
+    return [track(streamLatestFirst(p.read, stream, before), next)];
+  });
+
+  const entries: HistoryEntry[] = [];
+  let entry: StoredEvent[] = [];
+  const close = () => {
+    entries.push(entryOf(entry));
+    for (const { stream, revision } of entry) next[stream] = revision;
+  };
+  for await (const run of runsOf(mergeLatestFirst(sources))) {
+    if (entry.length > 0 && !joins(entry, run)) {
+      close();
+      entry = [];
+      if (entries.length === p.limit) return { entries, next };
+    }
+    entry.push(...run);
+  }
+  if (entry.length > 0) close();
+  return { entries };
+};
+
+/** Notes in `next` the place before the first event, so that a stream none of whose events fit in the page is in it. */
+async function* track(events: AsyncGenerator<StoredEvent>, next: Record<string, number>): AsyncGenerator<StoredEvent> {
+  for await (const event of events) {
+    next[event.stream] ??= event.revision + 1;
+    yield event;
+  }
+}
+
+export const History = { page };
