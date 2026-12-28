@@ -5,7 +5,7 @@
 Make authorization decide from the latest state of `Access` aggregates alone, independently of the domain's events,
 so that a command or a delivery is decided by loading a few streams instead of an index of every ID held in one
 process. This is the first step toward a server whose command, query and notification sides scale apart
-([scalable server](202612241032_scalable_server.md)).
+([scalable server](202612241032_done_scalable_server.md)).
 
 ```text
 Domain       textChunk.created(document: D)          referent.promoted(parent: W)

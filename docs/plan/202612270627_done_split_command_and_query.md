@@ -3,7 +3,7 @@
 ## Intent
 
 Split the server into packages that share no store, so that each side can later run as Durable Objects of its own
-([Scalable server](202612241032_scalable_server.md)). The command side decides and stores events; the query side
+([Scalable server](202612241032_done_scalable_server.md)). The command side decides and stores events; the query side
 answers every read from a copy it builds of the events it is sent. This plan does the split in memory: `LocalServer`
 runs both sides in the page, and the UI behaves as before. Cloudflare gets plans of its own.
 

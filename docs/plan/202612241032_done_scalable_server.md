@@ -82,10 +82,10 @@ Access DO(accessId): grants ─outbox─▶ its Projection DO ─▶ the Project
   then reads its state at a revision (the projection), drops the pushed events at or before that revision and applies
   the later ones. A projection read after subscribing is at least as new as the stream was when the subscription
   began, so every later event is pushed. A gap in revisions, as a push is best effort, makes the client read the
-  projection again by itself; when that keeps failing, the reader is told and may read
-  again at once. The answers of discovery
-  queries are subscribed to the same way, as the inbound references of a DO. Reading the projection is authorized at
-  the Projection DO, by its copy of the assignment and the grants of the `Access` as the query side holds them.
+  projection again by itself; when that keeps failing, the reader is told and may read again at once. The answers of
+  discovery queries are subscribed to the same way, as the inbound references of a DO. Reading the projection is
+  authorized at the Projection DO, by its copy of the assignment and the grants of the `Access` as the query side
+  holds them.
 - **The answers of discovery queries are not filtered by what the reader may read:** an answer names the IDs that
   refer to the DO, such as backlinks from other branches of the tree, whose access only their own DOs hold. A client
   subscribes to each ID it is given, and the Fanout DO of each decides whether its content is pushed and the Projection
@@ -101,15 +101,7 @@ Access DO(accessId): grants ─outbox─▶ its Projection DO ─▶ the Project
   workerd through Cloudflare's Vite and Vitest plugins
   ([Command side on Durable Objects](202612271402_done_command_side_on_durable_objects.md)).
 
-## Remaining Work
+## Left for Later
 
-- A deployment, with the web served from the origin of the worker.
-
-## Open
-
-| Area | Decision |
-| --- | --- |
-| Popular `Access` | When the reads of a workspace's `Access` by every command of the workspace call for a cache in the Aggregate DOs, invalidated as the Fanout DOs are |
-| Search | The read models that cross the tree, such as full-text search, in D1, built by walking down from the workspaces |
-| Fan-out | When pushes to many Realtime DOs from a popular Fanout DO call for a Realtime DO per workspace instead |
-| Archive | When old events move from a DO to R2, by its alarm |
+The deployment is put off, and with it what only use can call for: a cache of a popular `Access`, search across the
+tree, fan-out through fewer Realtime DOs, and an archive of old events. They are in the [TODO](../TODO.md#deployment).

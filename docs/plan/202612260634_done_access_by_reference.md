@@ -6,7 +6,7 @@ Decide whether an ID may be read or changed from that ID alone, whatever workspa
 under: each ID names the `Access` it is decided by, a set of grants that many IDs share, and nothing is inherited down
 a tree. This replaces the access per ID with a parent ([Access per ID](202612241031_done_access_per_id_with_parent.md)),
 whose decisions follow the chain of ancestors, which a server of a Durable Object per ID could follow only by many
-calls or by pushing every change down the tree ([scalable server](202612241032_scalable_server.md)).
+calls or by pushing every change down the tree ([scalable server](202612241032_done_scalable_server.md)).
 
 ```text
 assignment:<id>     { access: A, follows: P, workspace: W, writes, referentKind }   one per ID, beside its aggregate

@@ -203,16 +203,42 @@ classDiagram
 
 ## Worker
 
-`@/worker` is the server on Cloudflare Workers, with three Durable Objects (DO) for each ID, one for each connection and one for each user.
+`@/worker` is the server on Cloudflare Workers, with three Durable Objects (DO) for each ID, one for each connection and one for each user. Deployed, one Worker serves the web and the server from one origin, and data goes one way through the DOs: a command is decided by an Aggregate DO, its events go on to the Projection DO, which answers reads, and from there through the Fanout DO to the browsers that subscribe.
 
 ```text
-POST /command ───────────▶ Aggregate DO(id): command bus over SQLite ─effects─▶ Aggregate DOs of other IDs
-                                                                     ─events──▶ Projection DO(id)
-POST /read, GET /streams ▶ Projection DO(id): states, who refers to the ID ─references─▶ Projection DO(id referred to)
-POST /subscribe ─────────▶ Fanout DO(id): who subscribes, then as /read
-                           Projection DO(id) ─publish─▶ Fanout DO(id) ─push─▶ Realtime DO(connection) ─WebSocket─▶ client
-every request ───────────▶ User DO(user): is the session of the cookie there still?
+┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ browser   @/web: the replica predicts commands, applies pushed events, and reads again on a gap                  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+      │                                 │                             │                           ▲
+      │ command                         │ read                        │ subscribe, then read      ┊ WebSocket
+      ▼                                 ▼                             ▼                           ┊
+┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ Worker, one origin   /       the built web, as static files                                                      │
+│                      /api/*  asks the User DO for the session first; signing in asks Google or GitHub            │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+      │                                 │                             │                           ┊
+      │                                 │                             │                           ┊
+      ▼                                 ▼                             ▼                           ┊
+┌────────────────────┐          ┌────────────────────┐          ┌──────────────────┐     ┌─────────────────────────┐
+│ Aggregate DO(id)   │events    │ Projection DO(id)  │events    │ Fanout DO(id)    │push │ Realtime DO(connection) │
+│                    │═════════▶│                    │┄┄┄┄┄┄┄┄┄▶│                  │┄┄┄┄▶│                         │
+│ decides commands   │          │ answers reads      │access    │ who may be pushed│     │ relays                  │
+│                    │◀─────────│                    │═════════▶│                  │     │                         │
+│ events, snapshots  │rebuild   │ states, references │◀─────────│ subscriptions    │     │ the socket only         │
+└────────────────────┘          └────────────────────┘watch     └──────────────────┘     └─────────────────────────┘
+    ║          │                    ║             │                                        │                     ▲
+    ║ effects  │ load               ║ references  │ load the Access                        │ opened, closed  end │
+    ▼          ▼                    ▼             ▼                                        ▼                     │
+┌────────────────────────────┐  ┌─────────────────────────────┐                          ┌─────────────────────────┐
+│ Aggregate DOs of other IDs │  │ Projection DOs of other IDs │                          │ User DO(user): sessions │
+└────────────────────────────┘  └─────────────────────────────┘                          └─────────────────────────┘
+
+─▶ a call that is answered   ═▶ sent again until it is accepted   ┄▶ sent once and may be lost, which shows as a gap
 ```
+
+Each DO but the Realtime DO stores what its box names in its own SQLite; the events of the Aggregate DOs are the source of truth, from which the states and references are built. The DOs of other IDs are of the same kinds, so what one ID leads to at another goes through that one's own flow.
+
+It is not deployed yet: in development the DOs run as above on workerd, while Vite serves the web and passes `/api` on to the worker without the prefix. What is left is in the [TODO](TODO.md#deployment).
 
 - **Aggregate DO:** holds the streams of one ID, its assignment's included, and decides the commands to it with the command bus. What a decision reads of another ID, such as an `Access`, it asks that ID's Aggregate DO, at its latest. It also keeps the IDs that follow its ID, to which a reassignment goes on, and the text of the pieces a text chunk places, as the events of a move name them only.
 - **Lanes:** the stored events are the outbox. A lane is one consumer's place in them, kept in storage: `effects` does what an event leads to, and `projection` sends the events to the Projection DO. An append sets an alarm that runs both, and a failed lane is run again after a delay that doubles from a second to ten minutes, while the other goes on. A command is answered after one run of `effects`, so its sender's next command finds what it led to. An effect that is refused is logged and passed over; its idempotency key makes one sent twice take effect once.

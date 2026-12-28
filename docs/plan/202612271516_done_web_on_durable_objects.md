@@ -3,7 +3,7 @@
 ## Intent
 
 Connect the web to `@/worker` in place of the server inside the page, by the decisions of the
-[scalable server](202612241032_scalable_server.md), so what is written outlives the page. `@/worker` first gets what
+[scalable server](202612241032_done_scalable_server.md), so what is written outlives the page. `@/worker` first gets what
 the page's server does and it does not: what follows from events across aggregates, subscriptions and discovery queries.
 
 ```text

@@ -31,7 +31,6 @@ Remaining work, grouped by area: features, UX, infrastructure, and the server.
 ## Server
 
 - Telling that commands cannot be sent, which show as pending while the client tries again.
-- A deployment of `@/worker` with the web, by the [scalable server](plan/202612241032_scalable_server.md).
 - Fewer round trips for chained reads, such as a relation map or the role on a text, which wait for one subscription after another.
 - Finding the loss of the last push of a stream without waiting for its next event.
 - A server-side projection of the relation graph, so a map reads its edges in one answer instead of the links of every relation and the streams up to each subject.
@@ -40,3 +39,18 @@ Remaining work, grouped by area: features, UX, infrastructure, and the server.
 - Finding a person to grant a role to, such as by an invitation link, and showing the names of users in place of their IDs.
 - Guests in production, once a page opens a shared workspace without signing in.
 - Listing what was shared with a user apart from a workspace, such as one memo, and a workspace assigned another access than its own.
+
+### Deployment
+
+Put off for now. The configuration it leads to is in [Architecture](ARCHITECTURE.md#worker).
+
+- Serving the built web as static files from the origin of `@/worker`.
+- Taking requests under `/api` in the worker, which the page and the redirect URI of a login use; the proxy of Vite removes the prefix in development.
+- The client IDs and secrets of Google and GitHub as secrets of the worker, with `<origin>/api/login/callback` registered at both.
+
+### Once Use Calls for It
+
+- A cache of a workspace's `Access` in the Aggregate DOs, invalidated as the Fanout DOs are, when every command of the workspace reading it is too much for its DO.
+- Read models that cross the tree, such as full-text search, in D1, built by walking down from the workspaces.
+- A Realtime DO per workspace in place of one per connection, when a popular Fanout DO pushes to too many.
+- Moving old events from a DO to R2, by its alarm.

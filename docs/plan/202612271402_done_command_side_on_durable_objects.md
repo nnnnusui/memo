@@ -3,7 +3,7 @@
 ## Intent
 
 Run commands and the reads of one ID on Cloudflare's runtime, locally: the first part of the
-[scalable server](202612241032_scalable_server.md). An Aggregate DO stores and decides, its outbox sends, and a
+[scalable server](202612241032_done_scalable_server.md). An Aggregate DO stores and decides, its outbox sends, and a
 Projection DO answers. The web keeps `LocalServer` until subscriptions run on Durable Objects too, which gets a plan of
 its own with the Fanout and Realtime DOs.
 
