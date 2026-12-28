@@ -3,10 +3,10 @@ import { createValidate, type tags } from "typia";
 import { aggregates } from "@/core/app/common/aggregates";
 import { isAnswerKind, type Topic, type TopicRead } from "@/core/app/common/Topic";
 import { Actor } from "@/shared/core/es/Actor";
-import type { AnyCommand, Target } from "@/shared/core/es/runtime/Command";
+import { targetOf, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
 import { Id } from "@/shared/type/struct/Id";
 
-import { aggregateOf, fanoutOf, projectionOf, targetOf, userOf, type Env } from "./Env";
+import { aggregateOf, fanoutOf, projectionOf, userOf, type Env } from "./Env";
 import { guestOf } from "./Guest";
 import { Login } from "./Login";
 import { connectRequest } from "./RealtimeDO";

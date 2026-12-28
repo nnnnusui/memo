@@ -1,7 +1,7 @@
 import type { ServerMessage } from "@/core/app/common/Connection";
 import { isAnswerKind, topicOf, type Push, type Topic, type TopicRead } from "@/core/app/common/Topic";
 import type { Actor } from "@/shared/core/es/Actor";
-import { streamOf, type Target } from "@/shared/core/es/runtime/Command";
+import { streamOf, targetOf, type Target } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 import { syncLogger } from "@/web/logger";
 
@@ -23,11 +23,6 @@ export const toldAfter = 5;
 
 /** In milliseconds. A connection that did not answer the last check is opened anew. */
 const checkEvery = 20_000;
-
-const targetOf = (topic: Topic): Target => {
-  const at = topic.indexOf(":");
-  return { kind: topic.slice(0, at), id: topic.slice(at + 1) };
-};
 
 /**
  * `held`: the revision or version delivered last. `asked`: the number of the read under way, whose answer is not to be

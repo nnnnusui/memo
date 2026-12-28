@@ -118,8 +118,3 @@ export const realtimeOf = (env: Env, connection: string): RealtimeRpc =>
   env.REALTIME.getByName(connection) as unknown as RealtimeRpc;
 
 export const userOf = (env: Env, id: string): UserRpc => env.USER.getByName(id) as unknown as UserRpc;
-
-export const targetOf = (stream: string): Target => {
-  const at = stream.indexOf(":");
-  return { kind: stream.slice(0, at), id: stream.slice(at + 1) };
-};

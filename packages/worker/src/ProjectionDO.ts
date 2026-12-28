@@ -10,11 +10,11 @@ import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
 import { referencesOf } from "@/core/domain/readModel/References";
 import type { Actor } from "@/shared/core/es/Actor";
 import { Loaded } from "@/shared/core/es/runtime/Aggregate";
-import { streamOf, type Target } from "@/shared/core/es/runtime/Command";
+import { streamOf, targetOf, type Target } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
 import {
-  aggregateOf, fanoutOf, projectionOf, targetOf,
+  aggregateOf, fanoutOf, projectionOf,
   type Env, type EventBatch, type PieceTexts, type ProjectionRpc, type Receipt, type ReferenceRecord,
 } from "./Env";
 import { createOutgoing } from "./Outgoing";

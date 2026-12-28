@@ -1,6 +1,6 @@
 import { Actor } from "@/shared/core/es/Actor";
 import type { AnyAggregate } from "@/shared/core/es/runtime/Aggregate";
-import { Command } from "@/shared/core/es/runtime/Command";
+import { Command, targetOf } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
 import { Details, ReferentId, WorkspaceId } from "@/core/domain/id";
@@ -59,7 +59,7 @@ const entities = { access: Access, assignment: Assignment } as unknown as Record
 export const accessesOf = async (events: readonly StoredEvent[]): Promise<Accesses> => {
   const states: Accesses = { access: new Map(), assignment: new Map() };
   const take = async (stored: StoredEvent): Promise<void> => {
-    const [kind, target] = [stored.stream.slice(0, stored.stream.indexOf(":")), stored.stream.slice(stored.stream.indexOf(":") + 1)];
+    const { kind, id: target } = targetOf(stored.stream);
     if (kind === "access" || kind === "assignment") {
       const map = states[kind] as Map<string, unknown>;
       map.set(target, entities[kind].apply(map.get(target), stored));

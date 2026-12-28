@@ -1,7 +1,6 @@
 import type { AssignmentState } from "@/core/authz/Assignment";
+import { targetOf } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
-
-import { targetOf } from "./Env";
 
 /**
  * A follower that names another access is kept too, as its assignment refuses to replace an access it does not name.

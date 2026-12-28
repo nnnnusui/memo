@@ -6,7 +6,7 @@ import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
 import { LocalAnswers, type Held } from "@/core/app/client/LocalAnswers";
 import type { Piece } from "@/core/domain/model/Piece";
 import type { Actor } from "@/shared/core/es/Actor";
-import { Command, streamOf, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
+import { Command, streamOf, targetOf, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
 
 import type { ServerMessage } from "@/core/app/common/Connection";
 import type { Topic } from "@/core/app/common/Topic";
@@ -104,10 +104,8 @@ export type ClientSession = {
   disconnect: () => void;
 };
 
-const kindOf = (stream: string): string => stream.slice(0, stream.indexOf(":"));
-
 const aggregateOf = (stream: string) => {
-  const aggregate = aggregates[kindOf(stream)];
+  const aggregate = aggregates[targetOf(stream).kind];
   if (!aggregate) throw new Error(`Unknown aggregate of stream ${stream}`);
   return aggregate;
 };
@@ -378,7 +376,7 @@ export const connectClient = (
   const own = (): Held[] =>
     [...replicas].flatMap(([stream, replica]) => {
       if (replica.confirmed !== undefined) return [];
-      const target = { kind: kindOf(stream), id: stream.slice(stream.indexOf(":") + 1) };
+      const target = targetOf(stream);
       const read = readOf(target);
       return read ? [{ target, state: read.value }] : [];
     });

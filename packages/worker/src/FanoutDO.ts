@@ -5,8 +5,9 @@ import type { AccessState } from "@/core/authz/Access";
 import type { AssignmentState } from "@/core/authz/Assignment";
 import { canRead } from "@/core/authz/Policy";
 import type { Actor } from "@/shared/core/es/Actor";
+import { targetOf } from "@/shared/core/es/runtime/Command";
 
-import { projectionOf, realtimeOf, targetOf, type Env, type FanoutRpc } from "./Env";
+import { projectionOf, realtimeOf, type Env, type FanoutRpc } from "./Env";
 
 type Row = { connection: string; topic: Topic; actor: string; allowed: number | null };
 
