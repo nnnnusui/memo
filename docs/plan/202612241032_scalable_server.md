@@ -94,13 +94,16 @@ Access DO(accessId): grants ─outbox─▶ its Projection DO ─▶ the Project
   ([Web on Durable Objects](202612271516_done_web_on_durable_objects.md)).
 - **The links on moved text go with it:** the text chunk it left tells the one it went to who refers to it, as a
   tombstone there names where it went.
+- **The sessions of a user are in a User DO,** which every request asks
+  ([Authentication](202612280048_done_authentication.md)).
 - **Each DO writes its own snapshots,** with a schema version, so no process apart builds them, and development runs on
   workerd through Cloudflare's Vite and Vitest plugins
   ([Command side on Durable Objects](202612271402_done_command_side_on_durable_objects.md)).
 
 ## Remaining Work
 
-- Authentication, then a deployment.
+- A deployment, with the web served from the origin of the worker.
+- Asking the reader to reload when reading the projection again keeps failing.
 
 ## Open
 
@@ -110,4 +113,3 @@ Access DO(accessId): grants ─outbox─▶ its Projection DO ─▶ the Project
 | Search | The read models that cross the tree, such as full-text search, in D1, built by walking down from the workspaces |
 | Fan-out | When pushes to many Realtime DOs from a popular Fanout DO call for a Realtime DO per workspace instead |
 | Archive | When old events move from a DO to R2, by its alarm |
-| Shared state | The sessions of signed-in users, in a DO or in D1 |

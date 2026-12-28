@@ -30,13 +30,13 @@ Remaining work, grouped by area: features, UX, infrastructure, and the server.
 
 ## Server
 
+- Asking the reader to reload when reading a topic again keeps failing; the client tries again without telling.
 - A deployment of `@/worker` with the web, by the [scalable server](plan/202612241032_scalable_server.md).
 - Fewer round trips for chained reads, such as a relation map or the role on a text, which wait for one subscription after another.
 - Finding the loss of the last push of a stream without waiting for its next event.
 - A server-side projection of the relation graph, so a map reads its edges in one answer instead of the links of every relation and the streams up to each subject.
 - A read model of referents by label and alias for picking candidates, in place of reading every referent of the workspace while the annotate panel is open.
-- A login with Google itself, tried with a registered client, by the [plan](plan/202612280048_authentication.md).
-- Signing in with GitHub, and several providers for one user.
+- Several providers for one user, who is another user with each now.
 - Finding a person to grant a role to, such as by an invitation link, and showing the names of users in place of their IDs.
 - Guests in production, once a page opens a shared workspace without signing in.
 - Listing what was shared with a user apart from a workspace, such as one memo, and a workspace assigned another access than its own.
