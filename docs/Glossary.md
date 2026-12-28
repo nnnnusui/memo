@@ -66,6 +66,8 @@ What each term of this project means, and the text it is shown with on screen. A
 | Effect | A command that the system sends because an event was stored | |
 | Flow | The commands of one operation of a user, submitted together | |
 | Snapshot | The state of a stream at a revision, kept to load it sooner | |
+| History (of a body) | The changes of a document and of every text chunk it holds or held, as entries | |
+| Entry (of a history) | Changes that one actor made to a body without a long pause or another actor's change in between | `HistoryEntry` |
 
 ## Server
 
