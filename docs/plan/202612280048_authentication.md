@@ -62,7 +62,7 @@ browser ─each request, with the cookie─▶ worker ─▶ User DO: is the ses
 ## Steps
 
 - [x] Sessions: the User DO, the cookie, signing in by name in development, listing sessions and ending them.
-- [ ] Google: the redirect, the callback, and the checks of the ID token.
+- [x] Google: the redirect, the callback, and the checks of the ID token.
 - [ ] `workspacesOf`.
 - [ ] Web: signing in and out in the notebook, the account menu with the user's ID and sessions, what shows when a
   session ends, and choosing a workspace.

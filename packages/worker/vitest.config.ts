@@ -5,7 +5,10 @@ import { typia } from "../../develop/typia.ts";
 
 /** The specs of this package, run in workerd with the Durable Objects of `cloudflare.config.ts`. */
 export default defineConfig({
-  plugins: [typia(), cloudflareTest({ config: true })],
+  plugins: [typia(), cloudflareTest({
+    config: true,
+    miniflare: { bindings: { GOOGLE_CLIENT_ID: "client", GOOGLE_CLIENT_SECRET: "secret" } },
+  })],
   resolve: { tsconfigPaths: true },
   test: {
     name: "worker",

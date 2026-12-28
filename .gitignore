@@ -6,3 +6,4 @@ coverage
 _/
 .cloudflare
 .wrangler
+.dev.vars*

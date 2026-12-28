@@ -11,6 +11,9 @@ export default defineConfig({
       FANOUT: bindings.durableObject({ worker: "memo", exportName: "FanoutDO" }),
       REALTIME: bindings.durableObject({ worker: "memo", exportName: "RealtimeDO" }),
       USER: bindings.durableObject({ worker: "memo", exportName: "UserDO" }),
+      // In development, from `.dev.vars` in this folder, if it is there.
+      GOOGLE_CLIENT_ID: bindings.secret(),
+      GOOGLE_CLIENT_SECRET: bindings.secret(),
     },
     exports: {
       AggregateDO: exports.durableObject({ storage: "sqlite" }),

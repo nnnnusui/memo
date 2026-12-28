@@ -169,6 +169,9 @@ importers:
       '@/shared':
         specifier: workspace:*
         version: link:../shared
+      oauth4webapi:
+        specifier: 3.8.9
+        version: 3.8.9
       typia:
         specifier: 15.5.0
         version: 15.5.0(ttsc@0.38.5(typescript@7.0.2))
@@ -1979,6 +1982,9 @@ packages:
   neo-async@2.6.2:
     resolution: {integrity: sha512-Yd3UES5mWCSqR+qNT93S3UoYUkqAZ9lLg8a7g9rimsWmYGK8cVToA4/sF3RrshdyV3sAGMXVUmpMYOw+dLpOuw==}
 
+  oauth4webapi@3.8.9:
+    resolution: {integrity: sha512-gyn4jpaxyYFm1epl3mwqc1sFShLjT9eq/63JW+Nvk286Lz6FC72pVv/SyhJHxo+sQiHEcjIHs4TtFKX/+Md07A==}
+
   obug@3.0.0:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
@@ -3745,6 +3751,8 @@ snapshots:
   natural-compare@1.4.0: {}
 
   neo-async@2.6.2: {}
+
+  oauth4webapi@3.8.9: {}
 
   obug@3.0.0: {}
 
