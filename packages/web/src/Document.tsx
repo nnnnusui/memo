@@ -1,7 +1,7 @@
 import { HydrationScript } from "@solidjs/web";
 import type { ParentProps } from "solid-js";
 
-/** The document shell around the app, prerendered into the static `index.html`. */
+/** Prerendered into the static `index.html`. */
 export default function Document(props: ParentProps) {
   return (
     <html lang="ja">

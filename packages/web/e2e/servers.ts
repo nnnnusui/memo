@@ -6,5 +6,5 @@ import { availableParallelism } from "node:os";
  */
 export const parallel = Math.min(6, Math.max(1, Math.floor(availableParallelism() / 4)));
 
-/** The ports of the servers for the tests at `index`, from 0 up to `parallel`. */
+/** `index` is from 0 up to `parallel`. */
 export const portsOf = (index: number) => ({ web: 3200 + index, worker: 3300 + index });

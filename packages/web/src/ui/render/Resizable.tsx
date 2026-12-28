@@ -6,10 +6,9 @@ import { usePersistence } from "@/web/ui/layout";
 
 import { Polymorphic, PolymorphicAs, PolymorphicProps } from "./Polymorphic";
 
-/** An edge of a resizable element. */
 export type ResizableEdge = "top" | "left" | "right" | "bottom";
 
-/** Where a drag is: started, moving, or ended, when the size is settled. */
+/** `confirmed`: the drag ended, and the size is settled. */
 export type DragPhase = "start" | "preview" | "confirmed";
 
 export type ResizableSize = { width: number; height: number };
@@ -24,7 +23,7 @@ export type OnResize = (event: ResizeEvent) => void;
 
 const edges: readonly ResizableEdge[] = ["left", "right", "top", "bottom"];
 
-/** The size saved, of what of it is valid. */
+/** Only what of `value` is valid. */
 const parseSize = (value: unknown): Partial<ResizableSize> => {
   if (typeof value !== "object" || value === null) return {};
   const { width, height } = value as Record<string, unknown>;
@@ -33,7 +32,7 @@ const parseSize = (value: unknown): Partial<ResizableSize> => {
 
 const opposite: Record<ResizableEdge, ResizableEdge> = { left: "right", right: "left", top: "bottom", bottom: "top" };
 
-/** The arrow keys that move each edge's handle, as the offsets of a step. */
+/** As the offsets of a step. */
 const keySteps: Record<ResizableEdge, Record<string, { x: number; y: number }>> = {
   left: { ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 } },
   right: { ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 } },
@@ -41,18 +40,16 @@ const keySteps: Record<ResizableEdge, Record<string, { x: number; y: number }>> 
   bottom: { ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 } },
 };
 
-
 /**
- * A drag handle on one edge. Reports the pointer's offset from where the drag started; the pointer is captured, so the
- * drag continues outside the handle. Focused, the arrow keys along its axis move it by `keyStep`, each press reported
- * as a whole drag.
+ * Reports the pointer's offset from where the drag started. The pointer is captured, so the drag continues outside the
+ * handle. Each press of an arrow key is reported as a whole drag.
  */
 const Resizer = <Start,>(p: {
   edge: ResizableEdge;
-  /** Read once when the drag starts and handed back with every offset. */
+  /** Read once when the drag starts, and handed back with every offset. */
   startState: () => Start;
   onDrag: (event: { phase: DragPhase; start: Start; delta: { x: number; y: number } }) => void;
-  /** Pixels an arrow key moves the handle. */
+  /** In pixels. */
   keyStep: number;
   label?: string | undefined;
 }) => {
@@ -115,34 +112,26 @@ const Resizer = <Start,>(p: {
 };
 
 /**
- * An element resized by dragging its edges, or by the arrow keys on a focused edge. With an `id` under a
- * `<LayoutPersistence>`, the size is saved, and restored when it mounts. When the opposite edge is resizable too, it
- * grows by twice the drag, as if anchored at its center. Only the dragged axes get a fixed size; the others keep
- * following the element's classes (e.g. `h-full`), and `min-*`/`max-*` classes still apply. `as` makes another element,
- * or a component, the one resized.
+ * With an `id` under a `<LayoutPersistence>`, the size is saved, and restored when the element mounts. When the
+ * opposite edge is resizable too, the element grows by twice the drag, as if anchored at its center. Only the dragged
+ * axes get a fixed size; the others keep following the element's classes, and `min-*`/`max-*` classes still apply.
  * @example
- * ```tsx
- * <Resizable as="nav" class="w-64 min-w-40" resizable={["right"]} handleLabel="幅を変える">...</Resizable>
- * ```
+ *   <Resizable as="nav" class="w-64 min-w-40" resizable={["right"]} handleLabel="幅を変える">...</Resizable>
  */
 export const Resizable = <
   As extends PolymorphicAs = "div",
 >(p: PolymorphicProps<As, ParentProps<{
-  /** Edges with a handle; every edge when omitted. */
+  /** Every edge when omitted. */
   resizable?: readonly ResizableEdge[];
   disabled?: boolean;
   onResize?: OnResize;
-  /**
-   * Lower snake_case under the enclosing `<Id>` scopes (see `useId`), the element's id and that of its saved size;
-   * read once.
-   */
+  /** Under the enclosing `<Id>` scopes (see `useId`), the element's ID and that of its saved size. Read once. */
   id?: string;
-  /** Pixels an arrow key resizes by; 16 by default. */
+  /** Pixels that an arrow key resizes by; 16 by default. */
   keyStep?: number;
-  /** The `aria-label` of the handles. */
   handleLabel?: string;
   class?: string;
-  /** Merged under the resized width/height. */
+  /** Merged under the resized width and height. */
   style?: Record<string, string>;
   ref?: (element: HTMLElement) => void;
 }>>) => {
@@ -163,7 +152,7 @@ export const Resizable = <
     });
   });
 
-  /** Measured when a drag starts, so the element keeps following its classes until it is resized. */
+  /** Measured when a drag starts, so that the element keeps following its classes until it is resized. */
   const startSize = (): ResizableSize => ({
     width: element?.offsetWidth ?? 0,
     height: element?.offsetHeight ?? 0,

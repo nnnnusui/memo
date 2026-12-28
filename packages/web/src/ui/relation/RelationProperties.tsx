@@ -14,11 +14,7 @@ import { RelationPicker, resolveChoice, type RelationChoice } from "./RelationPi
 
 const button = "rounded border border-link/60 px-2 py-0.5 text-sm text-link hover:bg-link/10 disabled:opacity-50";
 
-/**
- * The properties of the relation `relation`: its inverse, found through its broader relations when it has none of its
- * own, and the relations it is a sub-relation of, with the forms to define them. `compact` shows only the form for the
- * inverse, as the side panel does for an inverse that is not defined. The forms are not drawn while `useReadOnly()` is.
- */
+/** `compact` shows only the form for the inverse, for one that is not defined. */
 export function RelationProperties(props: {
   session: ClientSession;
   workspace: WorkspaceId;

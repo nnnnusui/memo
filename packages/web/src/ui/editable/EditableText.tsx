@@ -19,16 +19,13 @@ import { TextTip } from "@/web/ui/TextTip";
 import { DomText, statusOnlyAttribute, type TextSelectionOffsets } from "./domText";
 import { StyleRef } from "@/core/domain/model/Vocabulary";
 
-/** How long typing must pause before the draft is committed. */
+/** Of a pause in typing. */
 const idleCommitMs = 700;
 
-/** Keys that move the caret, which commits the draft as the pointer does. */
+/** The caret moving commits the draft. */
 const navigationKeys = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"]);
 
-/**
- * A run of characters covered by the same marks and of the same status, keyed by its first character, its marks and
- * its status; what is shown only for a status, keyed by its own key; or the mark of a styled line at its start.
- */
+/** The `key` of a run is its first character, its marks and its status, so that it keeps its element as its text grows. */
 type Item
   = | { kind: "run"; key: string; text: string; marks: TextMark[]; status: CharStatus | undefined }
     | { kind: "statusOnly"; key: string; item: StatusOnly }
@@ -40,11 +37,7 @@ const statusKeyOf = (status: CharStatus | undefined): string =>
 const keyOf = (marks: readonly TextMark[], status: CharStatus | undefined): string =>
   `${marks.map((mark) => mark.link.id).join("\n")}|${statusKeyOf(status)}`;
 
-/**
- * Splits `chars` into runs covered by the same marks and of the same status, with what is shown only for a status
- * between them, after the character it follows, and the mark of each styled line at its start, before them. A mark
- * whose ends are not both visible, or are out of order after a move, is left out.
- */
+/** A mark whose ends are not both visible, or are out of order after a move, is left out. */
 const itemsOf = (
   chars: readonly VisibleChar[],
   marks: readonly TextMark[],
@@ -80,31 +73,23 @@ const itemsOf = (
   return items;
 };
 
-/** How the text a rejected edit wrote, and the text a rejected removal named, are shown. */
 const rejectedWriteClass = "text-accent line-through decoration-dim";
 const rejectedRemovalClass = "text-dim line-through decoration-accent";
-/**
- * An annotated span: fainter with a dotted underline while the client's own link to it is pending, and in the warning
- * color with a wavy underline once it is rejected.
- */
 const markClass = [
   "rounded-sm bg-link/20 underline decoration-link underline-offset-4",
   "data-[state=pending]:bg-link/10 data-[state=pending]:decoration-dotted",
   "data-[state=rejected]:bg-accent/15 data-[state=rejected]:decoration-accent data-[state=rejected]:decoration-wavy",
 ].join(" ");
 
-/** The status of the marks over a run: rejected when one of them is, otherwise pending when one of them is. */
 const markStatusOf = (marks: readonly TextMark[]): "rejected" | "pending" | undefined => {
   if (marks.some((mark) => mark.status?.kind === "rejected")) return "rejected";
   return marks.some((mark) => mark.status?.kind === "pending") ? "pending" : undefined;
 };
-/** Pending text, faded with a dotted underline, on an element with `data-status="pending"`. */
 const pendingClass = [
   "data-[status=pending]:opacity-60 data-[status=pending]:underline data-[status=pending]:decoration-dotted",
   "data-[status=pending]:decoration-dim data-[status=pending]:underline-offset-4",
 ].join(" ");
 
-/** Text of a rejected edit, which shows the buttons of the rejection in a popover while it is hovered. */
 const Rejected = (p: ParentProps<{
   rejection: RejectedEdit;
   actions: StatusActions;
@@ -126,10 +111,6 @@ const Rejected = (p: ParentProps<{
   </TextTip>
 );
 
-/**
- * What is shown only for a status: removed text not yet accepted, struck through, and a rejected write's text, in
- * the warning color struck through in gray. It cannot be edited or selected, and is not part of the text.
- */
 const StatusOnlyView = (p: { item: StatusOnly; actions: StatusActions }) => {
   const attributes = { [statusOnlyAttribute]: "", contenteditable: "false" } as const;
   const item = () => p.item;
@@ -153,10 +134,7 @@ const StatusOnlyView = (p: { item: StatusOnly; actions: StatusActions }) => {
   );
 };
 
-/**
- * Where a selection of `before` belongs in `after`: each end right after the same character, so that edits from
- * elsewhere do not push it around.
- */
+/** Each end goes right after the same character, so that edits from elsewhere do not push the selection around. */
 const carry = (
   selection: TextSelectionOffsets,
   before: readonly VisibleChar[],
@@ -181,13 +159,11 @@ type Shown = {
 const noStatus: EditStatus = { chars: [], statusOnly: [] };
 const noLineStyles: Readonly<Record<string, LineStyle>> = {};
 
-/** What the mark of a line shows, by its style: a bullet for a list item, a bar for a quote, and a circle otherwise. */
 const lineGlyph = (style: StyleRef): string => {
   if (StyleRef.is(style, "list")) return "•";
   return StyleRef.is(style, "quote") ? "│" : "◦";
 };
 
-/** The mark of a styled line, at its start. Like what a status shows, it is not part of the text. */
 const LineMarkView = (p: { mark: LineMark }) => (
   <span class="select-none pr-1 text-dim" {...{ [statusOnlyAttribute]: "" }} contenteditable="false" data-line-style={p.mark.style}>
     {lineGlyph(p.mark.style)}
@@ -196,10 +172,7 @@ const LineMarkView = (p: { mark: LineMark }) => (
 
 const noActions: StatusActions = { resend: () => {}, discard: () => {}, describe: () => "" };
 
-/**
- * The annotated runs of the shown text, with the placeholder that shows an empty last line. `onDrawn` is called once
- * they are in the DOM, which is later than rendering them.
- */
+/** `onDrawn` is called once the runs are in the DOM, which is later than rendering them. */
 const Runs = (p: {
   shown: Shown;
   tip: (marks: Accessor<readonly TextMark[]>) => JSX.Element;
@@ -275,51 +248,39 @@ const Runs = (p: {
 };
 
 /**
- * The text of a text chunk, edited in place with its annotations shown. While the draft is clean the element shows
- * `chars`; typing makes it dirty, and the browser then edits the element freely until the draft is committed: when
- * typing pauses, when the element loses focus, when the caret is moved by the pointer or a navigation key, and never
- * during IME composition. On commit, `onEdit` gets the characters the draft started from and the new text, and the
- * element is rebuilt from the model with the selection kept where it was.
- *
- * Changes from elsewhere wait while the draft is dirty. While the element holds the selection they rebuild it with the
- * selection after the same characters; otherwise they update the runs in place, so an open tooltip stays open. The
- * status of the client's own edits is shown in the text: pending text faded, removals not yet accepted struck through,
- * rejected writes in the warning color struck through in gray, and the text of rejected removals dimmed and struck
- * through in the warning color, each showing in a popover while hovered the buttons to send it again or discard it;
- * what only a status shows is not part of the text. A line `lineStyles` gives a kind starts with its mark, such as a
- * bullet for a list item, which is not part of the text either. An empty text shows `placeholder` until something is
- * typed. Hovering an annotated span shows `tip` of its marks, built once per span and given the marks as they change,
- * so a tooltip keeps its state while the text around it updates; selecting text shows a toolbar whose button passes the
- * first and last characters of the selection to `onAnnotate`. The browser's own undo is off, as it would replay edits
- * on rebuilt nodes. While `useReadOnly()` is, the text is not editable; a draft is committed as it becomes read-only.
- * The toolbar shows whenever the user of the nearest `EditMode` may write, with a button that switches it, a pen or a
- * check, after the one that annotates. Backspace pressed in an empty text, a space or a line break counting as a
- * character, commits the draft and calls `onBackspaceEmpty`; a held Backspace, repeating, does not, so that holding it
- * to clear the text stops at the empty text.
+ * - While the draft is clean the element shows `chars`. Typing makes it dirty, and the browser then edits the element
+ *   freely until the draft is committed, never during IME composition. On commit the element is rebuilt from the model,
+ *   with the selection kept where it was.
+ * - Changes from elsewhere wait while the draft is dirty. While the element holds the selection they rebuild it;
+ *   otherwise they update the runs in place, so that an open tooltip stays open.
+ * - What only a status shows, and the mark of a line, are not part of the text.
+ * - `tip` is built once per span and given the marks as they change, so that a tooltip keeps its state while the text
+ *   around it updates.
+ * - `onEdit` gets the characters that the draft started from and the new text.
+ * - The browser's own undo is off, as it would replay edits on rebuilt nodes.
+ * - The toolbar shows whenever the user of the nearest `EditMode` may write, also while the text is read-only.
  */
 export function EditableText(props: {
   chars: readonly VisibleChar[];
   marks: readonly TextMark[];
-  /** The status of the client's own edits, shown in the text; none by default. */
   status?: EditStatus | undefined;
-  /** What the buttons of a rejected edit do. */
   actions?: StatusActions;
-  /** What an empty text shows until something is typed, such as 見出し; nothing by default. */
   placeholder?: string | undefined;
-  /**
-   * The kinds of the lines, by the line break that ends each, shown as a mark at the start of the line; none by
-   * default.
-   */
+  /** By the line break that ends each line. */
   lineStyles?: Readonly<Record<string, LineStyle>> | undefined;
   tip: (marks: Accessor<readonly TextMark[]>) => JSX.Element;
   onEdit: (base: readonly VisibleChar[], next: string) => void;
   onAnnotate: (from: VisibleChar, to: VisibleChar) => void;
-  /** Called when Backspace is pressed, not held, in an empty text, such as to remove its block. */
+  /**
+   * Called when Backspace is pressed, not held, in the empty text, after the draft is committed. A space or a line
+   * break counts as a character. A held one does not call it, so that holding it to clear the text stops at the empty
+   * text.
+   */
   onBackspaceEmpty?: (() => void) | undefined;
 }) {
   let element: HTMLElement | undefined;
   let dispose: (() => void) | undefined;
-  /** The characters the draft started from; `null` while the draft is clean. */
+  /** The characters that the draft started from; `null` while the draft is clean. */
   let base: readonly VisibleChar[] | null = null;
   /** Whether the element still holds a committed draft, which the next sync replaces by the model's text. */
   let committed = false;
@@ -340,8 +301,8 @@ export function EditableText(props: {
 
   const owner = getOwner();
   /**
-   * Renders the runs into the element in a root of their own, which clears what the browser added on disposal. The
-   * root belongs to this component, which disposes it with itself, since it is made in an effect, which has no owner.
+   * In a root of their own, which clears what the browser added on disposal. The root belongs to this component, which
+   * disposes it with itself, since it is made in an effect, which has no owner.
    */
   const mount = (onDrawn: () => void = () => {}) => {
     const target = element;
@@ -403,8 +364,8 @@ export function EditableText(props: {
   };
 
   /**
-   * Whether `event` comes from the text itself. Solid hands the events of a portal to the elements around where it is
-   * rendered, so those of a tooltip of a mark, such as typing in an input in it, would otherwise reach the text.
+   * Solid hands the events of a portal to the elements around where it is rendered, so those of a tooltip of a mark,
+   * such as typing in an input in it, would otherwise reach the text.
    */
   const own = (event: Event) => event.target instanceof Node && element?.contains(event.target) === true;
 

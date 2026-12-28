@@ -5,21 +5,19 @@ import { ButtonMutation } from "@/web/ui/ButtonMutation";
 import { Icon } from "@/web/ui/icon";
 import { discardIcon, resendIcon } from "@/web/ui/icon/names";
 
-/** What the buttons of a rejected edit do: send it again, or discard it; and the reason a rejection was for. */
 export type StatusActions = {
   resend: (rejection: string) => void;
   discard: (rejection: string) => void;
   describe: (error: unknown) => string;
 };
 
-/** The size of a small button of `RejectionActions`, set by its `data-small`. */
+/** Applied by `data-small`. */
 export const smallButton = "data-[small]:p-0.5 data-[small]:rounded disabled:opacity-40";
 
 /**
- * The icon buttons of a rejected edit: send it again, in the warning color, and discard it, dimmed. Each fills its half
- * of its box, so the whole box can be pressed. Its title is the reason of the rejection; `label` names the toolbar.
- * Sending it again is disabled while `useReadOnly()` is; discarding it only drops the client's own operation, and is
- * not. `small` makes them small buttons of their own, for the corner of a tooltip or a toast, or beside a note.
+ * Sending the edit again is disabled while `useReadOnly()` is true; discarding it only drops the client's own
+ * operation, and is not. `label` names the toolbar. `small` is for the corner of a tooltip or a toast, or beside a
+ * note.
  */
 export const RejectionActions = (p: { rejection: RejectedEdit; actions: StatusActions; label?: string; small?: boolean }) => (
   <span class="flex data-[small]:gap-0.5 text-base/none data-[small]:text-xs/none"

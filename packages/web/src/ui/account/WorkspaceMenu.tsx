@@ -9,7 +9,7 @@ import { useAggregates } from "../subscription";
 import { HeaderMenu } from "./HeaderMenu";
 import { cn } from "@/web/fn/cn";
 
-/** The menu that opens another of `workspaces`, those of the user, or a new one. Its button names the one shown. */
+/** The button names the workspace shown. */
 export function WorkspaceMenu(props: {
   session: ClientSession;
   workspaces: readonly WorkspaceId[];

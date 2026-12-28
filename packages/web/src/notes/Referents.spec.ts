@@ -89,12 +89,11 @@ describe("Referents over a client session", () => {
       for (const step of steps) await send(step.target, step.kind, step.payload);
       await settle();
     };
-    /** Retains `targets`, as the components showing them do, and waits for their events. */
+    /** As the components that show `targets` do, and waits for their events. */
     const retain = async (...targets: Target[]) => {
       for (const target of targets) session.retain(target);
       await settle();
     };
-    /** Watches `query` and returns its answer once it arrives. */
     const ask = async (query: DiscoveryQuery) => {
       session.watch(query);
       await settle();
@@ -151,7 +150,7 @@ describe("Referents over a client session", () => {
 
   it("finds the workspace of a chunk, through the comment its details describe", async () => {
     const { session, run, retain, span, chunk, document, workspace } = await setup();
-    /** Retains the chain until it stops growing, as the annotate panel does on each render. */
+    /** Until the chain stops growing, as the annotate panel does on each render. */
     const place = async (of: TextChunkId) => {
       for (let size = -1; size !== Referents.placeChain(session, of).length;) {
         size = Referents.placeChain(session, of).length;

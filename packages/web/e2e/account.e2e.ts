@@ -14,7 +14,7 @@ const menuOf = async (page: Page, name: string) => {
 
 const loginOf = (page: Page) => page.getByRole("button", { name: "サインイン", exact: true });
 
-/** Waits until the sample memo shows and can be edited. */
+/** The samples are stored before the memo shows. */
 const opened = async (page: Page) => {
   await expect(editorOf(page)).toBeVisible(samplesStored);
   await expect(editorOf(page)).toBeEditable();

@@ -4,14 +4,13 @@ import { charKey, type LineStyle } from "@/core/domain/editing/TextChunk";
 import type { VisibleChar } from "./VisibleText";
 
 /**
- * The mark of a styled line, shown at its start: after the character at `after`, the line break that ends the line
- * before, or `-1` for the first line. `key` names it by its line break and its style.
+ * `after` is the line break that ends the line before, or `-1` for the first line. `key` names the mark by its own line
+ * break and its style.
  */
 export type LineMark = { after: number; key: string; style: StyleRef };
 
 /**
- * The marks of the lines of `chars` that `lineStyles` gives a kind: one per visible line break styled there, at the
- * start of the line it ends. A styled character that is not a line break styles no line.
+ * A styled character that is not a line break styles no line.
  * @example
  *   // "a\nb\n" with both breaks styled as a list: marks after -1 and after 1
  *   LineMarks.of(chars, lineStyles);

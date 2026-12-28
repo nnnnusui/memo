@@ -6,11 +6,10 @@ import { Referents } from "@/web/notes/Referents";
 import { Annotate, type Step } from "@/web/notes/Annotate";
 import { Relations } from "@/web/notes/Relations";
 
-/** A relation picked by the user: an existing one, or a new one to create with the label typed. */
 export type RelationChoice = { kind: "existing"; id: ReferentId; label: string } | { kind: "new"; label: string };
 
 /**
- * The relation `choice` names, and the commands that create it first when it is new.
+ * `steps` create the relation first when it is new.
  * @example
  *   const { relation, steps } = resolveChoice({ kind: "new", label: "父親" }, workspace);
  */
@@ -21,16 +20,13 @@ export const resolveChoice = (choice: RelationChoice, workspace: WorkspaceId): {
 
 const chip = "px-2 py-0.5 rounded border border-link/50 text-sm text-link hover:bg-link/10";
 
-/**
- * Picks a relation by typing: the relations whose label or alias matches what is typed, every relation when nothing
- * is, and a new relation labeled with the text when none is labeled so.
- */
+/** Offers a new relation labeled with the text when none is labeled so. */
 export function RelationPicker(props: {
   relations: readonly ReferentState[];
   value: RelationChoice | undefined;
   onChange: (choice: RelationChoice | undefined) => void;
   label: string;
-  /** Relations not to offer, such as the one an inverse is being picked for. */
+  /** Relations not to offer, such as the one that an inverse is being picked for. */
   exclude?: readonly ReferentId[];
 }) {
   const [text, setText] = createSignal("");

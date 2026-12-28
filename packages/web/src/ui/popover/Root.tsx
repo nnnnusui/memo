@@ -1,21 +1,20 @@
 import { createContext, createSignal, createUniqueId, ParentProps, useContext } from "solid-js";
 
 type PopoverContextValue = {
-  /** The ID of the Popover.Content's element, for the anchor's `aria-controls`. */
   contentId: string;
   readonly opened: boolean;
   setOpened: (opened: boolean) => void;
   open: () => void;
   close: () => void;
   toggle: () => void;
-  /** The element the content is placed next to, unless `anchor` is set on Content. */
+  /** Unless `anchor` is set on Content. */
   readonly anchor: HTMLElement | undefined;
   setAnchor: (element: HTMLElement | undefined) => void;
 };
 
 const PopoverContext = createContext<PopoverContextValue>();
 
-/** Accesses the nearest Popover; throws outside it. */
+/** Throws outside a Popover. */
 export const usePopoverContext = () => {
   const context = useContext(PopoverContext);
   if (!context) throw new Error("<Popover /> is not available");
@@ -23,8 +22,8 @@ export const usePopoverContext = () => {
 };
 
 /**
- * Holds whether the popover is open, uncontrolled unless `open` is given; `onOpenChange` is told every change asked
- * for, such as closing by Escape or a press outside. Renders no element of its own.
+ * Uncontrolled unless `open` is given. `onOpenChange` is told every change asked for, such as closing by Escape or a
+ * press outside.
  */
 export const Root = (p: ParentProps<{
   open?: boolean;

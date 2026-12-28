@@ -2,10 +2,10 @@ import { test as base } from "@playwright/test";
 
 import { portsOf } from "./servers";
 
-/** How long a page that is opened first may take to show: it stores its samples before that. */
+/** A page that is opened first stores its samples before it shows. */
 export const samplesStored = { timeout: 30_000 };
 
-/** Playwright's `test`, whose pages open on the servers of the tests that run one after another with it. */
+/** The pages open on the servers of the tests that run one after another with this one. */
 export const test = base.extend({
   // IPv4 on purpose, as the servers listen there.
   // oxlint-disable-next-line no-empty-pattern

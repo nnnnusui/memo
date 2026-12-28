@@ -3,7 +3,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { annotate, expectText, menuOf, select, selectText, textOf } from "./text";
 import { samplesStored, test } from "./test";
 
-/** The pane of client `name`, `(anonymous)` for one that is signed out, and its parts. */
+/** `name` is `(anonymous)` for a client that is signed out. */
 const pane = (page: Page, name: string) => {
   const root = page.locator("section", { has: page.getByRole("heading", { name: `Client ${name}`, exact: true }) });
   // The main text chunk comes first; the detail view adds the text chunks of the details below it.
@@ -25,7 +25,7 @@ const pane = (page: Page, name: string) => {
   };
 };
 
-/** Grants `role` in `access`, a region of the panel, to `user`, from the row for a new grant. */
+/** `access` is a region of the panel. */
 const grantIn = async (access: Locator, user: string, role: string) => {
   await access.getByLabel("付与するユーザー").fill(user);
   await access.getByLabel("付与する権限").selectOption(role);
@@ -33,8 +33,8 @@ const grantIn = async (access: Locator, user: string, role: string) => {
 };
 
 /**
- * Runs `steps` with the panes of `roots` at a latency of `ms`, one way, and puts them back to 0 ms after, so only the
- * steps about what shows while a message is on its way wait for the network. Panes start at 0 ms.
+ * At a latency of `ms`, one way, for `steps` alone, so that only what shows while a message is on its way waits for the
+ * network.
  * @example
  *   await withLatency(a.root, 300, async () => {
  *     await comment(page, a, "ID", "送信中のコメント");
@@ -52,17 +52,15 @@ const withLatency = async (roots: Locator | readonly Locator[], ms: 300 | 1500, 
   }
 };
 
-/** How many streams the pane is subscribed to, as its header shows. */
 const streamsOf = async (streams: Locator) => Number((await streams.textContent())?.match(/\d+/)?.[0]);
 
 /**
- * How long the other pane may take to show a new annotation, when a test sets a latency: its commands go one at a time
- * at the latency each way, and the other pane then waits for the answer of its watch, subscribes to the new link, and
- * receives the link's events.
+ * For a test that sets a latency: the commands go one at a time at the latency each way, and the other pane then waits
+ * for the answer of its watch, subscribes to the new link, and receives the link's events.
  */
 const annotationArrives = { timeout: 10_000 };
 
-/** The UTF-16 index of the caret in the text of `editor`. */
+/** In UTF-16 code units. */
 const caretOf = (editor: Locator) =>
   editor.evaluate((element) => {
     const selection = document.getSelection()!;
@@ -172,7 +170,7 @@ test("Enter inserts a line break that reaches the other pane, also at the end of
   await expect.poll(() => textOf(a.editor)).toBe(await textOf(b.editor));
 });
 
-/** The tooltip that shows `text`; tooltips are rendered at the end of the page, outside the panes. */
+/** Tooltips are rendered at the end of the page, outside the panes. */
 const tooltip = (page: Page, text: string | RegExp) => page.getByRole("tooltip").filter({ hasText: text });
 
 test("hovering the seeded topic shows the beginning of its details", async ({ page }) => {
@@ -316,7 +314,6 @@ test("a commenter can comment, and their text edit is rolled back as rejected", 
   await expect(b.root.getByText(/rejected 1 /)).toBeVisible();
 });
 
-/** Selects the first occurrence of `text` in `view` by dragging the mouse over it, as a reader does. */
 const dragSelect = async (page: Page, view: Locator, text: string) => {
   const box = await view.evaluate((element, target) => {
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -556,7 +553,6 @@ test("a pending write shows faded and a pending removal struck through, until th
   });
 });
 
-/** Types `text` at the end of `editor` and commits it. */
 const typeAtEnd = async (page: Page, editor: Locator, text: string) => {
   await editor.click();
   await page.keyboard.press("ControlOrMeta+End");
@@ -626,7 +622,7 @@ test("the text of a rejected removal is struck through, with the means to send i
   await expect(b.editor.locator('[data-status="rejected"]')).toHaveCount(0);
 });
 
-/** Adds the comment `text` on the first occurrence of `span` in the pane's text, from the annotate panel. */
+/** On the first occurrence of `span`. */
 const comment = async (page: Page, target: ReturnType<typeof pane>, span: string, text: string) => {
   await annotate(page, target.editor, span);
   await target.panel.getByRole("textbox", { name: "コメント" }).fill(text);
@@ -694,7 +690,6 @@ test("a rejected annotation shows in the text, to be sent again with its whole f
   await expect(b.root.getByText(/rejected/)).toHaveCount(0);
 });
 
-/** Opens the detail view of the referent `label` from the pane's list of referents. */
 const openReferent = (root: Locator, label: string) => root.getByRole("button", { name: label, exact: true }).first().click();
 
 test("a relation stated by an annotation opens the side panel, which defines the inverse it lacks", async ({ page }) => {

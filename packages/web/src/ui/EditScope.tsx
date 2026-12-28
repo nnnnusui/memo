@@ -7,10 +7,7 @@ import { Button } from "./Button";
 import { Icon } from "./icon";
 import { editDoneIcon, editIcon } from "./icon/names";
 
-/**
- * Whether a part is being edited, and whether its user may edit it at all: what `EditMode` provides, and the
- * `ReadOnly` it gives its content. `label` names the part on the buttons that switch it.
- */
+/** `writable`: whether the user may edit the part at all. `label` names the part on the buttons that switch it. */
 export type EditModeState = {
   label: string;
   editing: Accessor<boolean>;
@@ -20,17 +17,12 @@ export type EditModeState = {
 
 const EditModeContext = createContext<EditModeState | undefined>(undefined);
 
-/** The nearest `EditMode`, or `undefined` outside of any. */
 export const useEditMode = (): EditModeState | undefined => useContext(EditModeContext);
 
 /**
- * A part with its own mode, whatever the mode around it: its content is read-only unless it is being edited and
- * `writable`, which is false for a user who only reads. It starts edited when `initial` is. The `EditToggle` and the
- * selection menu of a text in it switch it.
+ * The content is read-only unless it is being edited and `writable`, whatever the mode around it.
  * @example
- * ```tsx
- * <EditMode label="ペイン" writable={mayWrite(role())} initial><EditToggle />...</EditMode>
- * ```
+ *   <EditMode label="ペイン" writable={mayWrite(role())} initial><EditToggle />...</EditMode>
  */
 export const EditMode = (props: ParentProps<{ label: string; writable: boolean; initial?: boolean }>) => {
   const [editing, setEditing] = createSignal(props.initial ?? false);
@@ -50,14 +42,10 @@ export const EditMode = (props: ParentProps<{ label: string; writable: boolean; 
   );
 };
 
-/** What the button that switches `mode` says: to edit it, or to end editing it. */
 export const editToggleLabel = (mode: EditModeState): string =>
   (mode.editing() ? `${mode.label}の編集を終える` : `${mode.label}を編集`);
 
-/**
- * The icon button that switches the nearest `EditMode`: a pen starts editing it, and a check ends it. It is not drawn
- * for a user who may not edit it.
- */
+/** Not drawn for a user who may not edit the part. */
 export const EditToggle = (props: { class?: string }) => {
   const mode = useEditMode();
   return (
@@ -78,11 +66,8 @@ export const EditToggle = (props: { class?: string }) => {
 };
 
 /**
- * A part that is read by default and edited on its own, with its `EditToggle` beside it.
  * @example
- * ```tsx
- * <EditScope label="詳細" writable={mayWrite(role())}><TextChunkView ... /></EditScope>
- * ```
+ *   <EditScope label="詳細" writable={mayWrite(role())}><TextChunkView ... /></EditScope>
  */
 export const EditScope = (props: ParentProps<{ label: string; writable: boolean; class?: string }>) => (
   <EditMode label={props.label} writable={props.writable}>
@@ -95,7 +80,7 @@ export const EditScope = (props: ParentProps<{ label: string; writable: boolean;
   </EditMode>
 );
 
-/** Its children, only while `useReadOnly()` is not: the means of editing, which are not drawn while it is read. */
+/** Leaves its children out while `useReadOnly()` is true. */
 export const Editable = (props: ParentProps) => {
   const readOnly = useReadOnly();
   return <Show when={!readOnly()}>{props.children}</Show>;

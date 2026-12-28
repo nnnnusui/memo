@@ -10,10 +10,6 @@ const wide = "self-start px-2 py-0.5 border border-dim/40 rounded text-sm text-d
 
 const dateOf = (time: number) => new Date(time).toLocaleDateString("ja-JP");
 
-/**
- * The menu of the signed-in user: their ID, which others grant a role to, the browsers they are signed in with, each to
- * be signed out from here, and signing out.
- */
 export function AccountMenu(props: { account: Account; user: User; onSignOut: () => void }) {
   return (
     <HeaderMenu label="アカウント" button={props.user.name || "アカウント"}>
@@ -43,7 +39,7 @@ export function AccountMenu(props: { account: Account; user: User; onSignOut: ()
   );
 }
 
-/** The browsers the user is signed in with, as of when this is shown and after each change made here. */
+/** As of when this is shown and after each change made here. */
 function Sessions(props: { account: Account }) {
   const [sessions, setSessions] = createSignal<readonly SessionInfo[]>([]);
   const load = async () => setSessions(await props.account.sessions());

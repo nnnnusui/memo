@@ -6,11 +6,9 @@ import { Button } from "./Button";
 import { PolymorphicAs } from "./render/Polymorphic";
 
 /**
- * A `<Button/>` that changes state: disabled, and not applied, while `useReadOnly()` is.
+ * For what changes state: disabled while `useReadOnly()` is true.
  * @example
- * ```tsx
- * <ButtonMutation aria-label="再送" onApply={() => session.resend(id)}><Icon icon={resendIcon} /></ButtonMutation>
- * ```
+ *   <ButtonMutation aria-label="再送" onApply={() => session.resend(id)}><Icon icon={resendIcon} /></ButtonMutation>
  */
 export const ButtonMutation = <As extends PolymorphicAs>(p: ComponentProps<typeof Button<As>> & { disabled?: boolean }) => {
   const readOnly = useReadOnly();

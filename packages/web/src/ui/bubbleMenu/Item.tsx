@@ -5,10 +5,7 @@ import { Polymorphic, type PolymorphicProps } from "@/web/ui/render/Polymorphic"
 
 import { useBubbleMenu, type BubbleSelection } from "./Root";
 
-/**
- * An action of the menu: a Button that closes the menu, clearing the selection, then gives `onApply` the selection
- * it was open for.
- */
+/** Closes the menu, which clears the selection, then gives `onApply` the selection it was open for. */
 export const Item = (p: PolymorphicProps<typeof Button, ParentProps<{ onApply: (selection: BubbleSelection) => void }>>) => {
   const wrappedProps = omit(p, "onApply");
   const menu = useBubbleMenu();

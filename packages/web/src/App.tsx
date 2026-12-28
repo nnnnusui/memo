@@ -5,17 +5,14 @@ import { initLogging } from "@/web/logger";
 import { Prototype } from "@/web/page/Prototype";
 import "./App.css";
 
-/**
- * By the hash of the URL: `#/prototype` for the prototype of side-by-side clients, which only a development build of the
- * server answers, and the notebook otherwise.
- */
+/** `#/prototype` works on a development build of the server only. */
 type Page = "notebook" | "prototype";
 
 const pageOf = (hash: string): Page => (import.meta.env.DEV && hash === "#/prototype" ? "prototype" : "notebook");
 
 /**
- * The app: the page the hash names. The build is a static shell with no routing on a server, so the page is chosen by
- * the hash, once the app runs in the browser; prerendering the shell shows no page and starts nothing.
+ * The build is a static shell with no routing on a server, so the page is chosen by the hash of the URL, once the app
+ * runs in the browser. Prerendering the shell shows no page and starts nothing.
  */
 export default function App() {
   // The app is the entry the Vite plugin renders, so it configures the loggers first, before any part logs.

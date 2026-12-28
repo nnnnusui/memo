@@ -11,14 +11,12 @@ import { discardIcon } from "../icon/names";
 import { RejectionActions } from "../RejectionActions";
 import { useToasts } from "./Toasts";
 
-/** The name a pane is shown with, as its heading gives it. */
 export const clientName = (session: ClientSession): string => `Client ${session.name ?? "(anonymous)"}`;
 
-/** What a rejection's link was, read through every layer, as a deleted or rejected link is only there. */
+/** Read through every layer, as a deleted or rejected link is only there. */
 const linkOf = (session: ClientSession, rejection: Rejection): LinkState | undefined =>
   (rejection.target.kind === "link" ? session.read(rejection.target)?.value as LinkState | undefined : undefined);
 
-/** The body of the toast of a rejected operation: what it tried, and why it was rejected. */
 const RejectionToast = (props: { session: ClientSession; rejection: Rejection }) => (
   <div class="flex flex-col"
     data-testid="rejection-toast"
@@ -29,9 +27,8 @@ const RejectionToast = (props: { session: ClientSession; rejection: Rejection })
 );
 
 /**
- * The buttons at the top right of the toast of a rejected operation: while it is still rejected, to send it again or
- * discard it, either of which closes the toast; once it is not, as it was sent again or discarded elsewhere, the
- * discard button only closes the toast.
+ * An operation that is no longer rejected, as it was sent again or discarded elsewhere, leaves only a button that
+ * closes the toast.
  */
 const RejectionToastActions = (props: { session: ClientSession; rejection: Rejection; onClose: () => void }) => {
   const revision = createRevision((listener) => props.session.subscribe(listener));
@@ -70,9 +67,8 @@ const RejectionToastActions = (props: { session: ClientSession; rejection: Rejec
 };
 
 /**
- * Shows a toast for each operation of `session` the server rejects, titled `title`, or by the client without it: one per flow, for the
- * rejection that tells why, its first, so the commands of one annotation make one toast. A flow rejected again after
- * it is sent again shows a new one.
+ * One toast per flow, for the rejection that tells why. A flow rejected again after it is sent again shows a new one.
+ * Without `title`, the toast is titled by the client.
  */
 export const useRejectionToasts = (session: () => ClientSession, title?: string) => {
   const toasts = useToasts();

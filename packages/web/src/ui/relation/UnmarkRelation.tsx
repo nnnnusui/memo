@@ -18,15 +18,12 @@ import { LinkKind } from "@/core/domain/model/Vocabulary";
 
 const button = "px-2 py-0.5 border border-link/60 rounded text-xs text-link hover:bg-link/10 disabled:opacity-50";
 
-/** The ID of the referent at `end`, if it is one. */
 const referentAt = (end: LinkState["source"]): ReferentId | undefined => (end.kind === "referent" ? end.id : undefined);
 
 /**
- * The button that takes the relation mark off `relation`. When no link uses it, it does so at once; otherwise it
- * opens a dialog listing the links that do, each to be removed there, and unmarks it once none is left. It waits until
- * the links to and from the relation, and those labeled with it, are known, so that it never unmarks one in use. It
- * unmarks it through `onUnmark`, so the buttons it sits among show where that stands; removing a use shows in the
- * dialog, which covers the page.
+ * Waits until the links that may use the relation are known, so that it never unmarks one in use. Unmarking goes
+ * through `onUnmark`, so that the buttons around show where it stands; removing a use shows in the dialog, which covers
+ * the page.
  */
 export const UnmarkRelation = (props: { session: ClientSession; relation: ReferentState; onUnmark: (step: Step) => void }) => {
   const revision = createRevision((listener) => props.session.subscribe(listener));

@@ -6,10 +6,6 @@ import { chainDomEventHandler } from "@/web/fn/chainDomEventHandler";
 import { cn } from "@/web/fn/cn";
 import { useScrollContext } from "./context";
 
-/**
- * The scrolling element, its native scrollbar hidden: `as` makes another element the one scrolled. Its own `ref` and
- * `onScroll` are called too.
- */
 export const ViewportFactory = () => <const As extends PolymorphicAs = "div">(p: PolymorphicProps<As, {
   class?: string;
   ref?: (element: HTMLElement) => void;

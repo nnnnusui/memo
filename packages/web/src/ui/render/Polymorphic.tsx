@@ -4,11 +4,9 @@ import { Component, ComponentProps, omit, ParentProps, Show, ValidComponent } fr
 import { Override } from "@/shared/type/utility/Override";
 
 /**
- * Renders `as`: an element, a component, or nothing (the children alone). Components in an array run in order,
- * forwarding the remaining chain through their `as`. Tags do not stop this composition: the last tag wins after all
- * components have run. For example, `["div", A, B, "section"]` runs A and B, then renders one `<section>`. Use
- * `PolymorphicAs.flatten()` to flatten one level of nested array input before passing it as `as`. Each component must
- * forward `as` through Polymorphic.
+ * Components in an array run in order, forwarding the remaining chain through their `as`. Tags do not stop this: the
+ * last tag wins after all components have run, so `["div", A, B, "section"]` runs A and B, then renders one
+ * `<section>`. With nothing to render, the children alone are. Each component has to forward `as` through Polymorphic.
  */
 export const Polymorphic = <As extends PolymorphicAs, Props>(p: Override<
   PolymorphicProps<As, Props>,
@@ -44,12 +42,12 @@ export const Polymorphic = <As extends PolymorphicAs, Props>(p: Override<
 
 type SinglePolymorphicAs = ValidComponent | keyof JSX.HTMLElementTags | undefined;
 
-/** An element tag, a component, or an array of them nested into one element (see `Polymorphic`). */
+/** An array is nested into one element (see `Polymorphic`). */
 export type PolymorphicAs = SinglePolymorphicAs | readonly SinglePolymorphicAs[];
 
 type PolymorphicAsInput = SinglePolymorphicAs | readonly (SinglePolymorphicAs | readonly SinglePolymorphicAs[])[];
 
-/** Recursively flattens tuple and array entries while preserving tuple types where possible. */
+/** Preserves tuple types where possible. */
 type FlatAs<As, Depth extends readonly unknown[] = [1, 1, 1, 1]> = Depth extends readonly [unknown, ...infer Rest]
   ? As extends readonly []
     ? []
@@ -60,11 +58,10 @@ type FlatAs<As, Depth extends readonly unknown[] = [1, 1, 1, 1]> = Depth extends
         : [As]
   : [As];
 
-/** */
 export const PolymorphicAs = {
   /**
-   * Joins `as` values into one chain, flattening one level of nested arrays, e.g. to put a component in front of a
-   * caller's `as`: `PolymorphicAs.flatten(Button, p.as ?? "span")`.
+   * @example
+   *   PolymorphicAs.flatten(Button, p.as ?? "span"); // puts Button in front of a caller's `as`
    */
   flatten: <const T extends readonly PolymorphicAsInput[]>(...as: T): FlatAs<T> => as.flat(Infinity) as FlatAs<T>,
 };
@@ -75,7 +72,7 @@ type SinglePropsOf<As> = As extends ValidComponent
     ? JSX.IntrinsicElements[As]
     : ParentProps;
 
-/** Props of every entry of an `as` array: each entry hands its other props down to the next. */
+/** Each entry of an `as` array hands its other props down to the next. */
 type PropsOf<As> = As extends readonly [infer Head, ...infer Tail]
   ? Override<Omit<SinglePropsOf<Head>, "as">, PropsOf<Tail>>
   : As extends readonly []
@@ -84,7 +81,6 @@ type PropsOf<As> = As extends readonly [infer Head, ...infer Tail]
       ? Omit<SinglePropsOf<Entry>, "as">
       : SinglePropsOf<As>;
 
-/** The props of a component rendered through `Polymorphic`: those of every `as` entry, overridden by `Props`. */
 export type PolymorphicProps<As extends PolymorphicAs, Props> = Override<
   PropsOf<As>,
   {

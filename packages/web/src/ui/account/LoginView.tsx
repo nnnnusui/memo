@@ -4,10 +4,7 @@ import type { Login } from "@/web/sync/Account";
 
 const providers = [{ login: "google", name: "Google" }, { login: "github", name: "GitHub" }] as const;
 
-/**
- * The page of someone who is not signed in: the ways to sign in that the server offers, under `notice`, what they are to
- * know first. A provider is reached by leaving the page, and comes back to it.
- */
+/** `notice` is what the reader is to know first. A provider is reached by leaving the page. */
 export function LoginView(props: { logins: readonly Login[]; notice?: string | undefined; onName: (name: string) => void }) {
   const [name, setName] = createSignal("");
   return (

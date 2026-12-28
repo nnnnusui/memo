@@ -4,7 +4,6 @@ import { annotate, expectText } from "./text";
 import { samplesStored, test } from "./test";
 import { signIn } from "./signIn";
 
-/** The parts of the notebook page. */
 const notebook = (page: Page) => {
   const nav = page.getByRole("navigation", { name: "メモとトピック" });
   const memo = page.getByRole("article", { name: "メモ" });
@@ -26,8 +25,8 @@ const notebook = (page: Page) => {
 const seeded = /^Event Sourcing では/;
 
 /**
- * The toolbar of `block`, floated over its top left corner, shown by focusing the block itself: the text of a text
- * block, or the frame of an embed.
+ * Floated over the top left corner of `block`, and shown by focusing the block itself: the text of a text block, or the
+ * frame of an embed.
  */
 const toolbarOf = async (page: Page, block: ReturnType<Page["locator"]>) => {
   const testId = await block.getAttribute("data-testid");

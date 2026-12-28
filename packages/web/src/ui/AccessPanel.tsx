@@ -21,26 +21,17 @@ const groupLabels: Readonly<Record<Group, string>> = { everyone: "全員（未�
 const groupRoles = Role.all.filter((role) => role !== "owner");
 
 /**
- * Puts `select` back to the role the session holds, after a change was submitted: the session predicts the command at
- * once, so this is the new role, or the old one when the command is refused, such as for the last owner, which would
- * otherwise leave the refused choice showing.
+ * To be called after a change was submitted, which the session predicts at once: a command that is refused, such as for
+ * the last owner, would otherwise leave the refused choice showing.
  */
 const showHeld = (select: HTMLSelectElement, role: string | undefined) => {
   select.value = role ?? "";
 };
 
-/**
- * One ID of the panel, a workspace or a referent, with its name and, for a referent, the workspace it may share with.
- */
+/** `workspace` is the one that a referent may share its access with. */
 type Assigned = { id: string; label: string; workspace?: string };
 
-/**
- * The accesses that decide the workspace and the document of `chunk`, for listing, granting, changing and revoking
- * roles, to everyone, to signed-in users, and to each user. Only an owner of an access changes its roles; the others
- * see them. While the document's referent names the access of the workspace, the two share their roles, until an owner
- * gives the referent an access of its own, which starts with the same grants and then decides the document alone.
- * Without `chunk`, that of the workspace alone.
- */
+/** Without `chunk`, the panel shows the access of the workspace alone. */
 export function AccessPanel(props: {
   session: ClientSession;
   workspace: WorkspaceId;
@@ -100,7 +91,6 @@ export function AccessPanel(props: {
   );
 }
 
-/** The roles of the access that decides one ID, with the controls of an owner. */
 function AssignedAccess(props: { session: ClientSession; assigned: Assigned; me: string | undefined; revision: () => number }) {
   const [user, setUser] = createSignal("");
   const [role, setRole] = createSignal<Role>("viewer");
@@ -116,7 +106,6 @@ function AssignedAccess(props: { session: ClientSession; assigned: Assigned; me:
   const owner = createMemo(() => (props.revision(), Grants.roleOf(props.session, props.assigned.id, props.me) === "owner"));
   const users = createMemo(() => (props.revision(), Grants.users(props.session, props.assigned.id)));
 
-  /** Sends a command to the access, which is known wherever its roles are shown. */
   const submit = (kind: string, payload: unknown) => {
     const id = access();
     if (id) props.session.submit({ kind: "access", id }, kind, payload);

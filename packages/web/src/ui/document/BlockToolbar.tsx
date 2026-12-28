@@ -5,7 +5,7 @@ import { cn } from "@/web/fn/cn";
 import { placeAboveStart } from "@/web/fn/place";
 import { Popover } from "@/web/ui/popover";
 
-/** The attribute that marks the element of a block, so that a block inside another is told from it. */
+/** Tells a block from one inside it. */
 const blockAttribute = "data-block";
 
 /** Whether `target` is in `block` itself, rather than in a block inside it, such as a block of an embedded section. */
@@ -13,11 +13,9 @@ const inOwnBlock = (block: HTMLElement, target: EventTarget | null): boolean =>
   target instanceof Element && target.closest(`[${blockAttribute}]`) === block;
 
 /**
- * A block of a body, with `actions` in a toolbar floated over its top left corner, placed as the toolbar on a
- * selection and the tooltips of marks are, by `Popover`. The toolbar shows while the block itself holds the focus, not
- * while a block inside it does, so that one toolbar shows at a time. Pressing in it keeps the focus and the caret where
- * they are. A block with nothing of its own to focus, such as an embed, is made `focusable`, so that it can hold the
- * focus itself.
+ * The toolbar shows while the block itself holds the focus, not while a block inside it does, so that one toolbar shows
+ * at a time. Pressing in it keeps the focus and the caret where they are. `focusable` is for a block with nothing of
+ * its own to focus, such as an embed.
  * @example
  *   <BlockToolbar actions={<button type="button">見出し</button>}><TextChunkView ... /></BlockToolbar>
  */

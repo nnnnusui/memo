@@ -3,16 +3,13 @@ import type { Placement } from "@/web/fn/place";
 
 import { usePlacement } from "./Content";
 
-/** Where along the content's edge the arrow goes: across it below or above the anchor, down it beside it. */
+/** Across the content below or above the anchor, down it beside the anchor. */
 const arrowStyleOf = (placement: Placement | undefined): Record<string, string> => {
   if (!placement) return { left: "0px" };
   return "arrowX" in placement ? { left: `${placement.arrowX}px` } : { top: `${placement.arrowY}px` };
 };
 
-/**
- * An arrow on the edge of the Popover.Content facing the anchor, pointing at it; in Popover.Content. `data-side` is the
- * content's side of the anchor: `bottom` when it is below, `right` when it is to its right. Colored by `class`.
- */
+/** Belongs in Popover.Content. `data-side` is the content's side of the anchor. */
 export const Arrow = (p: { class?: string }) => {
   const placement = usePlacement();
 

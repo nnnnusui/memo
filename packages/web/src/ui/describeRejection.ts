@@ -1,4 +1,7 @@
-/** A short reason for a rejected command, such as `needs editor` or `lastOwner`. */
+/**
+ * @example
+ *   describeRejection({ kind: "rejected", error: { kind: "lastOwner" } }); // "lastOwner"
+ */
 export const describeRejection = (error: unknown): string => {
   const { kind, reason, error: cause } = (error ?? {}) as {
     kind?: string;

@@ -3,7 +3,7 @@ import { createSignal } from "solid-js";
 
 import { Popover } from "../popover";
 
-/** A button of the header, showing `button`, that opens its children in a popover below it, named `label`. */
+/** `button` is what the button shows, and `label` names the popover. */
 export function HeaderMenu(props: { label: string; button: JSX.Element; children: (close: () => void) => JSX.Element }) {
   const [opened, setOpened] = createSignal(false);
   const [anchor, setAnchor] = createSignal<HTMLElement | undefined>(undefined, { ownedWrite: true });

@@ -10,21 +10,18 @@ import { reach, retryDelay, wait, type Network, type Socket } from "./Network";
 import type { Answer, Server, ServerConnection } from "./Server";
 
 export type WorkerServer = Server & {
-  /** Whether `actor` may read `target`, once the server answers. */
   canRead: (target: Target, actor: Actor) => Promise<boolean>;
   /** The events that the commands sent from here led to directly, in the order they were answered. */
   log: () => readonly StoredEvent[];
-  /** Calls `listener` after each addition to the log. Returns the function that stops it. */
   follow: (listener: () => void) => () => void;
 };
 
-/** How many topics one request asks for. */
 const topicsPerRequest = 50;
 
-/** How many times in a row reading a topic fails, or the socket cannot be opened, before it is told: for about 4 s. */
+/** How many times in a row a topic fails to be read, or the socket to open, before it is told: for about 4 s. */
 export const toldAfter = 5;
 
-/** How often an open connection is checked, in milliseconds: one that did not answer the last check is opened anew. */
+/** In milliseconds. A connection that did not answer the last check is opened anew. */
 const checkEvery = 20_000;
 
 const targetOf = (topic: Topic): Target => {
@@ -33,20 +30,17 @@ const targetOf = (topic: Topic): Target => {
 };
 
 /**
- * `held`: the revision or version delivered last, `undefined` while there is none. `asked`: the number of the read under
- * way, whose answer is not to be taken once another began or the topic was forgotten. Pushes wait in `waiting` for it.
- * `subscribed`: whether the open socket is known to carry its pushes. `failures`: how many reads failed since the last
- * that did not.
+ * `held`: the revision or version delivered last. `asked`: the number of the read under way, whose answer is not to be
+ * taken once another began or the topic was forgotten. Pushes wait in `waiting` for it. `subscribed`: whether the open
+ * socket is known to carry its pushes. `failures`: how many reads failed since the last that did not.
  */
 type Entry = { held: number | undefined; asked: number | undefined; waiting: Push[]; subscribed: boolean; failures: number };
 
 /**
- * A connection of its own, by a WebSocket for what is pushed and requests for the rest. It reads a topic as it
- * subscribes to it, then follows the pushes, and reads it again on a gap. When the socket closes, it opens another
- * and subscribes to every topic anew, so what was missed is read.
+ * When the socket closes, it opens another and subscribes to every topic anew, so that what was missed is read.
  *
- * What fails is tried again until it succeeds, each topic after a delay of its own, so one that keeps failing holds up no
- * other. As a request fails as a whole, topics that failed together are asked for in ever smaller requests.
+ * What fails is tried again until it succeeds, each topic after a delay of its own, so that one that keeps failing
+ * holds up no other. As a request fails as a whole, topics that failed together are asked for in ever smaller requests.
  */
 const openConnection = (p: {
   network: Network;
@@ -76,7 +70,7 @@ const openConnection = (p: {
   let asking = false;
   let check: ReturnType<typeof setInterval> | undefined;
 
-  /** Reads `topic`, subscribing to it, which reads as well, unless it is subscribed to already. */
+  /** By subscribing to the topic, unless it is subscribed to already. */
   const ask = (topic: Topic) => {
     const entry = entries.get(topic);
     if (!entry) return;
@@ -85,7 +79,6 @@ const openConnection = (p: {
     void requestAll();
   };
 
-  /** Tells which topics keep failing now, if they are others than before. */
   const tellFailing = () => {
     if (closed) return;
     const next = new Set([...entries].filter(([, entry]) => failures >= toldAfter || entry.failures >= toldAfter).map(([topic]) => topic));
@@ -153,7 +146,7 @@ const openConnection = (p: {
     for (const push of waiting) takePush(entry, push);
   };
 
-  /** Asks again for each of `topics` that failed, after its delay, unless it was asked for otherwise or let go by then. */
+  /** Each after its delay, unless it was asked for otherwise or let go by then. */
   const askLater = (how: "subscribe" | "unsubscribe" | "read", topics: readonly Topic[], numbers: ReadonlyMap<Topic, number | undefined>) => {
     if (how === "unsubscribe") {
       unsubscribeFailures += 1;
@@ -175,7 +168,7 @@ const openConnection = (p: {
     tellFailing();
   };
 
-  /** Sends one request about `topics`, and has them asked for again later when it fails. */
+  /** Has `topics` asked for again later when the request fails. */
   const request = async (how: "subscribe" | "unsubscribe" | "read", topics: readonly Topic[]): Promise<void> => {
     const sentOn = connection;
     const numbers = new Map(topics.map((topic) => [topic, entries.get(topic)?.asked]));
@@ -236,7 +229,7 @@ const openConnection = (p: {
     }
   };
 
-  /** Asks whether the session has ended, which a socket that closes does not tell. */
+  /** A socket that closes does not tell whether the session has ended. */
   const checkSession = async (): Promise<void> => {
     if (p.user === undefined) return;
     const response = await p.network.fetch("/session").catch(() => undefined);
@@ -358,12 +351,12 @@ const openConnection = (p: {
 };
 
 /**
- * The server `@/worker`, reached through `network`. A command is sent until the server answers it, under an idempotency
- * key, so one whose answer was lost takes effect once.
+ * A command is sent until the server answers it, under an idempotency key, so that one whose answer was lost takes
+ * effect once.
  *
- * With `signedIn`, everything is sent as `user` on the session cookie of the browser, and `onEnded` is called, once, when
- * the server no longer takes it for that user's. Without, a development build of the server takes the actor each request
- * names.
+ * With `signedIn`, everything is sent as `user` on the session cookie of the browser, and `onEnded` is called, once,
+ * when the server no longer takes it for that user's. Without, a development build of the server takes the actor that
+ * each request names.
  * @example
  *   const server = createWorkerServer(browserNetwork("/api"), { user: user.id, onEnded: showLogin });
  */

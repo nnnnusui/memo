@@ -8,8 +8,8 @@ import type { Size } from "@/web/type/Size";
 import { usePopoverContext } from "./Root";
 
 /**
- * What the content is placed next to: an element, or anything with a box, such as the range of a text selection. A
- * press inside it does not close the popover.
+ * An element, or anything with a box, such as the range of a text selection. A press inside it does not close the
+ * popover.
  * @example
  *   const anchor: PopoverAnchor = { getBoundingClientRect: () => range.getBoundingClientRect(), contains: () => false };
  */
@@ -17,38 +17,33 @@ export type PopoverAnchor = Pick<Element, "getBoundingClientRect"> & { contains:
 
 type ContentProps = Omit<JSX.IntrinsicElements["dialog"], "children" | "class"> & ParentProps<{
   class?: string;
-  /** What to place the content next to. */
   anchor?: PopoverAnchor | undefined;
-  /** The space between the anchor and the content, in pixels. */
+  /** In pixels. */
   gap?: number;
-  /** Whether the content goes below or above the anchor (`vertical`, by default), or to its right or left. */
+  /** `vertical`, below or above the anchor, by default. */
   axis?: "vertical" | "horizontal";
-  /** How the content is placed, in place of the placement `axis` chooses, such as `placeAboveEnd`. */
+  /** In place of the placement that `axis` chooses. */
   place?: Placer | undefined;
   /**
-   * Whether opening moves the focus into the content, as `<dialog>`'s `show()` does (`true`, by default). `false` for
-   * content shown beside where the user is typing or selecting, such as a tooltip or a toolbar on a selection, so
-   * that keys keep reaching the element that has the focus.
+   * Whether opening moves the focus into the content, as `<dialog>`'s `show()` does; `true` by default. `false` is for
+   * content shown beside where the user is typing or selecting, so that keys keep reaching the element that has the
+   * focus.
    */
   takeFocus?: boolean | undefined;
 }>;
 
-/** A placement of a box of `size` next to `anchor` in `viewport`, as the functions of `place` give it. */
 export type Placer = (anchor: PlaceRect, size: Size, viewport: Size, options: { gap?: number }) => Placement;
 
 const PlacementContext = createContext<Accessor<Placement | undefined>>();
 
-/** The placement of the nearest Popover.Content, e.g. for Popover.Arrow; throws outside it. */
+/** Throws outside a Popover.Content. */
 export const usePlacement = () => {
   const context = useContext(PlacementContext);
   if (!context) throw new Error("<Popover.Content /> is not available");
   return context;
 };
 
-/**
- * A non-modal dialog placed next to `anchor`, following resizes and scrolls; Escape and a press outside it and the
- * anchor close the popover. Hidden until placed, as the placement needs its size.
- */
+/** Hidden until placed, as the placement needs its size. */
 const Dialog = (p: ContentProps & { anchor: PopoverAnchor }) => {
   const wrappedProps = omit(p, "class", "anchor", "children", "gap", "axis", "place", "takeFocus");
   const popover = usePopoverContext();
@@ -124,10 +119,8 @@ const Dialog = (p: ContentProps & { anchor: PopoverAnchor }) => {
 };
 
 /**
- * The popover's content. Renders nothing in place; while the popover is open, renders its children in a non-modal
- * `<dialog>` in a Portal, below the anchor (above when only that fits), or beside it (`axis="horizontal"`: to its
- * right, to its left when only that fits), and kept in the viewport. It stays in the Popover's owner, so that contexts
- * reach it. `data-side` is its side of the anchor. Long content scrolls in an element of the children.
+ * Rendered in a Portal, but stays in the Popover's owner, so that contexts reach it. `data-side` is its side of the
+ * anchor. Long content has to scroll in an element of the children.
  */
 export const Content = (p: ContentProps) => {
   const popover = usePopoverContext();

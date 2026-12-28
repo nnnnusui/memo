@@ -13,10 +13,6 @@ import { RelationMap } from "./RelationMap";
 import { RelationProperties } from "./RelationProperties";
 import { useRelationGraph } from "./useRelationGraph";
 
-/**
- * The side panel of a pane: the relations and mentions of the focused referent, one edge away, as a map and as a list.
- * An inverse that is not defined shows as 「未定」, with the form to define it for the relation it is derived from.
- */
 export function RelationSidePanel(props: {
   session: ClientSession;
   workspace: WorkspaceId;
@@ -34,7 +30,6 @@ export function RelationSidePanel(props: {
       graph.vocabulary(),
     ));
   const listed = createMemo(() => Relations.edgesOf(props.referent, edges()));
-  /** The relations whose inverse is not defined, among the edges shown, each once. */
   const undefinedInverses = createMemo(() =>
     [...new Set(edges().flatMap((edge) => (edge.kind === "derived" && edge.relation === undefined ? [edge.stated] : [])))]);
   const label = (id: ReferentId) => (revision(), Referents.nameOfId(props.session, id) ?? "(missing)");

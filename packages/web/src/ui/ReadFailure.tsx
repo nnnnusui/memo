@@ -13,10 +13,6 @@ import { useToasts } from "./toast/Toasts";
 
 const message = "最新の内容を読み込めません";
 
-/**
- * The buttons of a failed read, as `RejectionActions` are those of a rejected edit: read again, which needs no right to
- * write, and stop telling of it, as with `topics`.
- */
 const ReadFailureActions = (props: { session: ClientSession; topics: () => Iterable<Topic> }) => (
   <span class="flex gap-0.5 text-xs/none"
     role="toolbar"
@@ -41,10 +37,7 @@ const ReadFailureActions = (props: { session: ClientSession; topics: () => Itera
   </span>
 );
 
-/**
- * In the place of what is read from `topics`: that reading any of them keeps failing, with the buttons to read again or
- * to dismiss this. Nothing otherwise.
- */
+/** Shows nothing unless reading any of `topics` keeps failing. */
 export const ReadFailureNote = (props: { session: ClientSession; topics: readonly Topic[]; class?: string }) => {
   const revision = createRevision((listener) => props.session.subscribe(listener));
   const failed = createMemo(() => (revision(), props.topics.some((topic) => props.session.failedReads().has(topic))));
@@ -62,8 +55,8 @@ export const ReadFailureNote = (props: { session: ClientSession; topics: readonl
 };
 
 /**
- * Shows one toast, titled `title`, while reading anything of `session` keeps failing, wherever on the page it shows. It
- * goes by itself once everything was read. A retry that fails, or something else that fails later, shows a new one.
+ * One toast for whatever of `session` keeps failing. It goes by itself once everything was read, and a retry that
+ * fails, or something else that fails later, shows a new one.
  */
 export const useReadFailureToast = (session: () => ClientSession, title: () => string) => {
   const toasts = useToasts();

@@ -1,24 +1,22 @@
-/** A position on the canvas of a map, in pixels from its top left. */
+/** In pixels from the top left of the canvas. */
 export type Point = { x: number; y: number };
 
-/** An edge between two nodes, by their keys, for the layouts: which way it points does not matter to them. */
+/** By the keys of the nodes. Which way it points does not matter to the layouts. */
 export type LayoutEdge = { from: string; to: string };
 
 /**
- * The constraints of a layered layout: `upper` is drawn on a layer above `lower`, such as a parent above a child, and
- * the two ends of a `same` edge on one layer, such as two siblings.
+ * `above`: `upper` is drawn on a layer above `lower`, such as a parent above a child. `same`: on one layer, such as two
+ * siblings.
  */
 export type LayerEdge = { kind: "above"; upper: string; lower: string } | { kind: "same"; from: string; to: string };
 
-/** The positions of the nodes of a layout, by key, and the size of the canvas that holds them. */
 export type Layout = { positions: ReadonlyMap<string, Point>; width: number; height: number };
 
-/** The room a node gets: the distance between neighbors on a layer, and between layers. */
+/** Between neighbors on a layer, and between layers. */
 const gap = { x: 140, y: 100 };
-/** The margin around the nodes, so labels at the edge of the canvas are not cut. */
+/** Around the nodes, so that labels at the edge of the canvas are not cut. */
 const margin = 70;
 
-/** Moves `positions` so that the nodes start at the margin, and gives the canvas that holds them. */
 const fit = (positions: Map<string, Point>): Layout => {
   const points = [...positions.values()];
   if (points.length === 0) return { positions, width: 0, height: 0 };
@@ -31,9 +29,9 @@ const fit = (positions: Map<string, Point>): Layout => {
 };
 
 /**
- * A force-directed layout of one connected group (Fruchterman–Reingold): nodes push each other apart and edges pull
- * their ends together, for a fixed number of rounds that cool down. It starts from a circle in the order of `nodes`,
- * so it is the same for the same input. The positions are around the origin.
+ * Fruchterman–Reingold, on one connected group: nodes push each other apart and edges pull their ends together, for a
+ * fixed number of rounds that cool down. It starts from a circle in the order of `nodes`, so it is the same for the
+ * same input. The positions are around the origin.
  */
 const forceGroup = (nodes: readonly string[], edges: readonly LayoutEdge[], rounds: number): Map<string, Point> => {
   const ideal = gap.x;
@@ -81,7 +79,7 @@ const forceGroup = (nodes: readonly string[], edges: readonly LayoutEdge[], roun
   return at;
 };
 
-/** The connected groups of `nodes` through `edges`, each in the order of `nodes`, in the order of their first node. */
+/** The connected groups. */
 const groupsOf = (nodes: readonly string[], edges: readonly LayoutEdge[]): string[][] => {
   const root = new Map(nodes.map((key) => [key, key]));
   const find = (key: string): string => {
@@ -98,8 +96,8 @@ const groupsOf = (nodes: readonly string[], edges: readonly LayoutEdge[]): strin
 };
 
 /**
- * A force-directed layout: each connected group laid out on its own by `forceGroup`, then the groups placed in rows,
- * the largest first, so groups that share no edge sit side by side instead of being pushed apart.
+ * Each connected group is laid out on its own, and the groups are placed in rows, the largest first, instead of being
+ * pushed apart.
  * @example
  *   Layout.force(["a", "b", "c"], [{ from: "a", to: "b" }]).positions.get("a"); // { x: …, y: … }
  */
@@ -138,9 +136,8 @@ const force = (nodes: readonly string[], edges: readonly LayoutEdge[], rounds = 
 };
 
 /**
- * The layer of each node: an `above` edge puts its lower end at least one layer below its upper end, and the ends of a
- * `same` edge share the lower of their layers, so a spouse of a parent is on the parent's layer. Layers only move
- * down, from the top one, for as many rounds as there are nodes, so a cycle ends.
+ * The ends of a `same` edge share the lower of their layers, so that a spouse of a parent is on the parent's layer.
+ * Layers only move down, for as many rounds as there are nodes, so that a cycle ends.
  */
 const ranks = (nodes: readonly string[], edges: readonly LayerEdge[]): Map<string, number> => {
   const rank = new Map(nodes.map((key) => [key, 0]));
@@ -166,9 +163,8 @@ const ranks = (nodes: readonly string[], edges: readonly LayerEdge[]): Map<strin
 };
 
 /**
- * A layered layout, such as a family tree: each node on its layer from `ranks`, and the nodes of a layer ordered by
- * the mean position of their neighbors on the layers next to it, for a few sweeps down and up, so fewer edges cross.
- * Ties keep the order of `nodes`, so it is the same for the same input.
+ * The nodes of a layer are ordered by the mean position of their neighbors on the layers next to it, for a few sweeps
+ * down and up, so that fewer edges cross. Ties keep the order of `nodes`, so it is the same for the same input.
  */
 const layered = (nodes: readonly string[], edges: readonly LayerEdge[]): Layout => {
   const rank = ranks(nodes, edges);
@@ -207,5 +203,4 @@ const layered = (nodes: readonly string[], edges: readonly LayerEdge[]): Layout 
   return fit(positions);
 };
 
-/** */
 export const Layout = { force, layered, ranks };

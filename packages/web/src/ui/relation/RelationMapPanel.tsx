@@ -13,12 +13,6 @@ import { ReferentKind } from "@/core/domain/model/Vocabulary";
 
 const select = "px-1 bg-base border border-dim/40 rounded";
 
-/**
- * The relation map of a workspace, with the choice of what it draws: the relations, each with its sub-relations, so
- * 血縁 draws a family tree; the referent to center on and how far to go; whether derived inverses, mentions and memos
- * are drawn; and the layout, forces or the layers of a hierarchy such as 親. Memos are left out unless asked for, as a
- * memo mentions many topics and would crowd the map with them.
- */
 export function RelationMapPanel(props: {
   session: ClientSession;
   workspace: WorkspaceId;

@@ -7,18 +7,18 @@ import { setTimeout as wait } from "node:timers/promises";
 
 import { parallel, portsOf } from "./servers";
 
-/** Runs the script `name` of `project`, in a process group of its own, so that what it starts can be stopped with it. */
+/** In a process group of its own, so that what the script starts can be stopped with it. */
 const run = (project: string, name: string, env: NodeJS.ProcessEnv = {}): ChildProcess =>
   spawn("pnpm", ["--filter", project, name], {
     env: { ...process.env, ...env }, detached: true, stdio: ["ignore", "ignore", "inherit"],
   });
 
-/** How much the data of all the workers of a run may take, in bytes, with room to spare. */
+/** For all the workers of a run, in bytes, with room to spare. */
 const dataSize = 1.5 * 2 ** 30;
 
 /**
- * Makes a folder for the data of the workers: in shared memory where it has the room, as in the dev container, since a
- * command mostly waits for the disk, and among the temporary files otherwise.
+ * In shared memory where it has the room, as in the dev container, since a command mostly waits for the disk, and among
+ * the temporary files otherwise.
  */
 const makeDataFolder = async (): Promise<string> => {
   const shared = "/dev/shm";
@@ -38,8 +38,8 @@ const answers = async (server: ChildProcess, port: number): Promise<void> => {
 };
 
 /**
- * Builds `@/worker` for the tests and starts every server they run on, all at once, where Playwright's `webServer`
- * would start one after another. Returns what stops them and removes their data.
+ * Starts every server at once, where Playwright's `webServer` would start one after another. Returns what stops them
+ * and removes their data.
  */
 export default async function startServers(): Promise<() => Promise<void>> {
   const [code] = await once(run("@/worker", "build:e2e"), "exit");

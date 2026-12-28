@@ -17,13 +17,7 @@ import { ButtonMutation } from "@/web/ui/ButtonMutation";
 
 const button = "rounded border border-link/60 px-2 py-0.5 text-sm text-link hover:bg-link/10";
 
-/**
- * The choices for annotating `span`: link it to a candidate referent (adding the span as an alias when it reads
- * otherwise), register it as a new topic, or add a comment. Linking may also state a relation, an existing one or a new
- * one, from the referent whose details hold the span to the referent, by a link between the two unless it is stated
- * already; once it is sent, the side panel opens on the referent whose details hold the span. `onDone` is called once
- * the commands are submitted, or when the panel is closed.
- */
+/** `onDone` is called once the commands are submitted, or when the panel is closed. */
 export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpan; onDone: () => void }) {
   const revision = createRevision((listener) => props.session.subscribe(listener));
   const [comment, setComment] = createSignal("");
@@ -54,9 +48,8 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
   useAggregates(() => (statedIds() ?? []).map((id): Target => ({ kind: "link", id })));
   const stated = createMemo(() => (revision(), Referents.linksOf(props.session, statedIds() ?? [])));
   /**
-   * Sends the commands `build` gives for the chosen relation, after those that create it when it is new. `target` is
-   * the referent the span is linked to, when it exists already: the relation is left out when the subject already
-   * states it to that referent.
+   * `target` is the referent that the span is linked to, when it exists already: the relation is left out when the
+   * subject already states it to that referent.
    */
   const submitLink = (build: (relating?: Relating) => Step[], target?: ReferentId) => {
     const choice = relation();
@@ -73,7 +66,6 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
   };
 
   const sameText = (text: string) => text.trim().toLowerCase() === props.span.text.trim().toLowerCase();
-  /** The alias the span reads as, if any. */
   const aliasOf = (aliases: Readonly<Record<AliasId, string>>): AliasId | undefined =>
     (Object.entries(aliases) as [AliasId, string][]).find(([, text]) => sameText(text))?.[0];
 

@@ -1,30 +1,27 @@
 import { createContext, createSignal, onSettled, useContext, type ParentProps } from "solid-js";
 
-/**
- * Text selected in a target: the DOM range, its text, the target, and the code point offsets of the selection in the
- * target's text, `start` inclusive and `end` exclusive.
- */
+/** `start` and `end` are code point offsets in the text of `target`, `start` inclusive and `end` exclusive. */
 export type BubbleSelection = { range: Range; text: string; target: HTMLElement; start: number; end: number };
 
 type BubbleMenuContextValue = {
-  /** The selection the menu is open for; `undefined` while it is closed. */
+  /** `undefined` while the menu is closed. */
   readonly selection: BubbleSelection | undefined;
-  /** Closes the menu and clears the selection it was open for. */
+  /** Clears the selection that the menu was open for, too. */
   close: () => void;
-  /** Makes `element` a target while it is drawn; returns the release. */
+  /** Returns the release. */
   register: (element: HTMLElement) => () => void;
 };
 
 const BubbleMenuContext = createContext<BubbleMenuContextValue>();
 
-/** The selection and `close` of the nearest BubbleMenu, e.g. for a part inside its content; throws outside it. */
+/** Throws outside a BubbleMenu. */
 export const useBubbleMenu = () => {
   const context = useContext(BubbleMenuContext);
   if (!context) throw new Error("<BubbleMenu /> is not available");
   return context;
 };
 
-/** The code point offset in the text of `root` of a boundary point of a range. */
+/** In code points. */
 const offsetIn = (root: HTMLElement, container: Node, offset: number): number => {
   const before = document.createRange();
   before.setStart(root, 0);
@@ -32,7 +29,7 @@ const offsetIn = (root: HTMLElement, container: Node, offset: number): number =>
   return Array.from(before.toString()).length;
 };
 
-/** The selection of the document, when it is a non-empty range that starts and ends in the same one of `targets`. */
+/** `undefined` unless the selection is not empty, and starts and ends in the same target. */
 const selectionIn = (targets: Iterable<HTMLElement>): BubbleSelection | undefined => {
   const selection = document.getSelection();
   if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return undefined;
@@ -50,9 +47,8 @@ const same = (a: BubbleSelection | undefined, b: BubbleSelection) =>
   a !== undefined && a.target === b.target && a.start === b.start && a.end === b.end;
 
 /**
- * Holds the selection the menu is open for, and renders no element of its own. The menu opens on a selection in one
- * of its targets once no pointer is pressed, so not while a selection is dragged but as soon as one is made with the
- * keyboard or by a script, and closes as soon as the selection is cleared or leaves the targets.
+ * The menu opens once no pointer is pressed, so not while a selection is dragged, but as soon as one is made with the
+ * keyboard or by a script.
  */
 export const Root = (p: ParentProps) => {
   const targets = new Set<HTMLElement>();

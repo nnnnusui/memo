@@ -1,4 +1,4 @@
-/** Calls a DOM event callback, a function or an object with `handleEvent`, as Solid accepts both. */
+/** `callback` is a function or an object with `handleEvent`, as Solid accepts both. */
 const invokeEventCallback = <Args extends unknown[]>(callback: unknown, ...args: Args) => {
   if (typeof callback === "function") {
     (callback as (...args: Args) => void)(...args);
@@ -9,8 +9,7 @@ const invokeEventCallback = <Args extends unknown[]>(callback: unknown, ...args:
 };
 
 /**
- * A handler that calls the callbacks of `callbackAccessors` in order, then `nextCallback`, stopping once one of them
- * prevents the event's default, so that a caller's handler can cancel a component's own.
+ * Stops once a callback prevents the event's default, so that a caller's handler can cancel a component's own.
  * @example
  *   const onClick = chainDomEventHandler(() => popover.toggle(), [() => props.onClick]);
  */

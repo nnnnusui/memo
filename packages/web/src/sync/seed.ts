@@ -13,7 +13,7 @@ const label = "Event Sourcing";
 const sentence = `${label} では、状態をイベントの列から組み立てる。コマンドは文字を ID で指すので、他の編集が先に受理されても意味が変わらない。`;
 const details = "アプリケーションの状態を、状態そのものではなく、状態を変えたイベントの列として保存する設計。現在の状態はイベントを順に適用して組み立てる。履歴がそのまま残るので、過去の任意の時点の状態も再現できる。";
 
-/** What `seedNote` stores, by ID, and the promise that resolves once it is all stored. */
+/** `stored` resolves once everything is stored. */
 export type Seeded = {
   workspace: WorkspaceId;
   memo: ReferentId;
@@ -22,11 +22,7 @@ export type Seeded = {
   stored: Promise<void>;
 };
 
-/**
- * Stores a sample learning note, written by the user `owner`: a workspace that `owner` owns, where each of `members`
- * holds its role, a memo in it whose text is the document of one text chunk, and a topic with details linked from the
- * text. The IDs are returned at once; the commands are sent in order and are stored by the time the promise resolves.
- */
+/** The IDs are returned at once, and the commands are sent in order. */
 export const seedNote = (server: Server, owner: string, members: Readonly<Record<string, Role>> = {}): Seeded => {
   const author = Actor.user(owner);
   const workspace = WorkspaceId.generate();
@@ -64,7 +60,7 @@ export const seedNote = (server: Server, owner: string, members: Readonly<Record
   return { workspace, memo: memo.memo, document, chunk, stored };
 };
 
-/** The span of the first `word` in `piece`, by code point offsets, in `chunk`. */
+/** Of the first `word` in `piece`. */
 const spanOf = (chunk: TextChunkId, piece: Piece, word: string): SelectedSpan => {
   const chars = Array.from(piece.text);
   const words = Array.from(word);
@@ -74,11 +70,10 @@ const spanOf = (chunk: TextChunkId, piece: Piece, word: string): SelectedSpan =>
 };
 
 /**
- * Stores sample relations in `workspace` as the user `owner`: a family and a friend, whose relations are stated as the
- * details of 太郎 are annotated and between other referents, so the map draws a family tree over 血縁 and a chart of people
- * over every relation; and the OSI reference model with its layers, its field, and TCP/IP, which its details mention
- * with no relation, as a map of concepts. The layers are 部分 of the model, whose inverse is 全体; the inverse of 分野 is
- * left undefined, to show how a missing inverse is drawn.
+ * A family and a friend, whose relations are stated as the details of 太郎 are annotated and between other referents, so
+ * that the map draws a family tree over 血縁 and a chart of people over every relation; and the OSI reference model with
+ * its layers, its field, and TCP/IP, which its details mention with no relation, as a map of concepts. The layers are
+ * 部分 of the model, whose inverse is 全体; the inverse of 分野 is left undefined, to show how a missing inverse is drawn.
  */
 export const seedRelations = async (server: Server, owner: string, workspace: WorkspaceId): Promise<void> => {
   const author = Actor.user(owner);

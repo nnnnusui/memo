@@ -4,10 +4,7 @@ import { Polymorphic, type PolymorphicAs, type PolymorphicProps } from "@/web/ui
 
 import { useBubbleMenu } from "./Root";
 
-/**
- * An element whose selected text opens the menu, rendered as `as` (a `<div>` by default). Offsets of a selection count
- * the characters of its text, so the menu's content belongs outside it.
- */
+/** Offsets of a selection count the characters of its text, so the menu's content belongs outside it. */
 export const Target = <As extends PolymorphicAs = "div",>(p: PolymorphicProps<As, { ref?: unknown }>) => {
   const wrappedProps = omit(p, "as", "ref");
   const menu = useBubbleMenu();

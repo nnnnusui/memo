@@ -3,7 +3,7 @@ import { createMemo, For } from "solid-js";
 import { createRevision } from "@/web/fn/createRevision";
 import type { WorkerServer } from "@/web/sync/WorkerServer";
 
-/** How many of the latest events the log shows. */
+/** The latest events only. */
 const shownEvents = 100;
 
 const summary = (payload: unknown): string => {
@@ -11,7 +11,7 @@ const summary = (payload: unknown): string => {
   return text.length > 120 ? `${text.slice(0, 120)}…` : text;
 };
 
-/** The events that the commands sent from this page led to directly, newest first. */
+/** The newest first. */
 export function ServerPane(props: { server: WorkerServer }) {
   const revision = createRevision((listener) => props.server.follow(listener));
   const events = createMemo(() => {

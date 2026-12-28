@@ -8,7 +8,7 @@ const firstOf = (names: readonly (readonly [RegExp, string])[], agent: string): 
   names.find(([pattern]) => pattern.test(agent))?.[1];
 
 /**
- * A short name of the browser with the `User-Agent` `agent`, for the user to tell their devices apart.
+ * For the user to tell their devices apart. `agent` is a `User-Agent`.
  * @example
  *   describeBrowser("Mozilla/5.0 (Windows NT 10.0; Win64; x64) … Chrome/140.0.0.0 Safari/537.36"); // "Chrome (Windows)"
  */

@@ -5,9 +5,8 @@ import type { ReferentState } from "@/core/domain/model/Referent";
 import { Referents } from "@/web/notes/Referents";
 
 /**
- * A search over `referents` by label and alias, starting from `initial`, such as the selected span: the referents it
- * finds, each with what `children` gives for it, such as the buttons that link to it. With nothing typed, it lists the
- * referents by label.
+ * `children` gives what is shown with each referent found, such as the buttons that link to it. With nothing typed, the
+ * referents are listed by label.
  */
 export function ReferentSearch(props: {
   referents: readonly ReferentState[];

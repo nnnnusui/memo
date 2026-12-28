@@ -13,32 +13,24 @@ import type { LayerEdge } from "@/web/graph/Layout";
 import { Referents, type Views } from "./Referents";
 import { LinkKind, ReferentKind } from "@/core/domain/model/Vocabulary";
 
-/** The label a relation is shown with when it is not defined, or its referent is not known. */
+/** For a relation that is not defined, or whose referent is not known. */
 export const undefinedRelationLabel = "未定";
 
-/** The label of a mention, which states no relation: the span refers to the referent. */
 export const mentionLabel = "言及";
 
 const relationsOf = (all: readonly ReferentState[]): ReferentState[] => all.filter(isRelation);
 
-/**
- * The relations among `all` a typed `text` may name, by label and alias as `Referents.candidates` matches them, or
- * every relation by label when `text` is blank.
- */
+/** Every relation by label when `text` is blank. */
 const candidates = (all: readonly ReferentState[], text: string): ReferentState[] => {
   const relations = relationsOf(all);
   if (text.trim() === "") return [...relations].sort((a, b) => Referents.nameOf(a).localeCompare(Referents.nameOf(b)));
   return Referents.candidates(relations, text, { kinds: [ReferentKind.topic] });
 };
 
-/**
- * The queries whose answers are the links that may mention `referents`: every link to each of them. A map drawing
- * mentions watches these besides those of `queriesOf`, as a mention is labeled with no relation.
- */
+/** Every link to each of `referents`, as a mention is labeled with no relation. */
 const mentionQueriesOf = (referents: readonly ReferentId[]): DiscoveryQuery[] =>
   referents.map((id): DiscoveryQuery => ({ kind: "linksTo", id }));
 
-/** The queries whose answers are the links a map of `relations` is built from. */
 const queriesOf = (relations: readonly ReferentId[]): DiscoveryQuery[] =>
   relations.flatMap((relation): DiscoveryQuery[] => [
     { kind: "linksLabeled", relation },
@@ -46,9 +38,8 @@ const queriesOf = (relations: readonly ReferentId[]): DiscoveryQuery[] =>
   ]);
 
 /**
- * The streams that tell the subjects of `links`: for a link from text, the text chunks from the one it was selected in
- * to the one that holds it now, by where its start moved to, and the referent whose details hold that chunk's
- * document, which `Details` finds. Retaining them, until the list stops growing, lets `sourcesOf` find the subjects.
+ * As far as they are known: for a link from text, the text chunks that its span was moved through and the referent
+ * whose details hold the last. Retaining them, until the list stops growing, lets `sourcesOf` find the subjects.
  */
 const subjectChain = (views: Views, links: readonly LinkState[]): Target[] =>
   links.flatMap((link): Target[] => {
@@ -61,17 +52,13 @@ const subjectChain = (views: Views, links: readonly LinkState[]): Target[] =>
     return owner ? [...trail, { kind: "referent", id: owner }] : trail;
   });
 
-/** The sources of the relation graph over `links`, read from `views`. */
 const sourcesOf = (views: Views, links: readonly LinkState[]): RelationSources => ({
   links,
   referent: (id: ReferentId) => views.view({ kind: "referent", id }) as ReferentState | undefined,
   chunk: (id: TextChunkId) => views.view({ kind: "textChunk", id }) as TextChunkState | undefined,
 });
 
-/**
- * Whether a link among `links` already states `relation` from `subject` to `object`, so that stating it again would
- * only add a duplicate.
- */
+/** Stating the relation again would only add a duplicate. */
 const states = (links: readonly LinkState[], subject: ReferentId, relation: ReferentId, object: ReferentId): boolean =>
   links.some((link) =>
     !link.deleted
@@ -81,9 +68,8 @@ const states = (links: readonly LinkState[], subject: ReferentId, relation: Refe
     && link.target.kind === "referent" && link.target.id === object);
 
 /**
- * The links among `links` that use `relation`: those labeled with it, and those that define its properties, its
- * inverse or a broader or narrower relation. A topic is unmarked as a relation only once none is left, so no link is
- * labeled with a referent that is not a relation.
+ * `labeled` state the relation, and `properties` define its inverse, or a broader or narrower relation. A topic is to
+ * be unmarked as a relation only once there are none.
  */
 const usesOf = (relation: ReferentId, links: readonly LinkState[]): { labeled: LinkState[]; properties: LinkState[] } => {
   const live = links.filter((link) => !link.deleted);
@@ -95,12 +81,10 @@ const usesOf = (relation: ReferentId, links: readonly LinkState[]): { labeled: L
   };
 };
 
-/** The label of `relation`, or `undefinedRelationLabel` when it is not defined or not known. */
 const labelOf = (views: Views, relation: ReferentId | undefined): string =>
   (relation === undefined ? undefined : Referents.nameOfId(views, relation)) ?? undefinedRelationLabel;
 
 /**
- * An edge as text, such as `Aさん -(父親)-> Bさん`.
  * @example
  *   Relations.describe(views, edge); // "Bさん -(未定)-> Aさん"
  */
@@ -109,26 +93,20 @@ const describe = (views: Views, edge: RelationEdge): string => {
   return `${label(edge.subject)} -(${edgeLabelOf(views, edge)})-> ${label(edge.object)}`;
 };
 
-/**
- * The label `edge` is drawn with: its relation, `undefinedRelationLabel` for an inverse not defined, `mentionLabel` for
- * a mention.
- */
 const edgeLabelOf = (views: Views, edge: RelationEdge): string =>
   (edge.kind === "mention" ? mentionLabel : labelOf(views, edge.relation));
 
-/** The edges of `edges` from or to `referent`, the ones from it first. */
+/** The ones from `referent` first. */
 const edgesOf = (referent: ReferentId, edges: readonly RelationEdge[]): RelationEdge[] => [
   ...edges.filter((edge) => edge.subject === referent),
   ...edges.filter((edge) => edge.object === referent && edge.subject !== referent),
 ];
 
-/** The kinds of referent no relation is stated from, by the text of their details. */
+/** By the text of their details. */
 const noRelationFrom: readonly string[] = [ReferentKind.comment, ReferentKind.memo];
 
 /**
- * The referent a relation stated in `chunk` is from: the one whose details the text chunk is in, as far as the streams
- * up to it are known. `undefined` for a text chunk of a memo or of a comment's details: a memo is the subject of its
- * mentions, but states no relation.
+ * `undefined` in a memo or in the details of a comment: a memo is the subject of its mentions, but states no relation.
  */
 const subjectOfChunk = (views: Views, chunk: TextChunkId): ReferentId | undefined => {
   const state = views.view({ kind: "textChunk", id: chunk }) as TextChunkState | undefined;
@@ -139,9 +117,9 @@ const subjectOfChunk = (views: Views, chunk: TextChunkId): ReferentId | undefine
 };
 
 /**
- * The layers of a map drawn as a hierarchy of `upward`, such as 親 for a family tree: the object of an edge of `upward`
- * or a sub-relation of it is drawn above its subject, as Bさん above Aさん for Aさん -(父親)-> Bさん; the subject of an
- * edge of its inverse, above its object; and the ends of an edge of a symmetric relation, such as 兄弟, on one layer.
+ * For a map drawn as a hierarchy of `upward`, such as 親 for a family tree: the object of an edge of `upward` or a
+ * sub-relation of it is drawn above its subject, as Bさん above Aさん for Aさん -(父親)-> Bさん; the subject of an edge of its
+ * inverse, above its object; and the ends of an edge of a symmetric relation, such as 兄弟, on one layer.
  */
 const layersOf = (edges: readonly RelationEdge[], upward: ReferentId, words: RelationVocabulary): LayerEdge[] => {
   const up = new Set(RelationGraph.subRelations(upward, words));
@@ -157,16 +135,12 @@ const layersOf = (edges: readonly RelationEdge[], upward: ReferentId, words: Rel
   });
 };
 
-/**
- * `edges` without those that touch a referent of one of `kinds` among `referents`, such as the mentions a memo makes,
- * which a map leaves out unless asked for.
- */
+/** Leaves out the edges that touch a referent of one of `kinds`. */
 const withoutKinds = (edges: readonly RelationEdge[], referents: readonly ReferentState[], kinds: readonly string[]): RelationEdge[] => {
   const out = new Set(referents.filter((referent) => kinds.includes(referent.kind)).map((referent) => referent.id));
   return edges.filter((edge) => !out.has(edge.subject) && !out.has(edge.object));
 };
 
-/** */
 export const Relations = {
   relationsOf, candidates, queriesOf, mentionQueriesOf, subjectChain, sourcesOf, states, usesOf, labelOf, edgeLabelOf, describe, edgesOf,
   subjectOfChunk, layersOf, withoutKinds,

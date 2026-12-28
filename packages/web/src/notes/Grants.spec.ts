@@ -4,7 +4,7 @@ import type { Target } from "@/shared/core/es/runtime/Command";
 
 import { Grants } from "./Grants";
 
-/** Views of the accesses `grants`, each named by the IDs `names` gives it. */
+/** `names` gives the IDs that name each access. */
 const views = (grants: Record<string, Record<string, string>>, names: Record<string, string>) => ({
   view: (target: Target) => {
     if (target.kind === "assignment") return names[target.id] && { access: names[target.id], workspace: "w", attributes: {} };

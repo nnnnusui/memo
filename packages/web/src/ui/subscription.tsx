@@ -9,7 +9,7 @@ import { shownThrough, type ClientSession } from "@/web/sync/ClientSession";
 
 const SubscriptionContext = createContext<ClientSession>();
 
-/** The client session whose streams the components below read; throws outside `SubscriptionProvider`. */
+/** Throws outside a `SubscriptionProvider`. */
 export const useSubscriptions = (): ClientSession => {
   const session = useContext(SubscriptionContext);
   if (!session) throw new Error("<SubscriptionProvider /> is not available");
@@ -17,22 +17,19 @@ export const useSubscriptions = (): ClientSession => {
 };
 
 /**
- * Lets the components below ask `session` for the streams they show, with `useAggregates` and `useWatch`. A stream is
- * read while at least one component asks for it.
+ * A stream is read while at least one component below asks for it, with `useAggregates` or `useWatch`.
  * @example
- * ```tsx
- * <SubscriptionProvider session={session}>
- *   <TextChunkView session={session} chunk={chunk} />
- * </SubscriptionProvider>
- * ```
+ *   <SubscriptionProvider session={session}>
+ *     <TextChunkView session={session} chunk={chunk} />
+ *   </SubscriptionProvider>
  */
 export const SubscriptionProvider = (p: ParentProps<{ session: ClientSession }>) => (
   <SubscriptionContext value={p.session}>{p.children}</SubscriptionContext>
 );
 
 /**
- * Retains the streams of `targets` while the calling component lives. When `targets` changes, the new streams are
- * retained before the dropped ones are released, so a stream in both is never let go.
+ * While the calling component lives. When `targets` changes, the new streams are retained before the dropped ones are
+ * released, so that a stream in both is never let go.
  */
 export const useAggregates = (targets: () => readonly (Target | undefined)[]): void => {
   const session = useSubscriptions();
@@ -55,13 +52,9 @@ export const useAggregates = (targets: () => readonly (Target | undefined)[]): v
   });
 };
 
-/** Retains the stream of `target`, when it is given, while the calling component lives. */
 export const useAggregate = (target: () => Target | undefined): void => useAggregates(() => [target()]);
 
-/**
- * Watches `query`, when it is given, while the calling component lives, and gives its answer: `undefined` until the
- * first answer arrives.
- */
+/** While the calling component lives. `undefined` until the first answer arrives. */
 export const useWatch = (query: () => DiscoveryQuery | undefined): (() => readonly string[] | undefined) => {
   const session = useSubscriptions();
   const revision = createRevision((listener) => session.subscribe(listener));
@@ -78,9 +71,8 @@ export const useWatch = (query: () => DiscoveryQuery | undefined): (() => readon
 };
 
 /**
- * Watches every query of `queries` while the calling component lives, and gives the IDs of their answers, each once,
- * in the order of the queries: those answered so far. When `queries` changes, the new ones are watched before the
- * dropped ones are stopped.
+ * The IDs of the answers so far, each once, in the order of the queries. When `queries` changes, the new ones are
+ * watched before the dropped ones are stopped.
  */
 export const useWatches = (queries: () => readonly DiscoveryQuery[]): (() => readonly string[]) => {
   const session = useSubscriptions();
@@ -110,12 +102,10 @@ export const useWatches = (queries: () => readonly DiscoveryQuery[]): (() => rea
 };
 
 /**
- * Reads the details of `referent` while the calling component lives: the referent, the document that holds its details,
- * and that document's text chunks, in the order of its blocks. `document` is `undefined` while the details are not
- * known yet, or when there are none; `known` tells the two apart, and holds once the referent, the document and every
- * text chunk of it have arrived, from the cache too. `cached` holds while any of them is what the client kept, not yet
- * caught up with the server. With `through` giving `"read"` they are read through every layer, the client's rejected
- * commands included, for what is only shown.
+ * `document` is `undefined` while the details are not known yet, or when there are none; `known` tells the two apart,
+ * and holds once the referent, the document and every text chunk of it have arrived, from the cache too. `cached` holds
+ * while any of them is not yet caught up with the server. `"read"` is for what is only shown, as it includes the
+ * client's rejected commands.
  */
 export const useDetails = (referent: () => ReferentId | undefined, through: () => "view" | "read" = () => "view") => {
   const session = useSubscriptions();

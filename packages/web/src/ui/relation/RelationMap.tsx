@@ -4,15 +4,14 @@ import type { ReferentId } from "@/core/domain/id";
 import type { RelationEdge } from "@/core/domain/readModel/RelationGraph";
 import { Layout, type LayerEdge, type Point } from "@/web/graph/Layout";
 
-/** How the nodes of a map are placed: by forces, or on layers given by the edges of a hierarchy. */
 export type MapLayout = { kind: "force" } | { kind: "layered"; layers: readonly LayerEdge[] };
 
-/** How far an edge bends off the straight line, so the two edges between a pair, one each way, do not overlap. */
+/** How far an edge bends off the straight line, so that the two edges between a pair, one each way, do not overlap. */
 const bend = 22;
-/** How far an edge stops short of the center of a node, so its arrowhead shows. */
+/** How far an edge stops short of the center of a node, so that its arrowhead shows. */
 const inset = 12;
 
-/** The curve of an edge from `a` to `b`, bent to its left, and the point halfway along it for its label. */
+/** Bent to the left of the edge, with the point halfway along it for its label. */
 const curveOf = (a: Point, b: Point) => {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
@@ -28,18 +27,12 @@ const curveOf = (a: Point, b: Point) => {
   return { path: `M ${start.x} ${start.y} Q ${control.x} ${control.y} ${end.x} ${end.y}`, middle };
 };
 
-/**
- * A map of relations: each referent a labeled node, each edge an arrow from its subject to its object labeled with its
- * relation. Derived edges are dashed, a relation that is not defined shows in the warning color, and a mention is a
- * faint dotted arrow with no label.
- */
 export function RelationMap(props: {
   edges: readonly RelationEdge[];
   layout: MapLayout;
-  /** The referent drawn as the center, shown even when it has no edges. */
+  /** Shown even when it has no edges. */
   focus?: ReferentId | undefined;
   labelOf: (referent: ReferentId) => string;
-  /** The label of an edge, such as its relation, 未定 for an inverse not defined, or 言及 for a mention. */
   edgeLabelOf: (edge: RelationEdge) => string;
   onOpen: (referent: ReferentId) => void;
 }) {

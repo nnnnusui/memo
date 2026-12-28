@@ -28,7 +28,6 @@ import { BodyView } from "./document/BodyView";
 import { useAggregate, useAggregates, useDetails, useWatch } from "./subscription";
 import { LinkKind, ReferentKind } from "@/core/domain/model/Vocabulary";
 
-/** One mention, read in the text chunks its span was moved through, from the one it was made in. */
 const Mention = (props: { session: ClientSession; link: LinkState }) => {
   const revision = createRevision((listener) => props.session.subscribe(listener));
   const chunkIds = createMemo(() => (revision(), Referents.mentionTrail(props.session, props.link)));
@@ -40,10 +39,6 @@ const Mention = (props: { session: ClientSession; link: LinkState }) => {
   return <li>「{text() ?? "(表示されていない範囲)"}」</li>;
 };
 
-/**
- * One relation of the referent, stated or derived. A stated relation can be changed or removed here; a derived one
- * changes with the relation it is derived from.
- */
 const RelationItem = (props: {
   session: ClientSession;
   operation: Operation;
@@ -90,10 +85,7 @@ const RelationItem = (props: {
   );
 };
 
-/**
- * The form to state a relation from `subject` to another referent: the relation, an existing one or a new one, and
- * the referent, found by search. A new relation is created first, in the same flow.
- */
+/** A new relation is created first, in the same flow. */
 const AddRelation = (props: {
   session: ClientSession;
   workspace: WorkspaceId;
@@ -142,10 +134,8 @@ const kindLabel = (referent: ReferentState): string => {
 };
 
 /**
- * The buttons that change what `referent` is, when it can: promote a comment to a topic of the workspace of the
- * document it comments on, and mark a topic as a relation, or take the mark off again. Where the last of these
- * operations stands shows beside them, as the button that sent it is replaced as its result is predicted. They are
- * not drawn while `useReadOnly()` is.
+ * Where the last of these operations stands shows beside the buttons, as the button that sent it is replaced as its
+ * result is predicted.
  */
 const Promote = (props: { session: ClientSession; referent: ReferentState }) => {
   const revision = createRevision((listener) => props.session.subscribe(listener));
@@ -189,14 +179,10 @@ const Promote = (props: { session: ClientSession; referent: ReferentState }) => 
   );
 };
 
-/** Whether `link` is shown among the relations rather than the other links: it states a relation, or defines one. */
+/** `link` states a relation, or defines one. */
 const isRelational = (link: LinkState): boolean =>
   link.kind === LinkKind.relation || link.kind === LinkKind.inverseOf || link.kind === LinkKind.subRelationOf;
 
-/**
- * The detail view of `referent`, read until the icon button beside its label starts editing it, whatever the mode of
- * the pane, by a user who may write in it.
- */
 export function ReferentDetail(props: {
   session: ClientSession;
   referent: ReferentId;
@@ -217,7 +203,6 @@ export function ReferentDetail(props: {
   );
 }
 
-/** What `ReferentDetail` shows, read while it is open. Its means of editing are not drawn while it is read-only. */
 function DetailBody(props: {
   session: ClientSession;
   referent: ReferentId;

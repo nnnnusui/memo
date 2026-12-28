@@ -21,7 +21,7 @@ const charsOf = (session: ClientSession, chunk: TextChunkId) => {
 };
 const textOf = (session: ClientSession, chunk: TextChunkId) => charsOf(session, chunk).map((c) => c.text).join("");
 
-/** Sends the edit from the current text of `session` to `next`, as the editor commits a draft. */
+/** As the editor commits a draft. */
 const edit = (session: ClientSession, chunk: TextChunkId, next: string) => {
   for (const command of VisibleText.diff(charsOf(session, chunk), next, PieceId.generate)) {
     session.submit({ kind: "textChunk", id: chunk }, command.kind, command.payload);

@@ -23,7 +23,7 @@ import { ReadOnly, useReadOnly } from "@/web/fn/context/ReadOnly";
 
 const pendingMark: MarkStatus = { kind: "pending" };
 
-/** The status of `link` on its mark, from where it comes from: its own pending or rejected creation. */
+/** The status of the pending or rejected creation of `link`. */
 const markStatusOf = (session: ClientSession, link: LinkState): MarkStatus | undefined => {
   const origin = session.read({ kind: "link", id: link.id })?.origin;
   if (origin?.kind === "pending") return pendingMark;
@@ -33,10 +33,8 @@ const markStatusOf = (session: ClientSession, link: LinkState): MarkStatus | und
 };
 
 /**
- * One text chunk to edit and annotate: its text, edited in place with tooltips on its annotated spans, and below it the
- * annotate panel for a selection, which works while the text is read as long as the user may write. The client's own
- * pending and rejected edits are shown in the text, and below it that it cannot be read. The main text and the details of a referent are both shown this
- * way. It reads the text chunk, the links on it, and the referents of its marks, while it is shown.
+ * The panel works while the text is only read, as long as the user may write, since annotating changes the links rather
+ * than the text.
  */
 export function TextChunkView(props: {
   session: ClientSession;
@@ -44,7 +42,7 @@ export function TextChunkView(props: {
   onOpen: (referent: ReferentId) => void;
   /** What the text shows while it is empty, such as 見出し. */
   placeholder?: string | undefined;
-  /** Called when Backspace is pressed, not held, in the empty text, a space or a line break counting as a character. */
+  /** Called when Backspace is pressed, not held, in the empty text. A space or a line break counts as a character. */
   onBackspaceEmpty?: () => void;
 }) {
   const revision = createRevision((listener) => props.session.subscribe(listener));

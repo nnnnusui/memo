@@ -4,7 +4,7 @@ import { signIn } from "./signIn";
 import { samplesStored, test } from "./test";
 import { expectText } from "./text";
 
-/** Fails every request that asks for `topic`, until the returned function is called. */
+/** Until the returned function is called. */
 const breakTopics = async (page: Page, broken: (topic: string) => boolean) => {
   let failing = true;
   await page.route(/\/api\/(subscribe|read)$/, async (route) => {

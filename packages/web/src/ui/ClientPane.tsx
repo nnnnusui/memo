@@ -23,16 +23,14 @@ import { EditMode, EditToggle } from "./EditScope";
 const latencies = [0, 300, 1500];
 
 /**
- * One client, which reads what it shows inside a `SubscriptionProvider` of its session. Its `EditToggle` makes the pane
- * read-only, as it always is for a user who may not write, which hides the means of editing; the parts that are read by
- * default are edited on their own, through `EditScope`, either way. The settings of the roles are not content, and
- * stay. Signing in or out is asked of the owner of the session, which replaces it.
+ * The settings of the roles are not content, so they stay while the pane is read-only. Signing in or out is asked of
+ * the owner of the session, which replaces it.
  */
 export function ClientPane(props: {
   session: ClientSession;
   workspace: WorkspaceId;
   chunk: TextChunkId;
-  /** Signs the pane in as `name`, or out when `name` is `undefined`. */
+  /** `undefined` signs the pane out. */
   onSignAs: (name: string | undefined) => void;
 }) {
   useRejectionToasts(() => props.session);
@@ -200,7 +198,6 @@ export function ClientPane(props: {
   );
 }
 
-/** The side panel of the pane, while a referent's relations are in focus. */
 function FocusedRelations(props: { session: ClientSession; workspace: WorkspaceId; onOpen: (referent: ReferentId) => void }) {
   const focus = useRelationFocus();
   return (

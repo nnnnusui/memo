@@ -2,7 +2,6 @@ import { Context, createContext, useContext } from "solid-js";
 
 import { CreateApiResult } from "./createApi";
 
-/** */
 export const ScrollContext = createContext<CreateApiResult>();
 
 export type FactoryArgs = {

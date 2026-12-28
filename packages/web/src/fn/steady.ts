@@ -1,12 +1,11 @@
 import { createEffect, createSignal, onCleanup, type Accessor } from "solid-js";
 
-/** How long a switch waits before it turns on, and how long it then stays on at least, in milliseconds. */
+/** In milliseconds: `delay` before the switch turns on, and `minimum` that it then stays on. */
 export type SteadyTiming = { delay: number; minimum: number };
 
 /**
- * A switch that follows `update` without flickering: it turns on only once the input has held for `delay`, so a brief
- * one never shows, and once on it stays on for `minimum` at least, so it never blinks. `set` is called with each
- * change.
+ * Follows `update` without flickering: a brief input never shows, and what shows does not blink. `set` is called with
+ * each change.
  * @example
  *   const indicator = steadySwitch((on) => (element.hidden = !on), { delay: 300, minimum: 600 });
  *   indicator.update(true); // turns on 300 ms later, unless updated to false before
@@ -40,7 +39,6 @@ export const steadySwitch = (set: (on: boolean) => void, timing: SteadyTiming, n
   };
 };
 
-/** `when` as a signal through `steadySwitch`, for an indicator such as one that the content is being refreshed. */
 export const createSteady = (when: Accessor<boolean>, timing: SteadyTiming): Accessor<boolean> => {
   const [on, setOn] = createSignal(false);
   const steady = steadySwitch(setOn, timing);

@@ -4,7 +4,6 @@ import { Polymorphic, PolymorphicAs, PolymorphicProps } from "@/web/ui/render/Po
 import { cn } from "@/web/fn/cn";
 import { useScrollContext } from "./context";
 
-/** The thumb on the track, placed and sized by the scroll; dragged to scroll. */
 export const ThumbFactory = () => <const As extends PolymorphicAs = "div">(p: PolymorphicProps<As, { class?: string }>) => {
   const api = useScrollContext();
   const wrappedProps = omit(p, "as", "class");

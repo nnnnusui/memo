@@ -4,13 +4,10 @@ import { createLayoutPersistence, type LayoutPersistenceApi } from "./createLayo
 
 export type { LayoutPersistenceApi } from "./createLayoutPersistence";
 
-/** `null` outside a provider, where nothing is persisted, as Solid takes `undefined` for no default and throws. */
+/** `null` rather than `undefined`, which Solid takes for no default and throws for. */
 export const LayoutPersistenceContext = createContext<LayoutPersistenceApi | null>(null);
 
-/**
- * Persists the layout of the components under it that have an id, in localStorage, each value under
- * `${storageKey}:${id}` (`layout` by default). The storage key is read once.
- */
+/** In localStorage, each value under `${storageKey}:${id}`. `storageKey` is read once. */
 export const LayoutPersistence = (p: ParentProps<{ storageKey?: string }>) => (
   <LayoutPersistenceContext value={createLayoutPersistence(() => localStorage, untrack(() => p.storageKey) ?? "layout")}>
     {p.children}
@@ -18,8 +15,8 @@ export const LayoutPersistence = (p: ParentProps<{ storageKey?: string }>) => (
 );
 
 /**
- * The persistence of a component's full id (see `useId`), its own value under the id and others under
- * `${id}:${suffix}`; `undefined` without an id or a `<LayoutPersistence>`.
+ * A component's own value is under its full ID (see `useId`), and others under `${id}:${suffix}`. `undefined` without
+ * an ID or a `<LayoutPersistence>`.
  */
 export const usePersistence = (id: string | undefined) => {
   const persistence = useContext(LayoutPersistenceContext);

@@ -11,7 +11,7 @@ import { createWorkerServer, toldAfter } from "./WorkerServer";
 
 type Sent = { path: string; body: { topics: Topic[]; command: { metadata: { idempotencyKey: string } } } };
 
-/** A network that answers as `answer` says, 200 with what it returns, and records what is sent. */
+/** Answers what `answer` returns with status 200, and records what is sent. */
 const fakeNetwork = (answer: (sent: Sent) => unknown) => {
   const sent: Sent[] = [];
   const sockets: Socket[] = [];
@@ -40,13 +40,12 @@ const eventsOf = (...revisions: number[]): Push => ({
   kind: "events", topic: stream, events: revisions.map((revision) => ({ revision }) as StoredEvent), pieces: {},
 });
 const stateAt = (revision: number): TopicRead => ({ kind: "state", state: {}, revision, commands: [], pieces: {} });
-/** The revisions `messages` bring, a state as `=`. */
+/** A state shows as `=`. */
 const revisionsOf = (messages: ServerMessage[]) => messages.map((message) => {
   if (message.kind === "state") return `=${message.revision}`;
   return message.kind === "events" ? message.events.map((event) => event.revision).join() : message.kind;
 });
 
-/** A connection subscribed to `stream`, whose reads answer what `read` returns. */
 const subscribed = async (read: () => TopicRead | Promise<TopicRead>) => {
   const fake = fakeNetwork(async ({ path, body }) =>
     (path === "/unsubscribe" ? {} : Promise.all(body.topics.map(async (topic) => ({ topic, read: await read() })))));
@@ -147,7 +146,7 @@ describe("a command to the worker", () => {
 });
 
 describe("a server reached on a session", () => {
-  /** A network whose answers have the status `status`, for a browser signed in as `user`. */
+  /** Every answer has the status `status`. */
   const signedIn = (status: number, user: { id: string; name: string } | null) => {
     const requests: { path: string; headers: Headers }[] = [];
     const opened: { path: string; socket: Socket }[] = [];
@@ -195,7 +194,7 @@ describe("a server reached on a session", () => {
 });
 
 describe("reading that keeps failing", () => {
-  /** A connection to a server that fails every request about one of `broken`, with what it tells keeps failing. */
+  /** Requests about one of `broken` fail. `told` is each set of topics told to keep failing. */
   const flaky = (topics: readonly string[], broken: Set<string>) => {
     const requests: string[][] = [];
     const sockets: Socket[] = [];

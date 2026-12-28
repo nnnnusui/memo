@@ -5,28 +5,23 @@ import { cn } from "@/web/fn/cn";
 
 import { Popover } from "./popover";
 
-/** How long the tooltip stays after the pointer leaves the text or the tooltip, so that it can move between them. */
+/** Lets the pointer move between the text and the tooltip. */
 const leaveDelayMs = 150;
 
 /**
- * A span of text showing `tip` in a tooltip next to it, outside any scrolled or clipped container: while the text or
- * the tooltip is hovered, or until a press outside or Escape once the text is clicked (or Enter or Space on it). A
- * click that ends selecting text does not pin it. The tooltip can hold buttons and selectable text.
+ * Shows `tip` while the text or the tooltip is hovered, or, once the text is clicked, until a press outside or Escape.
+ * It also stays open while the focus is inside it, so that a select or an input in it can be used once the pointer
+ * leaves, as it does to a select's options.
  *
- * With `pinnable={false}`, as in text being edited where a click places the caret and keys edit, the text shows the
- * tooltip only while hovered, and takes no focus, clicks or keys of its own. Either way the tooltip stays open while
- * the focus is inside it, so that a select or an input in it can be used once the pointer leaves, as it does to a
- * select's options. `compact` drops the arrow and the padding and rounds the corners more, for a tooltip of icon
- * buttons that fill it, as the toolbar on a selection does.
+ * `pinnable={false}` is for text being edited, where a click places the caret and keys edit: the text then takes no
+ * focus, clicks or keys of its own. `compact` is for a tooltip of icon buttons that fill it.
  * @example
- * ```tsx
- * <TextTip tip={<p>Building state from a sequence of events.</p>}>Event Sourcing</TextTip>
- * ```
+ *   <TextTip tip={<p>Building state from a sequence of events.</p>}>Event Sourcing</TextTip>
  */
 export const TextTip = (p: ParentProps<{
   tip: JSX.Element;
   class?: string;
-  /** A state of the text, set as `data-state` for the `data-[state=…]` variants of `class`. */
+  /** Set as `data-state`, for the `data-[state=…]` variants of `class`. */
   state?: string | undefined;
   pinnable?: boolean;
   compact?: boolean;

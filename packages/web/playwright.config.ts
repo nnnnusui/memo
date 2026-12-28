@@ -2,7 +2,6 @@ import { defineConfig, devices } from "@playwright/test";
 
 import { parallel } from "./e2e/servers";
 
-/** Browser tests of the web, against servers of it and of `@/worker` that are started for them alone. */
 export default defineConfig({
   testDir: "e2e",
   testMatch: "**/*.e2e.ts",

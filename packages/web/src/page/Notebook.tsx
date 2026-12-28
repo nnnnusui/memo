@@ -22,7 +22,10 @@ import { ToastProvider } from "@/web/ui/toast/Toasts";
 
 type Shown = { kind: "signedIn"; user: User } | { kind: "signedOut"; logins: Login[]; notice?: string | undefined };
 
-/** Takes `?login=failed`, which a login that did not succeed comes back with, off the URL, and answers whether it was. */
+/**
+ * Takes `?login=failed`, which a login that did not succeed comes back with, off the URL, and answers whether it was
+ * there.
+ */
 const takeLoginFailure = (): boolean => {
   const url = new URL(window.location.href);
   if (url.searchParams.get("login") !== "failed") return false;
@@ -33,10 +36,7 @@ const takeLoginFailure = (): boolean => {
 
 const Preparing = () => <p class="p-4 text-sm text-dim">準備しています…</p>;
 
-/**
- * The notebook, the top page: the user's workspace once they are signed in, and signing in before. It asks who is signed
- * in only once the app runs in the browser, so prerendering the shell starts nothing.
- */
+/** Asks who is signed in only once the app runs in the browser, so that prerendering the shell starts nothing. */
 export function Notebook() {
   const account = createAccount(browserNetwork("/api"));
   const [shown, setShown] = createSignal<Shown>();
@@ -83,7 +83,6 @@ export function Notebook() {
 
 type SignedInProps = { account: Account; user: User; onSignOut: () => void; onEnded: () => void };
 
-/** One client, connected as `user` while it is shown. */
 function SignedIn(props: SignedInProps) {
   const { id } = props.user;
   let left = false;
@@ -93,7 +92,7 @@ function SignedIn(props: SignedInProps) {
     left = true;
     session.disconnect();
   });
-  /** Stores the samples in a workspace of their own, and answers it once they are all there. */
+  /** Resolves once the samples are all stored. */
   const storeSamples = async (): Promise<WorkspaceId> => {
     const { workspace, stored } = seedNote(server, id);
     await stored;
@@ -107,11 +106,6 @@ function SignedIn(props: SignedInProps) {
   );
 }
 
-/**
- * The notebook of the workspace the user used last in this browser, else of their first, or of a new one with samples
- * when they have none. The sizes of its columns are saved in `localStorage` under `memo.layout`, by their ids under
- * `notebook`, such as `notebook-lists`.
- */
 function OpenWorkspace(props: SignedInProps & { storeSamples: () => Promise<WorkspaceId> }) {
   const session = useSubscriptions();
   const { id } = props.user;

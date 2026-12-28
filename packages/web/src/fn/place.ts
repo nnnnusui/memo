@@ -1,20 +1,17 @@
 import type { Size } from "@/web/type/Size";
 
-/** Viewport coordinates of a box, as `getBoundingClientRect()` gives them. */
+/** In the coordinates of the viewport, as `getBoundingClientRect()` gives them. */
 export type PlaceRect = { left: number; top: number; right: number; bottom: number };
 
-/**
- * Where a box goes, on which side of the anchor, and where along the box an arrow points at the anchor: across it
- * (`arrowX`) below or above the anchor, down it (`arrowY`) beside it.
- */
+/** `side` is that of the anchor. `arrowX` and `arrowY` are where along the box an arrow points at the anchor. */
 export type Placement
   = | { x: number; y: number; side: "top" | "bottom"; arrowX: number }
   | { x: number; y: number; side: "left" | "right"; arrowY: number };
 
 /**
- * Places a box of `size` next to `anchor` like a tooltip: below it, above it when only that fits, otherwise on the
- * roomier side; aligned to its left edge, and clamped into the viewport keeping `margin` where it fits. The arrow
- * points at the middle of the span the box shares with the anchor horizontally, `arrowInset` from its ends.
+ * Like a tooltip: below the anchor, above it when only that fits, otherwise on the roomier side; aligned to its left
+ * edge, and clamped into the viewport keeping `margin` where it fits. The arrow points at the middle of the span that
+ * the box shares with the anchor, `arrowInset` from its ends.
  */
 export const placeNear = (
   anchor: PlaceRect,
@@ -35,9 +32,8 @@ export const placeNear = (
 };
 
 /**
- * Places a box of `size` above `anchor`, centered on its right edge, like a toolbar over the end of a selection:
- * below it when only that fits, otherwise on the roomier side; clamped into the viewport keeping `margin` where it
- * fits. The arrow points at the anchor's right edge, `arrowInset` from the box's ends.
+ * Like a toolbar over the end of a selection: above the anchor, below it when only that fits, otherwise on the roomier
+ * side; centered on its right edge, where the arrow points, and clamped as by `placeNear`.
  */
 export const placeAboveEnd = (
   anchor: PlaceRect,
@@ -57,9 +53,8 @@ export const placeAboveEnd = (
 };
 
 /**
- * Places a box of `size` above `anchor`, aligned to its left edge, like a toolbar over the top left corner of a block:
- * below its top edge, inside it, when there is no room above; clamped into the viewport keeping `margin` where it
- * fits. The arrow points at the anchor's left edge, `arrowInset` from the box's ends.
+ * Like a toolbar over the top left corner of a block: above the anchor, or inside it below its top edge when there is
+ * no room; aligned to its left edge, where the arrow points, and clamped as by `placeNear`.
  */
 export const placeAboveStart = (
   anchor: PlaceRect,
@@ -76,11 +71,7 @@ export const placeAboveStart = (
   return { x, y: clamp(y, size.height, viewport.height), side, arrowX };
 };
 
-/**
- * Places a box of `size` beside `anchor` like a tooltip: to its right, to its left when only that fits, otherwise on
- * the roomier side; centered on it vertically, and clamped into the viewport keeping `margin` where it fits. The arrow
- * points at the middle of the span the box shares with the anchor vertically, `arrowInset` from its ends.
- */
+/** As `placeNear`, but to the right of the anchor, or to its left, and centered on it vertically. */
 export const placeBeside = (
   anchor: PlaceRect,
   size: Size,
@@ -100,8 +91,8 @@ export const placeBeside = (
 };
 
 /**
- * A `clip-path` covering the viewport except `rect` grown by `padding`, for a backdrop leaving the anchor uncovered
- * (and reachable by the pointer): the viewport, then the hole traced the other way round.
+ * For a backdrop that leaves the anchor uncovered and reachable by the pointer: the viewport, then the hole, which is
+ * `rect` grown by `padding`, traced the other way round.
  */
 export const spotlightClipPath = (rect: PlaceRect, padding = 4) => {
   const [left, top, right, bottom] = [rect.left - padding, rect.top - padding, rect.right + padding, rect.bottom + padding];

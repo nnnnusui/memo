@@ -4,7 +4,6 @@ import { Actor } from "@/shared/core/es/Actor";
 import { seedNote, seedRelations, type Seeded } from "./seed";
 import type { WorkerServer } from "./WorkerServer";
 
-/** The IDs of the sample note, as a page keeps them. */
 export type Sample = Omit<Seeded, "stored">;
 
 const load = (key: string): Sample | undefined => {
@@ -17,9 +16,8 @@ const load = (key: string): Sample | undefined => {
 };
 
 /**
- * The sample note and relations of the user `owner` that this browser made before, kept under `key` in `localStorage`,
- * or new ones when there are none or the server does not know them. Resolves once they are all stored, so that what the
- * page sends next does not wait behind them.
+ * The one kept under `key` in `localStorage`, or a new one when there is none or the server does not know it. Resolves
+ * once it is all stored, so that what the page sends next does not wait behind it.
  */
 export const openSample = async (
   server: WorkerServer, key: string, owner: string, members: Readonly<Record<string, Role>> = {},

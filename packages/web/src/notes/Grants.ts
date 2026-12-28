@@ -11,29 +11,25 @@ import type { Views } from "./Referents";
 
 const assignmentOf = (views: Views, id: string) => views.view({ kind: "assignment", id }) as AssignmentState | undefined;
 
-/** The access that decides `id`, or `undefined` while its assignment is not known. */
+/** `undefined` while the assignment is not known. */
 const accessIdOf = (views: Views, id: string): AccessId | undefined => assignmentOf(views, id)?.access;
 
-/** The grants on the access that decides `id`, or `undefined` while either is not known. */
+/** `undefined` while the assignment or the access is not known. */
 const on = (views: Views, id: string): AccessState | undefined => {
   const access = accessIdOf(views, id);
   return access && (views.view({ kind: "access", id: access }) as AccessState | undefined);
 };
 
-/** The streams the role on `id` is read from, as far as they are known: its assignment, and the access that names. */
+/** The streams that `roleOf` reads, as far as they are known. */
 const targetsOf = (views: Views, id: string): Target[] => {
   const access = accessIdOf(views, id);
   return [{ kind: "assignment", id }, ...(access ? [{ kind: "access", id: access }] : [])];
 };
 
 /**
- * The role of `user` on `id`: the strongest one the access it names grants to the user, to signed-in users, or to
- * everyone. A `user` of `undefined` is a reader who is not signed in, who holds only what everyone is granted. The
- * creator rule of comments is not applied, as it is the domain's.
+ * `user` is `undefined` for a reader who is not signed in. What the domain allows the creator of a comment is left out.
  * @example
- * ```ts
- * Grants.roleOf(session, chunk, "B"); // "editor"
- * ```
+ *   Grants.roleOf(session, chunk, "B"); // "editor"
  */
 const roleOf = (views: Views, id: string, user: string | undefined): Role | undefined =>
   // Who an anonymous actor is does not matter to their role, so any name stands for them.
@@ -42,9 +38,8 @@ const roleOf = (views: Views, id: string, user: string | undefined): Role | unde
 const users = (views: Views, id: string): string[] => Object.keys(on(views, id)?.grants ?? {}).sort();
 
 /**
- * The steps by which `owner`, an owner of `id`, gives it an access of its own that starts with the grants of the one it
- * has; none while that is not known. The new access is granted in full before it is assigned, so no reader loses `id`
- * on the way.
+ * None while the access that `id` has is not known. The new one starts with the same grants, and is granted in full
+ * before it is assigned, so that no reader loses `id` on the way.
  */
 const separate = (views: Views, id: string, owner: string): Step[] => {
   const assignment = assignmentOf(views, id);

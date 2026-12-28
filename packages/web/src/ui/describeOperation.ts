@@ -2,7 +2,7 @@ import type { LinkState } from "@/core/domain/model/Link";
 import { LinkKind, ReferentKind } from "@/core/domain/model/Vocabulary";
 import type { Rejection } from "@/web/sync/ClientSession";
 
-/** The names of commands by `aggregate.kind`, for those named by the command alone. */
+/** By `aggregate.kind`, for the commands named by their kind alone. */
 const byCommand: Readonly<Record<string, string>> = {
   "referent.rename": "名前の変更",
   "referent.addAlias": "別名の追加",
@@ -35,7 +35,6 @@ const byCommand: Readonly<Record<string, string>> = {
   "assignment.assign": "権限の割り当て",
 };
 
-/** The names of creating and deleting a link, by its kind. */
 const byLinkKind: Readonly<Record<LinkKind, { create: string; delete: string }>> = {
   [LinkKind.refersTo]: { create: "注釈", delete: "注釈の削除" },
   [LinkKind.relation]: { create: "関係の追加", delete: "関係の削除" },
@@ -44,9 +43,8 @@ const byLinkKind: Readonly<Record<LinkKind, { create: string; delete: string }>>
 };
 
 /**
- * What `rejection` tried to do, in Japanese, such as 関係として使う for `referent.markAsRelation`, for telling the user
- * which operation failed. `link` is the state of its link, when it is on one, which names creating and deleting it by
- * its kind; an unknown command is named `aggregate.kind`.
+ * `link` is the state of the rejection's link, when it is on one, by whose kind creating and deleting it are named. An
+ * unknown command is named `aggregate.kind`.
  * @example
  *   describeOperation(rejection); // "関係として使う"
  */

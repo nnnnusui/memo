@@ -2,18 +2,13 @@ import { WebLog } from "@/web/logger";
 
 const logger = WebLog.getLogger(["layout"]);
 
-/**
- * Loads and saves the layout's values by key; what is missing, unreadable or unwritable reads as `undefined` and is
- * left to the session.
- */
+/** What is missing, unreadable or unwritable reads as `undefined`. */
 export type LayoutPersistenceApi = {
   load: (key: string) => unknown;
   save: (key: string, value: unknown) => void;
 };
 
-/**
- * Persistence in a Web Storage, each value as JSON under `${storageKey}:${key}`; failures are logged, not thrown.
- */
+/** Each value is kept as JSON under `${storageKey}:${key}`. Failures are logged, not thrown. */
 export const createLayoutPersistence = (storage: () => Pick<Storage, "getItem" | "setItem">, storageKey: string): LayoutPersistenceApi => {
   const keyOf = (key: string) => `${storageKey}:${key}`;
   return {

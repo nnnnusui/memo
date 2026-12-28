@@ -24,15 +24,12 @@ import { mayWrite, useRole } from "./role";
 import { useAggregates, useDetails } from "./subscription";
 import { ReferentKind } from "@/core/domain/model/Vocabulary";
 
-/** How many relations a tooltip lists at most, besides those with the subject of its mark. */
+/** Besides those with the subject of its mark. */
 const tipRelations = 5;
 
 type StatedEdge = Extract<RelationEdge, { kind: "stated" }>;
 
-/**
- * The form to state a relation from `subject` to `object`: a relation, an existing one or a new one, then a button
- * that states it, unless it is stated already. `onDone` is called once it is sent, or when the form is left.
- */
+/** `onDone` is called once the relation is sent, or when the form is left. */
 const AddPairRelation = (props: {
   session: ClientSession;
   workspace: WorkspaceId;
@@ -74,14 +71,10 @@ const AddPairRelation = (props: {
 };
 
 /**
- * The relations of `referent` in its tooltip, as they are stated: `→ 父親 源一` for one from it, `← 父親 太郎` for one to it.
- * Derived inverses are left out, as the arrow already reads the stated edge both ways. With a `subject`, the referent
- * whose details hold the mark, the relations between the two come first, as `← 父親` with neither end named, as both are
- * plain where the tooltip is opened: each with a select to change it and an icon button to remove it, and the last with
- * one to add a relation from the subject, alone when there is none. They are read, with the name of each relation in
- * place of its select, until they are edited on their own, by a user who may write on the workspace. The others follow,
- * as many as `tipRelations`, and how many more there are. It reads the relation graph of the referent's workspace while
- * the tooltip is open.
+ * Shows the edges as they are stated, `→ 父親 源一` for one from `referent` and `← 父親 太郎` for one to it, and leaves derived
+ * inverses out, as the arrow already reads the stated edge both ways. `subject` is the referent whose details hold the
+ * mark: its relations with `referent` come first, without the names of the two, as both are plain where the tooltip is
+ * opened.
  */
 const TipRelations = (props: { session: ClientSession; referent: ReferentState; subject: ReferentId | undefined }) => {
   const revision = createRevision((listener) => props.session.subscribe(listener));
@@ -188,12 +181,12 @@ const TipRelations = (props: { session: ClientSession; referent: ReferentState; 
   );
 };
 
-/** `chunk` is the text chunk the mark is shown in, which holds its span now. */
+/** `chunk` is the text chunk that the mark is shown in, which holds its span now. */
 type ItemProps = { session: ClientSession; chunk: TextChunkId; mark: TextMark; onOpen: (referent: ReferentId) => void };
 
 /**
- * One referent of the tooltip. It reads the referent's details while the tooltip is open: through every layer while
- * the mark is the client's own pending or rejected link, so the label and the text it sent show with it.
+ * Reads the details through every layer while the mark is the client's own pending or rejected link, so that the label
+ * and the text it sent show with it.
  */
 const Item = (props: ItemProps) => {
   const revision = createRevision((listener) => props.session.subscribe(listener));
@@ -292,13 +285,8 @@ const Item = (props: ItemProps) => {
 };
 
 /**
- * The tooltip of an annotated span: for each referent its marks link to, its label (or that it is a comment), its
- * relations, those with the referent whose details hold the span first and editable, and the summary of its details,
- * with a button that opens its detail view. The details are read only while it is open. A mark of the client's own link
- * says that it is being sent while it is pending; once rejected, it gives the reason and the buttons to send the
- * annotation again or discard it, above the label and the text it sent. A rejected referent has no detail view to open.
- * Details the client kept from an earlier opening show at once, with an indicator that they are being refreshed until
- * the server's arrive; it fades in only when the refresh takes a while, and stays a moment once shown.
+ * The details are read only while the tooltip is open. Those kept from an earlier opening show at once, with an
+ * indicator while they are refreshed. A rejected referent has no detail view to open.
  */
 export function ReferentTip(props: {
   session: ClientSession;

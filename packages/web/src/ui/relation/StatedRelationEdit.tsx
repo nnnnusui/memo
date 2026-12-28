@@ -13,16 +13,11 @@ import { removeIcon } from "@/web/ui/icon/names";
 
 import type { Operation } from "../operation";
 
-/**
- * The controls of a stated relation: a select of `relations` that changes the relation its link states, then the
- * children, such as the other end, and an icon button that removes the relation by deleting the link. While
- * `useReadOnly()` is, only the name of the relation and the children show.
- */
 export const StatedRelationEdit = (props: ParentProps<{
   session: ClientSession;
   edge: Extract<RelationEdge, { kind: "stated" }>;
   relations: readonly ReferentState[];
-  /** The operation of the list it is in, which shows where a change stands, as the row is rebuilt with the graph. */
+  /** That of the list, which shows where a change stands, as the row is rebuilt with the graph. */
   operation: Operation;
 }>) => {
   const send = (step: Step) => props.operation.send([step]);

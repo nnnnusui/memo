@@ -15,8 +15,8 @@ import { ToastProvider } from "@/web/ui/toast/Toasts";
 type Demo = Pick<Sample, "workspace" | "chunk"> & { server: WorkerServer };
 
 /**
- * One client pane. Each pane stands for its own browser, so it keeps its guest token under its own key, by its slot:
- * the pane comes back as the same guest when it signs out again.
+ * Each pane stands for a browser of its own, so it keeps its guest token by its slot, and comes back as the same guest
+ * when it signs out again.
  */
 type Pane = { slot: number; session: ClientSession };
 
@@ -26,11 +26,8 @@ const connectPane = async (server: WorkerServer, slot: number, name: string | un
 };
 
 /**
- * The prototype, at `#/prototype`: clients editing the same text chunk through the server, A and B to start with, in a
- * sample workspace that the browser keeps under `memo.prototype`. A pane signs in or out by replacing its session with
- * a new one, since what it may read changes; another pane can be added, signed out as a guest. The toasts of every pane
- * show at the bottom right of the screen. Starting the demo waits until the app runs in the browser, so prerendering
- * the shell starts nothing.
+ * A pane signs in or out by replacing its session with a new one, since what it may read changes. The demo starts only
+ * once the app runs in the browser, so that prerendering the shell starts nothing.
  */
 export function Prototype() {
   const [demo, setDemo] = createSignal<Demo>();
@@ -54,7 +51,7 @@ export function Prototype() {
     };
   });
 
-  /** Shows `pane` once it is connected, in place of the one of its slot, if any. */
+  /** In place of the pane of the same slot, if any. */
   const show = async (connecting: Promise<Pane>) => {
     const pane = await connecting;
     if (left) {

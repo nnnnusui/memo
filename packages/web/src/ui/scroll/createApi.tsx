@@ -6,13 +6,9 @@ import { createStore } from "solid-js";
  */
 export const scrollTakeoverEvent = "scrolltakeover";
 
-/** The thumb's least height, so that it stays grabbable over a long content. */
+/** Keeps the thumb grabbable over a long content. */
 const minThumbHeight = 16;
 
-/**
- * The state of one `<Scroll>`: its viewport's scroll, as measured on every scroll and resize of it or of its content,
- * and its track's height, from which the thumb is placed and sized.
- */
 export const createApi = () => {
   const [state, setState] = createStore({ scrollTop: 0, scrollHeight: 0, clientHeight: 0, trackHeight: 0 });
   let viewport: HTMLElement | undefined;
@@ -28,7 +24,7 @@ export const createApi = () => {
   };
   const scrollable = () => Math.max(state.scrollHeight - state.clientHeight, 0);
 
-  /** The thumb, sized by the share of the content in view; `travel` is how far it moves along the track. */
+  /** `travel` is how far the thumb moves along the track. */
   const thumb = () => {
     const track = state.trackHeight;
     const height = Math.min(track, Math.max(minThumbHeight, state.scrollHeight > 0 ? (state.clientHeight / state.scrollHeight) * track : track));
@@ -36,10 +32,10 @@ export const createApi = () => {
     return { top, height, travel: Math.max(track - height, 1) };
   };
 
-  /** Lets an animated scroll of the viewport give way to the user's. */
+  /** Has an animated scroll of the viewport give way to the user's. */
   const takeover = () => viewport?.dispatchEvent(new Event(scrollTakeoverEvent));
 
-  /** Scrolls by dragging from where the pointer went down, the scroll then at `startTop`, until it is released. */
+  /** `startTop` is where the scroll was as the pointer went down. */
   const drag = (e: PointerEvent, startTop: number) => {
     const target = e.currentTarget as HTMLElement;
     target.setPointerCapture(e.pointerId);
@@ -63,7 +59,7 @@ export const createApi = () => {
     thumb,
     measure,
 
-    /** Watches the viewport, and its content as it grows or shrinks; returns the function stopping it. */
+    /** Returns the function that stops watching the viewport and its content. */
     attachViewport: (element: HTMLElement) => {
       viewport = element;
       const resize = new ResizeObserver(measure);
@@ -88,10 +84,7 @@ export const createApi = () => {
     },
     setTrackHeight: (height: number) => setState((s) => { s.trackHeight = height; }),
 
-    /**
-     * A press on the track: the thumb's center moves there at once, unless the thumb is pressed; it drags on from
-     * there.
-     */
+    /** The thumb's center moves to the press at once, unless the thumb itself is pressed, and drags on from there. */
     pressTrack: (e: PointerEvent) => {
       if (!viewport || e.button !== 0) return;
       e.preventDefault();

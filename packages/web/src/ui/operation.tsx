@@ -13,18 +13,17 @@ import { Icon } from "./icon";
 import { refreshingIcon } from "./icon/names";
 import { RejectionActions } from "./RejectionActions";
 
-/** The last operation a group of buttons sent, and where it stands. */
+/** The last operation that a group of buttons sent. */
 export type Operation = {
-  /** Sends `steps` as one flow, so its status follows it when it is sent again, and follows it from now on. */
+  /** As one flow, so that the status follows the operation when it is sent again. */
   send: (steps: readonly Step[]) => void;
-  /** Where the last operation sent stands; `undefined` before any. */
+  /** `undefined` before any operation. */
   status: () => OperationStatus | undefined;
 };
 
 /**
- * Follows the operations a group of buttons sends through `session`, such as the buttons that promote a referent. It
- * belongs to the group rather than to a button, as the button that sent an operation is often replaced as its result
- * is predicted, and comes back when it is rejected.
+ * Belongs to the group of buttons rather than to a button, as the one that sent an operation is often replaced as its
+ * result is predicted, and comes back when it is rejected.
  */
 export const useOperation = (session: ClientSession): Operation => {
   const revision = createRevision((listener) => session.subscribe(listener));
@@ -37,11 +36,7 @@ export const useOperation = (session: ClientSession): Operation => {
   return { send: (steps) => setId(session.submitFlow(steps)), status };
 };
 
-/**
- * Where `operation` stands, beside its buttons: that it is being sent, once that takes long enough to notice, and once
- * rejected, what was rejected and why, with the buttons to send it again or discard it. Nothing once it is done.
- * `class` places it, such as on a line of its own in a header.
- */
+/** Tells that the operation is being sent only once that takes long enough to notice. Shows nothing once it is done. */
 export const OperationNote = (props: { session: ClientSession; operation: Operation; class?: string }) => {
   const revision = createRevision((listener) => props.session.subscribe(listener));
   const pending = createSteady(() => props.operation.status()?.kind === "pending", { delay: 300, minimum: 600 });

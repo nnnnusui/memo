@@ -1,9 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-/**
- * The text of an editable view, as the model has it: its text nodes, without the placeholder `<br>` and without what
- * is shown only for the status of an edit.
- */
+/** As the model has it, without the placeholder `<br>` and what is shown only for the status of an edit. */
 export const textOf = (editor: Locator) =>
   editor.evaluate((element) => {
     const copy = element.cloneNode(true) as HTMLElement;
@@ -11,10 +8,9 @@ export const textOf = (editor: Locator) =>
     return copy.textContent ?? "";
   });
 
-/** Waits until the text of `editor` matches `pattern`. */
 export const expectText = (editor: Locator, pattern: RegExp) => expect.poll(() => textOf(editor)).toMatch(pattern);
 
-/** Puts the caret of `editor` at the UTF-16 index `index` of its text, or selects `index` to `end`. */
+/** By UTF-16 indices of the text. */
 export const select = (editor: Locator, index: number, end = index) =>
   editor.evaluate((element, [start, stop]) => {
     const pointAt = (target: number) => {
@@ -32,17 +28,14 @@ export const select = (editor: Locator, index: number, end = index) =>
     document.getSelection()!.setBaseAndExtent(from.node, from.offset, to.node, to.offset);
   }, [index, end] as const);
 
-/** Selects the first occurrence of `text` in `editor`, once it is shown. */
 export const selectText = async (editor: Locator, text: string) => {
   await expect.poll(() => textOf(editor)).toContain(text);
   const start = (await textOf(editor)).indexOf(text);
   await select(editor, start, start + text.length);
 };
 
-/** The toolbar shown next to a selection. */
 export const menuOf = (page: Page) => page.getByRole("toolbar", { name: "選択範囲の操作" });
 
-/** Selects the first occurrence of `text` in `editor` and opens the annotate panel from the toolbar. */
 export const annotate = async (page: Page, editor: Locator, text: string) => {
   await selectText(editor, text);
   await menuOf(page).getByRole("button", { name: "注釈を付ける" }).click();

@@ -9,13 +9,13 @@ export type Socket = {
   onmessage: ((event: { data: unknown }) => void) | null;
 };
 
-/** How this reaches the network, which a spec stands in for. */
+/** A spec stands in for this. */
 export type Network = {
   fetch: (path: string, init?: RequestInit) => Promise<Response>;
   open: (path: string) => Socket;
 };
 
-/** `@/worker` under `base`, as the page reaches it. */
+/** `base` is where the page reaches `@/worker`. */
 export const browserNetwork = (base: string): Network => ({
   fetch: (path, init) => fetch(`${base}${path}`, init),
   open: (path) => {
@@ -25,13 +25,12 @@ export const browserNetwork = (base: string): Network => ({
   },
 });
 
-/** */
 export const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** How long to wait after `failures` attempts in a row, in milliseconds: from a quarter second, doubled, to ten. */
+/** In milliseconds. */
 export const retryDelay = (failures: number): number => Math.min(250 * 2 ** (failures - 1), 10_000);
 
-/** The answer of a request, sent again while the server cannot be reached or fails. */
+/** Sends the request again while the server cannot be reached or fails. */
 export const reach = async (network: Network, path: string, init?: RequestInit): Promise<Response> => {
   for (let failures = 1; ; failures++) {
     try {

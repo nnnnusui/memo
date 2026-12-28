@@ -6,45 +6,42 @@ import { Icon } from "@/web/ui/icon";
 import { Scroll } from "@/web/ui/scroll";
 import { notificationIcon } from "@/web/ui/icon/names";
 
-/** How long the toasts stay out, once the last arrives or they are left, before they are put away behind the icon. */
+/** From when the last toast arrives or they are left. */
 const toastMs = 8000;
 
-/** How many cards are drawn behind the front toast at most, to show that there are more. */
+/** At most, to show that there are more. */
 const stackDepth = 2;
 
-/** How far each card behind is shifted up and to the left, in pixels: just enough to show its edge. */
+/** In pixels: just enough to show the edge of the card. */
 const stackShift = 3;
 
-/** The surface of a toast: the background of the page. */
 const surface = "bg-base rounded";
 
-/** The surface of a card behind the front toast, a step lighter, so its shifted edge shows beside the front one. */
+/** A step lighter than the front toast, so that the shifted edge shows beside it. */
 const cardSurface = "bg-[color-mix(in_srgb,var(--color-base),var(--color-main)_14%)] rounded";
 
 /**
- * One notice: `title`, such as the client it is about, `body`, and `actions`, small buttons at its top right, rendered
- * while the toast shows, so they follow what it tells of. A toast has no close button of its own: one of its actions
- * closes it, with the function `show` gave, such as discarding the rejected operation it tells of.
+ * `actions` are rendered while the toast shows, so that they follow what it tells of. A toast has no close button of
+ * its own: one of its actions has to close it, with the function that `show` gave.
  */
 export type Toast = { title: string; body: () => JSX.Element; actions: () => JSX.Element };
 
-/** Shows a toast and gives the function that closes it. */
+/** Returns the function that closes the toast. */
 export type Toasts = { show: (toast: Toast) => () => void };
 
 const ToastContext = createContext<Toasts>();
 
-/** No toasts outside a `ToastProvider`: showing one does nothing. */
+/** Outside a `ToastProvider`, showing a toast does nothing. */
 const none: Toasts = { show: () => () => {} };
 
-/** The toasts of the page the calling component is in. */
 export const useToasts = (): Toasts => useContext(ToastContext) ?? none;
 
 type Shown = Toast & { id: number };
 
 /**
- * One toast, small and quiet, as toasts are easily missed: they are where the notices missed are picked up in the end,
- * rather than what is to be noticed. A toast `folded` behind the newest is not drawn; it stays in the page, so that
- * the newest is the same element folded and spread, and a press on it that spreads the stack still reaches it.
+ * Small and quiet, as toasts are easily missed: they are where the notices missed are picked up in the end, rather than
+ * what is to be noticed. A toast `folded` behind the newest stays in the page, undrawn, so that the newest is the same
+ * element folded and spread, and a press on it that spreads the stack still reaches it.
  */
 const ToastItem = (props: { toast: Shown; folded: boolean }) => (
   <li
@@ -68,10 +65,7 @@ const ToastItem = (props: { toast: Shown; folded: boolean }) => (
   </li>
 );
 
-/**
- * The cards drawn behind the front toast while the stack is folded, one for each other toast up to `stackDepth`, each
- * shifted up and to the left: cards rather than the toasts themselves, so each has the size of the front one.
- */
+/** Cards rather than the toasts themselves, so that each has the size of the front one. */
 const StackCards = (props: { count: number }) => (
   <For each={Array.from({ length: Math.min(props.count, stackDepth) }, (_, index) => Math.min(props.count, stackDepth) - index)}>
     {(depth) => (
@@ -85,20 +79,15 @@ const StackCards = (props: { count: number }) => (
 );
 
 /**
- * Gives the components below the toasts of the page, at the bottom right of the screen, outside any pane, as the panes
- * share one screen: a notice icon, always in front, with a badge of their count, and the toasts to its left, which the
- * icon brings out and puts away. Folded, the newest shows in front of cards that tell there are more; they spread into
- * a list, the newest at the bottom, scrolled within a maximum height by a scrollbar of its own, while the focus is in
- * them, as after a click on them, also as one of them is closed; hovering them only holds them out. They stay out for
- * one period, `toastMs`, from when the last arrives, when the icon brings them out, or when they are left, and are then
- * put away. A toast is gone only once it is closed.
+ * Shown for the page rather than for a pane, as the panes share one screen. The toasts spread while the focus is in
+ * them; hovering only holds them out. They are put away after `toastMs`, and a toast is gone only once it is closed.
  */
 export const ToastProvider = (props: ParentProps) => {
   const [toasts, setToasts] = createSignal<readonly Shown[]>([]);
   const [out, setOut] = createSignal(false);
   const [hovered, setHovered] = createSignal(false);
   const [expanded, setExpanded] = createSignal(false);
-  /** Counts the times the toasts are brought out, so each one starts the period anew. */
+  /** Counts the times the toasts are brought out, so that each starts the period anew. */
   const [shownAt, setShownAt] = createSignal(0);
   let next = 0;
   const bringOut = () => {

@@ -10,10 +10,8 @@ import { Relations } from "@/web/notes/Relations";
 import { useAggregates, useSubscriptions, useWatch, useWatches } from "../subscription";
 
 /**
- * Reads the relation graph of `workspace` while the calling component lives: its referents, its relations, the links
- * labeled with them or between them, and the streams that tell the subject of each link from text. With `mentions`
- * giving `true`, it also reads every link to a referent of the workspace, for the mentions that state no relation.
- * The graph grows as these arrive.
+ * With `mentions` giving `true`, also reads every link to a referent of the workspace, for the mentions, which state no
+ * relation. The graph grows as the streams arrive.
  */
 export const useRelationGraph = (workspace: () => WorkspaceId | undefined, mentions: () => boolean = () => false) => {
   const session = useSubscriptions();
@@ -44,5 +42,4 @@ export const useRelationGraph = (workspace: () => WorkspaceId | undefined, menti
   return { referents, relations, links, vocabulary, edges, mentions: mentionEdges };
 };
 
-/** */
 export type RelationGraphReader = ReturnType<typeof useRelationGraph>;

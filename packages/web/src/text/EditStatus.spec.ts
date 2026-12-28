@@ -21,7 +21,6 @@ const unwrap = (result: ReturnType<typeof Placement.insertAfter>): Placement => 
   return result.placement;
 };
 
-/** "abc", as the server confirmed it. */
 const confirmed = unwrap(Placement.insertAfter(Placement.empty, null, [Piece.span({ id: p, text: "abc" })]));
 
 const state = (placement: Placement) => ({ id: "s", document: "d", placement }) as unknown as TextChunkState;
@@ -30,7 +29,7 @@ const rejection = (kind: string): RejectedEdit => {
   return { id: command.metadata.id, command, error: { kind: "forbidden" } };
 };
 
-/** The status of the layers `placements`, each after the one before, the first confirmed and the rest of `kinds`. */
+/** The first of `placements` is confirmed, and each of the rest is after the one before, by a command of `kinds`. */
 const statusOf = (placements: Placement[], sources: Layer["source"][], rejections: RejectedEdit[] = []) => {
   const layers: Layer[] = placements.map((placement, index) => ({ state: state(placement), source: sources[index] }));
   const view = [...layers].reverse().find((layer) => layer.source?.layer !== "rejected")!.state as TextChunkState;

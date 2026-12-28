@@ -2,17 +2,13 @@ import { createEffect, createSignal, Show } from "solid-js";
 
 import { loadIcon, type IconData } from "./loadIcon";
 
-/** `size` times `ratio`, kept as is when the ratio is 1. */
 const scaled = (size: string, ratio: number) => (ratio === 1 ? size : `calc(${size} * ${ratio})`);
 
 /**
- * An icon by its Iconify name (`mdi:close`), drawn inline once `loadIcon` has fetched it; nothing is drawn until then,
- * or when it cannot be loaded, so a button with only an icon needs its own label. Sized 1em high by default; given only
- * one of `width` and `height`, the other follows the icon's aspect ratio.
+ * Draws nothing until the icon is loaded, or when it cannot be, so a button with only an icon needs a label of its own.
+ * 1em high by default; given only one of `width` and `height`, the other follows the icon's aspect ratio.
  * @example
- * ```tsx
- * <button type="button" aria-label="閉じる"><Icon icon="mdi:close" /></button>
- * ```
+ *   <button type="button" aria-label="閉じる"><Icon icon="mdi:close" /></button>
  */
 export const Icon = (p: { icon: string; width?: string; height?: string; class?: string }) => {
   const [data, setData] = createSignal<IconData>();

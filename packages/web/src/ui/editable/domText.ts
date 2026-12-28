@@ -1,22 +1,17 @@
 /**
- * The text of an editable element as the user sees it, and positions in it as code point offsets. Text nodes count as
- * their data and `<br>` as a line break, in document order. To show an empty last line the browser keeps one line
- * break more at the end than the text has, a `\n` or a `<br>`, so one trailing line break is left out of the text;
- * text rendered into the element must add one when it ends with a line break. What is shown only for a status is
- * skipped.
+ * The text of an editable element as the user sees it, and positions in it as code point offsets.
+ *
+ * To show an empty last line the browser keeps one line break more at the end than the text has, a `\n` or a `<br>`, so
+ * one trailing line break is left out of the text; text rendered into the element has to add one when it ends with a
+ * line break.
  */
 
-/**
- * The attribute of an element shown in the text only for a status, such as a rejected edit: it and what it holds are
- * not part of the text.
- */
+/** An element with this, and what it holds, is not part of the text. */
 export const statusOnlyAttribute = "data-status-only";
 
-/** Skips what is shown only for a status, with everything inside it. */
 const skipStatusOnly = (node: Node): number =>
   node instanceof Element && node.hasAttribute(statusOnlyAttribute) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
 
-/** The nodes that make up the text of `element`, in document order. */
 const unitsOf = (element: HTMLElement): (Text | HTMLBRElement)[] => {
   const units: (Text | HTMLBRElement)[] = [];
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, skipStatusOnly);
@@ -33,7 +28,6 @@ const codePoints = (text: string): number => Array.from(text).length;
 const indexIn = (parent: Node, child: Node): number => Array.prototype.indexOf.call(parent.childNodes, child);
 
 /**
- * The text of `element`, without the trailing line break the browser keeps to show an empty last line.
  * @example
  *   // <div contenteditable>ab<span>c\nd</span>ef\n\n</div>
  *   readText(element); // "abc\ndef\n"
@@ -43,7 +37,6 @@ const readText = (element: HTMLElement): string => {
   return text.endsWith("\n") ? text.slice(0, -1) : text;
 };
 
-/** The code point offset in the text of `element` of the DOM point (`container`, `offset`). */
 const offsetOf = (element: HTMLElement, container: Node, offset: number): number => {
   const before = document.createRange();
   before.setStart(element, 0);
@@ -63,7 +56,7 @@ const offsetOf = (element: HTMLElement, container: Node, offset: number): number
   return total;
 };
 
-/** The DOM point at code point offset `offset` of the text of `element`, clamped to its end. */
+/** Clamped to the end of the text. */
 const pointAt = (element: HTMLElement, offset: number): { node: Node; offset: number } => {
   let total = 0;
   for (const unit of unitsOf(element)) {
@@ -80,10 +73,10 @@ const pointAt = (element: HTMLElement, offset: number): { node: Node; offset: nu
   return { node: element, offset: element.childNodes.length };
 };
 
-/** A selection in the text of an element, as code point offsets of its anchor and its focus. */
+/** In code points. */
 export type TextSelectionOffsets = { anchor: number; focus: number };
 
-/** The selection of the document as offsets in the text of `element`, when both its ends are inside it. */
+/** `undefined` unless both ends of the selection are inside `element`. */
 const selectionOf = (element: HTMLElement): TextSelectionOffsets | undefined => {
   const selection = document.getSelection();
   const { anchorNode, focusNode } = selection ?? {};
@@ -95,12 +88,10 @@ const selectionOf = (element: HTMLElement): TextSelectionOffsets | undefined => 
   };
 };
 
-/** Selects the text of `element` from `anchor` to `focus`, as code point offsets. */
 const select = (element: HTMLElement, { anchor, focus }: TextSelectionOffsets) => {
   const from = pointAt(element, anchor);
   const to = pointAt(element, focus);
   document.getSelection()?.setBaseAndExtent(from.node, from.offset, to.node, to.offset);
 };
 
-/** Reading the text of an editable element, and its selection as code point offsets. */
 export const DomText = { readText, offsetOf, pointAt, selectionOf, select };

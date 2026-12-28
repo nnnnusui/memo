@@ -1,16 +1,10 @@
 const segmentPattern = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
 
-/**
- * Throws unless the segment is lower snake_case, which keeps `-` free to join the segments.
- */
+/** Throws unless the segment is lower snake_case, which keeps `-` free to join the segments. */
 export const checkIdSegment = (segment: string) => {
   if (!segmentPattern.test(segment)) throw new Error(`Invalid id "${segment}": use lower snake_case`);
 };
 
-/**
- * A scope of ids: its own full id, and the ids claimed in it while mounted. Each id is one or more segments, joined
- * with `-` after the scope's.
- */
 export const createIdScope = (prefix: string | undefined, warn: (id: string, scope: string) => void) => {
   const claimed = new Map<string, number>();
   const relative = (segments: readonly string[]) => {
@@ -23,7 +17,7 @@ export const createIdScope = (prefix: string | undefined, warn: (id: string, sco
   };
   return {
     resolve,
-    /** Claims the id, warning when it is claimed already; returns its full id and the release. */
+    /** Warns when the ID is claimed already. Returns the full ID and the release. */
     claim: (...segments: string[]) => {
       const id = relative(segments);
       const count = (claimed.get(id) ?? 0) + 1;

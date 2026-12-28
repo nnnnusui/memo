@@ -19,11 +19,10 @@ import { StyleRef } from "@/core/domain/model/Vocabulary";
 
 const controlClass = "px-1.5 py-0.5 border border-dim/40 rounded text-xs text-dim hover:text-main";
 /**
- * A row of a body's grid: a subgrid over both of its columns, the gutter on the left and the text on the right. The
- * grid of the outermost body is shared, through a subgrid at each level, by every body embedded in it, so the text of
- * a section lines up with the text around it instead of being indented. The rail of a section, its left border and
- * padding, widens the gutter rather than narrowing the text, so the rails of nested sections stand side by side in the
- * gutter and show the structure.
+ * The grid of the outermost body, the gutter on the left and the text on the right, is shared through a subgrid at each
+ * level by every body embedded in it, so that the text of a section lines up with the text around it instead of being
+ * indented. The rail of a section, its left border and padding, widens the gutter rather than narrowing the text, so
+ * the rails of nested sections stand side by side there and show the structure.
  */
 const blockRowClass = "col-span-2 grid grid-cols-subgrid gap-y-2";
 const actionClass = "px-2 py-1 rounded-md hover:bg-main/10 focus-visible:bg-main/10 whitespace-nowrap";
@@ -32,7 +31,7 @@ type BlockProps = {
   session: ClientSession;
   document: DocumentId;
   block: Block;
-  /** The block before this one in its body, `null` for the first. */
+  /** `null` for the first block. */
   previous: BlockId | null;
   first: boolean;
   depth: number;
@@ -43,8 +42,8 @@ type BlockProps = {
 
 /**
  * The text chunk whose block takes the focus once it is shown, as a block just added does: asked for before the command
- * that adds the block is sent, and taken by the block once it is on the page. One request at a time, shared by the
- * outermost body and the bodies embedded in it.
+ * that adds the block is sent, and taken by the block once it is on the page. The outermost body and those embedded in
+ * it share one request.
  */
 type FocusRequest = { ask: (chunk: TextChunkId) => void; take: (chunk: TextChunkId) => boolean };
 
@@ -62,7 +61,6 @@ const createFocusRequest = (): FocusRequest => {
   };
 };
 
-/** Provides the request of the nearest body around, or a new one in the outermost body. */
 const ProvideFocusRequest = (p: ParentProps) => (
   <FocusRequestContext value={useContext(FocusRequestContext) ?? createFocusRequest()}>{p.children}</FocusRequestContext>
 );
@@ -73,10 +71,7 @@ const useFocusRequest = (): FocusRequest => {
   return request;
 };
 
-/**
- * Sends the commands that add a text block or a section, without a heading, after `previous`, `null` for the start,
- * asking for the focus on the new text block, a section's first.
- */
+/** `previous` is `null` for the start. Asks for the focus on the new text block, a section's first. */
 const addBlock = (focus: FocusRequest, operation: Operation, document: DocumentId, previous: BlockId | null) => ({
   text: () => {
     const added = Annotate.newTextBlock(document, previous);
@@ -90,7 +85,6 @@ const addBlock = (focus: FocusRequest, operation: Operation, document: DocumentI
   },
 });
 
-/** The actions that add a text block or a section, without a heading, right before a block, after `previous`. */
 const AddBefore = (p: { document: DocumentId; previous: BlockId | null; operation: Operation }) => {
   const focus = useFocusRequest();
   const add = () => addBlock(focus, p.operation, p.document, p.previous);
@@ -106,7 +100,6 @@ const AddBefore = (p: { document: DocumentId; previous: BlockId | null; operatio
   );
 };
 
-/** The actions that end a body being written, adding a text block or a section, without a heading, after `last`. */
 const AddAtEnd = (p: { document: DocumentId; last: BlockId | null; operation: Operation }) => {
   const focus = useFocusRequest();
   const add = () => addBlock(focus, p.operation, p.document, p.last);
@@ -122,12 +115,12 @@ const AddAtEnd = (p: { document: DocumentId; last: BlockId | null; operation: Op
   );
 };
 
-/** The attribute that marks the outermost body, within which the focus moves from a removed block. */
+/** The outermost body is where the focus moves within from a removed block. */
 const bodyRootAttribute = "data-body-root";
 
 /**
- * Moves the focus to the end of the text before `from`, an editable text, in the outermost body around it, in document
- * order, so that it crosses into and out of sections as the eye does. Nothing is focused when `from` is the first.
+ * Moves the focus to the end of the text before `from` in document order, so that it crosses into and out of sections
+ * as the eye does. Nothing is focused when `from` is the first.
  */
 const focusPreviousText = (from: Element) => {
   const root = from.closest(`[${bodyRootAttribute}]`);
@@ -142,11 +135,8 @@ const focusPreviousText = (from: Element) => {
 };
 
 /**
- * A text block: its text chunk, edited and annotated in place, sized as a heading when it is styled as one, with the
- * placeholder 見出し while a heading is empty. While the body is written, its toolbar makes the first block a heading
- * or a text block again, and adds a block right before it unless it is a heading, which nothing comes before. A block
- * just added takes the focus once it is shown. Backspace pressed, not held, in an empty block removes it and moves the
- * focus to the end of the text before it.
+ * No block is added before a heading, as nothing comes before it. Backspace, pressed and not held, in an empty block
+ * removes it and moves the focus to the end of the text before it.
  */
 function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }> }) {
   const readOnly = useReadOnly();
@@ -211,10 +201,8 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
 }
 
 /**
- * An embed: the body of the referent it shows, in place and one level deeper, with a toolbar that removes it and adds a
- * block right before it while the body is written, shown while its frame, focused by a click on its rail in the gutter
- * or by Tab, holds the focus. A referent already on the way down, the one whose body this is included, is not shown
- * again, so a cycle of embeds stops at its first repeat; one that is deleted or not read shows so.
+ * A referent already on the way down, the one whose body this is included, is not shown again, so that a cycle of
+ * embeds stops at its first repeat.
  */
 function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" }> }) {
   const readOnly = useReadOnly();
@@ -278,12 +266,8 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
 }
 
 /**
- * The body of `referent`, its details, as the blocks of its document in order: text blocks edited and annotated in
- * place, a heading sized by `depth`, and embeds shown in place one level deeper, each with its toolbar while it is
- * written, shown for the block that holds the focus. While it is written, a body ends with buttons that add a text
- * block or a section after its last block. The outermost body lays its blocks out on a grid of a gutter and the text,
- * which the bodies embedded in it share (see `blockRowClass`). `ancestors` are the referents whose bodies show this
- * one, outermost first, for stopping a cycle of embeds. Every embed is read with the body that shows it.
+ * `depth` sizes the headings. `ancestors` are the referents whose bodies show this one, outermost first, for stopping a
+ * cycle of embeds.
  * @example
  *   <BodyView session={session} referent={memo} depth={0} ancestors={[]} onOpen={open} />
  */

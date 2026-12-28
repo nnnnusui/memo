@@ -8,10 +8,6 @@ import type { ClientSession } from "@/web/sync/ClientSession";
 import { BodyView } from "../document/BodyView";
 import { useAggregate } from "../subscription";
 
-/**
- * The memo `memo` as a page: its body, edited and annotated in place, whose heading block is its title, so the memo is
- * named by what its heading says.
- */
 export function MemoEditor(props: { session: ClientSession; memo: ReferentId; onOpen: (referent: ReferentId) => void }) {
   const revision = createRevision((listener) => props.session.subscribe(listener));
   useAggregate(() => ({ kind: "referent", id: props.memo }));

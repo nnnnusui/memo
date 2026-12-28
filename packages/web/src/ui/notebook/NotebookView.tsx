@@ -31,18 +31,11 @@ import { useRejectionToasts } from "../toast/RejectionToasts";
 import { MemoEditor } from "./MemoEditor";
 import { ReferentKind } from "@/core/domain/model/Vocabulary";
 
-/** What the right column shows: the detail view of a referent, or the relation map; nothing while it is closed. */
 type Side = { kind: "detail"; referent: ReferentId } | { kind: "map" } | undefined;
 
 const byLabel = (a: ReferentState, b: ReferentState) => Referents.nameOf(a).localeCompare(Referents.nameOf(b));
 
-/**
- * The notebook of `workspace`: its memos above its topics on the left, the memo opened in the middle, and on the right,
- * when opened, the detail view of a topic or the relation map, with the side panel of the relations in focus below. A
- * memo opens in the middle, from the list, the map or a mark; any other referent opens on the right. It starts on the
- * first memo, and is edited from the start by a user who may write, until its `EditToggle` switches it to reading.
- * `menus` go to the end of its header.
- */
+/** `menus` go to the end of the header. */
 export function NotebookView(props: { session: ClientSession; workspace: WorkspaceId; menus?: JSX.Element }) {
   useRejectionToasts(() => props.session, "却下された操作");
   const revision = createRevision((listener) => props.session.subscribe(listener));
@@ -163,13 +156,12 @@ export function NotebookView(props: { session: ClientSession; workspace: Workspa
   );
 }
 
-/** The share of the height of the left column the memos take at most and at least; they start at half of it. */
+/** The share of the height of the left column. */
 const memoShare = { min: 0.1, max: 0.9, initial: 0.5 };
 
 /**
- * The left column, its width resizable by its right edge: the memos above the topics, half and half to start with,
- * their share changed by the edge between them. The share is kept as a ratio of the column, so it follows the window.
- * Under a `<LayoutPersistence>`, its width and the share are saved, as `lists` and `memo_share` under its `<Id>`.
+ * The share is kept as a ratio of the column, so that it follows the window. Under a `<LayoutPersistence>`, it and the
+ * width are saved, as `memo_share` and `lists`.
  */
 function ListsColumn(props: { open: boolean; children: { memos: JSX.Element; topics: JSX.Element } }) {
   const [share, setShare] = createSignal(memoShare.initial);
@@ -221,7 +213,6 @@ function ListsColumn(props: { open: boolean; children: { memos: JSX.Element; top
   );
 }
 
-/** A list that takes the rest of its section's height, scrolled with the scrollbar of `ui/scroll`. */
 function ListScroll(props: ParentProps) {
   return (
     <Scroll class="flex-1 relative min-w-0 min-h-0">
@@ -233,7 +224,6 @@ function ListScroll(props: ParentProps) {
   );
 }
 
-/** A list of `referents` by label, the one `current` marked as the one shown. */
 function ReferentList(props: {
   referents: readonly ReferentState[];
   current: ReferentId | undefined;
@@ -265,9 +255,6 @@ function ReferentList(props: {
   );
 }
 
-/**
- * The right column: what `side` names, and the side panel of the relations in focus; not drawn while both are closed.
- */
 function SideColumn(props: {
   session: ClientSession;
   workspace: WorkspaceId;

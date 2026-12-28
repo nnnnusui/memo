@@ -4,13 +4,10 @@ import { chainDomEventHandler } from "@/web/fn/chainDomEventHandler";
 import { Polymorphic, PolymorphicAs, PolymorphicProps } from "./render/Polymorphic";
 
 /**
- * A button that calls `onApply` on a click, and on Enter or Space released after being pressed on it, so a key held
- * since before it was focused does not apply it. Events do not reach the elements around it unless `propagate`.
- * Rendered as a `<button type="button">` unless `as` says otherwise.
+ * A key applies the button on its release, and only when it was pressed on it, so that one held since before the button
+ * was focused does not. Events do not reach the elements around it unless `propagate`.
  * @example
- * ```tsx
- * <Button aria-label="閉じる" onApply={close}><Icon icon="mdi:close" /></Button>
- * ```
+ *   <Button aria-label="閉じる" onApply={close}><Icon icon="mdi:close" /></Button>
  */
 export const Button = <As extends PolymorphicAs>(p: PolymorphicProps<As, ParentProps<{
   onApply: () => void;

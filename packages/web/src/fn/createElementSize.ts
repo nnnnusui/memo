@@ -2,7 +2,6 @@ import { Accessor, createEffect, createStore, onCleanup } from "solid-js";
 
 import { Size } from "@/web/type/Size";
 
-/** The size of `element`, kept as it is resized; `setSize` is told of each new size too. */
 export const createElementSize = (
   element: Accessor<HTMLElement | undefined>,
   options?: {

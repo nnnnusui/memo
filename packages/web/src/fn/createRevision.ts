@@ -1,8 +1,7 @@
 import { createSignal, onSettled } from "solid-js";
 
 /**
- * A counter that grows each time `subscribe` reports a change, so that memos reading it recompute from a source
- * outside Solid. Subscribes once the component has settled and stops when it is disposed.
+ * For a memo that recomputes from a source outside Solid. Subscribes once the component has settled.
  * @example
  *   const revision = createRevision(session.subscribe);
  *   const pending = createMemo(() => (revision(), session.pendingCount()));

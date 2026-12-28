@@ -1,10 +1,8 @@
-/** */
 export type Size = {
   width: number;
   height: number;
 };
 
-/** */
 export const Size = (() => {
   const init = (): Size => ({ width: 0, height: 0 });
   const from = (partial: Partial<Size> | number): Size => {
