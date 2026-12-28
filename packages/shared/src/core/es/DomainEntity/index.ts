@@ -19,12 +19,6 @@ export type DomainEntity<
 export type AnyDomainEntity = DomainEntity<AnyApplyParamsByKind, AnyHandleParamsByKind>;
 export type StateFromDomainEntity<T extends AnyDomainEntity> = StateFromDomainEntityAtom<T>;
 
-/**
- * Every command an entity handles, as one union discriminated by `kind`: the type a command sent to it must have.
- * @example
- *   type TextChunkCommand = CommandFromDomainEntity<typeof TextChunk>;
- *   // DomainCommand<"create", { … }> | DomainCommand<"writeText", { … }> | …
- */
 export type CommandFromDomainEntity<T extends AnyDomainEntity> = {
   [Kind in keyof InferHandleFromDomainEntity<T>]: DomainCommand<
     InferHandleFromDomainEntity<T>[Kind]["commandKind"],

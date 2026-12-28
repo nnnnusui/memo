@@ -19,10 +19,8 @@ export type FnByKindFromParams<
 };
 
 /**
- * The one function that takes every kind of `ParamsByKind`, as an intersection of a function per kind. With no kind,
- * it is a function that returns nothing, as it throws on whatever it is given, so an entity of a state that handles no
- * command and applies no event, such as a deleted one, is still an entity: the intersection of no function would be
- * `unknown`.
+ * With no kind, a function that returns nothing: the intersection of none would be `unknown`, which is no entity,
+ * though a state that handles nothing, such as a deleted one, is.
  */
 export type FnFromParamsByKind<
   Fn extends TypeLambda1,

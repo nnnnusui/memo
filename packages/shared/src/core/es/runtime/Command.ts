@@ -1,21 +1,13 @@
 import { DomainCommand } from "@/shared/core/es/DomainCommand";
 import { uuidv7 } from "@/shared/fn/uuidv7";
 
-/** A command of any aggregate, as the bus and the replicas carry it. */
 export type AnyCommand = DomainCommand<string, unknown>;
 
-/** The aggregate a command is sent to: its kind, such as `"textChunk"`, and its ID. */
 export type Target = { kind: string; id: string };
 
-/** The name of the event stream of `target`. */
 export const streamOf = (target: Target): string => `${target.kind}:${target.id}`;
 
-/**
- * Creates a command. The client calls this when the user acts, so the command ID, and the IDs inside the payload,
- * are fixed before the command is sent; re-running a pending command then gives the same result.
- * @example
- *   Command.create("writeText", { piece: { id: PieceId.generate(), text: "Hello" }, after: null });
- */
+/** The ID is fixed before the command is sent, so that re-running a pending one gives the same result. */
 const create = (
   kind: string,
   payload: unknown,

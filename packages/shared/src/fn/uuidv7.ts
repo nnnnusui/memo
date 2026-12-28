@@ -1,9 +1,4 @@
-/**
- * Generates a UUID version 7: a 48-bit Unix timestamp in milliseconds followed by random bits, so IDs sort by
- * creation time. Uses only Web Crypto, which Node.js and Cloudflare Workers both provide.
- * @example
- *   uuidv7(); // "019b0c3e-6f2a-7c41-9d3e-2b7f0a1c5e88"
- */
+/** Uses only Web Crypto, which Node.js and Cloudflare Workers both provide. */
 export const uuidv7 = (now: number = Date.now()): string => {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   let time = now;

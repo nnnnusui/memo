@@ -1,15 +1,6 @@
-/**
- * Roles in order, each including the ones before it, such as `["viewer", "editor", "owner"]`.
- * @example
- * ```ts
- * const roles = RoleLadder.of(["viewer", "editor", "owner"] as const);
- * roles.includes("owner", "editor"); // true
- * roles.stronger("viewer", undefined); // "viewer"
- * ```
- */
+/** In order, each role including the ones before it. */
 export type RoleLadder<R extends string> = {
   all: readonly R[];
-  /** Whether `role` includes `needed`. No role includes nothing. */
   includes: (role: R | undefined, needed: R) => boolean;
   stronger: (a: R | undefined, b: R | undefined) => R | undefined;
   is: (value: unknown) => value is R;

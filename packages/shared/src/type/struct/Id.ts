@@ -3,18 +3,15 @@ import { AnyBrand, Branded, Unbrand } from "@/shared/type/utility/Branded";
 
 type Raw = string;
 
-/** The form of a UUID, as Typia's `Format<"uuid">` checks it. */
+/** As Typia's `Format<"uuid">` checks it. */
 const uuidForm = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
-/**
- * A UUID v7 string, as `generate` makes it.
- * @scope *
- */
+/** @scope * */
 export type Id = Branded<Raw, typeof __id>;
 
 /** @scope * */
 export const Id = (() => {
-  /** Wraps `raw` as it is, without checking its form (see `is`). */
+  /** Does not check the form of `raw` (see `is`). */
   const from = (raw: string): Id => Branded.from<Raw, typeof __id>(raw);
 
   const generate = (): Id => from(uuidv7());
@@ -22,11 +19,8 @@ export const Id = (() => {
   const unbrand = (id: Id): Raw => Branded.unbrand(id);
 
   /**
-   * Whether `raw` has the form of a UUID, of any version, as an ID that a client sends must: the system derives IDs of
-   * other versions from the IDs it is sent, and a sender could otherwise claim one.
-   * @example
-   *   Id.is("0195f3a1-7c2e-7a10-9b3d-1f2e3d4c5b6a"); // true
-   *   Id.is("existing-id-value"); // false
+   * A UUID of any version. An ID that a client sends has to be one, as a sender could otherwise claim an ID that the
+   * system derives in another form.
    */
   const is = (raw: string): boolean => uuidForm.test(raw);
 

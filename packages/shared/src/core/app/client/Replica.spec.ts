@@ -7,7 +7,6 @@ import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 import { Layers } from "./Layers";
 import { Replica } from "./Replica";
 
-/** A set of words: `add` adds one that is not there, `remove` removes one that is. */
 const words: AnyAggregate = {
   handle: (state: readonly string[] | undefined, command) => {
     const word = (command.payload as { word: string }).word;

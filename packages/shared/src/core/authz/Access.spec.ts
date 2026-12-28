@@ -7,7 +7,6 @@ import { createAccess, type AccessState } from "./Access";
 
 const access = createAccess<"viewer" | "editor" | "owner">("owner") as unknown as AnyAggregate;
 
-/** Handles each command on the state the previous ones left, as the bus would, and returns the last result. */
 const run = (commands: readonly [string, unknown][]) => {
   let state: unknown;
   let last: ReturnType<typeof access.handle> | undefined;

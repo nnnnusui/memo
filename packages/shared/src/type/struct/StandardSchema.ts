@@ -1,6 +1,5 @@
 /**
- * A validator by the Standard Schema (v1, https://standardschema.dev), which validation libraries implement, such as
- * Typia's `createValidate`. Code that validates takes one of these, so it depends on no library.
+ * The Standard Schema (v1, https://standardschema.dev), so that code that validates depends on no library.
  * @scope *
  */
 export type StandardSchemaV1<Input = unknown, Output = Input> = {
@@ -12,12 +11,10 @@ export type StandardSchemaV1<Input = unknown, Output = Input> = {
   };
 };
 
-/** */
 export type StandardResult<Output>
   = | { readonly value: Output; readonly issues?: undefined }
     | { readonly issues: readonly StandardIssue[] };
 
-/** */
 export type StandardIssue = {
   readonly message: string;
   readonly path?: readonly (PropertyKey | { readonly key: PropertyKey })[] | undefined;
@@ -27,7 +24,6 @@ const keyOf = (segment: PropertyKey | { readonly key: PropertyKey }) =>
   String(typeof segment === "object" ? segment.key : segment);
 
 /**
- * An issue as one line: where in the value, then what.
  * @example
  *   StandardSchema.describe({ message: "expected string", path: ["payload", "piece", "text"] });
  *   // "payload.piece.text: expected string"
@@ -35,18 +31,12 @@ const keyOf = (segment: PropertyKey | { readonly key: PropertyKey }) =>
 const describe = (issue: StandardIssue): string =>
   issue.path?.length ? `${issue.path.map(keyOf).join(".")}: ${issue.message}` : issue.message;
 
-/** Validates `value` with `schema`: the issues as lines, or `[]` when it is valid. */
 const issuesOf = async (schema: StandardSchemaV1, value: unknown): Promise<string[]> => {
   const result = await schema["~standard"].validate(value);
   return result.issues ? result.issues.map(describe) : [];
 };
 
-/**
- * A validator that runs `schemas` in order and refuses with the issues of the first that refuses, so that a check
- * whose issue reads better, such as of a command's kind, can go before the whole value's.
- * @example
- *   const command = StandardSchema.first(createValidate<Command["kind"]>(), createValidateEquals<Command>());
- */
+/** Refuses with the issues of the first schema that refuses, so that a check whose issue reads better can go first. */
 const first = (...schemas: readonly StandardSchemaV1[]): StandardSchemaV1 => ({
   "~standard": {
     version: 1,

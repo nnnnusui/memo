@@ -17,11 +17,7 @@ const added = (id: string, idempotencyKey?: string): AnyEvent => ({
   },
 });
 
-/**
- * The specs every event store meets. `run` gives each one an empty store.
- * @example
- *   describeEventStore("memory", (spec) => spec(createMemoryEventStore()));
- */
+/** `run` gives each spec an empty store. */
 export const describeEventStore = (name: string, run: (spec: (store: EventStore) => Promise<void>) => Promise<void>): void => {
   describe(`event store: ${name}`, () => {
     it("reads what was appended, with its stream and revision, each stream apart", () => run(async (store) => {

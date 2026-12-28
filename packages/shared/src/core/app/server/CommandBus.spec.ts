@@ -7,16 +7,13 @@ import type { StandardSchemaV1 } from "../../../type/struct/StandardSchema";
 import { createMemoryEventStore } from "../../infra/EventStore";
 import { createCommandBus } from "./CommandBus";
 
-/** The IDs of the counter and the limit that the tests send commands to. */
 const [c, l] = ["0195f3a1-7c2e-7a10-9b3d-000000000001", "0195f3a1-7c2e-7a10-9b3d-000000000002"];
 
-/** A counter whose `add` appends `added`. */
 const counter: AnyAggregate = {
   handle: () => ({ ok: true, events: [{ kind: "added", payload: {} }] }),
   apply: (state: number | undefined) => (state ?? 0) + 1,
 };
 
-/** A counter that records each command it handles, so a test can see the metadata the bus gave it. */
 const recording = () => {
   const handled: AnyCommand[] = [];
   const aggregate: AnyAggregate = { ...counter, handle: (state, command) => (handled.push(command), counter.handle(state, command)) };
@@ -60,7 +57,6 @@ describe("createCommandBus effects", () => {
 });
 
 describe("createCommandBus with a validating aggregate", () => {
-  /** A validator that accepts `add` only, refusing anything else at `kind`. */
   const validate: StandardSchemaV1 = {
     "~standard": {
       version: 1,
@@ -148,7 +144,6 @@ describe("command bus idempotency", () => {
 });
 
 describe("command bus check", () => {
-  /** A counter that adds only while it is below the `limit` counter, which `check` reads. */
   const bounded: AnyAggregate = {
     ...counter,
     check: async ({ target, load }) => {

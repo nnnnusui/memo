@@ -6,17 +6,13 @@ import { createAssignment, type AssignmentState } from "./Assignment";
 import { RoleLadder } from "./RoleLadder";
 import type { AccessLoaders } from "./Standing";
 
-/**
- * A small project for the specs of the engine: books hold pages, and a page may be a draft, which a reader may write
- * as far as the domain's rule allows, such as its creator.
- */
+/** Books hold pages. A reader may write a draft page as far as the domain's rule allows. */
 
 export type SampleRole = "reader" | "writer" | "owner";
 export type SampleAttributes = { draft?: boolean };
 
 export const roles = RoleLadder.of<SampleRole>(["reader", "writer", "owner"]);
 
-/** The states of one kind of aggregate by ID, changed by its commands, as the bus would. */
 const createStates = <State>(aggregate: AnyAggregate) => {
   const states = new Map<string, State>();
   const send = (id: string, kind: string, payload: unknown) => {
@@ -30,9 +26,7 @@ const createStates = <State>(aggregate: AnyAggregate) => {
   return { send, load: async (id: string) => states.get(id) };
 };
 
-/**
- * Book `b` with the access `a`, owned by alice, where bob reads, which its page `p` and its draft page `d` name too.
- */
+/** The book `b`, its page `p` and its draft page `d` name the access `a`, which alice owns and where bob reads. */
 export const sample = () => {
   const accesses = createStates<AccessState<SampleRole>>(createAccess<SampleRole>("owner") as unknown as AnyAggregate);
   const assignments = createStates<AssignmentState<SampleAttributes>>(createAssignment<SampleAttributes>() as unknown as AnyAggregate);

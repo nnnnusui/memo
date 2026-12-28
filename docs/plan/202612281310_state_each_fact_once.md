@@ -27,15 +27,20 @@ two to four times.
 ## Steps
 
 1. [x] `@/command` and `@/query`
-2. [ ] `@/shared` and `develop`
+2. [x] `@/shared` and `develop`
 3. [ ] `@/core` and `@/server`
 4. [ ] `@/worker`
 5. [ ] `@/web`, the larger half, by folder
 6. [ ] `@/eslint-plugin-jsx-class`
 7. [ ] `Glossary.md`: definitions only; the rows whose cells do not match their columns are fixed
 8. [ ] `requirements.md`: what is built goes, and its reasons to the architecture where they are missing there
-9. [ ] `ARCHITECTURE.md`: the table of modules goes, as the layers above it and the code tell it, and each section keeps
-   its flow and reasons; the commands of development stay in `Readme.md` alone
+9. [ ] `ARCHITECTURE.md`, from overview to details:
+   - The overview comes first and tells the design at a glance: the principles of the application and the decisions they
+     lead to, the flow of data, and how the packages relate and share out responsibility.
+   - The details follow, each section with its flow and reasons. The table of modules goes, as the code tells it, and the
+     commands of development stay in `Readme.md` alone.
+   - A section of its own shows the architecture where the application is deployed, stated as it is designed. What is not
+     done yet is in `TODO.md` or a plan, never here.
 
 Each step is a commit of its own.
 

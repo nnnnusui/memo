@@ -4,13 +4,7 @@ import { Ifs } from "./Ifs";
 import { Simplify } from "./Simplify";
 
 /**
- * `T` branded with `Brand`, so that types of one shape are not interchangeable. Branding a branded type keeps its
- * brands.
- * @example
- *   declare const __brandId: unique symbol;
- *   type Id = Branded<string, typeof __brandId>;
- *   declare const __brandUserId: unique symbol;
- *   type UserId = Branded<Id, typeof __brandUserId>; // an Id too
+ * Branding a branded type keeps its brands.
  * @scope *
  */
 export type Branded<T, Brand extends AnyBrand>
@@ -51,7 +45,7 @@ export const Branded = (() => {
 export const __brand = "__brand" as const;
 
 /**
- * Whether a brand is anywhere in a type, a few levels deep.
+ * A few levels deep.
  * @scope *
  */
 export type HasBrand<T, Depth extends unknown[] = []>

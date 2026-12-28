@@ -3,11 +3,6 @@ import type { Id } from "@/shared/type/struct/Id";
 import { DomainEntity } from "../es/DomainEntity";
 import type { AccessId } from "./Access";
 
-/**
- * What decides one ID, whatever its aggregate: the access it names, the ID it follows, none for a root such as a
- * workspace, its workspace, and the attributes `A` a project's rules read, so a decision on the ID reads its assignment
- * and that one access, and nothing above it. Its stream is named by the ID.
- */
 export type AssignmentState<A extends object> = {
   access: AccessId;
   follows?: Id;
@@ -15,31 +10,18 @@ export type AssignmentState<A extends object> = {
   attributes: A;
 };
 
-/** Why an assignment refuses a command. `notNamed`: it does not name `access`, the one the command replaces. */
+/** `notNamed`: the assignment no longer names the access that the command replaces. */
 export type AssignmentError
   = | { kind: "notNamed"; access: AccessId }
     | { kind: "alreadyNamed"; access: AccessId };
 
-/** */
 export type AssignmentEvents<A extends object> = {
   assigned: AssignmentState<A>;
-  /** `from` is the access replaced, which tells the followers to reassign with the ID. */
   reassigned: { access: AccessId; from: AccessId };
   followed: { follows: Id; attributes?: Partial<A> };
 };
 
-/**
- * The assignment aggregate for attributes `A`: which access decides an ID.
- *
- * - It is `create`d with its ID, as a copy of the assignment of the ID it follows, and names the same access from then
- *   on, until it is `assign`ed another.
- * - The IDs that follow it are reassigned by the application; `follow` changes only which ID it follows, never the
- *   access that decides it, as naming another access is for the owners of both.
- * @example
- * ```ts
- * const Assignment = createAssignment<{ writes: "editor" | "annotator" }>();
- * ```
- */
+/** `follow` changes only which ID is followed, never the access, as naming another is for the owners of both. */
 export const createAssignment = <A extends object>() => {
   type State = AssignmentState<A>;
   type Events = AssignmentEvents<A>;
@@ -62,8 +44,8 @@ export const createAssignment = <A extends object>() => {
     })),
   }))((define) => ({
     /**
-     * Names `access` in place of the one named now. With `from`, only while that is the one named, so a change that
-     * reaches a follower late does not undo what it was given meanwhile.
+     * With `from`, only while that is the one named, so that a change reaching a follower late does not undo what it
+     * was given meanwhile.
      */
     assign: define.handle<{ access: AccessId; from?: AccessId }, ["reassigned"]>()<AssignmentError>(({ state, command }) => {
       const { access, from } = command.payload;

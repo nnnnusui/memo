@@ -8,21 +8,11 @@ import type { EventFeed } from "../../infra/EventStore";
 
 export type ProcessRunner<State> = {
   get: (id: string) => State | undefined;
-  /** Failures that stopped the handling of an input, such as a command that failed on every attempt. */
   errors: () => readonly unknown[];
-  /** Resolves once every input received so far has been handled. */
   idle: () => Promise<void>;
   stop: () => void;
 };
 
-/**
- * Runs a process manager: feeds it every stored event, sends the commands it returns, and feeds back rejections. The
- * side effects of a process are all here, so the process itself stays a pure function.
- *
- * The commands are sent as the system actor: the command that started the process was checked when it was sent.
- *
- * Inputs are handled one at a time, in the order they arrive. Process states are kept in memory only.
- */
 export const createProcessRunner = <State>(p: {
   feed: EventFeed;
   bus: CommandBus;
@@ -86,10 +76,8 @@ export const createProcessRunner = <State>(p: {
 };
 
 /**
- * Runs the process that `start` begins, if any, to its end: sends each command and gives the process the events or the
- * rejection it is answered with. For a process whose every later input comes from the commands it sent. Rejects when
- * `send` does; run again from `start`, it sends the same commands with the same idempotency keys, so nothing takes
- * effect twice.
+ * For a process whose every later input comes from the commands it sent. Rejects when `send` does; run again from
+ * `start`, it sends the same idempotency keys.
  */
 export const runProcess = async <State>(p: {
   process: ProcessManager<State>;

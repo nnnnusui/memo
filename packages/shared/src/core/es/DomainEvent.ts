@@ -26,12 +26,8 @@ export type AnyDomainEvent = DomainEvent<string, AnyObject>;
 export type DomainEventMetadata = {
   id: typeof DomainEventId.type;
   timestamp: typeof DomainEventTimestamp.type;
-  /** The command or event that directly caused this one, if any. */
   causationId?: string;
-  /** Shared by every command and event of one flow, such as one cross-chunk move. */
   correlationId?: string;
-  /** The idempotency key of the command that caused this event, by which the command bus recognizes it sent again. */
   idempotencyKey?: string;
-  /** Who sent the command that caused this event. */
   actor?: Actor;
 };
