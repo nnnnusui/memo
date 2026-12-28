@@ -26,8 +26,8 @@ const connect = async (browser: Browser) => {
 
 it("signs in, and sends commands as the user of the cookie", async () => {
   const browser = await signIn("Ann");
-  expect(await (await browser.request("/session")).json()).toEqual({ user: browser.user, logins: ["google", "development"] });
-  expect(await (await request("/session")).json()).toEqual({ user: null, logins: ["google", "development"] });
+  expect(await (await browser.request("/session")).json()).toEqual({ user: browser.user, logins: ["google", "github", "development"] });
+  expect(await (await request("/session")).json()).toEqual({ user: null, logins: ["google", "github", "development"] });
 
   const id = uuidv7();
   const answer = await browser.post("/command", { target: { kind: "workspace", id }, command: Command.create("create", { id, name: "W" }) });

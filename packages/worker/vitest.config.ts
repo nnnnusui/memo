@@ -7,7 +7,12 @@ import { typia } from "../../develop/typia.ts";
 export default defineConfig({
   plugins: [typia(), cloudflareTest({
     config: true,
-    miniflare: { bindings: { GOOGLE_CLIENT_ID: "client", GOOGLE_CLIENT_SECRET: "secret" } },
+    miniflare: {
+      bindings: {
+        GOOGLE_CLIENT_ID: "client", GOOGLE_CLIENT_SECRET: "secret",
+        GITHUB_CLIENT_ID: "github-client", GITHUB_CLIENT_SECRET: "github-secret",
+      },
+    },
   })],
   resolve: { tsconfigPaths: true },
   test: {

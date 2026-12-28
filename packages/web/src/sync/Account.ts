@@ -3,8 +3,8 @@ import { reach, type Network } from "./Network";
 /** `name` is empty when the provider gave none. */
 export type User = { id: string; name: string };
 
-/** A way to sign in: with Google, or by name, which only a development build of the server offers. */
-export type Login = "google" | "development";
+/** A way to sign in: with a provider, or by name, which only a development build of the server offers. */
+export type Login = "google" | "github" | "development";
 
 /** Who the browser is signed in as, `null` for nobody, and how it can sign in. */
 export type SignIn = { user: User | null; logins: Login[] };

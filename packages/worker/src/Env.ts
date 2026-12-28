@@ -18,11 +18,16 @@ export type DurableObjects = {
   USER: DurableObjectNamespace;
 };
 
-/** The client that the owner of the server registered with Google, if any. */
-type GoogleClient = { GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string };
+/** The clients that the owner of the server registered with the providers to sign in with, if any. */
+type ProviderClients = {
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  GITHUB_CLIENT_ID?: string;
+  GITHUB_CLIENT_SECRET?: string;
+};
 
 /** */
-export type Env = DurableObjects & GoogleClient;
+export type Env = DurableObjects & ProviderClients;
 
 /** The text of pieces, by their IDs. */
 export type PieceTexts = Readonly<Record<string, string>>;

@@ -107,7 +107,7 @@ const handleConnect = async (request: Request, env: Env, session: Session | unde
 };
 
 const handleSession = (request: Request, env: Env, session: Session | undefined): Response => {
-  const logins = [...(Login.offered(env) ? ["google"] : []), ...(import.meta.env.DEV ? ["development"] : [])];
+  const logins = [...Login.offered(env), ...(import.meta.env.DEV ? ["development"] : [])];
   if (!session) return Response.json({ user: null, logins });
   return Response.json({ user: { id: session.user, name: session.name }, logins }, { headers: { "Set-Cookie": Session.renew(request) } });
 };
@@ -147,8 +147,8 @@ const handleAccount = async (request: Request, env: Env, route: string, session:
  * without, except where told. `Expected-User` names the user the page shows, and a cookie of another is as none.
  *
  * - `GET /session` answers `{ user, logins }`: the user, `null` when nobody is signed in, and the ways to sign in.
- * - `GET /login/google` sends the browser to Google, which sends it back to `GET /login/callback`. Both answer 404 when
- *   the server is not registered there.
+ * - `GET /login/google` and `GET /login/github` send the browser to the provider, which sends it back to
+ *   `GET /login/callback`. They answer 404 when the server is not registered there.
  * - `POST /login/development` with `{ name }` signs in as the user of that name, in a development build only.
  * - `POST /logout` ends the session.
  * - `GET /sessions` answers the sessions of the user, one of them `current`, and `POST /sessions/end` with `{ sessions }`
@@ -178,8 +178,9 @@ export default {
       return body.success ? Response.json(await guestOf(body.data.token)) : refuse(400, { kind: "invalid" });
     }
 
-    const login = { "GET /login/google": Login.begin, "GET /login/callback": Login.callback }[route];
-    if (login) return await login(request, env) ?? refuse(404, { kind: "notFound" });
+    if (route === "GET /login/callback") return Login.callback(request, env);
+    const [, provider] = /^GET \/login\/([^/]+)$/.exec(route) ?? [];
+    if (provider !== undefined) return await Login.begin(request, env, provider) ?? refuse(404, { kind: "notFound" });
 
     const named = await namedActorOf(request);
     const held = named ? undefined : await Session.of(request, env);

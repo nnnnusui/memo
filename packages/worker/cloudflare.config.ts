@@ -14,6 +14,8 @@ export default defineConfig({
       // In development, from `.dev.vars` in this folder, if it is there.
       GOOGLE_CLIENT_ID: bindings.secret(),
       GOOGLE_CLIENT_SECRET: bindings.secret(),
+      GITHUB_CLIENT_ID: bindings.secret(),
+      GITHUB_CLIENT_SECRET: bindings.secret(),
     },
     exports: {
       AggregateDO: exports.durableObject({ storage: "sqlite" }),

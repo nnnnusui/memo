@@ -1,10 +1,12 @@
-import { createSignal, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 
 import type { Login } from "@/web/sync/Account";
 
+const providers = [{ login: "google", name: "Google" }, { login: "github", name: "GitHub" }] as const;
+
 /**
  * The page of someone who is not signed in: the ways to sign in that the server offers, under `notice`, what they are to
- * know first. Google is reached by leaving the page, and comes back to it.
+ * know first. A provider is reached by leaving the page, and comes back to it.
  */
 export function LoginView(props: { logins: readonly Login[]; notice?: string | undefined; onName: (name: string) => void }) {
   const [name, setName] = createSignal("");
@@ -18,11 +20,13 @@ export function LoginView(props: { logins: readonly Login[]; notice?: string | u
           >{notice()}</p>
         )}
       </Show>
-      <Show when={props.logins.includes("google")}>
-        <a class="px-4 py-2 hover:bg-link/10 border border-link/60 rounded text-link"
-          href="/api/login/google"
-        >Google でサインイン</a>
-      </Show>
+      <For each={providers.filter(({ login }) => props.logins.includes(login))}>
+        {({ login, name }) => (
+          <a class="px-4 py-2 hover:bg-link/10 border border-link/60 rounded text-link"
+            href={`/api/login/${login}`}
+          >{name} でサインイン</a>
+        )}
+      </For>
       <Show when={props.logins.includes("development")}>
         <form class="flex items-center gap-2 text-sm"
           aria-label="開発用のサインイン"
