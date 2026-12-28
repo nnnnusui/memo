@@ -6,7 +6,6 @@ Remaining work, grouped by area: features, UX, infrastructure, and the server.
 
 - Deleting an annotation.
 - Choosing an `Access` other than the followed one as an ID is created, such as for a private memo.
-- Listing the workspaces of a user, by the accesses that grant them a role.
 - Granting roles to a group of users, once it is decided how its members are known to a decision.
 - Mentions that name where they are, such as the memo a topic is mentioned in, besides the text of the span.
 - Filters of the candidates of a span and of the lists by kind, replacing the default kinds left out.

@@ -4,7 +4,8 @@
 
 Sign users in with OpenID Connect, so that `@/worker` knows who sends a request and a production build can answer. What
 a browser holds to stay signed in must be of no use elsewhere: neither to a script injected into the page nor to
-someone who copied it.
+someone who copied it. A user works from several devices at once, each signed in on its own, and finds the same
+workspaces on all of them.
 
 ```text
 browser: a key pair, its private key not extractable, in IndexedDB
@@ -26,6 +27,9 @@ browser: a key pair, its private key not extractable, in IndexedDB
 - **`ath` needs the page to read the token,** which an `HttpOnly` cookie rules out, and a browser's `WebSocket` sends no
   headers of the page's choosing.
 
+- **Another device could not find a workspace:** a page knows only the one it keeps in `localStorage`, and nothing
+  answers which workspaces a user has a role on.
+
 ## Decisions
 
 - **A session is an `HttpOnly` cookie bound to a key, and each request also carries a DPoP proof.** The cookie takes the
@@ -42,9 +46,17 @@ browser: a key pair, its private key not extractable, in IndexedDB
   callback also needs a short-lived cookie set as the login began, so that nobody is signed in by a link of another.
 - **The WebSocket is opened with a ticket,** answered to a request with a proof, for one use within a minute. The
   Realtime DO closes the socket when the session ends.
+- **A device has a session and a key of its own.** A key never leaves its device, so each signs in once, by the
+  provider, which gives the same user. Nothing else tells the devices of a user apart: a command, its actor and what is
+  delivered are the same from each.
+- **A User DO lists the sessions of its user,** with the browser and when each began and was last used, to the day, so
+  that a lost device can be signed out from another, or all the others at once.
+- **The workspaces of a user are a discovery query,** `workspacesOf`, answered by the Projection DO of the user's ID,
+  which the `Access` of a workspace tells of each grant as other references are told. Only the user may read it. The
+  notebook opens the workspace used last on the device, else the first of the answer, and makes one when there is none.
 - **A guest is a key:** the ID is a hash of the key's thumbprint, and the proof alone names the guest, so the guest token
   goes.
-- **A user's ID is a hash of the issuer and the subject,** so it needs no registry and tells neither. The name is kept
+- **A user's ID is a hash of the issuer and the subject,** in the form of a UUID as every ID with DOs of its own, so it needs no registry and tells neither. The name is kept
   as of the last login, for showing it. The email address is neither asked for nor kept.
 - **Google first, by discovery,** so that another OpenID provider is a matter of settings. GitHub is no OpenID provider
   for users, and would need code of its own.
@@ -56,6 +68,8 @@ browser: a key pair, its private key not extractable, in IndexedDB
 ## Out of Scope
 
 - Finding a person to grant a role to. The settings show the user's own ID to pass on; invitation links come later.
+- Listing what was shared with a user apart from a workspace, such as one memo, which has an `Access` of its own.
+- A guest on several devices: a guest is another on each.
 - Several providers for one user, and carrying what a guest wrote over to the user they sign in as.
 - The deployment, with the web served from the origin of the worker.
 
@@ -69,7 +83,9 @@ browser: a key pair, its private key not extractable, in IndexedDB
 - [ ] Proofs: making them in the browser with a stored key, and checking them in the worker.
 - [ ] Sessions: the Session DO, the cookie, the ticket of the WebSocket, signing out, and guests by key.
 - [ ] Login: the Login DO, the provider by discovery, the callback, and signing in by name in development.
-- [ ] Web: signing in and out in the notebook, the user's name and ID, and what shows when a session ends.
+- [ ] Several devices: the User DO, listing sessions and ending them, and `workspacesOf`.
+- [ ] Web: signing in and out in the notebook, the user's name and ID, and what shows when a session ends, the
+  sessions of the user, and choosing a workspace.
 - [ ] The architecture, the Glossary, the Readme and the TODO, then a login with Google itself.
 
 ## Test Cases
@@ -79,5 +95,8 @@ browser: a key pair, its private key not extractable, in IndexedDB
 - A callback is refused with a `state` that is unknown, used or expired, or in a browser that did not begin the login.
 - An ID token of another issuer or audience, with another nonce, or expired is refused.
 - Signing out refuses the next request and closes the socket.
+- A user signed in on two devices finds the same workspace on both, and an edit on one shows on the other.
+- Signing out one device from another ends that session alone, and closes its socket.
+- A workspace shared with a user joins their list, and leaves it when the role is revoked; no one else may read the list.
 - A guest comes back as the same one, and is another in another browser.
 - A production build ignores `Development-User` and offers no login by name.
