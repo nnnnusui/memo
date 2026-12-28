@@ -36,4 +36,4 @@ Remaining work, grouped by area: features, UX, infrastructure, and the server.
 - Finding the loss of the last push of a stream without waiting for its next event.
 - A server-side projection of the relation graph, so a map reads its edges in one answer instead of the links of every relation and the streams up to each subject.
 - A read model of referents by label and alias for picking candidates, in place of reading every referent of the workspace while the annotate panel is open.
-- Authentication: actors from authenticated connections, in place of the names of the prototype's clients, with the signed-in session in an `HttpOnly` cookie.
+- Authentication: actors from authenticated connections, in place of the names of the prototype's clients, by the [plan](plan/202612280048_authentication.md).
