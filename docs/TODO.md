@@ -42,7 +42,7 @@ Remaining work, grouped by area: features, UX, infrastructure, and the server.
 
 ### Deployment
 
-Put off for now. The configuration it leads to is in [Architecture](ARCHITECTURE.md#worker).
+Put off for now. The configuration it leads to is in [Architecture](ARCHITECTURE.md#deployment).
 
 - Serving the built web as static files from the origin of `@/worker`.
 - Taking requests under `/api` in the worker, which the page and the redirect URI of a login use; the proxy of Vite removes the prefix in development.

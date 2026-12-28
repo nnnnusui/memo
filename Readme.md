@@ -17,6 +17,8 @@ pnpm test:lint-plugins  # the lint plugin's tests, which run Oxlint
 pnpm test:e2e  # browser tests of the web prototype (Playwright), on servers of their own
 ```
 
+The server keeps its data in `packages/worker/.cloudflare/state`. It records no traces (`X_LOCAL_OBSERVABILITY`), which would double the time of a command.
+
 In development you sign in by any name. To sign in with a provider too, register a client with the redirect URI `http://localhost:3000/api/login/callback`:
 
 - Google: an OAuth client of the type "Web application", in the [Google Cloud console](https://console.cloud.google.com/auth/clients)
