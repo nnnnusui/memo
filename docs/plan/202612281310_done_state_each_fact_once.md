@@ -30,11 +30,11 @@ two to four times.
 2. [x] `@/shared` and `develop`
 3. [x] `@/core` and `@/server`
 4. [x] `@/worker`
-5. [ ] `@/web`, the larger half, by folder
-6. [ ] `@/eslint-plugin-jsx-class`
-7. [ ] `Glossary.md`: definitions only; the rows whose cells do not match their columns are fixed
-8. [ ] `requirements.md`: what is built goes, and its reasons to the architecture where they are missing there
-9. [ ] `ARCHITECTURE.md`, from overview to details:
+5. [x] `@/web`, the larger half, by folder
+6. [x] `@/eslint-plugin-jsx-class`, which needed no change
+7. [x] `Glossary.md`: definitions only; the rows whose cells do not match their columns are fixed
+8. [x] `requirements.md`: what is built goes, and its reasons to the architecture where they are missing there
+9. [x] `ARCHITECTURE.md`, from overview to details:
    - The overview comes first and tells the design at a glance: the principles of the application and the decisions they
      lead to, the flow of data, and how the packages relate and share out responsibility.
    - The details follow, each section with its flow and reasons. The table of modules goes, as the code tells it, and the
