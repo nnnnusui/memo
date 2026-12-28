@@ -8,12 +8,12 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { classTokens, compileGroups, sortTokens, utilityParts } from "./classes.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-const plugin = resolve(root, "packages/eslint-plugin-jsx-class/dist/index.js");
+const plugin = resolve(root, "packages/_eslint-plugin-jsx-class/dist/index.js");
 const binary = resolve(root, "node_modules/.bin/oxlint");
 const helper = "import { cn } from \"./cn\";\n";
 
 beforeAll(() => {
-  const result = spawnSync("pnpm", ["--dir", resolve(root, "packages/eslint-plugin-jsx-class"), "build"], {
+  const result = spawnSync("pnpm", ["--dir", resolve(root, "packages/_eslint-plugin-jsx-class"), "build"], {
     encoding: "utf8",
     timeout: 60_000,
   });
@@ -240,7 +240,7 @@ describe("class-format through Oxlint", () => {
 describe("JSX attribute layout through Oxlint", () => {
   it("supports the existing stylistic rule for wrapping multiline JSX arrow bodies", () => {
     const rules = { "@stylistic/jsx-wrap-multilines": ["warn", { arrow: "parens" }] };
-    const extra = { jsPlugins: [resolve(root, "packages/eslint-plugin-jsx-class/node_modules/@stylistic/eslint-plugin/dist/index.js")] };
+    const extra = { jsPlugins: [resolve(root, "packages/_eslint-plugin-jsx-class/node_modules/@stylistic/eslint-plugin/dist/index.js")] };
     const code = "<For>{(axis) => <Axis\n  axis={axis}\n/>}</For>";
     expect(run(code, rules, true, extra, 1).code).toBe("<For>{(axis) => (<Axis\n  axis={axis}\n/>)}</For>");
     const singleLine = "<For>{(axis) => <Axis axis={axis} />}</For>";
@@ -583,7 +583,7 @@ describe("combined fixes", () => {
       };
       const extra = { jsPlugins: [
         { name: "jsx-class", specifier: plugin },
-        resolve(root, "packages/eslint-plugin-jsx-class/node_modules/@stylistic/eslint-plugin/dist/index.js"),
+        resolve(root, "packages/_eslint-plugin-jsx-class/node_modules/@stylistic/eslint-plugin/dist/index.js"),
       ] };
       const code = `${helper}const Demo = () => (\n  <section>\n    <Button type="button" class="flex p-2 data-[open=true]:text-main" data-open={state.open} />\n  </section>\n);`;
       const first = runOnce(code, { maxClassLength: 12 }, rules, extra);
@@ -618,7 +618,7 @@ describe("combined fixes", () => {
     };
     const extra = { jsPlugins: [
       { name: "jsx-class", specifier: plugin },
-      resolve(root, "packages/eslint-plugin-jsx-class/node_modules/@stylistic/eslint-plugin/dist/index.js"),
+      resolve(root, "packages/_eslint-plugin-jsx-class/node_modules/@stylistic/eslint-plugin/dist/index.js"),
     ] };
     const code = "<section><button type=\"button\" class=\"flex p-2 pointer-events-auto text-red-400\" /></section>";
     const first = run(code, rules, true, extra);

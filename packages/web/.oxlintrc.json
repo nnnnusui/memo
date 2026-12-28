@@ -3,7 +3,7 @@
   "overrides": [
     {
       "files": ["**/*.tsx"],
-      "jsPlugins": [{ "name": "jsx-class", "specifier": "../eslint-plugin-jsx-class/dist/index.js" }],
+      "jsPlugins": [{ "name": "jsx-class", "specifier": "../_eslint-plugin-jsx-class/dist/index.js" }],
       "rules": {
         "jsx-class/format": ["warn", {
           "maxClassLength": 100,

@@ -16,7 +16,7 @@ export default defineConfig({
           include: ["packages/*/src/**/*.spec.ts"],
           // The lint plugin's tests run Oxlint many times over; `pnpm test:lint-plugins` runs them apart. The worker's
           // run in workerd.
-          exclude: ["packages/eslint-plugin-jsx-class/**", "packages/worker/**", "**/node_modules/**"],
+          exclude: ["packages/_eslint-plugin-jsx-class/**", "packages/worker/**", "**/node_modules/**"],
         },
       },
       "packages/worker/vitest.config.ts",

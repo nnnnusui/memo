@@ -25,7 +25,7 @@
       { "type": "server", "pattern": "packages/server/src" },
       { "type": "worker", "pattern": "packages/worker/src" },
       { "type": "web", "pattern": ["packages/web/src", "packages/web/e2e"] },
-      { "type": "tool", "pattern": "packages/eslint-plugin-jsx-class/src" }
+      { "type": "tool", "pattern": "packages/_eslint-plugin-jsx-class/src" }
     ],
     "boundaries/files": [{ "category": "test", "pattern": "**/*.spec.ts" }]
   },
