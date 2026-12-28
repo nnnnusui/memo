@@ -24,7 +24,8 @@ const openedOf = (request: Request): Opened | undefined => {
 
 /**
  * Holds the WebSocket of one connection, and passes on to it what the Fanout DOs push. It keeps nothing else but whose
- * session opened it, so it can sleep between messages. The text `ping` is answered with `pong` without waking it.
+ * session opened it, so it can sleep between messages. The text `ping` is answered with `pong` without waking it,
+ * and `ended` tells the client that the session ended.
  */
 export class RealtimeDO extends DurableObject<Env> implements RealtimeRpc {
   constructor(ctx: DurableObjectState, env: Env) {
@@ -51,7 +52,12 @@ export class RealtimeDO extends DurableObject<Env> implements RealtimeRpc {
   }
 
   async end(): Promise<void> {
-    for (const socket of this.ctx.getWebSockets()) socket.close(4001, "session ended");
+    for (const socket of this.ctx.getWebSockets()) {
+      if (socket.readyState !== WebSocket.OPEN) continue;
+      // The closing may reach the client seconds later, as it waits for the client's answer on its way.
+      socket.send("ended");
+      socket.close(4001, "session ended");
+    }
   }
 
   override async webSocketClose(socket: WebSocket, code: number): Promise<void> {

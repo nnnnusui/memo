@@ -5,22 +5,9 @@ import { streamOf, type Target } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 import { syncLogger } from "@/web/logger";
 
+import type { User } from "./Account";
+import { reach, retryDelay, wait, type Network, type Socket } from "./Network";
 import type { Answer, Server } from "./Server";
-
-/** The part of a `WebSocket` used here. */
-export type Socket = {
-  send: (data: string) => void;
-  close: () => void;
-  onopen: (() => void) | null;
-  onclose: (() => void) | null;
-  onmessage: ((event: { data: unknown }) => void) | null;
-};
-
-/** How this reaches the network, which a spec stands in for. */
-export type Network = {
-  fetch: (path: string, init?: RequestInit) => Promise<Response>;
-  open: (path: string) => Socket;
-};
 
 export type WorkerServer = Server & {
   /** Whether `actor` may read `target`, once the server answers. */
@@ -30,21 +17,6 @@ export type WorkerServer = Server & {
   /** Calls `listener` after each addition to the log. Returns the function that stops it. */
   follow: (listener: () => void) => () => void;
 };
-
-/** `@/worker` under `base`, as the page reaches it. */
-export const browserNetwork = (base: string): Network => ({
-  fetch: (path, init) => fetch(`${base}${path}`, init),
-  open: (path) => {
-    const url = new URL(`${base}${path}`, window.location.href);
-    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-    return new WebSocket(url) as Socket;
-  },
-});
-
-const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-/** How long to wait after `failures` attempts in a row, in milliseconds: from a quarter second, doubled, to ten. */
-const retryDelay = (failures: number): number => Math.min(250 * 2 ** (failures - 1), 10_000);
 
 /** How many topics one request asks for. */
 const topicsPerRequest = 50;
@@ -71,6 +43,10 @@ type Entry = { held: number | undefined; asked: number | undefined; waiting: Pus
 const openConnection = (p: {
   network: Network;
   headers: Record<string, string>;
+  /** The user whose session cookie the requests carry, or `undefined` when `headers` name who sends them. */
+  user: string | undefined;
+  /** Called when the server refuses the session of `user`. */
+  onEnded: () => void;
   deliver: (message: ServerMessage) => void;
 }): Connection => {
   const entries = new Map<Topic, Entry>();
@@ -163,6 +139,10 @@ const openConnection = (p: {
       const response = await p.network.fetch(`/${how}`, {
         method: "POST", headers: p.headers, body: JSON.stringify({ connection: sentOn, topics }),
       });
+      if (response.status === 401) {
+        p.onEnded();
+        return;
+      }
       if (!response.ok) throw new Error(`/${how} answered ${response.status}`);
       failures = 0;
       if (how === "unsubscribe" || sentOn !== connection) return;
@@ -199,9 +179,18 @@ const openConnection = (p: {
     }
   };
 
+  /** Asks whether the session has ended, which a socket that closes does not tell. */
+  const checkSession = async (): Promise<void> => {
+    if (p.user === undefined) return;
+    const response = await p.network.fetch("/session").catch(() => undefined);
+    if (closed || !response?.ok) return;
+    const { user } = await response.json() as { user: User | null };
+    if (user?.id !== p.user) p.onEnded();
+  };
+
   const connect = () => {
     connection = crypto.randomUUID();
-    const current = p.network.open(`/connect?connection=${connection}`);
+    const current = p.network.open(`/connect?connection=${connection}${p.user === undefined ? "" : `&user=${p.user}`}`);
     socket = current;
     let answered = true;
     current.onopen = () => {
@@ -226,6 +215,10 @@ const openConnection = (p: {
     current.onmessage = ({ data }) => {
       answered = true;
       if (socket !== current || data === "pong") return;
+      if (data === "ended") {
+        void checkSession();
+        return;
+      }
       const push = JSON.parse(data as string) as Push;
       const entry = entries.get(push.topic);
       if (entry) takePush(entry, push);
@@ -237,6 +230,7 @@ const openConnection = (p: {
       clearInterval(check);
       if (closed) return;
       failures += 1;
+      void checkSession();
       setTimeout(() => {
         if (!closed) connect();
       }, retryDelay(failures));
@@ -288,40 +282,43 @@ const openConnection = (p: {
 /**
  * The server `@/worker`, reached through `network`. A command is sent until the server answers it, under an idempotency
  * key, so one whose answer was lost takes effect once.
+ *
+ * With `signedIn`, everything is sent as `user` on the session cookie of the browser, and `onEnded` is called, once, when
+ * the server no longer takes it for that user's. Without, a development build of the server takes the actor each request
+ * names.
  * @example
- *   const server = createWorkerServer(browserNetwork("/api"));
+ *   const server = createWorkerServer(browserNetwork("/api"), { user: user.id, onEnded: showLogin });
  */
-export const createWorkerServer = (network: Network): WorkerServer => {
+export const createWorkerServer = (network: Network, signedIn?: { user: string; onEnded: () => void }): WorkerServer => {
+  let ended = false;
+  const onEnded = () => {
+    if (!signedIn || ended) return;
+    ended = true;
+    signedIn.onEnded();
+  };
   const guestTokens = new Map<string, string>();
   const log: StoredEvent[] = [];
   const listeners = new Set<() => void>();
 
   const headersOf = (actor: Actor): Record<string, string> => {
     const json = { "Content-Type": "application/json" };
+    if (signedIn) return { ...json, "Expected-User": signedIn.user };
     if (actor.kind === "user") return { ...json, "Development-User": encodeURIComponent(actor.id) };
     const token = actor.kind === "anonymous" ? guestTokens.get(actor.id) : undefined;
     if (token === undefined) throw new Error("The actor is not signed in");
     return { ...json, "Guest-Token": token };
   };
 
-  /** The answer of a request, sent again while the server cannot be reached or fails. */
-  const reach = async (path: string, init: RequestInit): Promise<Response> => {
-    for (let failures = 1; ; failures++) {
-      try {
-        const response = await network.fetch(path, init);
-        if (response.status < 500) return response;
-        syncLogger.warn("The server answered {status} to {path}", { status: response.status, path });
-      } catch (error) {
-        syncLogger.warn("The server could not be reached: {error}", { error });
-      }
-      await wait(retryDelay(failures));
-    }
+  const send = async (path: string, init: RequestInit): Promise<Response> => {
+    const response = await reach(network, path, init);
+    if (response.status === 401) onEnded();
+    return response;
   };
 
   return {
     dispatch: async (target, command, actor): Promise<Answer> => {
       const metadata = { ...command.metadata, idempotencyKey: command.metadata.idempotencyKey ?? command.metadata.id };
-      const response = await reach("/command", {
+      const response = await send("/command", {
         method: "POST", headers: headersOf(actor), body: JSON.stringify({ target, command: { ...command, metadata } }),
       });
       const answer = await response.json() as Answer | { error: unknown };
@@ -333,15 +330,17 @@ export const createWorkerServer = (network: Network): WorkerServer => {
       return answer;
     },
     signInAsGuest: async (token) => {
-      const response = await reach("/guest", { method: "POST", body: JSON.stringify(token === undefined ? {} : { token }) });
+      const response = await send("/guest", { method: "POST", body: JSON.stringify(token === undefined ? {} : { token }) });
       if (!response.ok) throw new Error(`/guest answered ${response.status}`);
       const session = await response.json() as { token: string; actor: Actor };
       if (session.actor.kind === "anonymous") guestTokens.set(session.actor.id, session.token);
       return session;
     },
-    connect: (actor, deliver) => openConnection({ network, headers: headersOf(actor), deliver }),
+    connect: (actor, deliver) => openConnection({
+      network, headers: headersOf(actor), user: signedIn?.user, onEnded, deliver,
+    }),
     canRead: async (target, actor) =>
-      (await reach(`/streams/${streamOf(target).replace(":", "/")}`, { headers: headersOf(actor) })).ok,
+      (await send(`/streams/${streamOf(target).replace(":", "/")}`, { headers: headersOf(actor) })).ok,
     log: () => log,
     follow: (listener) => {
       listeners.add(listener);

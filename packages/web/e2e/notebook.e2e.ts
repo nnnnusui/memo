@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 
 import { annotate, expectText } from "./text";
 import { samplesStored, test } from "./test";
+import { signIn } from "./signIn";
 
 /** The parts of the notebook page. */
 const notebook = (page: Page) => {
@@ -38,7 +39,7 @@ const toolbarOf = async (page: Page, block: ReturnType<Page["locator"]>) => {
 };
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/");
+  await signIn(page, crypto.randomUUID());
   await expect(notebook(page).editor).toBeVisible(samplesStored);
   await expectText(notebook(page).editor, seeded);
   // The text shows before the role and the names of the topics arrive, which make it editable and move it.

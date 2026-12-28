@@ -10,6 +10,8 @@ import { Annotate } from "@/web/notes/Annotate";
 import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
+import { AccessPanel } from "../AccessPanel";
+import { HeaderMenu } from "../account/HeaderMenu";
 import { ButtonMutation } from "../ButtonMutation";
 import { EditMode, EditToggle } from "../EditScope";
 import { OperationNote, useOperation } from "../operation";
@@ -38,10 +40,11 @@ const byLabel = (a: ReferentState, b: ReferentState) => Referents.nameOf(a).loca
  * The notebook of `workspace`: its memos above its topics on the left, the memo opened in the middle, and on the right,
  * when opened, the detail view of a topic or the relation map, with the side panel of the relations in focus below. A
  * memo opens in the middle, from the list, the map or a mark; any other referent opens on the right. It starts on the
- * memo `initial`, and is edited from the start by a user who may write, until its `EditToggle` switches it to reading.
+ * first memo, and is edited from the start by a user who may write, until its `EditToggle` switches it to reading.
+ * `menus` go to the end of its header.
  */
-export function NotebookView(props: { session: ClientSession; workspace: WorkspaceId; initial?: ReferentId }) {
-  useRejectionToasts(() => props.session);
+export function NotebookView(props: { session: ClientSession; workspace: WorkspaceId; menus?: JSX.Element }) {
+  useRejectionToasts(() => props.session, "却下された操作");
   const revision = createRevision((listener) => props.session.subscribe(listener));
   const role = useRole(() => props.session, () => [props.workspace]);
   const referentIds = useWatch(() => ({ kind: "referentsOf", workspace: props.workspace }));
@@ -50,7 +53,10 @@ export function NotebookView(props: { session: ClientSession; workspace: Workspa
   const memos = createMemo(() => referents().filter((it) => it.kind === ReferentKind.memo));
   const topics = createMemo(() => referents().filter((it) => it.kind === ReferentKind.topic).sort(byLabel));
 
-  const [memo, setMemo] = createSignal(props.initial);
+  const [opened, setMemo] = createSignal<ReferentId>();
+  // The first one known stays, though another may arrive before it in the list.
+  const first = createMemo((held: ReferentId | undefined) => held ?? memos()[0]?.id);
+  const memo = () => opened() ?? first();
   const [side, setSide] = createSignal<Side>();
   // Whether the left column shows; closed, it is hidden rather than removed, so it keeps its width and its share.
   const [lists, setLists] = createSignal(true);
@@ -95,9 +101,17 @@ export function NotebookView(props: { session: ClientSession; workspace: Workspa
             >
               関係性マップ
             </button>
-            <a class="ml-auto text-sm text-link hover:underline"
-              href="#/prototype"
-            >プロトタイプ</a>
+            <HeaderMenu label="共有" button="共有">
+              {(close) => <AccessPanel session={props.session} workspace={props.workspace} onClose={close} />}
+            </HeaderMenu>
+            <div class="ml-auto flex items-center gap-3">
+              <Show when={import.meta.env.DEV}>
+                <a class="text-sm text-link hover:underline"
+                  href="#/prototype"
+                >プロトタイプ</a>
+              </Show>
+              {props.menus}
+            </div>
           </header>
           <div class="flex-1 min-h-0 flex">
             <ListsColumn open={lists()}>

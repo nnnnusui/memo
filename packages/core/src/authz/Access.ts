@@ -1,6 +1,6 @@
 import { AccessId, createAccess, type AccessState as AnyAccessState } from "@/shared/core/authz/Access";
 
-import { DerivedId, type WorkspaceId } from "@/core/domain/id";
+import { DerivedId, WorkspaceId } from "@/core/domain/id";
 
 import type { Role } from "./Role";
 
@@ -18,6 +18,11 @@ export const Access = createAccess<Role>("owner");
  */
 export const WorkspaceAccess = {
   of: (workspace: WorkspaceId): AccessId => AccessId.from(DerivedId.of(workspace)),
+  /** The workspace that `access` was created with, or `undefined` for any other access. */
+  workspaceOf: (access: string): WorkspaceId | undefined => {
+    const workspace = DerivedId.sourceOf(access);
+    return workspace === undefined ? undefined : WorkspaceId.from(workspace);
+  },
   /** Whether `access` is an ID only the system creates an access of. */
   is: (access: string): boolean => DerivedId.sourceOf(access) !== undefined,
 };

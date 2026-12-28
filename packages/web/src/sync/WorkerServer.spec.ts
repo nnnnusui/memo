@@ -6,7 +6,8 @@ import { Actor } from "@/shared/core/es/Actor";
 import { Command } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
-import { createWorkerServer, type Socket } from "./WorkerServer";
+import type { Socket } from "./Network";
+import { createWorkerServer } from "./WorkerServer";
 
 type Sent = { path: string; body: { topics: Topic[]; command: { metadata: { idempotencyKey: string } } } };
 
@@ -142,5 +143,53 @@ describe("a command to the worker", () => {
     expect(sent).toHaveLength(3);
     expect(new Set(sent.map(({ body }) => body.command.metadata.idempotencyKey)).size).toBe(1);
     expect(server.log()).toHaveLength(1);
+  });
+});
+
+describe("a server reached on a session", () => {
+  /** A network whose answers have the status `status`, for a browser signed in as `user`. */
+  const signedIn = (status: number, user: { id: string; name: string } | null) => {
+    const requests: { path: string; headers: Headers }[] = [];
+    const opened: { path: string; socket: Socket }[] = [];
+    const onEnded = vi.fn();
+    const server = createWorkerServer({
+      fetch: async (path, init) => {
+        requests.push({ path, headers: new Headers(init?.headers) });
+        return path === "/session" ? Response.json({ user, logins: [] }) : Response.json({ error: "" }, { status });
+      },
+      open: (path) => {
+        const socket: Socket = { send: () => {}, close: () => {}, onopen: null, onclose: null, onmessage: null };
+        opened.push({ path, socket });
+        return socket;
+      },
+    }, { user: "ann", onEnded });
+    const connect = () => server.connect(Actor.user("ann"), () => {});
+    return { server, requests, opened, onEnded, connect };
+  };
+
+  it("names the user it expects, and tells once that the session ended", async () => {
+    const { server, requests, onEnded } = signedIn(401, null);
+    const command = Command.create("create", {});
+    expect(await server.dispatch({ kind: "workspace", id: "w" }, command, Actor.user("ann"))).toMatchObject({ ok: false });
+    await server.dispatch({ kind: "workspace", id: "w" }, command, Actor.user("ann"));
+    expect(requests[0]!.headers.get("Expected-User")).toBe("ann");
+    expect(requests[0]!.headers.get("Development-User")).toBeNull();
+    expect(onEnded).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks who is signed in when the server tells of the end, or the socket closes", async () => {
+    const { opened, onEnded, connect } = signedIn(200, { id: "ben", name: "" });
+    connect();
+    expect(opened[0]!.path).toMatch(/&user=ann$/);
+    opened[0]!.socket.onmessage!({ data: "ended" });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(onEnded).toHaveBeenCalledTimes(1);
+
+    const still = signedIn(200, { id: "ann", name: "" });
+    still.connect();
+    still.opened[0]!.socket.onclose!();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(still.onEnded).not.toHaveBeenCalled();
+    expect(still.opened).toHaveLength(2);
   });
 });

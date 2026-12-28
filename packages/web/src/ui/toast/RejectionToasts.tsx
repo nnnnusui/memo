@@ -70,18 +70,18 @@ const RejectionToastActions = (props: { session: ClientSession; rejection: Rejec
 };
 
 /**
- * Shows a toast for each operation of `session` the server rejects, naming the client: one per flow, for the
+ * Shows a toast for each operation of `session` the server rejects, titled `title`, or by the client without it: one per flow, for the
  * rejection that tells why, its first, so the commands of one annotation make one toast. A flow rejected again after
  * it is sent again shows a new one.
  */
-export const useRejectionToasts = (session: () => ClientSession) => {
+export const useRejectionToasts = (session: () => ClientSession, title?: string) => {
   const toasts = useToasts();
   createEffect(session, (current) =>
     current.onRejected((rejection) => {
       if (current.rejectionOf(rejection.id)?.id !== rejection.id) return;
       let close = () => {};
       close = toasts.show({
-        title: clientName(current),
+        title: title ?? clientName(current),
         body: () => <RejectionToast session={current} rejection={rejection} />,
         actions: () => <RejectionToastActions session={current} rejection={rejection} onClose={() => close()} />,
       });

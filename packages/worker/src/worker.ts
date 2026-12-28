@@ -157,7 +157,8 @@ const handleAccount = async (request: Request, env: Env, route: string, session:
  * - `POST /guest` with `{ token }`, or without a token, answers the guest it names and the token to keep, in a
  *   development build only.
  * - `GET /connect?connection=<id>&user=<id>` opens the WebSocket of a connection, which the client names by a new UUID
- *   that it tells no one. It carries each `Push`, and nothing from the client but `ping`. It closes when the session ends.
+ *   that it tells no one. It carries each `Push`, and nothing from the client but `ping`. It carries `ended` and closes
+ *   when the session ends.
  * - `POST /subscribe` with `{ connection, topics }` has the topics pushed to an open connection from now on, and answers
  *   what each is now, as `[{ topic, read }]`. `POST /read` answers the same without subscribing.
  * - `POST /unsubscribe` with `{ connection, topics }` ends it.

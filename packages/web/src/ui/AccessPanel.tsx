@@ -39,11 +39,12 @@ type Assigned = { id: string; label: string; workspace?: string };
  * roles, to everyone, to signed-in users, and to each user. Only an owner of an access changes its roles; the others
  * see them. While the document's referent names the access of the workspace, the two share their roles, until an owner
  * gives the referent an access of its own, which starts with the same grants and then decides the document alone.
+ * Without `chunk`, that of the workspace alone.
  */
 export function AccessPanel(props: {
   session: ClientSession;
   workspace: WorkspaceId;
-  chunk: TextChunkId;
+  chunk?: TextChunkId;
   onClose: () => void;
 }) {
   const revision = createRevision((listener) => props.session.subscribe(listener));
@@ -51,6 +52,7 @@ export function AccessPanel(props: {
 
   const document = createMemo(() => {
     revision();
+    if (props.chunk === undefined) return undefined;
     return (props.session.view({ kind: "textChunk", id: props.chunk }) as TextChunkState | undefined)?.document;
   });
   const assigned = createMemo((): Assigned[] => {
@@ -230,7 +232,7 @@ function AssignedAccess(props: { session: ClientSession; assigned: Assigned; me:
               >
                 <input class="w-24 px-1 bg-base border border-dim/40 rounded"
                   aria-label="付与するユーザー"
-                  placeholder="ユーザー名"
+                  placeholder="ユーザー ID"
                   value={user()}
                   onInput={(event) => setUser(event.currentTarget.value)}
                 />
