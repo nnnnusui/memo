@@ -14,10 +14,7 @@ type Session = Omit<SessionSummary, "id"> & { hash: string };
 const sessionKey = (id: string) => `session/${id}`;
 const connectionKey = (id: string) => `connection/${id}`;
 
-/**
- * Keeps the name of one user and their sessions, one for each browser they signed in with, with the connections open in
- * each. A browser may name any user, so asking about a session stores nothing unless it is there.
- */
+/** A browser may name any user, so asking about a session stores nothing unless it is there. */
 export class UserDO extends DurableObject<Env> implements UserRpc {
   private readonly kv = this.ctx.storage.kv;
 

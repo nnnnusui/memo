@@ -5,10 +5,10 @@ import { defineConfig } from "vite";
 import { typia } from "../../../develop/typia.ts";
 
 /**
- * The worker as the browser tests of `@/web` run it: built once, and served by several servers, each on the port
- * `WORKER_PORT` with its data among the temporary files (`TMPDIR`) only. A built worker takes about half the time of
- * the development server for a command. It is a development build, which takes the `Development-User` header, so it is
- * built in this folder, apart from the build that is deployed.
+ * The worker for the browser tests of `@/web`: built once, and served by several servers, each on the port
+ * `WORKER_PORT` with its data among the temporary files (`TMPDIR`) only. It is built, as a built worker takes about
+ * half the time of the development server for a command, and as a development build, which takes the `Development-User`
+ * header, so it is kept in this folder, apart from the build that is deployed.
  */
 export default defineConfig({
   root: fileURLToPath(new URL(".", import.meta.url)),

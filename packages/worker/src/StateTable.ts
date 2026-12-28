@@ -1,6 +1,6 @@
 import type { Loaded } from "@/shared/core/es/runtime/Aggregate";
 
-/** `stale`: what is held was written as another version, and is of no use but to tell that the stream exists. */
+/** `stale`: written as another version, so of no use but to tell that the stream exists. */
 export type HeldState = { kind: "none" } | { kind: "stale" } | { kind: "held"; loaded: Loaded };
 
 export type StateTable = {
@@ -8,10 +8,10 @@ export type StateTable = {
   write: (stream: string, loaded: Loaded) => void;
 };
 
-/** Code units per row: 3 MB in UTF-8 at most, under the 8 MB a row may hold. */
+/** Code units per row: 3 MB in UTF-8 at most, under the 8 MB that a row may hold. */
 const partLength = 1_000_000;
 
-/** `text` in parts of at most `length` code units, none of which cuts a surrogate pair, as UTF-8 cannot hold half of one. */
+/** Cuts no surrogate pair, as UTF-8 cannot hold half of one. */
 export const partsOf = (text: string, length = partLength): string[] => {
   const parts: string[] = [];
   for (let from = 0; from < text.length;) {
@@ -24,7 +24,6 @@ export const partsOf = (text: string, length = partLength): string[] => {
   return parts;
 };
 
-/** The latest state kept of each stream, as JSON, marked with `version`. */
 export const createStateTable = (storage: DurableObjectStorage, version: number): StateTable => {
   storage.sql.exec(`CREATE TABLE IF NOT EXISTS states (
     stream TEXT NOT NULL, part INTEGER NOT NULL, version INTEGER NOT NULL, json TEXT NOT NULL, PRIMARY KEY (stream, part)

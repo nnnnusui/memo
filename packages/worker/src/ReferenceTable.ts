@@ -10,8 +10,8 @@ const recordOf = (query: Kind, row: Row): ReferenceRecord =>
   ({ query, id: row.id, revision: row.revision, present: row.present === 1, ...(row.piece === null ? {} : { piece: row.piece }) });
 
 /**
- * Who refers to the ID of a Durable Object, the latest of each query and referring ID. One that no longer refers to it
- * stays, as not present, so that an older record that arrives late does not bring it back.
+ * Who refers to the ID of a Durable Object. One that no longer does stays, as not present, so that an older record that
+ * arrives late does not bring it back.
  */
 export const createReferenceTable = ({ sql }: DurableObjectStorage) => {
   sql.exec(`
@@ -28,7 +28,7 @@ export const createReferenceTable = ({ sql }: DurableObjectStorage) => {
 
   return {
     get,
-    /** Takes `record` unless a later one is held. `changed`: whether the answer of its query changes with it. */
+    /** `taken` is false when a later record is held. `changed`: whether the answer of its query changes. */
     put: (record: ReferenceRecord): { taken: boolean; changed: boolean } => {
       const { query, id, revision, present, piece } = record;
       const before = get(query, id);
@@ -44,11 +44,10 @@ export const createReferenceTable = ({ sql }: DurableObjectStorage) => {
       }
       return { taken: true, changed };
     },
-    /** The records of `query` whose text end starts in one of `pieces`. */
+    /** The records whose text end starts in one of `pieces`. */
     inPieces: (query: Kind, pieces: ReadonlySet<string>): ReferenceRecord[] =>
       sql.exec<Row>("SELECT id, revision, present, piece FROM reference_records WHERE query = ? AND piece IS NOT NULL", query)
         .toArray().map((row) => recordOf(query, row)).filter(({ piece }) => pieces.has(piece!)),
-    /** The IDs that answer `query`, in the order they first did. */
     answer: (query: Kind): { ids: string[]; version: number } => ({
       ids: sql.exec<{ id: string }>("SELECT id FROM reference_records WHERE query = ? AND present = 1 ORDER BY rowid", query)
         .toArray().map((row) => row.id),

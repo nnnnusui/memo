@@ -7,13 +7,12 @@ import type { EventStore } from "@/shared/core/infra/EventStore";
 import { createStateTable } from "./StateTable";
 
 /**
- * One consumer's place in the events of a store, in the order they were stored over all its streams. It is kept in
- * storage, so what is not yet consumed outlives the instance.
+ * Over all the streams of a store, in the order they were stored. It is kept in storage, so that what is not yet
+ * consumed outlives the instance.
  */
 export type Lane = {
-  /** The next events, at most `limit` and no more than one call over RPC holds; none when all are consumed. */
+  /** At most `limit` events, and no more than one call over RPC holds. */
   next: (limit?: number) => StoredEvent[];
-  /** Moves past `event`. */
   consumed: (event: StoredEvent) => void;
   /** Moves back to before revision `revision` of `stream`. */
   rewind: (stream: string, revision: number) => void;
@@ -23,12 +22,12 @@ export type Lane = {
 
 export type SqliteEventStore = EventStore & {
   load: Loader;
-  /** The next events of `stream` after revision `after`, as many as one call over RPC holds. */
+  /** As many events after revision `after` as one call over RPC holds. */
   page: (stream: string, after: number) => StoredEvent[];
   lane: (name: string) => Lane;
 };
 
-/** Events per page, and the code units that end one early: an RPC message holds 32 MiB. */
+/** `length`: the code units that end a page early, as an RPC message holds 32 MiB. */
 const page = { events: 500, length: 4_000_000 };
 
 type EventRow = { json: string };
@@ -36,12 +35,9 @@ type EventRow = { json: string };
 const parse = ({ json }: EventRow): StoredEvent => JSON.parse(json) as StoredEvent;
 
 /**
- * An event store in the SQLite storage of a Durable Object.
- *
- * - The events are the outbox as well: each lane is a place in them, so storing an event is all it takes to have it
- *   sent. `appended` is called in the transaction of the events, to set the alarm that sends them.
- * - `load` starts from a snapshot, and writes one once it had to apply `snapshotEvery` events since the last. A snapshot
- *   of another `stateVersion` is passed over, so its stream is read whole and a new one written.
+ * - `appended` is called in the transaction of the events, to set the alarm that has the lanes send them.
+ * - `load` writes a snapshot once it had to apply `snapshotEvery` events since the last. One of another `stateVersion`
+ *   is passed over.
  */
 export const createSqliteEventStore = (p: {
   storage: DurableObjectStorage;

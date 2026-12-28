@@ -19,17 +19,8 @@ import { createNameSource } from "./NameSource";
 import { createPlacedPieces } from "./PlacedPieces";
 import { createSqliteEventStore } from "./SqliteEventStore";
 
-/** The processes, each run by the Aggregate DO of the event that starts it. */
 const processes: readonly ProcessManager<any>[] = [CrossChunkMove, SectionRemoval];
 
-/**
- * Decides the commands to one ID and stores their events: the streams of the ID itself and of its assignment. What it
- * reads of another ID it asks that ID's Aggregate DO, which answers with its latest.
- *
- * The events are sent on in two lanes, so that one that fails holds back only itself: what they lead to, to the
- * Aggregate DOs of other IDs, and the events, to the Projection DO of this ID. Storing an event sets the alarm that
- * runs both, and a lane that fails is run again, later each time.
- */
 export class AggregateDO extends DurableObject<Env> implements AggregateRpc {
   private readonly store = createSqliteEventStore({
     storage: this.ctx.storage,
@@ -114,14 +105,14 @@ export class AggregateDO extends DurableObject<Env> implements AggregateRpc {
     }
   }
 
-  /** The bus and the access control of this DO, whose ID is `id`. */
+  /** `id` is the ID of this DO. */
   private partsFor(id: string) {
     const load: Loader = (target) => (target.id === id ? this.store.load(target) : aggregateOf(this.env, target.id).load(target));
     const access = createAccessControl({ load, followersOf: () => this.followers.all() });
     return { access, bus: createCommandBus({ store: this.store, aggregates, load, authorize: access.authorize }) };
   }
 
-  /** Sends what `event` leads to. A command that is refused would be refused again, so it is not kept. */
+  /** A command that is refused would be refused again, so it is not kept. */
   private async sendEffects(event: StoredEvent): Promise<void> {
     const { id } = targetOf(event.stream);
     const { access, bus } = this.partsFor(id);

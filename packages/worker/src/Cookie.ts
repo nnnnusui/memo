@@ -1,4 +1,4 @@
-/** How long a browser keeps a cookie at most, in seconds. */
+/** The longest that a browser keeps a cookie, in seconds. */
 export const longest = 400 * 24 * 60 * 60;
 
 // Only over HTTPS may a cookie have the prefix, which keeps other hosts of the domain from setting it.
@@ -10,8 +10,8 @@ const read = (request: Request, name: string): string | undefined => {
 };
 
 /**
- * The `Set-Cookie` header that has the browser of `request` keep `value` under `name` for `seconds`, and no script of the
- * page read it. `value` holds none of `;`, `,` and white space.
+ * The `Set-Cookie` header that has the browser keep `value` for `seconds`, out of reach of the page's scripts. `value`
+ * holds none of `;`, `,` and white space.
  */
 const write = (request: Request, name: string, value: string, seconds: number): string => {
   const url = new URL(request.url);
@@ -21,5 +21,4 @@ const write = (request: Request, name: string, value: string, seconds: number): 
 
 const clear = (request: Request, name: string): string => write(request, name, "", 0);
 
-/** */
 export const Cookie = { read, write, clear };

@@ -5,9 +5,9 @@ import { Id } from "@/shared/type/struct/Id";
 import { sha256 } from "./Digest";
 
 /**
- * The guest that `token` names, or a new one without a token. The guest's ID is a hash of the token, so no server keeps
- * a list of guests: an ID, which others read in events, does not give the token, and an unknown token is only a guest
- * nobody has seen. 96 bits are kept, so that no other token is found for an ID.
+ * The ID is a hash of the token, so no server keeps a list of guests: the ID, which others read in events, does not
+ * give the token, and an unknown token is only a guest nobody has seen. 96 bits are kept, so that no other token is
+ * found for an ID.
  */
 export const guestOf = async (token: string | undefined): Promise<GuestSession> => {
   const kept = token !== undefined && Id.is(token) ? token : crypto.randomUUID();

@@ -29,7 +29,7 @@ const validateRequest = createValidate<CommandRequest>();
 const validateGuest = createValidate<{ token?: string }>();
 
 /**
- * Who the headers of the prototype name, in a development build only: the user in `Development-User`, percent-encoded,
+ * Whom the headers of the prototype name, in a development build only: the user in `Development-User`, percent-encoded,
  * else the guest whose token is in `Guest-Token`.
  */
 const namedActorOf = async (request: Request): Promise<Actor | undefined> => {
@@ -65,7 +65,7 @@ const handleRead = async (target: Target, env: Env, actor: Actor): Promise<Respo
 
 const validateTopics = createValidate<{ connection: string; topics: Topic[] }>();
 
-/** What each of `topics` is now for `actor`, asked of each ID once `before` resolves for it. */
+/** Asks each ID once `before` has resolved for it. */
 const readTopics = async (
   env: Env, actor: Actor, topics: readonly Topic[], before: (id: string, topics: readonly Topic[]) => Promise<void> = async () => {},
 ): Promise<{ topic: Topic; read: TopicRead }[]> => {
@@ -124,7 +124,7 @@ const handleDevelopmentLogin = async (request: Request, env: Env): Promise<Respo
 
 const validateEnd = createValidate<{ sessions: string[] }>();
 
-/** The requests about the session itself, which nobody but its user sends. `undefined` for any other. */
+/** `undefined` for a request that is not about the session itself. */
 const handleAccount = async (request: Request, env: Env, route: string, session: Session): Promise<Response | undefined> => {
   const account = userOf(env, session.user);
   switch (route) {
@@ -143,24 +143,25 @@ const handleAccount = async (request: Request, env: Env, route: string, session:
 };
 
 /**
- * The HTTP entry. A request comes from the user of its session cookie, if it has one, and is refused with status 401
- * without, except where told. `Expected-User` names the user the page shows, and a cookie of another is as none.
+ * A request without a session is refused with status 401, except where told. `Expected-User` names the user that the
+ * page shows, and a cookie of another is as none.
  *
- * - `GET /session` answers `{ user, logins }`: the user, `null` when nobody is signed in, and the ways to sign in.
- * - `GET /login/google` and `GET /login/github` send the browser to the provider, which sends it back to
- *   `GET /login/callback`. They answer 404 when the server is not registered there.
- * - `POST /login/development` with `{ name }` signs in as the user of that name, in a development build only.
+ * - `GET /session` answers `{ user, logins }`: `user` is `null` when nobody is signed in, and `logins` are the ways to
+ *   sign in.
+ * - `GET /login/google` and `GET /login/github` send the browser to the provider, which sends it back to `GET
+ *   /login/callback`. They answer 404 when the server is not registered there.
+ * - `POST /login/development` with `{ name }` is for a development build only.
  * - `POST /logout` ends the session.
- * - `GET /sessions` answers the sessions of the user, one of them `current`, and `POST /sessions/end` with `{ sessions }`
- *   ends those.
+ * - `GET /sessions` answers the sessions of the user, one of them `current`, and `POST /sessions/end` with `{ sessions
+ *   }` ends those.
  * - `POST /command` with `{ target, command }` answers what the command bus decided, a refusal too, with status 200.
  * - `POST /guest` with `{ token }`, or without a token, answers the guest it names and the token to keep, in a
  *   development build only.
  * - `GET /connect?connection=<id>&user=<id>` opens the WebSocket of a connection, which the client names by a new UUID
  *   that it tells no one. It carries each `Push`, and nothing from the client but `ping`. It carries `ended` and closes
  *   when the session ends.
- * - `POST /subscribe` with `{ connection, topics }` has the topics pushed to an open connection from now on, and answers
- *   what each is now, as `[{ topic, read }]`. `POST /read` answers the same without subscribing.
+ * - `POST /subscribe` with `{ connection, topics }` answers what each topic is now, as `[{ topic, read }]`, and has the
+ *   later changes pushed. `POST /read` answers the same without subscribing.
  * - `POST /unsubscribe` with `{ connection, topics }` ends it.
  * - `GET /streams/<kind>/<id>` answers the state and the facts of a stream, and 404 for one the actor may not read, as
  *   for one that does not exist.

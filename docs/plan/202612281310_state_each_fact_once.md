@@ -29,7 +29,7 @@ two to four times.
 1. [x] `@/command` and `@/query`
 2. [x] `@/shared` and `develop`
 3. [x] `@/core` and `@/server`
-4. [ ] `@/worker`
+4. [x] `@/worker`
 5. [ ] `@/web`, the larger half, by folder
 6. [ ] `@/eslint-plugin-jsx-class`
 7. [ ] `Glossary.md`: definitions only; the rows whose cells do not match their columns are fixed

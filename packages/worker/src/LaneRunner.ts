@@ -2,12 +2,12 @@ import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
 import type { Lane } from "./SqliteEventStore";
 
-/** `failures`: how many attempts have failed in a row, or 0 when every event was consumed. */
+/** `failures`: how many attempts have failed in a row. */
 export type RunResult = { failures: number };
 
 /**
- * Runs `consume` on the events of `lane` until none is left or it throws. `consume` moves the lane itself. One run is
- * made at a time: a call during a run gets the result of that one, which takes the events stored meanwhile too.
+ * Runs `consume`, which moves the lane itself, until no event is left or it throws. One run is made at a time: a call
+ * during a run gets the result of that one, which takes the events stored meanwhile too.
  */
 export const createLaneRunner = (p: {
   lane: Lane;
@@ -38,5 +38,5 @@ export const createLaneRunner = (p: {
   return () => (running ??= run());
 };
 
-/** How long to wait after `failures` attempts, in milliseconds: from one second, doubled each time, to ten minutes. */
+/** In milliseconds. */
 export const retryDelay = (failures: number): number => Math.min(1000 * 2 ** (failures - 1), 600_000);

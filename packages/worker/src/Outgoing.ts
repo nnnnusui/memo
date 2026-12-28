@@ -1,19 +1,18 @@
 import { retryDelay } from "./LaneRunner";
 
 export type Outgoing<Message> = {
-  /** Keeps `message` until it is sent, in place of the one kept under the same `key`. */
+  /** In place of the message kept under the same `key`. */
   put: (key: string, message: Message) => void;
-  /** Sends every message kept, and leaves those that fail to a later alarm. Never throws. */
+  /** Leaves the messages that fail to a later alarm. Never throws. */
   flush: () => Promise<void>;
 };
 
-/** How many messages are sent at once. */
 const atOnce = 20;
 
 /**
  * Messages to other Durable Objects, kept in storage from the turn that makes them until `send` resolves, so each is
- * sent at least once, and the latest of a key last. They are independent, so one that fails holds back no other. It
- * uses the alarm of its Durable Object, whose handler calls `flush`.
+ * sent at least once, and the latest of a key last. One that fails holds back no other. It uses the alarm of its
+ * Durable Object, whose handler has to call `flush`.
  */
 export const createOutgoing = <Message>(p: {
   storage: DurableObjectStorage;

@@ -4,12 +4,11 @@ import type { Push } from "@/core/app/common/Topic";
 
 import { userOf, type Env, type RealtimeRpc } from "./Env";
 
-/** The session a connection was opened with, by its user, as the User DO is told of the connection. */
+/** What the User DO is told of the connection. */
 type Opened = { connection: string; user: string; session: string };
 
 const openedKeys = ["connection", "user", "session"] as const;
 
-/** The request that opens `connection` at its Realtime DO, with the session it belongs to, if any. */
 export const connectRequest = (request: Request, connection: string, session: { user: string; id: string } | undefined): Request => {
   const url = new URL("http://realtime/");
   if (session) url.search = new URLSearchParams({ connection, user: session.user, session: session.id } satisfies Opened).toString();
@@ -23,9 +22,8 @@ const openedOf = (request: Request): Opened | undefined => {
 };
 
 /**
- * Holds the WebSocket of one connection, and passes on to it what the Fanout DOs push. It keeps nothing else but whose
- * session opened it, so it can sleep between messages. The text `ping` is answered with `pong` without waking it,
- * and `ended` tells the client that the session ended.
+ * Keeps nothing but whose session opened the connection, so that it can sleep between messages. The text `ping` is
+ * answered with `pong` without waking it, and `ended` tells the client that the session ended.
  */
 export class RealtimeDO extends DurableObject<Env> implements RealtimeRpc {
   constructor(ctx: DurableObjectState, env: Env) {

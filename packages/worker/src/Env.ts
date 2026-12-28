@@ -6,10 +6,6 @@ import type { Loaded } from "@/shared/core/es/runtime/Aggregate";
 import type { AnyCommand, Target } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
-/**
- * The Durable Objects the Worker is bound to: `REALTIME` one for every connection, `USER` for every user, and the others
- * for every ID.
- */
 export type DurableObjects = {
   AGGREGATE: DurableObjectNamespace;
   PROJECTION: DurableObjectNamespace;
@@ -18,7 +14,7 @@ export type DurableObjects = {
   USER: DurableObjectNamespace;
 };
 
-/** The clients that the owner of the server registered with the providers to sign in with, if any. */
+/** Of the clients that the owner of the server registered with the providers, if any. */
 type ProviderClients = {
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
@@ -26,33 +22,27 @@ type ProviderClients = {
   GITHUB_CLIENT_SECRET?: string;
 };
 
-/** */
 export type Env = DurableObjects & ProviderClients;
 
-/** The text of pieces, by their IDs. */
 export type PieceTexts = Readonly<Record<string, string>>;
 
-/** Events with the text that they place from another stream. */
+/** `pieces` are those that `events` place from another stream. */
 export type EventBatch = { events: StoredEvent[]; pieces: PieceTexts };
 
-/** The event a command is sent because of. */
+/** The event that a command is sent because of. */
 export type Cause = { id: string; timestamp: number };
 
-/** What the Aggregate DO of an ID answers. */
 export type AggregateRpc = {
   /** Answers once the commands that the events lead to were sent too, or the first attempt to send them failed. */
   dispatch: (target: Target, command: AnyCommand, actor: Actor) => Promise<DispatchResult>;
-  /** Handles a command that an event of another ID led to, without waiting for those it leads to itself. */
+  /** For a command that an event of another ID led to. Does not wait for those it leads to itself. */
   dispatchEffect: (target: Target, command: AnyCommand, pieces?: PieceTexts) => Promise<DispatchResult>;
-  /** Tells that `follower` follows this ID from now on, or no longer. */
+  /** `follower` follows this ID. */
   setFollower: (follower: string, follows: boolean) => Promise<void>;
-  /**
-   * Tells a document the first line of `chunk`, one of its text chunks, as `cause` left it, for the name its referent
-   * derives.
-   */
+  /** `line` is the first of `chunk`, a text chunk of `document`, as `cause` left it. */
   setLeadingLine: (document: string, chunk: string, line: string, cause: Cause) => Promise<void>;
   load: (target: Target) => Promise<Loaded>;
-  /** The next events of `stream` after revision `after`, as many as one answer holds; none at its end. */
+  /** As many events as one answer holds; none at the end of the stream. */
   eventsAfter: (stream: string, after: number) => Promise<EventBatch>;
 };
 
@@ -60,85 +50,75 @@ export type AggregateRpc = {
 export type Receipt = { ok: true } | { ok: false; error: { kind: "gap"; stream: string; expected: number } };
 
 /**
- * That the stream of `id` answers `query` about the ID this is sent to, or no longer, as of its event `revision`.
- * `piece` is the one its text end starts in.
+ * Whether the stream of `id` answers `query` about the ID this is sent to, as of its event `revision`. `piece` is the
+ * one that its text end starts in.
  */
 export type ReferenceRecord = { query: DiscoveryQuery["kind"]; id: string; revision: number; present: boolean; piece?: string };
 
-/** What the Projection DO of an ID answers. */
 export type ProjectionRpc = {
-  /** Takes events of the ID's streams, sent at least once, and skips those it holds. */
+  /** Events may come more than once. */
   receive: (batch: EventBatch) => Promise<Receipt>;
-  /** Takes a reference to `id`, this ID, in any order, and keeps the latest of each. */
+  /** `id` is this ID. The records may come in any order, and the latest of each is kept. */
   refer: (id: string, record: ReferenceRecord) => Promise<void>;
   /** `undefined` when `actor` may not read `target`, or there is no such stream. */
   read: (target: Target, actor: Actor) => Promise<Loaded | undefined>;
   readTopic: (topic: Topic, actor: Actor) => Promise<TopicRead>;
-  /** `target` as last received, for deciding who may read; it checks no reader. */
+  /** For deciding who may read, so it checks no reader itself. */
   load: (target: Target) => Promise<Loaded>;
   /**
-   * What decides who may read by `id`, this ID, as last received. From now on, the Fanout DO of `watcher` is told when
-   * it changes, and, when that is of this ID too, is published every change.
+   * `id` is this ID. From now on, the Fanout DO of `watcher` is told when what is returned changes, and, when that is
+   * of this ID too, is published every change.
    */
   watch: (id: string, watcher: string) => Promise<{ assignment: Loaded; access: Loaded }>;
 };
 
-/** What the Fanout DO of an ID answers. */
 export type FanoutRpc = {
   /** Once it resolves, a change of `topics` that is not in a read made after it is pushed to `connection`. */
   subscribe: (connection: string, actor: Actor, topics: readonly Topic[]) => Promise<void>;
   unsubscribe: (connection: string, topics: readonly Topic[]) => Promise<void>;
-  /** Passes `push` on to the subscribers that may read its topic. Answers whether anyone subscribes to the ID. */
+  /** Answers whether anyone subscribes to the ID. */
   publish: (push: Push) => Promise<boolean>;
   /** Decides again who may read, after a change at `watched`. Answers whether it still depends on that. */
   reconsider: (watched: string) => Promise<boolean>;
 };
 
-/** What the Realtime DO of a connection answers. */
 export type RealtimeRpc = {
-  /** Whether the connection is open, so that `push` was sent. */
+  /** Answers whether the connection is open, so that `push` was sent. */
   push: (push: Push) => Promise<boolean>;
-  /** Closes the connection, as the session it was opened with ended. */
+  /** For when the session that the connection was opened with ends. */
   end: () => Promise<void>;
 };
 
-/** A session of a user. `browser` is the `User-Agent` it began with, and `used` is exact to a day. */
+/** `browser` is the `User-Agent` that the session began with, and `used` is exact to a day. */
 export type SessionSummary = { id: string; browser: string; began: number; used: number };
 
-/** What the User DO of a user answers. */
 export type UserRpc = {
-  /** Begins a session of the user, who is called `name` from now on. `secret` is told this once. */
+  /** The user is called `name` from now on. `secret` is told this once. */
   signIn: (name: string, browser: string) => Promise<{ session: string; secret: string }>;
-  /** The user, if `session` has not ended and `secret` is its own. Counts as a use of it. */
+  /** `undefined` when the session has ended or `secret` is not its own. Counts as a use of the session. */
   resume: (session: string, secret: string) => Promise<{ name: string } | undefined>;
   /** The latest used first. */
   sessions: () => Promise<SessionSummary[]>;
-  /** Ends each of `sessions`, and closes the connections opened with it. */
+  /** Closes the connections opened with the sessions too. */
   end: (sessions: readonly string[]) => Promise<void>;
-  /** Tells that `connection` was opened with `session`. Answers whether the session is there still. */
+  /** Answers whether the session is there still. */
   connected: (connection: string, session: string) => Promise<boolean>;
   disconnected: (connection: string) => Promise<void>;
 };
 
 // The types that a stub derives from a class replace `unknown` payloads by `never`, so the contracts are named here.
 
-/** */
 export const aggregateOf = (env: Env, id: string): AggregateRpc => env.AGGREGATE.getByName(id) as unknown as AggregateRpc;
 
-/** */
 export const projectionOf = (env: Env, id: string): ProjectionRpc => env.PROJECTION.getByName(id) as unknown as ProjectionRpc;
 
-/** */
 export const fanoutOf = (env: Env, id: string): FanoutRpc => env.FANOUT.getByName(id) as unknown as FanoutRpc;
 
-/** */
 export const realtimeOf = (env: Env, connection: string): RealtimeRpc =>
   env.REALTIME.getByName(connection) as unknown as RealtimeRpc;
 
-/** */
 export const userOf = (env: Env, id: string): UserRpc => env.USER.getByName(id) as unknown as UserRpc;
 
-/** The target whose stream is named `stream`. */
 export const targetOf = (stream: string): Target => {
   const at = stream.indexOf(":");
   return { kind: stream.slice(0, at), id: stream.slice(at + 1) };

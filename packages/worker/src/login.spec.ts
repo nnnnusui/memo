@@ -7,11 +7,10 @@ const issuer = "https://accounts.google.com";
 
 const base64url = (text: string) => btoa(String.fromCharCode(...new TextEncoder().encode(text))).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 
-/** Claims that stand in for those that the provider would put into its ID token. */
+/** Stand in for those that the provider would put into its ID token. */
 let claims: Record<string, unknown>;
 let tokenRequests: URLSearchParams[];
 
-/** What GitHub answers to the exchange of a code and to who the user is. */
 let githubAnswers: { token: object; user: () => Response };
 let userRequests: Headers[];
 
@@ -56,7 +55,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** Begins a login in a browser, and has the provider vouch for `subject`. */
+/** Has the provider vouch for `subject`. */
 const begin = async (subject = "1234") => {
   const response = await request("/login/google");
   expect(response.status).toBe(302);

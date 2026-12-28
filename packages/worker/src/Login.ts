@@ -7,30 +7,28 @@ import { Session, userIdOf } from "./Session";
 
 const cookie = "login";
 
-/** How long a login may take, in seconds. */
+/** In seconds. */
 const lifetime = 10 * 60;
 
-/** A client that the owner of the server registered with a provider. */
 type Settings = { client: oauth.Client; authentication: oauth.ClientAuth };
 
 const settings = (id: string | undefined, secret: string | undefined): Settings | undefined =>
   id && secret ? { client: { client_id: id }, authentication: oauth.ClientSecretPost(secret) } : undefined;
 
-/** Who a provider says the user is: `subject` never changes, while `name` may, and is empty when there is none. */
+/** `subject` never changes, while `name` may, and is empty when there is none. */
 type Identity = { issuer: string; subject: string; name: string };
 
 type Provider = {
   settingsOf: (env: Env) => Settings | undefined;
   server: () => Promise<oauth.AuthorizationServer>;
-  /** What the login asks for besides what every provider is asked for. */
+  /** What a login asks for besides what every provider is asked for. */
   parameters: (nonce: string) => Record<string, string>;
-  /** Reads `response`, the answer of the token endpoint. Throws when it does not check out. */
+  /** `response` is that of the token endpoint. Throws when it does not check out. */
   identify: (server: oauth.AuthorizationServer, client: oauth.Client, response: Response, nonce: string) => Promise<Identity>;
 };
 
 const googleIssuer = new URL("https://accounts.google.com");
 
-/** By OpenID Connect. */
 const google: Provider = {
   settingsOf: (env) => settings(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET),
   server: async () => oauth.processDiscoveryResponse(googleIssuer, await oauth.discoveryRequest(googleIssuer)),
@@ -46,8 +44,8 @@ const google: Provider = {
 const validateGitHubUser = createValidate<{ id: number; login: string; name?: string | null }>();
 
 /**
- * By OAuth, and its API for who the user is, as GitHub documents no ID token. No scope is asked for, so the access token
- * reads only what is public, and it is dropped once the user is known.
+ * GitHub documents no ID token, so its API tells who the user is. No scope is asked for, so the access token reads only
+ * what is public, and it is dropped once the user is known.
  */
 const github: Provider = {
   settingsOf: (env) => settings(env.GITHUB_CLIENT_ID, env.GITHUB_CLIENT_SECRET),
@@ -77,7 +75,7 @@ type ProviderName = keyof typeof providers;
 
 const isProviderName = (name: string): name is ProviderName => Object.hasOwn(providers, name);
 
-/** Where the provider sends the browser back to: `callback`, as the page reaches it. */
+/** `callback` by the path that the page reaches it by. */
 const redirectUriOf = (request: Request): string => new URL("/api/login/callback", request.url).href;
 
 const redirect = (location: string, ...cookies: string[]): Response => {
@@ -86,13 +84,12 @@ const redirect = (location: string, ...cookies: string[]): Response => {
   return new Response(null, { status: 302, headers });
 };
 
-/** The providers that the owner of the server registered it with, so that `begin` can be used. */
 const offered = (env: Env): ProviderName[] =>
   Object.entries(providers).filter(([, provider]) => provider.settingsOf(env)).map(([name]) => name as ProviderName);
 
 /**
- * Sends the browser to the provider `name`. What `callback` checks the answer by is kept in a cookie of that browser, so
- * that a link to `callback` made in another signs nobody in. `undefined` when the server does not offer it.
+ * What `callback` checks the answer by is kept in a cookie of the browser, so that a link to `callback` made in another
+ * signs nobody in. `undefined` when the server does not offer the provider.
  */
 const begin = async (request: Request, env: Env, name: string): Promise<Response | undefined> => {
   if (!isProviderName(name)) return undefined;
@@ -119,7 +116,7 @@ const begin = async (request: Request, env: Env, name: string): Promise<Response
   }
 };
 
-/** Whom the provider answers `request` with, the redirect back from it. Throws when anything does not match. */
+/** Throws when anything does not match. */
 const identityOf = async (request: Request, env: Env): Promise<Identity> => {
   const [name, state, nonce, verifier] = Cookie.read(request, cookie)?.split(".") ?? [];
   if (!name || !state || !nonce || !verifier || !isProviderName(name)) throw new Error("The login began in another browser, or too long ago");
@@ -135,7 +132,7 @@ const identityOf = async (request: Request, env: Env): Promise<Identity> => {
   return provider.identify(server, client, response, nonce);
 };
 
-/** Signs in the user whom the provider sends back, and opens the page, with `?login=failed` when nobody was. */
+/** Opens the page, with `?login=failed` when nobody was signed in. */
 const callback = async (request: Request, env: Env): Promise<Response> => {
   const done = Cookie.clear(request, cookie);
   try {
@@ -147,5 +144,4 @@ const callback = async (request: Request, env: Env): Promise<Response> => {
   }
 };
 
-/** Signing in with a provider, by the authorization code flow with PKCE. */
 export const Login = { offered, begin, callback };

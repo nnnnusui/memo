@@ -9,10 +9,9 @@ import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 import { targetOf, type Cause } from "./Env";
 
 /**
- * Keeps the derived name of a referent in step with its details, from the Aggregate DOs of their document and its text
- * chunks: a text chunk sends the document its first line when that changes, and the document sends the referent the
- * name its blocks and those lines give when that changes. Each notes what it sent once it has arrived, so one that
- * failed is sent again.
+ * Run by the Aggregate DOs of a document and of its text chunks: a text chunk sends the document its first line when
+ * that changes, and the document sends the referent the name that its blocks and those lines give. Each notes what it
+ * sent once it has arrived, so one that failed is sent again.
  */
 export const createNameSource = (p: {
   storage: DurableObjectStorage;
@@ -49,7 +48,6 @@ export const createNameSource = (p: {
   };
 
   return {
-    /** Sends on what `event`, stored here, changes. */
     follow: async (event: StoredEvent): Promise<void> => {
       const target = targetOf(event.stream);
       const cause: Cause = { id: event.metadata.id, timestamp: event.metadata.timestamp };
@@ -61,7 +59,6 @@ export const createNameSource = (p: {
       await p.sendLine(document, target.id, line, cause);
       kv.put("sentLine", line);
     },
-    /** Takes the first line of `chunk`, a text chunk of `document`, whose Aggregate DO this is. */
     setLine: async (document: string, chunk: string, line: string, cause: Cause): Promise<void> => {
       sql.exec("INSERT OR REPLACE INTO leading_lines (chunk, line) VALUES (?, ?)", chunk, line);
       await deriveName(document, cause);

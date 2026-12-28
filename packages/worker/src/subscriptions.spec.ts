@@ -9,7 +9,6 @@ import { uuidv7 } from "@/shared/fn/uuidv7";
 
 import { alice, eventually, newWorkspace, request, send, stubOf } from "./testing";
 
-/** A client of `user` with an open connection, and every push it got. */
 const connect = async (user: string) => {
   const connection: string = crypto.randomUUID();
   const { webSocket } = await request(`/connect?connection=${connection}`, { headers: { Upgrade: "websocket" } });
@@ -29,7 +28,6 @@ const connect = async (user: string) => {
     read: (...topics: Topic[]) => reads("/read", topics),
     unsubscribe: (...topics: Topic[]) => post("/unsubscribe", topics),
     of: (topic: Topic) => pushes.filter((push) => push.topic === topic),
-    /** The revisions of the events pushed of `topic`. */
     revisions: (topic: Topic) =>
       pushes.flatMap((push) => (push.topic === topic && push.kind === "events" ? push.events.map((event) => event.revision) : [])),
   };

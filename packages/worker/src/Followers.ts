@@ -4,8 +4,7 @@ import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 import { targetOf } from "./Env";
 
 /**
- * The IDs that follow the ID of a Durable Object, and the one it follows itself. A follower that names another access
- * is kept too, as its assignment refuses to replace an access it does not name.
+ * A follower that names another access is kept too, as its assignment refuses to replace an access it does not name.
  */
 export const createFollowers = (storage: DurableObjectStorage) => {
   storage.sql.exec("CREATE TABLE IF NOT EXISTS followers (id TEXT PRIMARY KEY)");

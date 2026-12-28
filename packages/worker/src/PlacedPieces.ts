@@ -7,8 +7,8 @@ import type { PieceTexts } from "./Env";
 const spansOf = (payload: unknown): readonly Span[] => (payload as { spans: Span[] }).spans;
 
 /**
- * The text of the pieces that a text chunk places, in the storage of its Aggregate DO: of those written in it, from its
- * events, and of those a move placed in it, as sent with the command. Made after the event store, whose table it reads.
+ * The text of the pieces that a text chunk places: of those written in it, from its events, and of those a move placed
+ * in it, as sent with the command. Has to be made after the event store, whose table it reads.
  */
 export const createPlacedPieces = (storage: DurableObjectStorage) => {
   const { sql } = storage;
@@ -36,7 +36,7 @@ export const createPlacedPieces = (storage: DurableObjectStorage) => {
     keep: (pieces: PieceTexts): void => {
       for (const [id, text] of Object.entries(pieces)) sql.exec("INSERT OR IGNORE INTO placed_pieces (id, text) VALUES (?, ?)", id, text);
     },
-    /** The text that `command` places, to be sent with it. */
+    /** Sent with the command. */
     placedBy: (command: AnyCommand): PieceTexts => (command.kind === "placeRange" ? textsOf(spansOf(command.payload)) : {}),
     /** The text that `events` place from elsewhere, which they do not hold themselves. */
     placedIn: (events: readonly StoredEvent[]): PieceTexts =>

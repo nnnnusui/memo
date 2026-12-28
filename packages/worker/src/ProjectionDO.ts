@@ -22,8 +22,8 @@ import { createReferenceTable } from "./ReferenceTable";
 import { createStateTable } from "./StateTable";
 
 /**
- * What a Projection DO tells others at least once: who refers to the ID `to`, or that who may read the topics of `to`
- * may have changed, with the assignment or the access of `watched`.
+ * `refer`: `record` is about the ID `to`. `reconsider`: who may read the topics of `to` may have changed, with the
+ * assignment or the access of `watched`.
  */
 type Message
   = | { kind: "refer"; to: string; record: ReferenceRecord }
@@ -32,14 +32,6 @@ type Message
 /** How many of the latest commands of a stream are named with its state. */
 const namedCommands = 64;
 
-/**
- * Answers the reads of one ID: the states of its streams, built from the events it receives, and who refers to it, as
- * the Projection DOs of those tell it. An answer may be behind the Aggregate DO. A state kept as another version is
- * built again from the events of the Aggregate DO.
- *
- * What it takes, it passes on: to its Fanout DO, once, while anyone subscribes there; and, at least once, to the IDs its
- * streams refer to and to the Fanout DOs that watch it, whose readers its assignment or its access decides.
- */
 export class ProjectionDO extends DurableObject<Env> implements ProjectionRpc {
   private readonly states = createStateTable(this.ctx.storage, stateVersion);
 
@@ -142,7 +134,6 @@ export class ProjectionDO extends DurableObject<Env> implements ProjectionRpc {
     }, actor, target);
   }
 
-  /** The text of every piece the text chunk of this ID places. */
   private texts(): Record<string, string> {
     const rows = this.sql.exec<{ id: string; text: string }>("SELECT id, text FROM pieces").toArray();
     return Object.fromEntries(rows.map(({ id, text }) => [id, text]));
@@ -164,7 +155,7 @@ export class ProjectionDO extends DurableObject<Env> implements ProjectionRpc {
     this.sql.exec("DELETE FROM commands WHERE stream = ? AND revision <= ?", stream, events.at(-1)!.revision - namedCommands);
   }
 
-  /** Puts what others are to be told of a change of `target`, in the turn that writes its state. */
+  /** Has to run in the turn that writes the state of `target`. */
   private noteChanges(target: Target, held: Loaded, loaded: Loaded, events: readonly StoredEvent[]): void {
     const { id } = target;
     const { revision } = loaded.facts;
@@ -214,7 +205,7 @@ export class ProjectionDO extends DurableObject<Env> implements ProjectionRpc {
     await this.whileWatched(to, () => fanoutOf(this.env, to).reconsider(message.watched));
   }
 
-  /** Calls `tell` while the Fanout DO of `watcher` watches this ID, and ends that once `tell` answers that it need not. */
+  /** Ends the watch once `tell` answers that it need not go on. */
   private async whileWatched(watcher: string, tell: () => Promise<boolean>): Promise<void> {
     const row = this.sql.exec<{ generation: number }>("SELECT generation FROM watchers WHERE id = ?", watcher).toArray()[0];
     if (!row || await tell()) return;
@@ -222,7 +213,7 @@ export class ProjectionDO extends DurableObject<Env> implements ProjectionRpc {
     this.sql.exec("DELETE FROM watchers WHERE id = ? AND generation = ?", watcher, row.generation);
   }
 
-  /** Tells those who follow the topic now. A push that is lost is found by the client, by a gap. */
+  /** A push that is lost is found by the client, by a gap. */
   private async publish(push: Push): Promise<void> {
     const { id } = targetOf(push.topic);
     try {
@@ -233,8 +224,8 @@ export class ProjectionDO extends DurableObject<Env> implements ProjectionRpc {
   }
 
   /**
-   * Builds a stale state again. It is written once it is whole, so no read sees the stream as it was long ago, such
-   * as an access before a revocation.
+   * The state is written once it is whole, so that no read sees the stream as it was long ago, such as an access before
+   * a revocation.
    */
   private async refresh(stream: string): Promise<void> {
     if (this.states.read(stream).kind !== "stale") return;

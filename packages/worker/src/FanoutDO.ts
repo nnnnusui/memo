@@ -10,11 +10,7 @@ import { projectionOf, realtimeOf, targetOf, type Env, type FanoutRpc } from "./
 
 type Row = { connection: string; topic: Topic; actor: string; allowed: number | null };
 
-/**
- * Keeps who subscribes to the topics of one ID, and passes on what its Projection DO publishes to those who may read
- * it. Whether each may is kept too, and decided again when the assignment of the ID or the access it names changes,
- * which the Projection DOs of both tell it at least once.
- */
+/** Whether each subscriber may read is kept too, so that a push asks nobody. */
 export class FanoutDO extends DurableObject<Env> implements FanoutRpc {
   private readonly sql = this.ctx.storage.sql;
 
@@ -91,7 +87,7 @@ export class FanoutDO extends DurableObject<Env> implements FanoutRpc {
     this.ctx.storage.kv.put("watched", [...watched]);
   }
 
-  /** Pushes to `connection`, and drops its subscriptions when it is closed. */
+  /** Drops the subscriptions of a connection that is closed. */
   private async push(connection: string, push: Push): Promise<void> {
     try {
       if (await realtimeOf(this.env, connection).push(push)) return;

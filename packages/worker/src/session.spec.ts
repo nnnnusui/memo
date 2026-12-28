@@ -14,7 +14,7 @@ const statusOf = async (browser: Browser) => (await browser.request("/sessions")
 const sessionsOf = async (browser: Browser) =>
   await (await browser.request("/sessions")).json() as (SessionSummary & { current: boolean })[];
 
-/** An open WebSocket of `browser`, and the code it was closed with. */
+/** `closed` is the code that the WebSocket was closed with. */
 const connect = async (browser: Browser) => {
   const connection = crypto.randomUUID();
   const response = await browser.request(`/connect?connection=${connection}&user=${browser.user.id}`, { headers: { Upgrade: "websocket" } });

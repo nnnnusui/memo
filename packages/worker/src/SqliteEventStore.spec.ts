@@ -10,11 +10,10 @@ import { describeEventStore } from "@/shared/core/infra/EventStoreContract";
 import { createSqliteEventStore } from "./SqliteEventStore";
 import { stubOf } from "./testing";
 
-/** Runs `spec` in a Durable Object that no other uses. */
+/** In a Durable Object that no other spec uses. */
 const inStorage = (spec: (storage: DurableObjectStorage) => Promise<void>) =>
   runInDurableObject(stubOf("AGGREGATE", uuidv7()), (_, state) => spec(state.storage));
 
-/** Joins the texts it is given. */
 const text: AnyAggregate = {
   handle: () => ({ ok: true, events: [] }),
   apply: (state: string | undefined, event) => (state ?? "") + (event.payload as string),
