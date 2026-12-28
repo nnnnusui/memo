@@ -15,11 +15,7 @@ export type CommandSide = Pick<CommandBus, "dispatch"> & {
   stop: () => void;
 };
 
-/**
- * The side that decides commands and stores their events: the command bus over `store`, checked by access control, and
- * the processes of cross-chunk moves, of removing sections and of derived names, which follow the store. It answers no
- * read; every stored event is sent to `sink`, for whoever does. It starts with an empty store.
- */
+/** `store` has to be empty, as what this keeps in memory is built only from the events stored from then on. */
 export const startCommandSide = (p: { store: EventStore & EventFeed; sink: EventSink }): CommandSide => {
   const { store } = p;
   const load = createLoader({ store, aggregates });

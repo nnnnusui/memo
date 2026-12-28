@@ -8,25 +8,14 @@ import type { ReferentId } from "@/core/domain/id";
 import { createNameIndex } from "@/core/domain/readModel/NameIndex";
 
 export type NameDerivation = {
-  /** Resolves once every event received so far has been handled, and the names it sent are stored. */
   idle: () => Promise<void>;
-  /** Failures that stopped the handling of a batch, such as a store that could not append. */
   errors: () => readonly unknown[];
   stop: () => void;
 };
 
-/**
- * Keeps each referent's derived name in step with the body of its details: it follows the events of `feed` in a name
- * index and, when an event changes the name a referent derives, sends it `deriveName` as the system actor, which only
- * the system may send. It reads what the server stored, so the name follows the final text whoever wrote it, and it
- * sends a name only when it differs from the one the referent holds and from the last it sent, so typing further in
- * the body sends nothing. The command ID comes from the event, so a retry is recognized as the same command.
- *
- * Like the process runner, it handles events one batch at a time, in the order they arrive, and keeps its index in
- * memory, so it starts with an empty store.
- */
 export const startNameDerivation = (p: { feed: EventFeed; bus: CommandBus }): NameDerivation => {
   const index = createNameIndex();
+  /** Newer than what the index has stored, until the event of a sent name comes back. */
   const sent = new Map<ReferentId, string | undefined>();
   const errors: unknown[] = [];
   let queue = Promise.resolve();

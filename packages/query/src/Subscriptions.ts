@@ -10,38 +10,20 @@ import type { StreamCopies } from "./StreamCopies";
 
 export type SubscriptionHub = {
   connect: (actor: Actor, deliver: (message: ServerMessage) => void) => Connection;
-  /** Sends the connections what `events`, just added to the copies, change for them. */
-  refresh: (events: readonly StoredEvent[]) => void;
+  refresh: (added: readonly StoredEvent[]) => void;
 };
 
 const kindOf = (stream: string): string => stream.slice(0, stream.indexOf(":"));
 const idOf = (stream: string): string => stream.slice(stream.indexOf(":") + 1);
 
-/** The stream kind of the IDs that answer `query`. */
 const answerKind = (query: DiscoveryQuery): string => {
   if (query.kind === "workspacesOf") return "access";
   return query.kind === "referentsOf" ? "referent" : "link";
 };
 
-/** `caughtUp`: whether the subscription has delivered once, so the client has every event stored then. */
 type Subscription = { delivered: number; caughtUp: boolean; queue: Promise<void> };
 type Watch = { query: DiscoveryQuery; last: string | undefined; queue: Promise<void> };
 
-/**
- * Sends each connection the events of the streams it subscribes to, and the answers of the queries it watches.
- *
- * - Whether the actor may read a stream is asked at each delivery, not only when subscribing: a stream not created yet
- *   can be subscribed to, and a reader whose role is revoked gets no further events and is told to forget the stream.
- * - A delivery starts after the revision last delivered to the subscription, so events withheld while the actor could
- *   not read them follow once they can, and a replica never sees a gap.
- * - A change of grants flushes the streams of the IDs that name the access, and a change of an assignment those of its
- *   ID, so only the streams whose readers may have changed are asked about.
- * - Watched answers are recomputed after every stored event, filtered by `canRead`, and sent when they change, one
- *   at a time per watch.
- *
- * It reads `copies` and is given each event added to them, so it starts with empty copies. A stream whose ID has no
- * assignment there yet is withheld until it does.
- */
 export const createSubscriptionHub = (p: {
   copies: StreamCopies;
   canRead: (actor: Actor, target: Target) => Promise<boolean>;
@@ -66,7 +48,6 @@ export const createSubscriptionHub = (p: {
   const accessOf = (id: string): string | undefined =>
     (p.copies.state({ kind: "assignment", id }) as AssignmentState | undefined)?.access;
 
-  /** The text of the pieces that the `rangePlaced` events among `events` place. */
   const placedPieces = (events: readonly StoredEvent[]): Record<string, string> => {
     const pieces: Record<string, string> = {};
     for (const event of events) {
@@ -83,10 +64,6 @@ export const createSubscriptionHub = (p: {
     const subscriptions = new Map<string, Subscription>();
     const watches = new Map<string, Watch>();
 
-    /**
-     * Delivers what `stream` holds after the last delivered revision, if the actor may read it. One at a time. The
-     * first delivery of a subscription is sent even with no events, so the client knows it has caught up.
-     */
     const flush = (stream: string) => {
       const subscription = subscriptions.get(stream);
       if (!subscription) return;
@@ -112,7 +89,6 @@ export const createSubscriptionHub = (p: {
       });
     };
 
-    /** Sends the answer of `watch` when it changed, as the actor may read it. One at a time. */
     const answer = (id: string, watch: Watch) => {
       watch.queue = watch.queue.then(async () => {
         if (watches.get(id) !== watch) return;

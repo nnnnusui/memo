@@ -9,17 +9,10 @@ import { createStreamCopies } from "./StreamCopies";
 import { createSubscriptionHub } from "./Subscriptions";
 
 export type QuerySide = EventSink & {
-  /** Opens a connection of `actor`, which is taken as given, not authenticated. */
+  /** `actor` is trusted, not authenticated. */
   connect: (actor: Actor, deliver: (message: ServerMessage) => void) => Connection;
 };
 
-/**
- * The side that answers reads, from copies it builds of the events it receives and from nothing else. Who may read is
- * decided by the assignments and accesses as copied, so a grant or a revocation takes effect once it is received.
- * @example
- *   const query = createQuerySide();
- *   const command = startCommandSide({ store, sink: query });
- */
 export const createQuerySide = (): QuerySide => {
   const copies = createStreamCopies();
   const load: PolicyContext["load"] = {

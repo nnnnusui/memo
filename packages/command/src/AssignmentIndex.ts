@@ -3,10 +3,6 @@ import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
 const prefix = "assignment:";
 
-/**
- * Which IDs follow each, and the access each names, as far as the events it is given tell, so it starts with an
- * empty store.
- */
 export const createAssignmentIndex = () => {
   const named = new Map<string, string>();
   const followed = new Map<string, string>();
@@ -29,7 +25,6 @@ export const createAssignmentIndex = () => {
       if (access !== undefined) named.set(id, access);
       if (event.kind === "assigned" || event.kind === "followed") follow(id, follows);
     },
-    /** The IDs that follow `id` and name `access`. */
     followersOf: (id: string, access: string): readonly string[] =>
       [...followers.get(id) ?? []].filter((follower) => named.get(follower) === access),
   };

@@ -142,16 +142,13 @@ describe("authorization", () => {
 });
 
 describe("concurrent clients", () => {
-  /** A client: a replica of one text chunk, synced from the store and sending through the bus. */
   const client = async (t: ReturnType<typeof setup>, id: TextChunkId) => {
-    // Catch up from the stream first, then follow new events.
     let replica = Replica.receive(aggregates.textChunk!, Replica.empty, await t.store.read(`textChunk:${id}`));
     t.store.subscribe((events) => {
       const own = events.filter((event) => event.stream === `textChunk:${id}`);
       if (own.length > 0) replica = Replica.receive(aggregates.textChunk!, replica, own);
     });
     return {
-      /** Commits typed text: predicted at once, sent later by `flush`. */
       type: (text: string, after: CharRef | null): { piece: Piece; command: AnyCommand } => {
         const piece = { id: PieceId.generate(), text };
         const command = Command.create("writeText", { piece, after });
