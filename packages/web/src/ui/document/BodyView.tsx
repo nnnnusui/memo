@@ -1,4 +1,4 @@
-import { createContext, createMemo, For, Match, onSettled, Show, Switch, useContext, type ParentProps } from "solid-js";
+import { createContext, createMemo, createSignal, For, Match, onSettled, Show, Switch, useContext, type ParentProps } from "solid-js";
 
 import type { Block, DocumentState } from "@/core/domain/model/Document";
 import { Details, type BlockId, type DocumentId, type ReferentId, type TextChunkId } from "@/core/domain/id";
@@ -14,6 +14,7 @@ import { OperationNote, useOperation, type Operation } from "../operation";
 import { ReadFailureNote } from "../ReadFailure";
 import { useAggregate, useDetails } from "../subscription";
 import { TextChunkView } from "../TextChunkView";
+import { BodyHistory } from "../history/BodyHistory";
 import { BlockToolbar } from "./BlockToolbar";
 import { StyleRef } from "@/core/domain/model/Vocabulary";
 
@@ -200,13 +201,37 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
   );
 }
 
+/** What changes the body is left out while it is only read. */
+const EmbedActions = (props: BlockProps & { history: boolean; onHistory: () => void }) => {
+  const readOnly = useReadOnly();
+  return (
+    <>
+      <button class={cn(actionClass, "aria-expanded:bg-link/20 aria-expanded:text-link")}
+        type="button"
+        aria-expanded={props.history ? "true" : "false"}
+        onClick={() => props.onHistory()}
+      >
+        履歴
+      </button>
+      <Show when={!readOnly()}>
+        <ButtonMutation class={actionClass}
+          onApply={() => props.operation.send([Annotate.removeBlock(props.document, props.block.id)])}
+        >
+          セクションを外す
+        </ButtonMutation>
+        <AddBefore document={props.document} previous={props.previous} operation={props.operation} />
+      </Show>
+    </>
+  );
+};
+
 /**
  * A referent already on the way down, the one whose body this is included, is not shown again, so that a cycle of
  * embeds stops at its first repeat.
  */
 function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" }> }) {
-  const readOnly = useReadOnly();
   const revision = createRevision((listener) => props.session.subscribe(listener));
+  const [history, setHistory] = createSignal(false);
   const cycle = () => props.ancestors.includes(props.block.referent);
   useAggregate(() => (cycle() ? undefined : { kind: "referent", id: props.block.referent }));
   const state = createMemo(() => {
@@ -214,30 +239,21 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
     return props.session.view({ kind: "referent", id: props.block.referent }) as { deleted: boolean } | undefined;
   });
   return (
-    <BlockToolbar
-      class={cn(
-        blockRowClass,
-        "data-[editable]:cursor-pointer",
-        "pl-2 border-l-2 border-dim/30 data-[editable]:hover:border-dim/60 focus:border-link/60 outline-none",
-      )}
-      data-editable={readOnly() ? undefined : ""}
-      enabled={!readOnly()}
+    <BlockToolbar class={cn(blockRowClass, "cursor-pointer pl-2 border-l-2 border-dim/30 focus:border-link/60 hover:border-dim/60 outline-none")}
+      enabled
       focusable
       data-testid="embed-block"
-      actions={(
-        <>
-          <ButtonMutation class={actionClass}
-            onApply={() => props.operation.send([Annotate.removeBlock(props.document, props.block.id)])}
-          >
-            セクションを外す
-          </ButtonMutation>
-          <AddBefore document={props.document} previous={props.previous} operation={props.operation} />
-        </>
-      )}
+      actions={<EmbedActions {...props} history={history()} onHistory={() => setHistory((open) => !open)} />}
     >
       <section class={blockRowClass}
         aria-label={(revision(), Referents.nameOfId(props.session, props.block.referent)) ?? "セクション"}
       >
+        <Show when={history()}>
+          <BodyHistory class="cursor-auto col-start-2 font-normal"
+            session={props.session}
+            referent={props.block.referent}
+          />
+        </Show>
         <Switch>
           <Match when={cycle()}>
             <p class="col-start-2 text-sm text-dim">このセクションはすでに上に表示されているため、ここには表示しません</p>

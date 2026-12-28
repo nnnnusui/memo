@@ -25,6 +25,7 @@ import { ReferentSearch } from "./ReferentSearch";
 import { useRelationGraph, type RelationGraphReader } from "./relation/useRelationGraph";
 import { OperationNote, useOperation, type Operation } from "./operation";
 import { BodyView } from "./document/BodyView";
+import { BodyHistory, HistoryToggle } from "./history/BodyHistory";
 import { useAggregate, useAggregates, useDetails, useWatch } from "./subscription";
 import { LinkKind, ReferentKind } from "@/core/domain/model/Vocabulary";
 
@@ -228,6 +229,7 @@ function DetailBody(props: {
   });
   const graph = useRelationGraph(workspace);
   const readOnly = useReadOnly();
+  const [history, setHistory] = createSignal(false);
   // Changing, removing and adding the referent's relations, which shows below its list.
   const relationOperation = useOperation(props.session);
   const focus = useRelationFocus();
@@ -276,7 +278,13 @@ function DetailBody(props: {
       </Show>
 
       <section class="flex flex-col gap-2">
-        <h4 class="font-bold text-sm text-dim">詳細</h4>
+        <div class="flex items-center gap-2">
+          <h4 class="font-bold text-sm text-dim">詳細</h4>
+          <HistoryToggle open={history()} onToggle={() => setHistory((open) => !open)} />
+        </div>
+        <Show when={history()}>
+          <BodyHistory session={props.session} referent={props.referent} />
+        </Show>
         <Show when={details.known() && details.document() === undefined}
           fallback={<BodyView session={props.session} referent={props.referent} depth={1} ancestors={[]} onOpen={props.onOpen} />}
         >
