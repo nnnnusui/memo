@@ -133,6 +133,7 @@ The command bus asks the policy about each command before handling it. Every ID 
 | Grace period | How long a released stream stays subscribed, so a view opened again is not read anew | `defaultGrace` |
 | Editable text | A text chunk's text, edited in place with its annotations shown | `EditableText` |
 | Run | Characters of the shown text covered by the same marks and of the same edit status | `Item` in `EditableText` |
+| Failed read | What a client keeps failing to read, so that it shows something old or nothing, told in its place and in a toast until it is read or dismissed | `ClientSession.failedReads`, `ReadFailureNote` |
 | Edit status | Whether the client's own edit of a text is pending or rejected, shown where it is in the text | `EditStatus` |
 | Annotation status | Whether the client's own link from text is pending or rejected, shown on its mark | `MarkStatus`, `TextMark.status` |
 | Status-only | What the text shows for an edit's status alone, such as a rejected write: not editable and not part of the text | `data-status-only` |

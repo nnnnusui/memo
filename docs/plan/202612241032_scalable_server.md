@@ -82,7 +82,8 @@ Access DO(accessId): grants ─outbox─▶ its Projection DO ─▶ the Project
   then reads its state at a revision (the projection), drops the pushed events at or before that revision and applies
   the later ones. A projection read after subscribing is at least as new as the stream was when the subscription
   began, so every later event is pushed. A gap in revisions, as a push is best effort, makes the client read the
-  projection again by itself; only when that keeps failing is the reader asked to reload. The answers of discovery
+  projection again by itself; when that keeps failing, the reader is told and may read
+  again at once. The answers of discovery
   queries are subscribed to the same way, as the inbound references of a DO. Reading the projection is authorized at
   the Projection DO, by its copy of the assignment and the grants of the `Access` as the query side holds them.
 - **The answers of discovery queries are not filtered by what the reader may read:** an answer names the IDs that
@@ -103,7 +104,6 @@ Access DO(accessId): grants ─outbox─▶ its Projection DO ─▶ the Project
 ## Remaining Work
 
 - A deployment, with the web served from the origin of the worker.
-- Asking the reader to reload when reading the projection again keeps failing.
 
 ## Open
 

@@ -16,6 +16,7 @@ import { WorkspaceMenu } from "@/web/ui/account/WorkspaceMenu";
 import { Id } from "@/web/ui/id";
 import { LayoutPersistence } from "@/web/ui/layout";
 import { NotebookView } from "@/web/ui/notebook/NotebookView";
+import { useReadFailureToast } from "@/web/ui/ReadFailure";
 import { SubscriptionProvider, useSubscriptions, useWatch } from "@/web/ui/subscription";
 import { ToastProvider } from "@/web/ui/toast/Toasts";
 
@@ -114,6 +115,7 @@ function SignedIn(props: SignedInProps) {
 function OpenWorkspace(props: SignedInProps & { storeSamples: () => Promise<WorkspaceId> }) {
   const session = useSubscriptions();
   const { id } = props.user;
+  useReadFailureToast(() => session, () => "読み込みの失敗");
   const accesses = useWatch(() => ({ kind: "workspacesOf", user: id }));
   // One made here is shown before the server lists it.
   const [made, setMade] = createSignal<readonly WorkspaceId[]>([]);

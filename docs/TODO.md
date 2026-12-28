@@ -30,7 +30,7 @@ Remaining work, grouped by area: features, UX, infrastructure, and the server.
 
 ## Server
 
-- Asking the reader to reload when reading a topic again keeps failing; the client tries again without telling.
+- Telling that commands cannot be sent, which show as pending while the client tries again.
 - A deployment of `@/worker` with the web, by the [scalable server](plan/202612241032_scalable_server.md).
 - Fewer round trips for chained reads, such as a relation map or the role on a text, which wait for one subscription after another.
 - Finding the loss of the last push of a stream without waiting for its next event.

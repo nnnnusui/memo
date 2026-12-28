@@ -9,6 +9,7 @@ import type { Actor } from "@/shared/core/es/Actor";
 import { Command, streamOf, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
 
 import type { ServerMessage } from "@/core/app/common/Connection";
+import type { Topic } from "@/core/app/common/Topic";
 
 import type { Server } from "./Server";
 
@@ -127,6 +128,15 @@ export type ClientSession = {
    * such as in a toast. Returns the function that stops it.
    */
   onRejected: (listener: (rejection: Rejection) => void) => () => void;
+  /**
+   * The topics, streams and answers of queries, that keep failing to be read, so what shows of them may be missing or
+   * old, without those dismissed. They are read again until that succeeds, which takes them out.
+   */
+  failedReads: () => ReadonlySet<Topic>;
+  /** Reads the failing topics again now. None counts as failing until that fails too. */
+  retryReads: () => void;
+  /** Leaves `topics` out of `failedReads` until they were read, or are retried. */
+  dismissReads: (topics: Iterable<Topic>) => void;
   online: () => boolean;
   setOnline: (online: boolean) => void;
   latency: () => number;
@@ -380,10 +390,21 @@ export const connectClient = (
     if (transit.length > 0) transitTimer = setTimeout(arrive, transit[0]!.due - Date.now());
   };
 
+  let failing: ReadonlySet<Topic> = new Set();
+  let dismissed: ReadonlySet<Topic> = new Set();
+  // The same set between changes.
+  let failedReads: ReadonlySet<Topic> = failing;
+  const setFailing = (next: ReadonlySet<Topic>, nextDismissed: ReadonlySet<Topic>) => {
+    failing = next;
+    dismissed = new Set([...nextDismissed].filter((topic) => next.has(topic)));
+    failedReads = new Set([...next].filter((topic) => !dismissed.has(topic)));
+    changedSoon();
+  };
+
   const connection = server.connect(actor, (message) => {
     transit.push({ due: Date.now() + latency, message });
     transitTimer ??= setTimeout(arrive, latency);
-  });
+  }, (topics) => setFailing(topics, dismissed));
 
   const keyOf = (query: DiscoveryQuery) => JSON.stringify(query);
 
@@ -543,6 +564,12 @@ export const connectClient = (
       rejectionListeners.add(listener);
       return () => rejectionListeners.delete(listener);
     },
+    failedReads: () => failedReads,
+    retryReads: () => {
+      setFailing(failing, new Set());
+      connection.retry?.();
+    },
+    dismissReads: (topics) => setFailing(failing, new Set([...dismissed, ...topics])),
     pendingCount: () => [...replicas.values()].reduce((count, replica) => count + replica.pending.length, 0),
     rejections: () => rejections,
     online: () => online,

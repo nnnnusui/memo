@@ -9,7 +9,8 @@ import type { ClientSession } from "@/web/sync/ClientSession";
 import { AccessPanel } from "./AccessPanel";
 import { describeRejection } from "./describeRejection";
 import { ReferentDetail } from "./ReferentDetail";
-import { useRejectionToasts } from "./toast/RejectionToasts";
+import { useReadFailureToast } from "./ReadFailure";
+import { clientName, useRejectionToasts } from "./toast/RejectionToasts";
 import { RelationFocusProvider, useRelationFocus } from "./relation/RelationFocus";
 import { RelationMapPanel } from "./relation/RelationMapPanel";
 import { RelationSidePanel } from "./relation/RelationSidePanel";
@@ -35,6 +36,7 @@ export function ClientPane(props: {
   onSignAs: (name: string | undefined) => void;
 }) {
   useRejectionToasts(() => props.session);
+  useReadFailureToast(() => props.session, () => clientName(props.session));
   const revision = createRevision((listener) => props.session.subscribe(listener));
   const [signInName, setSignInName] = createSignal("");
   const [opened, setOpened] = createSignal<ReferentId>();

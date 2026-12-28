@@ -1,7 +1,7 @@
 import { createContext, createMemo, For, Match, onSettled, Show, Switch, useContext, type ParentProps } from "solid-js";
 
 import type { Block, DocumentState } from "@/core/domain/model/Document";
-import type { BlockId, DocumentId, ReferentId, TextChunkId } from "@/core/domain/id";
+import { Details, type BlockId, type DocumentId, type ReferentId, type TextChunkId } from "@/core/domain/id";
 import { cn } from "@/web/fn/cn";
 import { useReadOnly } from "@/web/fn/context/ReadOnly";
 import { createRevision } from "@/web/fn/createRevision";
@@ -11,6 +11,7 @@ import type { ClientSession } from "@/web/sync/ClientSession";
 
 import { ButtonMutation } from "../ButtonMutation";
 import { OperationNote, useOperation, type Operation } from "../operation";
+import { ReadFailureNote } from "../ReadFailure";
 import { useAggregate, useDetails } from "../subscription";
 import { TextChunkView } from "../TextChunkView";
 import { BlockToolbar } from "./BlockToolbar";
@@ -265,7 +266,10 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
             />
           </Match>
           <Match when={true}>
-            <p class="col-start-2 text-sm text-dim">セクションを読み込んでいます</p>
+            <div class="col-start-2 flex flex-col gap-1">
+              <p class="text-sm text-dim">セクションを読み込んでいます</p>
+              <ReadFailureNote session={props.session} topics={[`referent:${props.block.referent}`]} />
+            </div>
           </Match>
         </Switch>
       </section>
@@ -308,6 +312,10 @@ export function BodyView(props: {
         data-nested={props.ancestors.length === 0 ? undefined : ""}
         {...{ [bodyRootAttribute]: props.ancestors.length === 0 ? "" : undefined }}
       >
+        <ReadFailureNote class="col-start-2"
+          session={props.session}
+          topics={[`referent:${props.referent}`, `document:${Details.of(props.referent)}`]}
+        />
         <For each={blocks()}
           keyed={(block) => block.id}
           fallback={<p class="col-start-2 text-sm text-dim">{details.known() ? "本文はまだありません" : "本文を読み込んでいます"}</p>}

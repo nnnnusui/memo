@@ -15,6 +15,7 @@ import { AnnotatePanel } from "./AnnotatePanel";
 import { ReferentTip } from "./ReferentTip";
 import { describeRejection } from "./describeRejection";
 import { EditableText } from "./editable/EditableText";
+import { ReadFailureNote } from "./ReadFailure";
 import type { StatusActions } from "./RejectionActions";
 import { useAggregate, useAggregates, useWatch } from "./subscription";
 import { useEditMode } from "./EditScope";
@@ -34,7 +35,7 @@ const markStatusOf = (session: ClientSession, link: LinkState): MarkStatus | und
 /**
  * One text chunk to edit and annotate: its text, edited in place with tooltips on its annotated spans, and below it the
  * annotate panel for a selection, which works while the text is read as long as the user may write. The client's own
- * pending and rejected edits are shown in the text. The main text and the details of a referent are both shown this
+ * pending and rejected edits are shown in the text, and below it that it cannot be read. The main text and the details of a referent are both shown this
  * way. It reads the text chunk, the links on it, and the referents of its marks, while it is shown.
  */
 export function TextChunkView(props: {
@@ -112,6 +113,7 @@ export function TextChunkView(props: {
         onAnnotate={select}
         onBackspaceEmpty={props.onBackspaceEmpty}
       />
+      <ReadFailureNote session={props.session} topics={[`textChunk:${props.chunk}`, `linksOfChunk:${props.chunk}`]} />
       <Show when={span()}>
         {(current) => (
           <ReadOnly value={annotateReadOnly}>

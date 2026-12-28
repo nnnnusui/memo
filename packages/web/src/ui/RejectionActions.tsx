@@ -13,7 +13,7 @@ export type StatusActions = {
 };
 
 /** The size of a small button of `RejectionActions`, set by its `data-small`. */
-const smallButton = "data-[small]:p-0.5 data-[small]:rounded disabled:opacity-40";
+export const smallButton = "data-[small]:p-0.5 data-[small]:rounded disabled:opacity-40";
 
 /**
  * The icon buttons of a rejected edit: send it again, in the warning color, and discard it, dimmed. Each fills its half

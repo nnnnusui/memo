@@ -7,7 +7,7 @@ import { Command } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
 import type { Socket } from "./Network";
-import { createWorkerServer } from "./WorkerServer";
+import { createWorkerServer, toldAfter } from "./WorkerServer";
 
 type Sent = { path: string; body: { topics: Topic[]; command: { metadata: { idempotencyKey: string } } } };
 
@@ -191,5 +191,99 @@ describe("a server reached on a session", () => {
     await vi.advanceTimersByTimeAsync(300);
     expect(still.onEnded).not.toHaveBeenCalled();
     expect(still.opened).toHaveLength(2);
+  });
+});
+
+describe("reading that keeps failing", () => {
+  /** A connection to a server that fails every request about one of `broken`, with what it tells keeps failing. */
+  const flaky = (topics: readonly string[], broken: Set<string>) => {
+    const requests: string[][] = [];
+    const sockets: Socket[] = [];
+    const told: string[][] = [];
+    const messages: ServerMessage[] = [];
+    const connection = createWorkerServer({
+      fetch: async (_, init) => {
+        const { topics } = JSON.parse(init?.body as string) as { topics: Topic[] };
+        requests.push(topics);
+        if (topics.some((topic) => broken.has(topic))) return new Response(null, { status: 500 });
+        return Response.json(topics.map((topic) => ({ topic, read: stateAt(1) })));
+      },
+      open: () => {
+        const socket: Socket = { send: () => {}, close: () => {}, onopen: null, onclose: null, onmessage: null };
+        sockets.push(socket);
+        return socket;
+      },
+    }).connect(Actor.user("A"), (message) => messages.push(message), (failing) => told.push([...failing]));
+    connection.subscribe(topics.map((each) => ({ stream: each, after: 0 })));
+    return { connection, requests, sockets, told, messages };
+  };
+  const many = Array.from({ length: 30 }, (_, index) => `workspace:${index}`);
+
+  it("is told of the topic that fails alone, while the others asked for with it are read", async () => {
+    const { requests, sockets, told, messages, connection } = flaky(many, new Set(["workspace:7"]));
+    sockets[0]!.onopen!();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(requests[0]).toEqual(many);
+    expect(messages).toHaveLength(29);
+    expect(told).toEqual([]);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(told).toEqual([["workspace:7"]]);
+
+    // Another topic does not wait for the one that fails.
+    connection.subscribe([{ stream: "workspace:new", after: 0 }]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(messages).toHaveLength(30);
+  });
+
+  it("tries again by itself, and tells once the topic was read", async () => {
+    const broken = new Set([stream]);
+    const { sockets, told, messages } = flaky([stream], broken);
+    sockets[0]!.onopen!();
+    await vi.advanceTimersByTimeAsync(5000);
+    broken.clear();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(told).toEqual([[stream], []]);
+    expect(revisionsOf(messages)).toEqual(["=1"]);
+  });
+
+  it("reads at once when retried, and tells again when that fails too", async () => {
+    const broken = new Set([stream]);
+    const { connection, requests, sockets, told, messages } = flaky([stream], broken);
+    sockets[0]!.onopen!();
+    await vi.advanceTimersByTimeAsync(5000);
+    const before = requests.length;
+    connection.retry!();
+    expect(told).toEqual([[stream], []]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(requests).toHaveLength(before + 1);
+    expect(told).toEqual([[stream], [], [stream]]);
+    broken.clear();
+    connection.retry!();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(revisionsOf(messages)).toEqual(["=1"]);
+    // The delayed try it was waiting for is not made as well.
+    const after = requests.length;
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(requests).toHaveLength(after);
+    connection.close();
+  });
+
+  it("is told of every topic while the server cannot be reached, and retrying opens the socket at once", async () => {
+    const { connection, sockets, told, messages } = flaky([stream, "workspace:x"], new Set());
+    for (let failed = 0; failed < toldAfter; failed++) {
+      expect(told).toEqual([]);
+      sockets.at(-1)!.onclose!();
+      await vi.advanceTimersByTimeAsync(failed === toldAfter - 1 ? 1 : 2000);
+    }
+    expect(told).toEqual([[stream, "workspace:x"]]);
+    const before = sockets.length;
+    connection.retry!();
+    expect(sockets).toHaveLength(before + 1);
+    sockets.at(-1)!.onopen!();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(messages).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(sockets).toHaveLength(before + 1);
+    expect(told.at(-1)).toEqual([]);
   });
 });
