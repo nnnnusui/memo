@@ -1,6 +1,6 @@
 import { startCommandSide } from "@/command/CommandSide";
 import type { Connection, ServerMessage } from "@/core/app/common/Connection";
-import { createQuerySide } from "@/query/QuerySide";
+import { createQuerySide, type QuerySide } from "@/query/QuerySide";
 import type { DispatchResult } from "@/shared/core/app/server/CommandBus";
 import { createGuestRegistry, type GuestSession } from "@/shared/core/app/server/Guests";
 import type { Actor } from "@/shared/core/es/Actor";
@@ -19,6 +19,7 @@ export type LocalServer = {
    */
   signInAsGuest: (token: string | undefined) => GuestSession;
   connect: (actor: Actor, deliver: (message: ServerMessage) => void) => Connection;
+  history: QuerySide["history"];
   /** Starts with every event stored so far. */
   follow: (listener: ServerListener) => () => void;
   log: () => readonly StoredEvent[];
@@ -41,6 +42,7 @@ export const startLocalServer = (): LocalServer => {
     dispatch: command.dispatch,
     signInAsGuest: (token) => guests.resume(token),
     connect: query.connect,
+    history: query.history,
     follow: (listener) => {
       listener([...log]);
       listeners.add(listener);
