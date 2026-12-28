@@ -1,7 +1,10 @@
 import { createValidate, type tags } from "typia";
 
 import { aggregates } from "@/core/app/common/aggregates";
+import type { HistoryRequest } from "@/core/app/common/HistoryRequest";
 import { isAnswerKind, type Topic, type TopicRead } from "@/core/app/common/Topic";
+import type { DocumentId } from "@/core/domain/id";
+import type { HistoryCursor } from "@/core/domain/readModel/History";
 import { Actor } from "@/shared/core/es/Actor";
 import { targetOf, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
 import { Id } from "@/shared/type/struct/Id";
@@ -95,6 +98,20 @@ const handleTopics = async (request: Request, env: Env, actor: Actor, path: stri
   return new Response(null, { status: 204 });
 };
 
+const validateHistory = createValidate<{
+  document: string;
+  before?: HistoryCursor;
+  limit: number & tags.Type<"uint32"> & tags.Minimum<1> & tags.Maximum<100>;
+}>();
+
+const handleHistory = async (request: Request, env: Env, actor: Actor): Promise<Response> => {
+  const body = validateHistory(await request.json().catch(() => undefined));
+  if (!body.success || !Id.is(body.data.document)) return refuse(400, { kind: "invalid" });
+  const asked: HistoryRequest = { ...body.data, document: body.data.document as DocumentId };
+  const page = await projectionOf(env, asked.document).history(asked, actor);
+  return page ? Response.json(page) : refuse(404, { kind: "notFound" });
+};
+
 const handleConnect = async (request: Request, env: Env, session: Session | undefined, params: URLSearchParams): Promise<Response> => {
   if (request.headers.get("Upgrade") !== "websocket") return refuse(426, { kind: "webSocketOnly" });
   const connection = params.get("connection") ?? "";
@@ -163,6 +180,8 @@ const handleAccount = async (request: Request, env: Env, route: string, session:
  * - `POST /subscribe` with `{ connection, topics }` answers what each topic is now, as `[{ topic, read }]`, and has the
  *   later changes pushed. `POST /read` answers the same without subscribing.
  * - `POST /unsubscribe` with `{ connection, topics }` ends it.
+ * - `POST /history` with a `HistoryRequest` answers the `HistoryPage` of the document, and 404 for one the actor may not
+ *   read. `limit` is 100 at most.
  * - `GET /streams/<kind>/<id>` answers the state and the facts of a stream, and 404 for one the actor may not read, as
  *   for one that does not exist.
  */
@@ -196,6 +215,7 @@ export default {
     if (answer) return answer;
     if (route === "POST /command") return handleCommand(request, env, actor);
     if (["POST /subscribe", "POST /unsubscribe", "POST /read"].includes(route)) return handleTopics(request, env, actor, pathname);
+    if (route === "POST /history") return handleHistory(request, env, actor);
     const [, kind, id] = /^\/streams\/([^/]+)\/([^/]+)$/.exec(pathname) ?? [];
     if (request.method === "GET" && kind !== undefined && id !== undefined) return handleRead({ kind, id }, env, actor);
     return refuse(404, { kind: "notFound" });

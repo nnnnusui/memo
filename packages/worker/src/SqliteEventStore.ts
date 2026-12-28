@@ -24,6 +24,8 @@ export type SqliteEventStore = EventStore & {
   load: Loader;
   /** As many events after revision `after` as one call over RPC holds. */
   page: (stream: string, after: number) => StoredEvent[];
+  /** As `page`, before revision `before` or the end of the stream, the latest first. */
+  pageBefore: (stream: string, before: number | undefined) => StoredEvent[];
   lane: (name: string) => Lane;
 };
 
@@ -103,6 +105,10 @@ export const createSqliteEventStore = (p: {
     },
     page: (stream, after) => pageOf(sql.exec<EventRow>(
       "SELECT json FROM events WHERE stream = ? AND revision > ? ORDER BY revision LIMIT ?", stream, after, page.events,
+    )),
+    pageBefore: (stream, before) => pageOf(sql.exec<EventRow>(
+      "SELECT json FROM events WHERE stream = ?1 AND (?2 IS NULL OR revision < ?2) ORDER BY revision DESC LIMIT ?3",
+      stream, before ?? null, page.events,
     )),
     lane: (name) => {
       sql.exec("INSERT OR IGNORE INTO lanes (name, seq, failures) VALUES (?, 0, 0)", name);

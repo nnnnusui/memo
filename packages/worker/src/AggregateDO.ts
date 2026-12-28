@@ -95,6 +95,10 @@ export class AggregateDO extends DurableObject<Env> implements AggregateRpc {
     return { events, pieces: this.pieces.placedIn(events) };
   }
 
+  async eventsBefore(stream: string, before: number | undefined): Promise<StoredEvent[]> {
+    return this.store.pageBefore(stream, before);
+  }
+
   /** Never throws, as the platform gives an alarm up after a few failures. */
   override async alarm(): Promise<void> {
     const results = await Promise.all([this.runEffects(), this.runProjection()]);
