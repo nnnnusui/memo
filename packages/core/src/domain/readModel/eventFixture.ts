@@ -4,7 +4,7 @@ import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
 const revisions = new Map<string, number>();
 
-/** A stored event of `stream`, numbered after the ones made before it for the same stream. */
+/** Numbered after the ones made before it for the same stream. */
 export const event = (stream: string, kind: string, payload: unknown, actor: Actor = Actor.user("alice")): StoredEvent => {
   const revision = (revisions.get(stream) ?? 0) + 1;
   revisions.set(stream, revision);
@@ -17,15 +17,13 @@ export const event = (stream: string, kind: string, payload: unknown, actor: Act
   };
 };
 
-/** Starts the numbering of every stream again. */
 export const resetRevisions = () => revisions.clear();
 
 const uuids = new Map<string, string>();
 const names = new Map<string, string>();
 
 /**
- * A UUID v7 that stands for `name`, the same one each time, for specs whose IDs must be UUIDs, such as a referent whose
- * details `Details` finds; `nameOf` reads the name back, so what a spec shows stays readable.
+ * The same one each time, for specs whose IDs have to be UUIDs. `nameOf` reads the name back.
  * @example
  *   uuidOf("memo"); // "00000000-0000-7000-8000-000000000001", the first name asked for
  */
@@ -38,5 +36,5 @@ export const uuidOf = (name: string): string => {
   return id;
 };
 
-/** The name `uuidOf` gave `id`, whatever its version digit, or `id` itself when it gave none. */
+/** Whatever the version digit of `id`. `id` itself when it stands for no name. */
 export const nameOf = (id: string): string => names.get(`${id.slice(0, 14)}7${id.slice(15)}`) ?? id;

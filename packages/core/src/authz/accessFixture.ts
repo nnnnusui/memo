@@ -11,15 +11,15 @@ import { Assignment, type AssignmentState } from "./Assignment";
 import { assignmentChangesOf, type AssignmentReader } from "./AssignmentChanges";
 import type { PolicyContext } from "./Policy";
 
-/** The referents of the specs that have details, or whose details a spec creates: their IDs must be UUIDs. */
+/** The referents that have details, or whose details a spec creates: their IDs have to be UUIDs. */
 const described = ["m", "c", "t", "o", "g", "sec", "tsec", "mn", "tn", "cn", "gn", "zz", "pm"] as const;
 
-/** The documents of the specs, by the referent whose details each holds. */
+/** By the referent whose details each holds. */
 const documents: Readonly<Record<string, (typeof described)[number]>> = {
   d: "m", cd: "c", td: "t", e: "o", gd: "g", sd: "sec", tsd: "tsec", mnd: "mn", tnd: "tn", cnd: "cn", gnd: "gn", zzd: "zz", pd: "pm",
 };
 
-/** The workspaces of the specs, whose accesses are named after them: `wa` is that of `w`. */
+/** Their accesses are named after them: `wa` is that of `w`. */
 const workspaces = ["w", "v", "z"] as const;
 
 const ids = new Map<string, string>([
@@ -30,14 +30,12 @@ const ids = new Map<string, string>([
 ]);
 
 /**
- * The ID a spec names `name` by: a UUID for a workspace, a referent with details, and the access and the document
- * whose IDs are derived from theirs, and `name` itself for anything else, so the specs read by names.
+ * A UUID where the specs need one, for an ID that another is derived from and for the derived one, and `name` itself
+ * for anything else.
  */
 export const id = (name: string): string => ids.get(name) ?? name;
 
-/**
- * `value` with every name `id` knows replaced by its ID, in strings, arrays and objects, and in `kind:name` streams.
- */
+/** Replaces every name `id` knows by its ID, in strings, arrays and objects, and in `kind:name` streams. */
 export const resolve = <T>(value: T): T => {
   if (typeof value === "string") {
     const at = value.indexOf(":");
@@ -50,19 +48,14 @@ export const resolve = <T>(value: T): T => {
   return value;
 };
 
-/** A stored event of the specs, its stream and payload written by names. */
 export const event = (stream: string, kind: string, payload: unknown, actor?: Actor): StoredEvent =>
   storedEvent(resolve(stream), kind, resolve(payload), actor);
 
-/** The states that `events` leave: the accesses and the assignments, by ID. */
 export type Accesses = { access: Map<string, AccessState>; assignment: Map<string, AssignmentState> };
 
 const entities = { access: Access, assignment: Assignment } as unknown as Record<keyof Accesses, AnyAggregate>;
 
-/**
- * The accesses and assignments that `events` leave: the events of either among them, and the changes each event leads
- * to, handled as the effects of the command bus would be.
- */
+/** Handles the changes that each event leads to, as the effects of the command bus. */
 export const accessesOf = async (events: readonly StoredEvent[]): Promise<Accesses> => {
   const states: Accesses = { access: new Map(), assignment: new Map() };
   const take = async (stored: StoredEvent): Promise<void> => {
@@ -83,22 +76,20 @@ export const accessesOf = async (events: readonly StoredEvent[]): Promise<Access
   return states;
 };
 
-/** Reads `states` as the changes an event leads to do. */
 export const readerOf = (states: Accesses): AssignmentReader => ({
   assignment: async (target) => states.assignment.get(target),
   followersOf: (target, access) =>
     [...states.assignment].filter(([, state]) => state.follows === target && state.access === access).map(([follower]) => follower),
 });
 
-/** Loads the assignments and accesses of `events`. */
 export const loaderOf = async (events: readonly StoredEvent[]): Promise<PolicyContext["load"]> => {
   const states = await accessesOf(events);
   return { assignment: async (target) => states.assignment.get(target), access: async (target) => states.access.get(target) };
 };
 
 /**
- * A workspace `w` that alice created and owns, where bob is a commenter, with a memo `m` whose text is the document
- * `d` and its text chunk `s`. Bob comments on `d`: the comment `c`, its details `cd` with the text chunk `cs`, and the
+ * Alice created and owns the workspace `w`, where bob is a commenter, with the memo `m`, whose text is the document `d`
+ * with the text chunk `s`. Bob comments on `d`: the comment `c`, its details `cd` with the text chunk `cs`, and the
  * link `l` from the text of `s` to `c`.
  */
 export const sampleEvents = (): StoredEvent[] => {

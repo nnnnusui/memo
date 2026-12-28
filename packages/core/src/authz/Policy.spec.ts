@@ -3,23 +3,26 @@ import { describe, expect, it } from "vitest";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command } from "@/shared/core/es/runtime/Command";
 
-
 import { event, id, loaderOf, resolve, sampleEvents } from "./accessFixture";
 import { canRead, createPolicy } from "./Policy";
 
 /**
- * The sample of `sampleEvents`, where alice owns `w` and bob is a commenter who commented on `d`, the text of the
- * memo `m` (comment `c`, its details text chunk `cs`, link `l`), with carol as annotator, dave as editor, eve with no
- * role, a topic `t` that alice created with its details text chunk `ts`, and a text chunk `x` in the text of the memo
- * `o` of another workspace `v` that only alice can write in, which everyone, guests included, may comment on. The
- * guest `guest-1` commented on `e` (comment `g`, its details text chunk `gs`). The section `sec` belongs to `d`, with
- * the text chunk `ss` in its body `sd`, and `tsec` to the details of `t`, with `tss` in `tsd`. The referents `mn`,
- * `tn`, `cn` and `gn`, a memo, a topic, bob's comment and the guest's, have no details yet: theirs would be `mnd`,
- * `tnd`, `cnd` and `gnd`. `zzd` would be the details of `zz`, which does not exist. Only alice can read the workspace
- * `z` and its topic `zr`. Names stand for IDs, as `resolve` gives them. A name that starts with `guest-` names
- * a guest; `user:guest-1` is a signed-in user who happens to have the same name.
+ * The sample of `sampleEvents`, with more actors: alice owns `w`, bob is a commenter, carol an annotator, dave an
+ * editor, and eve has no role.
  *
- * An outcome of `domain` is a command passed on to the rule of its aggregate, which `Checks` decides.
+ * - Bob commented on `d`, the text of the memo `m`: the comment `c`, its details text chunk `cs`, the link `l`.
+ * - Alice created the topic `t`, with its details text chunk `ts`.
+ * - The section `sec` belongs to `d`, with the text chunk `ss` in its body `sd`, and `tsec` to the details of `t`, with
+ *   `tss` in `tsd`.
+ * - `mn`, `tn`, `cn` and `gn`, a memo, a topic, bob's comment and the guest's, have no details yet: theirs would be
+ *   `mnd`, `tnd`, `cnd` and `gnd`. `zzd` would be the details of `zz`, which does not exist.
+ * - In the workspace `v`, only alice writes and everyone may comment: `x` is a text chunk in the text of its memo `o`,
+ *   and the guest `guest-1` commented on `e`, by the comment `g` with its details text chunk `gs`.
+ * - Only alice can read the workspace `z` and its topic `zr`.
+ *
+ * Names stand for IDs, as `resolve` gives them. `guest-1` names a guest, and `user:guest-1` a signed-in user of the
+ * same name.
+ * An outcome of `domain` is a command passed on to the rule of its aggregate.
  */
 const base = sampleEvents();
 const guest = Actor.anonymous("guest-1");

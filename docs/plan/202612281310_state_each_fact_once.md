@@ -28,7 +28,7 @@ two to four times.
 
 1. [x] `@/command` and `@/query`
 2. [x] `@/shared` and `develop`
-3. [ ] `@/core` and `@/server`
+3. [x] `@/core` and `@/server`
 4. [ ] `@/worker`
 5. [ ] `@/web`, the larger half, by folder
 6. [ ] `@/eslint-plugin-jsx-class`

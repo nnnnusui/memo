@@ -9,7 +9,6 @@ export type MoveState = {
   target: TextChunkId;
   spans: Span[];
   after: CharRef | null;
-  /** The kinds of the moved lines, carried to the target. */
   lineStyles: Record<string, LineStyle>;
   phase: "placing" | "completing" | "done" | "failed";
   error?: unknown;
@@ -17,21 +16,17 @@ export type MoveState = {
 
 export type MoveStep = { state: MoveState | undefined; commands: ProcessCommand[] };
 
-/** The idempotency keys of the steps of move `moveId`. */
 const placeKey = (moveId: MoveId) => `${moveId}/place`;
 const completeKey = (moveId: MoveId) => `${moveId}/complete`;
 
 /**
- * The cross-chunk move, as a pure process manager: given its state and an input, it returns the next state and the
- * commands to send. A runner outside the domain sends them and feeds back the results.
- *
- * The text is placed in the target before it is removed from the source, so a failure in between leaves it in both
+ * The text is placed in the target before it is removed from the source, so that a failure in between leaves it in both
  * text chunks instead of in neither.
  *
- * ```text
- * source: moveOutBegun ─▶ target: placeRange ─▶ rangePlaced ─▶ source: completeMoveOut ─▶ rangeMovedOut (done)
+ *   ```text
+ *   source: moveOutBegun ─▶ target: placeRange ─▶ rangePlaced ─▶ source: completeMoveOut ─▶ rangeMovedOut (done)
  *                                     └─ rejected (failed; the source was never changed)
- * ```
+ *   ```
  */
 const step = (state: MoveState | undefined, input: ProcessInput): MoveStep => {
   if (input.kind === "rejected") {
@@ -70,7 +65,6 @@ const step = (state: MoveState | undefined, input: ProcessInput): MoveStep => {
   return { state, commands: [] };
 };
 
-/** The move that `input` belongs to, if any. */
 const correlate = (input: ProcessInput): string | undefined => {
   if (input.kind === "rejected") return input.correlationId;
   const payload = input.event.payload as { moveId?: string } | undefined;

@@ -7,7 +7,6 @@ import { StandardSchema } from "@/shared/type/struct/StandardSchema";
 
 import { aggregates } from "./aggregates";
 
-/** The issues the validator of the aggregate `kind` gives for `command`. */
 const issuesOf = (kind: string, command: unknown) => {
   const validate = aggregates[kind]?.validate;
   if (!validate) throw new Error(`No validator for ${kind}`);

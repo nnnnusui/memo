@@ -10,7 +10,7 @@ import { startLocalServer } from "./LocalServer";
 
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-/** A server with a workspace that alice owns, a document in it, and two text chunks, `s` written and `t` empty. */
+/** Alice owns the workspace of a document with two text chunks, `s` written and `t` empty. */
 const setup = async () => {
   const server = startLocalServer();
 
@@ -34,7 +34,6 @@ const setup = async () => {
   await send({ kind: "textChunk", id: s }, "writeText", { piece, after: null });
   await send({ kind: "textChunk", id: t }, "create", { id: t, document });
 
-  /** A connection of `user`, with the messages it has received. */
   const connect = (user: string) => {
     const received: ServerMessage[] = [];
     const connection = server.connect(Actor.user(user), (message) => received.push(message));

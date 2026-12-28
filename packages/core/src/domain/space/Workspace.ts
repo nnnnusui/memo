@@ -2,10 +2,6 @@ import { DomainEntity } from "@/shared/core/es/DomainEntity";
 
 import type { WorkspaceId } from "../id";
 
-/**
- * The container of the documents and referents of a group of people. Who may do what in it is kept by access control,
- * not here.
- */
 export type WorkspaceState = { id: WorkspaceId; name: string };
 
 export type WorkspaceError = { kind: "emptyName" };
@@ -30,7 +26,6 @@ const Present = DomainEntity.on<WorkspaceState>()(({ apply }) => ({
       : { ok: false, error: { kind: "emptyName" } }),
 }));
 
-/** */
 export const Workspace = DomainEntity.combine({
   parts: { absent: Absent, present: Present },
   getKind: (state) => (state === undefined ? "absent" : "present"),

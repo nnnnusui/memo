@@ -17,17 +17,14 @@ let next = 0;
 const link = (kind: LinkKind, source: LinkEnd, target: LinkEnd, extra: Partial<LinkState> = {}): LinkState =>
   ({ id: LinkId.from(`l${next++}`), kind, source, target, deleted: false, ...extra });
 
-/** A link between two relations: `inverseOf` or `subRelationOf`. */
 const property = (kind: LinkKind, from: string, to: string) => link(kind, end(from), end(to));
-/** A link from `subject` to `object` stating `label`. */
 const states = (subject: string, label: string, object: string) => link(LinkKind.relation, end(subject), end(object), { relation: id(label) });
-/** A mention of `object` in the text chunk `chunk`. */
 const mention = (chunk: string, object: string, extra: Partial<LinkState> = {}) =>
   link(LinkKind.refersTo, { kind: "text", chunk: TextChunkId.from(chunk), start: char, end: char }, end(object), extra);
 
 /**
- * The sources of `links`, where the text chunk `inA` is in the details of Aさん, `inPage` in the text of the memo `memo`
- * and `inComment` in the details of a comment; `movedToA` is in the details of Bさん, but its text moved out to `inA`.
+ * The text chunk `inA` is in the details of Aさん, `inPage` in the text of the memo `memo` and `inComment` in the details
+ * of a comment; `movedToA` is in the details of Bさん, but its text moved out to `inA`.
  */
 const sourcesOf = (links: LinkState[], deleted: string[] = []): RelationSources => {
   const referent = (key: string, kind: ReferentKind = "topic"): ReferentState =>
@@ -51,12 +48,11 @@ const sourcesOf = (links: LinkState[], deleted: string[] = []): RelationSources 
   };
 };
 
-/** The edges as `subject -(relation)-> object`, derived ones marked with `~`, and `?` for an undefined relation. */
 const show = (sources: RelationSources) =>
   RelationGraph.edges(sources).map(text);
 
 /**
- * An edge as `subject -(relation)-> object`, derived ones marked with `~`, `?` for an undefined relation, `…` for a
+ * `subject -(relation)-> object`, with a derived edge marked with `~`, `?` for an undefined relation and `…` for a
  * mention.
  */
 const text = (edge: RelationEdge) => {

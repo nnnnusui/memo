@@ -7,7 +7,7 @@ const text = (chunk: string, piece: string) =>
   ({ kind: "text", chunk, start: { piece, offset: 0 }, end: { piece, offset: 0 } });
 
 /**
- * Text chunk `s` writes `p`, and `t` gets part of `p` placed by a move. `l` links text of `p` to the topic `r`, `m`
+ * The text chunk `s` writes `p`, and `t` gets part of `p` placed by a move. `l` links text of `p` to the topic `r`, `m`
  * links `r` to its details `rd`, and `n` was deleted.
  */
 const sample = () => {

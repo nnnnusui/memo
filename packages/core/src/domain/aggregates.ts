@@ -14,8 +14,8 @@ import { TextChunk } from "./editing/TextChunk";
 import { Workspace } from "./space/Workspace";
 
 /**
- * A value as it is on the wire: brands exist only for the type checker, and Typia cannot validate a branded primitive,
- * so each brand is dropped, and an ID is a string in the form of a UUID, which its validator checks.
+ * A value as it is on the wire. Typia cannot validate a branded primitive, so each brand is dropped, and an ID is a
+ * string in the form of a UUID.
  */
 export type Sent<T>
   = T extends { readonly [__brand]: { readonly [__id]: unknown } } ? string & tags.Format<"uuid">
@@ -24,10 +24,9 @@ export type Sent<T>
         : T extends object ? { [K in keyof T]: Sent<T[K]> }
           : T;
 
-/** A command sent to `Entity` as it is on the wire: every ID in it a UUID, its own included. */
 export type SentCommand<Entity extends AnyDomainEntity> = Sent<CommandFromDomainEntity<Entity>>;
 
-/** The kind of a command sent to `Entity`, alone, so that an unknown kind is refused with a short issue. */
+/** Alone, so that an unknown kind is refused with a short issue. */
 export type SentKind<Entity extends AnyDomainEntity> = { kind: SentCommand<Entity>["kind"] };
 
 /**
@@ -44,14 +43,13 @@ export const untyped = (
 ): AnyAggregate => ({ ...(entity as unknown as AnyAggregate), validate, ...(check ? { check } : {}) });
 
 /**
- * The validator of the commands of an aggregate: the kind first, then the whole command, which may hold no property
- * its type does not name, as its payload is stored in its events as it is. Typia writes both validators at the call
- * site, so each aggregate calls `createValidate` and `createValidateEquals` on its own types.
+ * `whole` refuses a property that its type does not name, as a payload is stored in its events as it is. Typia writes
+ * both validators at the call site, so each aggregate calls `createValidate` and `createValidateEquals` on its own
+ * types.
  */
 export const commandValidator = (kind: StandardSchemaV1, whole: StandardSchemaV1): StandardSchemaV1 =>
   StandardSchema.first(kind, whole);
 
-/** By the kind that names their streams. Access is not one: see `@/core/app/common/aggregates`. */
 export const aggregates: Readonly<Record<string, AnyAggregate>> = {
   textChunk: untyped(
     TextChunk,

@@ -23,10 +23,8 @@ import { WorkspaceAccess } from "./Access";
 import type { AssignmentAttributes } from "./Assignment";
 import { Role } from "./Role";
 
-/** */
 export type PolicyRequest = AuthorizationRequest;
 
-/** */
 export type PolicyReason
   = | EngineReason<Role>
     | { kind: "needsSignIn" }
@@ -35,7 +33,6 @@ export type PolicyReason
 
 export type PolicyResult = Decision<PolicyReason>;
 
-/** What the policy reads: the latest assignment of each ID, and the latest accesses. */
 export type PolicyContext = {
   load: AccessLoaders<Role, AssignmentAttributes>;
 };
@@ -51,7 +48,6 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const isChar = (value: unknown): value is CharRef =>
   isRecord(value) && isString(value.piece) && typeof value.offset === "number";
 
-/** `value` as a link end, when it has the fields the policy reads. */
 const endOf = (value: unknown): LinkEnd | undefined => {
   if (!isRecord(value)) return undefined;
   if (value.kind === "text") {
@@ -60,40 +56,30 @@ const endOf = (value: unknown): LinkEnd | undefined => {
   return value.kind === "referent" && isString(value.id) ? value as LinkEnd : undefined;
 };
 
-/** The ID of the parent a create payload names, such as `{ parent: { kind: "workspace", id } }`. */
 const parentOf = (payload: Readonly<Record<string, unknown>>): string | undefined =>
   isRecord(payload.parent) && isString(payload.parent.id) ? payload.parent.id : undefined;
 
-/**
- * Allowed when the actor holds `role` on `id`. In a comment, a commenter on its access is passed on to the domain's
- * rule for what an editor may do, which allows the creator of the comment, a user or a guest.
- */
+/** In a comment, a commenter is passed on to the domain's rule for what an editor may do. */
 const needsIn = async (context: Context, role: Role, id: string): Promise<PolicyResult> => {
   const decision = await context.needs(role, id);
   if (decision.ok || role === "owner" || !(await context.assignment(id))?.attributes.inComment) return decision;
   return (await context.needs("commenter", id)).ok ? byDomain : decision;
 };
 
-/** The role on `id` for writing in it, which its assignment tells. */
 const writesIn = async (context: Context, id: string): Promise<PolicyResult> => {
   const assignment = await context.assignment(id);
   return assignment ? needsIn(context, assignment.attributes.writes, id) : forbidden({ kind: "unknownScope", id });
 };
 
-/**
- * Annotator on `id`, a link or the ID of its source; a commenter is passed on to the link's rule, which allows a
- * commenter the links to their own comments.
- */
+/** A commenter is passed on to the domain's rule, which allows the links to their own comments. */
 const linkOn = async (context: Context, id: string): Promise<PolicyResult> => {
   const decision = await context.needs("annotator", id);
   if (decision.ok) return decision;
   return (await context.needs("commenter", id)).ok ? byDomain : decision;
 };
 
-/** The ID of a link end: the text chunk a text end names, or the referent it is. */
 const idOfEnd = (end: LinkEnd): string => (end.kind === "text" ? end.chunk : end.id);
 
-/** Forbids a create whose parent is not named or has no assignment. */
 const knownParent = (next: (context: Context, parent: string) => PolicyResult | Promise<PolicyResult>): PolicyRule => async (context) => {
   const parent = parentOf(context.payload);
   if (!parent) return malformed;
@@ -101,7 +87,6 @@ const knownParent = (next: (context: Context, parent: string) => PolicyResult | 
   return next(context, parent);
 };
 
-/** The rules for changing an existing link: on the link itself, and on the new source it is given. */
 const changeLink: PolicyRule = async (context) => {
   const { target, command, payload } = context;
   if (!(await context.assignment(target.id))) return forbidden({ kind: "unknownScope", id: target.id });
@@ -117,43 +102,10 @@ const changeLink: PolicyRule = async (context) => {
   return linkOn(context, target.id);
 };
 
-/**
- * Forbids a command to every actor but the system, which the authorizer allows before any rule: a name the system
- * derives, a step of a process, or an assignment an effect sends, which no client may take the place of.
- */
+/** The authorizer allows the system before any rule, so this is what no client may take its place in. */
 const systemOnly = () => forbidden({ kind: "systemOnly" } as const);
 
-/**
- * The roles each command of this project needs, each on the access its ID names. The role that writing needs is the
- * attribute `writes` of the ID: editor in the details of a memo, annotator in those of other referents, and for a
- * section, that of the document it belongs to.
- *
- * | Command | Needs |
- * | --- | --- |
- * | `workspace.create` | any signed-in user, who becomes the owner of its access |
- * | `workspace.rename` | owner |
- * | `access.create` with the actor as owner | a signed-in owner of the workspace; not of an ID the system derives |
- * | other access commands | owner on the access |
- * | `assignment.assign` | owner on the ID and on the access it is given, both of one workspace |
- * | `assignment.create`, `assignment.follow` | the system actor only: the application sends them as effects of events |
- * | document, text chunk and text commands | the role of writing in it |
- * | `document.create` | the role of writing in the referent `Details` finds from its ID, which must be assigned |
- * | `document.addBlock` | also, for an embed, viewer on the referent |
- * | `referent.create` of kind `comment` | commenter on its parent |
- * | `referent.create` of kind `memo` | editor on its parent |
- * | `referent.create` of kind `section` | the role of writing in its parent, a document |
- * | other commands on a section | the role of writing in it |
- * | `referent.deriveName`, and the steps of processes: `textChunk.placeRange`, `textChunk.completeMoveOut`, `referent.deleteAsPartOf` | the system actor only |
- * | `referent.promote` | annotator on the comment and on the workspace it names, which must be the comment's |
- * | other referent commands | annotator |
- * | link commands | annotator on the source as it is created, and then on the link, or commenter, passed on to the link's rule |
- * | `beginMoveOut` | the role on both the source and the target text chunk |
- * | any command of the system actor | none |
- *
- * The role of an actor includes what `everyone` and, for a signed-in user, `signedIn` are granted. A commenter acts as
- * an editor on a comment and its parts, passed on to the rule of the aggregate the command is sent to, which allows its
- * creator, a user or a guest (see `needsIn`). A payload that lacks a field the policy reads is forbidden as malformed.
- */
+/** A payload that lacks a field the policy reads is forbidden as malformed. */
 const rules: Rules<Role, AssignmentAttributes, PolicyReason> = {
   workspace: {
     create: ({ user }) => (user === undefined ? needsSignIn : allowed),
@@ -246,14 +198,12 @@ const rules: Rules<Role, AssignmentAttributes, PolicyReason> = {
   },
 };
 
-/** */
 export const createPolicy = (context: PolicyContext) =>
   createAuthorizer<Role, AssignmentAttributes, PolicyReason>({ roles: Role, load: context.load, rules });
 
 /**
- * Whether `actor` may read the stream of `target`: the system always, and an actor who holds viewer or above on the
- * access its ID names, or, for the stream of an access, on that access. An assignment is read by the readers of its
- * ID. An ID with no assignment yet is not readable. The answer of `workspacesOf` is its user's own.
+ * An assignment is read by the readers of its ID, and the answer of `workspacesOf` by its user alone. An ID with no
+ * assignment yet is not readable.
  */
 export const canRead = async (load: PolicyContext["load"], actor: Actor, target: Target): Promise<boolean> => {
   if (actor.kind === "system") return true;

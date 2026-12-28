@@ -6,14 +6,10 @@ import type { ReferentParent } from "../model/Referent";
 import type { Span } from "../model/Piece";
 
 /**
- * A question whose answer is IDs that no stream leads to, so a client can subscribe to their streams:
- *
  * - `linksOfChunk`: the links whose text source starts in a piece that `chunk` places.
- * - `linksFrom`, `linksTo`: the links from or to the referent `id`.
- * - `linksLabeled`: the links labeled with the relation `relation`.
  * - `referentsOf`: the referents whose parent is `workspace`, which leaves out comments.
- * - `workspacesOf`: the workspaces that `user` was granted a role on by name, each by the ID of the access it was created
- *   with. Only the user may ask.
+ * - `workspacesOf`: the workspaces that `user` was granted a role on by name, each by the ID of the access it was
+ *   created with. Only the user may ask.
  */
 export type DiscoveryQuery
   = | { kind: "linksOfChunk"; chunk: string }
@@ -23,7 +19,6 @@ export type DiscoveryQuery
     | { kind: "referentsOf"; workspace: string }
     | { kind: "workspacesOf"; user: string };
 
-/** The ID that `query` asks about. */
 export const subjectOf = (query: DiscoveryQuery): string => {
   switch (query.kind) {
     case "linksOfChunk":
@@ -41,15 +36,12 @@ export const subjectOf = (query: DiscoveryQuery): string => {
 };
 
 export type DiscoveryIndex = {
-  /** Takes in a stored event; events that answer nothing are ignored. */
   apply: (event: StoredEvent) => void;
-  /** The IDs that answer `query`, in the order they were first indexed. */
   answer: (query: DiscoveryQuery) => string[];
 };
 
 type LinkEntry = { source: LinkEnd; target: LinkEnd; relation: string | undefined; deleted: boolean };
 
-/** Whether `access` is one that a workspace was created with, whose ID is derived from the workspace's. */
 const isOfWorkspace = (access: string): boolean => DerivedId.sourceOf(access) !== undefined;
 
 const kindOf = (stream: string): string => stream.slice(0, stream.indexOf(":"));
@@ -62,13 +54,8 @@ const add = (map: Map<string, Set<string>>, key: string, value: string) => {
 };
 
 /**
- * Creates an empty discovery index. It is a server-side read model, owned by the one hub that feeds it, so it keeps
- * its maps in place instead of copying them for each event. A placed piece stays indexed under its text chunk after the
- * text is removed or moved out: a reader renders only what is visible, so a link that no longer shows is harmless.
- * @example
- *   const index = createDiscoveryIndex();
- *   for (const event of events) index.apply(event);
- *   index.answer({ kind: "linksOfChunk", chunk }); // the IDs of the links to render on `chunk`
+ * A placed piece stays indexed under its text chunk after the text is removed or moved out: a reader renders only what
+ * is visible, so a link that no longer shows is harmless.
  */
 export const createDiscoveryIndex = (): DiscoveryIndex => {
   const piecesOfChunk = new Map<string, Set<string>>();

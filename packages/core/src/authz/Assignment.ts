@@ -6,23 +6,20 @@ import type { Role } from "./Role";
 
 export type { AssignmentError } from "@/shared/core/authz/Assignment";
 
-/** What the rules read of an ID. */
 export type AssignmentAttributes = {
   /**
-   * The role that writing in the ID needs: in the text of a document or a text chunk, and for a referent or a
-   * workspace, in the details of it or of the memos in it.
+   * In the text of a document or a text chunk; for a referent or a workspace, in the details of it or of the memos in
+   * it.
    */
   writes: Role;
   referentKind?: ReferentKind;
   /**
-   * Whether the ID is a comment, or was created as a part of one, such as its details. A part keeps it when the comment
-   * is promoted, as the rule it lets pass is the domain's, which then finds no comment and refuses (see `Checks`).
+   * Kept by the parts of a comment that was promoted: the domain's rule then finds no comment and refuses (see
+   * `Checks`).
    */
   inComment?: boolean;
 };
 
-/** */
 export type AssignmentState = AnyAssignmentState<AssignmentAttributes>;
 
-/** */
 export const Assignment = createAssignment<AssignmentAttributes>();

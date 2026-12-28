@@ -9,20 +9,15 @@ import { PieceIndex } from "../editing/PieceIndex";
 import { Placement } from "../editing/Placement";
 import { StyleRef } from "../model/Vocabulary";
 
-/** How many characters (code points) a derived name keeps, the length of a summary. */
 export const nameLength = 80;
 
-/** What the index keeps of a referent: its derived name as stored, and whether it went. */
 type ReferentEntry = { derivedName?: string; deleted: boolean };
 
 export type NameIndex = {
-  /** Takes in a stored event, and gives the referents whose derived name it may change. */
+  /** Returns the referents whose derived name the event may change. */
   apply: (event: StoredEvent) => ReferentId[];
-  /** The name `referent` derives from the body of its details now, or `undefined` when there is none. */
   derive: (referent: ReferentId) => string | undefined;
-  /** The derived name `referent` holds in its stream, as far as the index has seen. */
   stored: (referent: ReferentId) => string | undefined;
-  /** Whether `referent` is known and not deleted. */
   live: (referent: ReferentId) => boolean;
 };
 
@@ -32,7 +27,6 @@ const textChunk = TextChunk as unknown as AnyAggregate;
 const kindOf = (stream: string): string => stream.slice(0, stream.indexOf(":"));
 const idOf = (stream: string): string => stream.slice(stream.indexOf(":") + 1);
 
-/** The first line of `text`, trimmed and cut to `nameLength` with an ellipsis, or `undefined` when it is empty. */
 const firstLine = (text: string): string | undefined => {
   const line = Array.from(text.split("\n")[0]!.trim());
   if (line.length === 0) return undefined;
@@ -40,10 +34,8 @@ const firstLine = (text: string): string | undefined => {
 };
 
 /**
- * The name a body gives, from the text of its blocks: the first line of its heading, the first block when it is styled
- * as the system's heading, else, while the heading is empty or there is none, the first line of its first other text
- * block, trimmed and cut to `nameLength` with an ellipsis. Only first lines are read, so edits further in never rename
- * it. `undefined` for a body with no text there.
+ * From the heading, or while that is empty or missing, from the first other text block. Only first lines are read, so
+ * that edits further in never rename the body.
  * @example
  *   derivedName(blocks, textOf); // "食品" for a body headed 「食品」
  */
@@ -56,13 +48,10 @@ export const derivedName = (blocks: DocumentState["blocks"], textOf: (chunk: Tex
   return body === undefined ? undefined : firstLine(textOf(body));
 };
 
-/** How many characters of a line `leadingLine` reads, enough for a name after the spaces that are trimmed off it. */
+/** Enough for a name after the spaces that are trimmed off. */
 const lineLength = 1000;
 
-/**
- * The first line that `placement` shows, from the text of its pieces, for `derivedName` to read in place of the whole
- * text. `textOf` is asked only for the pieces up to there.
- */
+/** `textOf` is asked only for the pieces up to the end of the line. */
 export const leadingLine = (placement: Placement, textOf: (piece: PieceId) => string | undefined): string => {
   let line = "";
   for (const span of Placement.visibleSpans(placement)) {
@@ -72,12 +61,6 @@ export const leadingLine = (placement: Placement, textOf: (piece: PieceId) => st
   return Array.from(line.split("\n")[0]!).slice(0, lineLength).join("");
 };
 
-/**
- * Creates an empty index of what derived names are read from: the documents and text chunks as stored, the text of
- * their pieces, and each referent's derived name. Like the discovery index, it is a server-side read model
- * owned by the one process that feeds it, so it keeps its maps in place; each state is built by its aggregate's own
- * `apply`.
- */
 export const createNameIndex = (): NameIndex => {
   const documents = new Map<string, DocumentState>();
   const chunks = new Map<string, TextChunkState>();

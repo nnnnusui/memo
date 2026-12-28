@@ -7,10 +7,11 @@ import { Command, type Target } from "@/shared/core/es/runtime/Command";
 import { Checks } from "./Checks";
 import { Details, ReferentId } from "./id";
 
-/** The facts of a stream that `actor` created, one event long. */
 const createdBy = (actor: Actor): StreamFacts => ({ revision: 1, created: { actor, at: 0 }, updated: { actor, at: 0 } });
 
-/** Text chunk `s` of document `d` shows `p` and keeps `r` as removed text; `x` is a chunk of document `e`. */
+/**
+ * The text chunk `s` of the document `d` shows `p` and keeps `r` as removed text; `x` is a chunk of the document `e`.
+ */
 const chunks: Record<string, unknown> = {
   s: {
     id: "s",

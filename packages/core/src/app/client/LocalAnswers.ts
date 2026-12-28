@@ -4,16 +4,14 @@ import type { ReferentState } from "@/core/domain/model/Referent";
 import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 import type { Target } from "@/shared/core/es/runtime/Command";
 
-/** A stream the client holds, by its target, with its state read through every layer. */
 export type Held = { target: Target; state: unknown };
 
 const placesPiece = (chunk: TextChunkState | undefined, piece: string): boolean =>
   chunk?.placement.some((entry) => entry.span.piece === piece) ?? false;
 
 /**
- * Whether `held` answers `query`, by its state as the client reads it, as the server's discovery index would answer
- * once the client's own commands are stored. `stateOf` reads another held stream, such as the text chunk a link's text
- * end is in.
+ * As the server's discovery index would answer once the client's own commands are stored. `stateOf` reads another held
+ * stream, such as the text chunk that a link's text end is in.
  */
 const answers = (query: DiscoveryQuery, held: Held, stateOf: (target: Target) => unknown): boolean => {
   const { target, state } = held;
@@ -50,15 +48,9 @@ const answers = (query: DiscoveryQuery, held: Held, stateOf: (target: Target) =>
 };
 
 /**
- * The IDs the client's own commands add to the server's answer of `query`: those of the held streams that the server
- * has confirmed nothing of, such as a link whose creation is pending or rejected, and that answer it. They follow the
- * server's answer, in the order the streams are given.
- *
- * Without the server's answer yet, it is `undefined`, unless `query` asks about one of those streams: the server stores
- * nothing that names a stream it has not stored, so the client's own streams are the whole answer, such as the links
- * from a comment whose creation is rejected.
- * @example
- *   LocalAnswers.of({ kind: "linksOfChunk", chunk }, serverAnswer, ownStreams, (target) => session.read(target)?.value);
+ * `own` are the streams the client holds. Without the server's answer the result is `undefined`, unless `query` asks
+ * about a stream that the server has confirmed nothing of: nothing the server stores names it, so the client's own
+ * streams are the whole answer.
  */
 const of = (
   query: DiscoveryQuery,
@@ -74,5 +66,4 @@ const of = (
   return [...answer, ...added];
 };
 
-/** */
 export const LocalAnswers = { of, answers };

@@ -6,10 +6,7 @@ import type { LinkState } from "../model/Link";
 import type { ReferentState } from "../model/Referent";
 import type { DiscoveryQuery } from "./DiscoveryIndex";
 
-/**
- * That a stream answers the discovery query `query` about the ID `to`. `piece` is the one a text end starts in, by which
- * the reference goes with text moved elsewhere.
- */
+/** `piece` is the one that a text end starts in, by which the reference goes with text moved elsewhere. */
 export type Reference = { query: DiscoveryQuery["kind"]; to: string; piece?: string };
 
 const ofLink = (link: LinkState): Reference[] => {
@@ -32,7 +29,7 @@ const ofAccess = (access: string, { grants }: { grants: Readonly<Record<string, 
   DerivedId.sourceOf(access) === undefined ? [] : Object.keys(grants).filter(Id.is).map((user) => ({ query: "workspacesOf", to: user }));
 
 /**
- * The queries that the stream of `target` answers while its state is `state`, so each ID can keep who refers to it.
+ * The queries that the stream of `target` answers while its state is `state`.
  * @example
  *   referencesOf({ kind: "referent", id }, topic); // [{ query: "referentsOf", to: workspace }]
  */

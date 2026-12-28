@@ -9,18 +9,6 @@ import type { LinkEnd, LinkState } from "./model/Link";
 import type { ReferentParent, ReferentState } from "./model/Referent";
 import { ReferentKind } from "./model/Vocabulary";
 
-/**
- * The rules of the domain that read another aggregate than the one a command is sent to, which `handle` cannot, as it
- * sees its own state only. The command bus runs them as each aggregate's `check`, before `handle`.
- *
- * - A text block of a document holds a text chunk of that document: `notInDocument` otherwise.
- * - A text end of a link, as it is created or its source is changed, is visible in the text chunk it names, both its
- *   characters: `spanNotVisible` otherwise.
- * - A command that access control passes on to the domain (`domainDefault`) is the creator's of the comment it is
- *   in: a comment, its details, a section of them, or a link from their text; or, for a link, the creator's of the
- *   link whose target is their own comment. `notCreator` otherwise. The creator is the actor of the comment's first
- *   event, a user or a guest.
- */
 export type CheckError
   = | { kind: "notInDocument"; chunk: string }
     | { kind: "spanNotVisible"; chunk: string }
@@ -32,17 +20,12 @@ const refused = (error: CheckError): CheckResult => ({ ok: false, error });
 const chunkOf = async (load: CheckRequest["load"], id: string) =>
   (await load({ kind: "textChunk", id } satisfies Target)).state as TextChunkState | undefined;
 
-/** How many aggregates up `commentAbove` follows, so a malformed cycle cannot hang it. */
+/** A malformed cycle must not hang `commentAbove`. */
 const maxDepth = 16;
 
-/** The aggregate a link end is in: the text chunk a text end names, or the referent it is. */
 const targetOfEnd = (end: LinkEnd): Target =>
   (end.kind === "text" ? { kind: "textChunk", id: end.chunk } : { kind: "referent", id: end.id });
 
-/**
- * The comment that `start` is in, with the facts of its stream, following each aggregate up: a text chunk to its
- * document, a document to the referent it is the details of, a section to its document, and a link to its source.
- */
 const commentAbove = async (load: CheckRequest["load"], start: Target | undefined): Promise<Loaded | undefined> => {
   for (let current = start, depth = 0; current !== undefined && depth < maxDepth; depth += 1) {
     const loaded = await load(current);
@@ -52,7 +35,7 @@ const commentAbove = async (load: CheckRequest["load"], start: Target | undefine
   return undefined;
 };
 
-/** The aggregate above `target` on the way to a comment, or `undefined` at a comment or where the way ends. */
+/** `undefined` at a comment, or where the way up ends. */
 const above = (target: Target, state: unknown): Target | undefined => {
   if (state === undefined) return undefined;
   switch (target.kind) {
@@ -73,7 +56,7 @@ const above = (target: Target, state: unknown): Target | undefined => {
   }
 };
 
-/** Where a command starts its way up to a comment: its target, or, for one that creates it, what its payload names. */
+/** For a command that creates its target, what the payload names. */
 const startOf = async ({ target, command, facts }: CheckRequest): Promise<Target | undefined> => {
   if (facts.revision > 0) return target;
   const payload = command.payload as Record<string, unknown>;
@@ -93,13 +76,12 @@ const startOf = async ({ target, command, facts }: CheckRequest): Promise<Target
   }
 };
 
-/** Whether `loaded` is a comment that `actor` created. */
 const isOwnComment = (loaded: Loaded | undefined, actor: Actor | undefined): boolean =>
   (loaded?.state as ReferentState | undefined)?.kind === ReferentKind.comment && Actor.same(loaded?.facts.created?.actor, actor);
 
 const notCreator = refused({ kind: "notCreator" });
 
-/** The rule of a command passed on to the domain: it is the creator's of the comment it is in. */
+/** For a command that access control passes on to the domain. */
 const creatorOfComment = async (request: CheckRequest): Promise<CheckResult> => {
   if (request.command.metadata.authority !== "domainDefault") return ok;
   const comment = await commentAbove(request.load, await startOf(request));
@@ -107,8 +89,8 @@ const creatorOfComment = async (request: CheckRequest): Promise<CheckResult> => 
 };
 
 /**
- * The rule of a link command passed on to the domain: every source it has or is given is in a comment the actor
- * created, or the actor creates the link or created it, and every target it has or is given is their own comment.
+ * For a command that access control passes on to the domain: every source the link has or is given is in a comment the
+ * actor created, or the link is the actor's own, and every target is their own comment.
  */
 const creatorOfLink = async ({ command, facts, target, load }: CheckRequest): Promise<CheckResult> => {
   if (command.metadata.authority !== "domainDefault") return ok;
@@ -125,7 +107,6 @@ const creatorOfLink = async ({ command, facts, target, load }: CheckRequest): Pr
   return mine && targets.length > 0 && toOwnComments.every(Boolean) ? ok : notCreator;
 };
 
-/** `check` after the rule of commands passed on to the domain. */
 const after = (rule: (request: CheckRequest) => Promise<CheckResult>, check?: (request: CheckRequest) => Promise<CheckResult>) =>
   async (request: CheckRequest): Promise<CheckResult> => {
     const passed = await rule(request);

@@ -8,7 +8,6 @@ import { Blocks, Document, type DocumentState } from "./Document";
 
 const document = Document as unknown as AnyAggregate;
 
-/** Handles `kind` on `state` and applies its events, or gives the error, with the events it recorded. */
 const run = (state: DocumentState | undefined, kind: string, payload: unknown) => {
   const result = document.handle(state, Command.create(kind, payload));
   if (!result.ok) return { error: result.error };
@@ -16,7 +15,6 @@ const run = (state: DocumentState | undefined, kind: string, payload: unknown) =
   return { state: events.reduce((current, event) => document.apply(current, event) as DocumentState, state), events };
 };
 
-/** Runs each step in turn from a new document, failing at the first error. */
 const steps = (...list: [kind: string, payload: unknown][]): DocumentState =>
   list.reduce<DocumentState>((state, [kind, payload]) => {
     const result = run(state, kind, payload);

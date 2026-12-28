@@ -2,9 +2,9 @@ import type { TextChunkId } from "../id";
 import type { CharRef, Span } from "../model/Piece";
 
 /**
- * What a placed range currently is. Removed and moved-out ranges stay in placement as tombstones, so a command that
- * refers to one of their characters still finds it: an insert after a removed character keeps its position, and one
- * after a moved-out character learns where the character went.
+ * Removed and moved-out ranges stay as tombstones, so that a command that refers to one of their characters still finds
+ * it: an insert after a removed character keeps its position, and one after a moved-out character learns where the
+ * character went.
  */
 export type EntryState
   = | { kind: "visible" }
@@ -16,7 +16,7 @@ export type PlacementEntry = {
   state: EntryState;
 };
 
-/** The ordered ranges of pieces that make up the text of a text chunk. Every character appears at most once. */
+/** Every character appears at most once. */
 export type Placement = readonly PlacementEntry[];
 
 export type PlacementError
@@ -46,7 +46,6 @@ const locate = (placement: Placement, char: CharRef): Located | undefined => {
   return entry ? { index, entry } : undefined;
 };
 
-/** Finds `char`, failing if it is unknown or was moved to another text chunk. */
 const locateUsable = (
   placement: Placement,
   char: CharRef,
@@ -58,7 +57,7 @@ const locateUsable = (
   return { ok: true, located };
 };
 
-/** Splits the entry holding the character at `index` so that an entry boundary falls at `offset` of its piece. */
+/** Splits the entry at `index` of the placement, so that an entry boundary falls at `offset` of its piece. */
 const splitAt = (placement: Placement, index: number, offset: number): Placement => {
   const entry = placement[index];
   if (!entry || offset <= entry.span.start || entry.span.end <= offset) return placement;
@@ -67,7 +66,7 @@ const splitAt = (placement: Placement, index: number, offset: number): Placement
   return [...placement.slice(0, index), left, right, ...placement.slice(index + 1)];
 };
 
-/** The index of the boundary right after `char`, splitting its entry if needed. `null` is the start of the text. */
+/** The index of the boundary right after `char`, whose entry is split if needed. `null` is the start of the text. */
 const boundaryAfter = (
   placement: Placement,
   char: CharRef | null,
@@ -79,7 +78,7 @@ const boundaryAfter = (
   return { ok: true, placement: split, index: found.located.index + 1 };
 };
 
-/** The entries from `from` to `to`, both inclusive, in placement order, as the index range `[start, end)`. */
+/** `from` and `to` are inclusive, and the index range is `[start, end)`. */
 const rangeIndices = (
   placement: Placement,
   from: CharRef,
@@ -101,7 +100,6 @@ const rangeIndices = (
   return { ok: true, placement: beforeFrom, start: fromIndex + shift, end: toIndex + shift + 1 };
 };
 
-/** Merges neighboring entries that continue the same piece in the same state, so that placement stays short. */
 const normalize = (placement: Placement): Placement => {
   const merged: PlacementEntry[] = [];
   for (const entry of placement) {
@@ -120,12 +118,7 @@ const normalize = (placement: Placement): Placement => {
   return merged;
 };
 
-/**
- * Inserts `spans` as visible text right after `after`, or at the start when `after` is `null`. A later insert after
- * the same character goes before an earlier one; the server's order makes this the same on every replica.
- * @example
- *   Placement.insertAfter([], null, [{ piece, start: 0, end: 5 }]);
- */
+/** At the start when `after` is `null`. A later insert after the same character goes before an earlier one. */
 const insertAfter = (placement: Placement, after: CharRef | null, spans: readonly Span[]): PlacementResult => {
   for (const span of spans) {
     if (placement.some((entry) => overlaps(entry.span, span))) {
@@ -139,7 +132,6 @@ const insertAfter = (placement: Placement, after: CharRef | null, spans: readonl
   return { ok: true, placement: normalize(next) };
 };
 
-/** Marks the visible characters from `from` to `to` as removed. */
 const remove = (placement: Placement, from: CharRef, to: CharRef): PlacementResult => {
   const range = rangeIndices(placement, from, to);
   if (!range.ok) return range;
@@ -151,10 +143,7 @@ const remove = (placement: Placement, from: CharRef, to: CharRef): PlacementResu
   return { ok: true, placement: normalize(next) };
 };
 
-/**
- * Moves the characters from `from` to `to`, tombstones included, to right after `after`. The characters keep their
- * identity, so whatever refers to them follows them.
- */
+/** Tombstones move too. */
 const move = (placement: Placement, from: CharRef, to: CharRef, after: CharRef | null): PlacementResult => {
   const range = rangeIndices(placement, from, to);
   if (!range.ok) return range;
@@ -169,7 +158,6 @@ const move = (placement: Placement, from: CharRef, to: CharRef, after: CharRef |
   return { ok: true, placement: normalize(next) };
 };
 
-/** The visible spans from `from` to `to`, in placement order. */
 const visibleSpansIn = (
   placement: Placement,
   from: CharRef,
@@ -184,10 +172,7 @@ const visibleSpansIn = (
   return { ok: true, spans };
 };
 
-/**
- * Sets the state of every placed character of `spans`, wherever it is now. Characters of `spans` that are not in
- * placement are ignored, so this never fails.
- */
+/** Characters of `spans` that are not in placement are ignored, so this never fails. */
 const setState = (placement: Placement, spans: readonly Span[], state: EntryState): Placement => {
   let next: Placement = placement;
   for (const span of spans) {
@@ -211,17 +196,15 @@ const setState = (placement: Placement, spans: readonly Span[], state: EntryStat
 const visibleSpans = (placement: Placement): Span[] =>
   placement.filter((entry) => entry.state.kind === "visible").map((entry) => entry.span);
 
-/** Whether `char` is placed here and shown, not removed or moved out. */
 const isVisible = (placement: Placement, char: CharRef): boolean => locate(placement, char)?.entry.state.kind === "visible";
 
-/** How many text chunks a trail follows before it gives up, so a malformed history cannot hang it. */
+/** A malformed history must not hang `trail`. */
 const maxTrail = 32;
 
 /**
- * Where `char` went from `chunk`, the text chunk it was placed in: the chunks its moved-out tombstones lead through,
- * each naming the chunk it moved to, from `chunk` on. `holder` is the last when that chunk places the character, shown
- * or removed, and is left out while a chunk on the way is unknown to `placementOf`, so a reader that loads the chunks
- * of `chunks` and asks again finds it. A character is placed once in a chunk, so the trail never comes back.
+ * `chunks` are those that the moved-out tombstones of `char` lead through, from `chunk` on. `holder` is the last one
+ * when it places the character, shown or removed, and is left out while a chunk on the way is unknown to `placementOf`,
+ * so that a reader that loads `chunks` and asks again finds it.
  * @example
  *   // "ES" was selected in `a`, then moved to `b`
  *   Placement.trail(a, at(es, 0), placementOf); // { chunks: [a, b], holder: b }
@@ -244,14 +227,13 @@ const trail = (
   return { chunks };
 };
 
-/** Fails with the reason when `char` cannot be referred to by a command. */
+/** Why a command cannot refer to `char`, if it cannot. */
 const check = (placement: Placement, char: CharRef | null): PlacementError | undefined => {
   if (char === null) return undefined;
   const found = locateUsable(placement, char);
   return found.ok ? undefined : found.error;
 };
 
-/** */
 export const Placement = {
   empty: [] as Placement,
   insertAfter,

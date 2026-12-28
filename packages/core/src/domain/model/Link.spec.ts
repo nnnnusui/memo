@@ -13,7 +13,6 @@ const referent = (id: string): LinkEnd => ({ kind: "referent", id: ReferentId.fr
 const link = Link as unknown as AnyAggregate;
 const father = ReferentId.from("father");
 
-/** Handles `kind` on `state` and applies its events, as the bus and a replica would, or gives the error. */
 const run = (state: LinkState | undefined, kind: string, payload: unknown) => {
   const result = link.handle(state, Command.create(kind, payload));
   if (!result.ok) return { error: result.error };

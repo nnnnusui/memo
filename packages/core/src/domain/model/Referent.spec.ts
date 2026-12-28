@@ -10,10 +10,7 @@ import { ReferentKind } from "./Vocabulary";
 
 const referent = Referent as unknown as AnyAggregate;
 
-/**
- * Handles `kind` on `state` and applies its events, as the bus and a replica would, or gives the error, or
- * `unsupported` when the state does not take the command, which the bus refuses as `unsupportedCommand`.
- */
+/** `unsupported` when the state does not take the command. */
 const run = (state: ReferentState | undefined, kind: string, payload: unknown) => {
   let result: ReturnType<AnyAggregate["handle"]>;
   try {
