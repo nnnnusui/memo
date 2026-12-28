@@ -253,10 +253,11 @@ export const createPolicy = (context: PolicyContext) =>
 /**
  * Whether `actor` may read the stream of `target`: the system always, and an actor who holds viewer or above on the
  * access its ID names, or, for the stream of an access, on that access. An assignment is read by the readers of its
- * ID. An ID with no assignment yet is not readable.
+ * ID. An ID with no assignment yet is not readable. The answer of `workspacesOf` is its user's own.
  */
 export const canRead = async (load: PolicyContext["load"], actor: Actor, target: Target): Promise<boolean> => {
   if (actor.kind === "system") return true;
+  if (target.kind === "workspacesOf") return actor.kind === "user" && actor.id === target.id;
   const role = target.kind === "access"
     ? Standing.on(Role, await load.access(target.id), actor)
     : await Standing.of(Role, load, actor, target.id);

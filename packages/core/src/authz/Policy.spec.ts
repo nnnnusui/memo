@@ -212,6 +212,9 @@ describe("Policy", () => {
     expect(await canRead(load, Actor.user("bob"), { kind: "textChunk", id: "x" })).toBe(true);
     expect(await canRead(load, Actor.user("eve"), { kind: "textChunk", id: "s" })).toBe(false);
     expect(await canRead(load, Actor.user("alice"), { kind: "textChunk", id: "unknown" })).toBe(false);
+    expect(await canRead(load, Actor.user("bob"), { kind: "workspacesOf", id: "bob" })).toBe(true);
+    expect(await canRead(load, Actor.user("alice"), { kind: "workspacesOf", id: "bob" })).toBe(false);
+    expect(await canRead(load, Actor.anonymous("bob"), { kind: "workspacesOf", id: "bob" })).toBe(false);
     expect(await canRead(load, Actor.system, { kind: "textChunk", id: "x" })).toBe(true);
     expect(await canRead(load, Actor.anonymous("guest-1"), { kind: "textChunk", id: "x" })).toBe(true);
     expect(await canRead(load, Actor.anonymous("guest-1"), { kind: "textChunk", id: "s" })).toBe(false);

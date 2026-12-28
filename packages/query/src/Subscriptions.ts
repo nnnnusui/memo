@@ -18,8 +18,10 @@ const kindOf = (stream: string): string => stream.slice(0, stream.indexOf(":"));
 const idOf = (stream: string): string => stream.slice(stream.indexOf(":") + 1);
 
 /** The stream kind of the IDs that answer `query`. */
-const answerKind = (query: DiscoveryQuery): string =>
-  query.kind === "referentsOf" ? "referent" : "link";
+const answerKind = (query: DiscoveryQuery): string => {
+  if (query.kind === "workspacesOf") return "access";
+  return query.kind === "referentsOf" ? "referent" : "link";
+};
 
 /** `caughtUp`: whether the subscription has delivered once, so the client has every event stored then. */
 type Subscription = { delivered: number; caughtUp: boolean; queue: Promise<void> };
@@ -115,7 +117,8 @@ export const createSubscriptionHub = (p: {
       watch.queue = watch.queue.then(async () => {
         if (watches.get(id) !== watch) return;
         const kind = answerKind(watch.query);
-        const found = discovery.answer(watch.query);
+        const allowed = watch.query.kind !== "workspacesOf" || await p.canRead(actor, { kind: watch.query.kind, id: watch.query.user });
+        const found = allowed ? discovery.answer(watch.query) : [];
         const readableIds = await Promise.all(found.map((each) => p.canRead(actor, { kind, id: each })));
         if (watches.get(id) !== watch) return;
         const ids = found.filter((_, index) => readableIds[index]);

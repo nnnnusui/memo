@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 import type { Push, Topic, TopicRead } from "@/core/app/common/Topic";
 import { WorkspaceAccess } from "@/core/authz/Access";
 import { Details, ReferentId, WorkspaceId } from "@/core/domain/id";
-import type { Actor } from "@/shared/core/es/Actor";
+import { Actor } from "@/shared/core/es/Actor";
 import { uuidv7 } from "@/shared/fn/uuidv7";
 
 import { alice, eventually, newWorkspace, request, send, stubOf } from "./testing";
@@ -186,4 +186,23 @@ it("refuses topics of no kind it knows, and a connection that is no WebSocket", 
   expect((await client.unsubscribe(`constructor:${uuidv7()}`)).status).toBe(400);
   expect((await client.unsubscribe("workspace:1")).status).toBe(400);
   expect((await request(`/connect?connection=${uuidv7()}`)).status).toBe(426);
+});
+
+it("lists a workspace for whoever is granted a role on it, while they are, and tells nobody else", async () => {
+  const [ann, ben] = [uuidv7(), uuidv7()];
+  const workspace = { kind: "workspace", id: uuidv7() };
+  const access = { kind: "access", id: WorkspaceAccess.of(WorkspaceId.from(workspace.id)) as string };
+  const lists = { ann: `workspacesOf:${ann}`, ben: `workspacesOf:${ben}` };
+  const client = await connect(ben);
+  expect(await client.subscribe(lists.ben, lists.ann)).toEqual([{ kind: "answer", ids: [], version: 0 }, { kind: "unreadable" }]);
+
+  await accepted(Actor.user(ann), workspace, "create", { id: workspace.id, name: "Learning" });
+  await accepted(Actor.user(ann), access, "grant", { user: ben, role: "viewer" });
+  await eventually(async () => expect(client.of(lists.ben)).toMatchObject([{ kind: "answer", ids: [access.id] }]));
+  const owner = await connect(ann);
+  await eventually(async () => expect(await owner.read(lists.ann)).toMatchObject([{ ids: [access.id] }]));
+
+  await accepted(Actor.user(ann), access, "revoke", { user: ben });
+  await eventually(async () => expect(client.of(lists.ben).at(-1)).toMatchObject({ kind: "answer", ids: [] }));
+  expect(client.of(lists.ann)).toEqual([]);
 });

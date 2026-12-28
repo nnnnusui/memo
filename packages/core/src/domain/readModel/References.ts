@@ -1,5 +1,7 @@
 import type { Target } from "@/shared/core/es/runtime/Command";
+import { Id } from "@/shared/type/struct/Id";
 
+import { DerivedId } from "../id";
 import type { LinkState } from "../model/Link";
 import type { ReferentState } from "../model/Referent";
 import type { DiscoveryQuery } from "./DiscoveryIndex";
@@ -25,6 +27,10 @@ const ofLink = (link: LinkState): Reference[] => {
 const ofReferent = ({ deleted, parent }: ReferentState): Reference[] =>
   deleted || parent.kind !== "workspace" ? [] : [{ query: "referentsOf", to: parent.id }];
 
+/** Users of a form that names no Durable Object, such as those of the prototype, are left out. */
+const ofAccess = (access: string, { grants }: { grants: Readonly<Record<string, unknown>> }): Reference[] =>
+  DerivedId.sourceOf(access) === undefined ? [] : Object.keys(grants).filter(Id.is).map((user) => ({ query: "workspacesOf", to: user }));
+
 /**
  * The queries that the stream of `target` answers while its state is `state`, so each ID can keep who refers to it.
  * @example
@@ -34,5 +40,6 @@ export const referencesOf = (target: Target, state: unknown): Reference[] => {
   if (state === undefined) return [];
   if (target.kind === "link") return ofLink(state as LinkState);
   if (target.kind === "referent") return ofReferent(state as ReferentState);
+  if (target.kind === "access") return ofAccess(target.id, state as Parameters<typeof ofAccess>[1]);
   return [];
 };

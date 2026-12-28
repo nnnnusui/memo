@@ -69,4 +69,15 @@ describe("DiscoveryIndex", () => {
     index.apply(event("referent:c", "promoted", { parent: { kind: "workspace", id: "w" } }));
     expect(index.answer({ kind: "referentsOf", workspace: "w" })).toEqual(["r", "c"]);
   });
+
+  it("lists the workspaces of a user while a role is granted, by the accesses they were created with", () => {
+    const index = createDiscoveryIndex();
+    const [access, tag] = ["0195f3a1-7c2e-8a10-9b3d-1f2e3d4c5b6a", "0195f3a1-7c2e-7a10-9b3d-1f2e3d4c5b6b"];
+    for (const id of [access, tag]) index.apply(event(`access:${id}`, "created", { workspace: "w", owner: "ann" }));
+    index.apply(event(`access:${access}`, "granted", { user: "ben", role: "viewer" }));
+    expect(index.answer({ kind: "workspacesOf", user: "ann" })).toEqual([access]);
+    expect(index.answer({ kind: "workspacesOf", user: "ben" })).toEqual([access]);
+    index.apply(event(`access:${access}`, "revoked", { user: "ben" }));
+    expect(index.answer({ kind: "workspacesOf", user: "ben" })).toEqual([]);
+  });
 });

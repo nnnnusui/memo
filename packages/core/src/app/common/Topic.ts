@@ -12,7 +12,7 @@ export type Topic = string;
 export const topicOf = (query: DiscoveryQuery): Topic => `${query.kind}:${subjectOf(query)}`;
 
 /** The kinds of the topics that are answers. */
-export const answerKinds = ["linksOfChunk", "linksFrom", "linksTo", "linksLabeled", "referentsOf"] as const satisfies readonly DiscoveryQuery["kind"][];
+export const answerKinds = ["linksOfChunk", "linksFrom", "linksTo", "linksLabeled", "referentsOf", "workspacesOf"] as const satisfies readonly DiscoveryQuery["kind"][];
 
 /** */
 export const isAnswerKind = (kind: string): boolean => (answerKinds as readonly string[]).includes(kind);

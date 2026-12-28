@@ -43,6 +43,9 @@ const answers = (query: DiscoveryQuery, held: Held, stateOf: (target: Target) =>
       const referent = state as ReferentState;
       return !referent.deleted && referent.parent.kind === "workspace" && referent.parent.id === query.workspace;
     }
+    // The access of a workspace is created by the system, so a client has none of its own.
+    case "workspacesOf":
+      return false;
   }
 };
 

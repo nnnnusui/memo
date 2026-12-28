@@ -1,5 +1,6 @@
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
+import { DerivedId } from "../id";
 import type { LinkEnd } from "../model/Link";
 import type { ReferentParent } from "../model/Referent";
 import type { Span } from "../model/Piece";
@@ -11,13 +12,16 @@ import type { Span } from "../model/Piece";
  * - `linksFrom`, `linksTo`: the links from or to the referent `id`.
  * - `linksLabeled`: the links labeled with the relation `relation`.
  * - `referentsOf`: the referents whose parent is `workspace`, which leaves out comments.
+ * - `workspacesOf`: the workspaces that `user` was granted a role on by name, each by the ID of the access it was created
+ *   with. Only the user may ask.
  */
 export type DiscoveryQuery
   = | { kind: "linksOfChunk"; chunk: string }
     | { kind: "linksFrom"; id: string }
     | { kind: "linksTo"; id: string }
     | { kind: "linksLabeled"; relation: string }
-    | { kind: "referentsOf"; workspace: string };
+    | { kind: "referentsOf"; workspace: string }
+    | { kind: "workspacesOf"; user: string };
 
 /** The ID that `query` asks about. */
 export const subjectOf = (query: DiscoveryQuery): string => {
@@ -31,6 +35,8 @@ export const subjectOf = (query: DiscoveryQuery): string => {
       return query.relation;
     case "referentsOf":
       return query.workspace;
+    case "workspacesOf":
+      return query.user;
   }
 };
 
@@ -42,6 +48,9 @@ export type DiscoveryIndex = {
 };
 
 type LinkEntry = { source: LinkEnd; target: LinkEnd; relation: string | undefined; deleted: boolean };
+
+/** Whether `access` is one that a workspace was created with, whose ID is derived from the workspace's. */
+const isOfWorkspace = (access: string): boolean => DerivedId.sourceOf(access) !== undefined;
 
 const kindOf = (stream: string): string => stream.slice(0, stream.indexOf(":"));
 const idOf = (stream: string): string => stream.slice(stream.indexOf(":") + 1);
@@ -66,6 +75,7 @@ export const createDiscoveryIndex = (): DiscoveryIndex => {
   const links = new Map<string, LinkEntry>();
   const referentsOf = new Map<string, Set<string>>();
   const referentParents = new Map<string, string>();
+  const workspacesOf = new Map<string, Set<string>>();
 
   const place = (chunk: string, piece: string) => add(piecesOfChunk, chunk, piece);
 
@@ -117,6 +127,15 @@ export const createDiscoveryIndex = (): DiscoveryIndex => {
         if (workspace) referentsOf.get(workspace)?.delete(id);
         break;
       }
+      case "access.created":
+        if (isOfWorkspace(id)) add(workspacesOf, payload.owner as string, id);
+        break;
+      case "access.granted":
+        if (isOfWorkspace(id)) add(workspacesOf, payload.user as string, id);
+        break;
+      case "access.revoked":
+        workspacesOf.get(payload.user as string)?.delete(id);
+        break;
     }
   };
 
@@ -138,6 +157,8 @@ export const createDiscoveryIndex = (): DiscoveryIndex => {
         return linksWhere((link) => link.relation === query.relation);
       case "referentsOf":
         return [...(referentsOf.get(query.workspace) ?? [])];
+      case "workspacesOf":
+        return [...(workspacesOf.get(query.user) ?? [])];
     }
   };
 
