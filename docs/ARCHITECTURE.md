@@ -205,38 +205,47 @@ classDiagram
 
 `@/worker` is the server on Cloudflare Workers, with three Durable Objects (DO) for each ID, one for each connection and one for each user. Deployed, one Worker serves the web and the server from one origin, and data goes one way through the DOs: a command is decided by an Aggregate DO, its events go on to the Projection DO, which answers reads, and from there through the Fanout DO to the browsers that subscribe.
 
-```text
-┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│ browser   @/web: the replica predicts commands, applies pushed events, and reads again on a gap                  │
-└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-      │                                 │                             │                           ▲
-      │ command                         │ read                        │ subscribe, then read      ┊ WebSocket
-      ▼                                 ▼                             ▼                           ┊
-┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│ Worker, one origin   /       the built web, as static files                                                      │
-│                      /api/*  asks the User DO for the session first; signing in asks Google or GitHub            │
-└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-      │                                 │                             │                           ┊
-      │                                 │                             │                           ┊
-      ▼                                 ▼                             ▼                           ┊
-┌────────────────────┐          ┌────────────────────┐          ┌──────────────────┐     ┌─────────────────────────┐
-│ Aggregate DO(id)   │events    │ Projection DO(id)  │events    │ Fanout DO(id)    │push │ Realtime DO(connection) │
-│                    │═════════▶│                    │┄┄┄┄┄┄┄┄┄▶│                  │┄┄┄┄▶│                         │
-│ decides commands   │          │ answers reads      │access    │ who may be pushed│     │ relays                  │
-│                    │◀─────────│                    │═════════▶│                  │     │                         │
-│ events, snapshots  │rebuild   │ states, references │◀─────────│ subscriptions    │     │ the socket only         │
-└────────────────────┘          └────────────────────┘watch     └──────────────────┘     └─────────────────────────┘
-    ║          │                    ║             │                                        │                     ▲
-    ║ effects  │ load               ║ references  │ load the Access                        │ opened, closed  end │
-    ▼          ▼                    ▼             ▼                                        ▼                     │
-┌────────────────────────────┐  ┌─────────────────────────────┐                          ┌─────────────────────────┐
-│ Aggregate DOs of other IDs │  │ Projection DOs of other IDs │                          │ User DO(user): sessions │
-└────────────────────────────┘  └─────────────────────────────┘                          └─────────────────────────┘
+```mermaid
+flowchart LR
+  browser["Browser<br/>@/web"]
+  worker["Worker, one origin<br/>the built web, /api"]
+  user[("User DO<br/>sessions")]
+  subgraph command["Command side"]
+    aggregate[("Aggregate DO<br/>events, snapshots")]
+  end
+  subgraph query["Query side"]
+    projection[("Projection DO<br/>states, references")]
+    fanout[("Fanout DO<br/>subscriptions")]
+    realtime["Realtime DO<br/>the socket only"]
+  end
 
-─▶ a call that is answered   ═▶ sent again until it is accepted   ┄▶ sent once and may be lost, which shows as a gap
+  browser -->|"/, /api"| worker
+  worker -->|session| user
+  worker -->|command| aggregate
+  worker -->|read| projection
+  worker -->|subscribe| fanout
+  aggregate ==>|events| projection
+  projection -.->|events| fanout
+  fanout -.->|push| realtime
+  realtime -.->|WebSocket| browser
 ```
 
-Each DO but the Realtime DO stores what its box names in its own SQLite; the events of the Aggregate DOs are the source of truth, from which the states and references are built. The DOs of other IDs are of the same kinds, so what one ID leads to at another goes through that one's own flow.
+A thin arrow is a call that is answered, a thick one is sent again until it is accepted, and a dotted one is sent once and may be lost, which shows as a gap. Each DO but the Realtime DO stores what its box names in its own SQLite; the events of the Aggregate DOs are the source of truth, from which the states and references are built.
+
+The DOs also tell and ask each other the following, where another ID has DOs of the same kinds, so what is sent there goes through that ID's own flow:
+
+| From | To | What | Delivery |
+| --- | --- | --- | --- |
+| Aggregate DO | Aggregate DOs of other IDs | Effects: assignments, the steps of processes, derived names | Until accepted |
+| Aggregate DO | Aggregate DOs of other IDs | What a decision reads, such as an `Access` | Answered |
+| Projection DO | Projection DOs of the IDs it refers to | References | Until accepted |
+| Projection DO | Projection DO of the `Access` | The grants, to decide who may read | Answered |
+| Projection DO | Aggregate DO | The events again, to rebuild a state of another version | Answered |
+| Fanout DO | Projection DOs of its ID and of the `Access` | That it watches them | Answered |
+| Projection DO | Fanout DOs that watch it | A change of the assignment or the grants | Until accepted |
+| Realtime DO | User DO | A socket opened or closed | Answered |
+| User DO | Realtime DO | The end of a session | Answered |
+| Worker | Google, GitHub | Who signs in | Answered |
 
 It is not deployed yet: in development the DOs run as above on workerd, while Vite serves the web and passes `/api` on to the worker without the prefix. What is left is in the [TODO](TODO.md#deployment).
 
