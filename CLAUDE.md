@@ -21,21 +21,36 @@ Do not blindly implement requested requirements. If a requirement conflicts with
 
 ## Documentation
 
-Write all documentation in {{project.documentation_language}} unless explicitly specified otherwise. For the structure of Markdown documents, follow the Documentation Structure instructions.
+Write all documentation in {{project.documentation_language}} unless explicitly specified otherwise, and doc comments in English. For the structure of Markdown documents, follow the Documentation Structure instructions.
 
-### Code Documentation
+### One Place for Each Fact
 
-- All public APIs MUST have doc comments in the language's standard format, in English
-- Include examples in doc comments for non-trivial functions
-- Put non-obvious logic and rationale in a doc comment at the code that owns it, private code included
-- Omit doc-comment details already clear from names, types, or struct fields
+State each fact once, in the first of these places that can express it for everything it concerns, and nowhere else. The places go from detail to overview:
 
-### Project Documentation
+| Place | What it holds |
+| --- | --- |
+| Source code | Everything that names, types, context and the order of steps can tell |
+| Doc comments | What the code they are on cannot tell: a circumstance behind an unexpected step, or the concept it rests on |
+| `{{project.glossary_doc}}` | The terms, used unchanged as names in the code and in every document |
+| `{{project.architecture_doc}}` | Why the application as a whole has its structure, flow and procedures, not source internals |
+| Other documents | Logs, such as plans, tasks in `{{project.todo_doc}}`, and usage in `Readme.md` |
 
-- `{{project.architecture_doc}}`: structure, flow, and design decisions, at the workflow/design level rather than source internals. Update it when the structure or design changes
-- `{{project.todo_doc}}`: tasks and roadmap. Update it when tasks change or complete
-- Keep `Readme.md` and `{{project.architecture_doc}}` concise and about current usage, workflows, and design constraints, not change logs or validation history
-- In every document, describe only the current behavior: when a change removes or moves behavior, delete its old description instead of noting what no longer happens or where it moved. Wording about runtime state, such as an overwrite whose source no longer matches, is current behavior and stays
+- Write for a reader who knows the glossary and the architecture: what either makes clear needs no comment.
+- Fix a name before adding a comment that explains it.
+- Link to a fact stated elsewhere instead of repeating it. A document that rephrases the glossary or the architecture to help understanding is not a source: those two prevail.
+- Update a fact at its place in the change that alters it, and delete any copy found on the way.
+
+### Doc Comments
+
+- Write none for what is self-evident, public APIs included. Where a tool requires one, leave it empty (`/** */`).
+- State a circumstance where it first comes in. General code describes its own behavior only, with an example where that is clearer, and never why a caller needs it.
+- Doubt a comment on UI or use-case code most: names taken from the glossary usually tell what it does, and the architecture why.
+
+For example, `roundHalfEven` needs no comment, as its name tells what it does. Its caller needs one only if another rounding would be wrong for a reason that neither its names nor the architecture tell.
+
+### Every Document and Comment
+
+Describe only the current behavior, not change logs or validation history: when a change removes or moves behavior, delete its old description instead of noting what no longer happens or where it moved. Plans and other logs are exempt. Wording about runtime state, such as an overwrite whose source no longer matches, is current behavior and stays.
 
 ## Implementation Plans
 
@@ -107,6 +122,7 @@ Read each `{{project.<key>}}` in these instructions and in the skills as the val
 | `documentation_language` | English |
 | `commit_message_language` | English |
 | `response_language` | Japanese |
+| `glossary_doc` | docs/Glossary.md |
 | `architecture_doc` | docs/ARCHITECTURE.md |
 | `todo_doc` | docs/TODO.md |
 | `main_code` | the application's main code in `packages/*/src/` |
