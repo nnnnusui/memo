@@ -9,6 +9,7 @@ project:
   response_language: Japanese
   glossary_doc: docs/Glossary.md
   architecture_doc: docs/ARCHITECTURE.md
+  requirements_doc: docs/requirements.md
   todo_doc: docs/TODO.md
   main_code: the application's main code in `packages/*/src/`
   formatter_command: pnpm lint (no formatter yet; oxlint and tsc only)

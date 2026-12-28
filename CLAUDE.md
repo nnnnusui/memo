@@ -31,18 +31,19 @@ State each fact once, in the first of these places that can express it for every
 | --- | --- |
 | Source code | Everything that names, types, context and the order of steps can tell |
 | Doc comments | What the code they are on cannot tell: a circumstance behind an unexpected step, or the concept it rests on |
-| `{{project.glossary_doc}}` | The terms, used unchanged as names in the code and in every document |
-| `{{project.architecture_doc}}` | Why the application as a whole has its structure, flow and procedures, not source internals |
+| `{{project.glossary_doc}}` | What each term means, not how it works. Terms are used unchanged as names in the code and in every document |
+| `{{project.architecture_doc}}` | Why the application as a whole has its structure, flow and procedures, not source internals, beginning with the design decisions |
+| `{{project.requirements_doc}}` | What the application is for and must do, and what is not built or decided yet |
 | Other documents | Logs, such as plans, tasks in `{{project.todo_doc}}`, and usage in `Readme.md` |
 
 - Write for a reader who knows the glossary and the architecture: what either makes clear needs no comment.
 - Fix a name before adding a comment that explains it.
 - Link to a fact stated elsewhere instead of repeating it. A document that rephrases the glossary or the architecture to help understanding is not a source: those two prevail.
-- Update a fact at its place in the change that alters it, and delete any copy found on the way.
+- Update a fact at its place in the change that alters it, and delete any copy found on the way once its place holds the fact.
 
 ### Doc Comments
 
-- Write none for what is self-evident, public APIs included. Where a tool requires one, leave it empty (`/** */`).
+- Write one only where a reader without it could make a wrong change, public APIs included. Where a tool requires one anyway, leave it empty (`/** */`).
 - State a circumstance where it first comes in. General code describes its own behavior only, with an example where that is clearer, and never why a caller needs it.
 - Doubt a comment on UI or use-case code most: names taken from the glossary usually tell what it does, and the architecture why.
 
@@ -50,7 +51,7 @@ For example, `roundHalfEven` needs no comment, as its name tells what it does. I
 
 ### Every Document and Comment
 
-Describe only the current behavior, not change logs or validation history: when a change removes or moves behavior, delete its old description instead of noting what no longer happens or where it moved. Plans and other logs are exempt. Wording about runtime state, such as an overwrite whose source no longer matches, is current behavior and stays.
+Describe only the current behavior, not future work, change logs or validation history: when a change removes or moves behavior, delete its old description instead of noting what no longer happens or where it moved. The requirements, plans and other logs are exempt, and the architecture may show the intended deployment as designed. Wording about runtime state, such as an overwrite whose source no longer matches, is current behavior and stays.
 
 ## Implementation Plans
 
@@ -124,6 +125,7 @@ Read each `{{project.<key>}}` in these instructions and in the skills as the val
 | `response_language` | Japanese |
 | `glossary_doc` | docs/Glossary.md |
 | `architecture_doc` | docs/ARCHITECTURE.md |
+| `requirements_doc` | docs/requirements.md |
 | `todo_doc` | docs/TODO.md |
 | `main_code` | the application's main code in `packages/*/src/` |
 | `formatter_command` | pnpm lint (no formatter yet; oxlint and tsc only) |
