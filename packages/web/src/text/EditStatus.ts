@@ -1,11 +1,10 @@
 import type { PieceId } from "@/core/domain/id";
-import type { TextChunkState } from "@/core/domain/editing/TextChunk";
-import type { CharRef } from "@/core/domain/model/Piece";
-import type { Placement } from "@/core/domain/editing/Placement";
+import { charKey, type TextChunkState } from "@/core/domain/editing/TextChunk";
 import { Layers } from "@/shared/core/app/client/Layers";
 import type { Layer } from "@/shared/core/app/client/Replica";
 import type { AnyCommand } from "@/shared/core/es/runtime/Command";
 
+import { PlacedText } from "./PlacedText";
 import type { VisibleChar } from "./VisibleText";
 
 export type CharStatus = { kind: "pending" } | { kind: "rejected"; rejection: RejectedEdit };
@@ -29,27 +28,9 @@ export type EditStatus = {
   statusOnly: readonly StatusOnly[];
 };
 
-const keyOf = (ref: CharRef): string => `${ref.piece}:${ref.offset}`;
-
 const pending: CharStatus = { kind: "pending" };
 
-/** Skips pieces whose text is unknown. */
-const charsOf = (placement: Placement, pieceText: (id: PieceId) => string | undefined) =>
-  placement.flatMap((entry) => {
-    const text = pieceText(entry.span.piece);
-    if (text === undefined) return [];
-    const all = Array.from(text);
-    return Array.from({ length: entry.span.end - entry.span.start }, (_, index) => {
-      const offset = entry.span.start + index;
-      return { ref: { piece: entry.span.piece, offset }, text: all[offset] ?? "", visible: entry.state.kind === "visible" };
-    });
-  });
-
-const visibleKeys = (state: unknown): string[] =>
-  (state as TextChunkState).placement.flatMap((entry) =>
-    entry.state.kind !== "visible"
-      ? []
-      : Array.from({ length: entry.span.end - entry.span.start }, (_, index) => keyOf({ piece: entry.span.piece, offset: entry.span.start + index })));
+const visibleKeys = (state: unknown): string[] => PlacedText.visibleKeys((state as TextChunkState).placement);
 
 /**
  * Text that is shown for its status alone goes where the placement with every layer has it, after the last visible
@@ -68,13 +49,13 @@ const of = (p: {
   const top = p.layers.at(-1)?.state as TextChunkState | undefined;
   if (!top) return { chars: p.chars.map(() => undefined), statusOnly: [] };
   const parts = Layers.partsOf(p.layers, visibleKeys);
-  const indexOf = new Map(p.chars.map((char, index) => [keyOf(char.ref), index]));
+  const indexOf = new Map(p.chars.map((char, index) => [charKey(char.ref), index]));
   const status: (CharStatus | undefined)[] = p.chars.map(() => undefined);
   const statusOnly: StatusOnly[] = [];
 
   let last = -1;
-  for (const char of charsOf(top.placement, p.pieceText)) {
-    const key = keyOf(char.ref);
+  for (const char of PlacedText.charsOf(top.placement, p.pieceText)) {
+    const key = charKey(char.ref);
     const origin = parts.get(key);
     if (!origin) continue;
     const index = indexOf.get(key);
