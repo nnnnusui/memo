@@ -3,12 +3,13 @@ import { DurableObject } from "cloudflare:workers";
 import { createAccessControl } from "@/command/AccessControl";
 import { aggregates, stateVersion } from "@/core/app/common/aggregates";
 import { CrossChunkMove } from "@/core/domain/editing/CrossChunkMove";
+import { PastBody, type PastState } from "@/core/domain/readModel/PastBody";
 import { SectionRemoval } from "@/core/domain/model/SectionRemoval";
 import { createCommandBus, type DispatchResult, type Loader } from "@/shared/core/app/server/CommandBus";
 import { runProcess } from "@/shared/core/app/server/ProcessRunner";
 import { Actor } from "@/shared/core/es/Actor";
 import type { Loaded } from "@/shared/core/es/runtime/Aggregate";
-import { Command, targetOf, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
+import { Command, streamOf, targetOf, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
 import type { ProcessCommand, ProcessManager } from "@/shared/core/es/runtime/Process";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
@@ -97,6 +98,10 @@ export class AggregateDO extends DurableObject<Env> implements AggregateRpc {
 
   async eventsBefore(stream: string, before: number | undefined): Promise<StoredEvent[]> {
     return this.store.pageBefore(stream, before);
+  }
+
+  async pastState(target: Target, at: number): Promise<PastState> {
+    return PastBody.stateOf({ target, events: await this.store.read(streamOf(target)), at, textOf: this.pieces.textOf });
   }
 
   /** Never throws, as the platform gives an alarm up after a few failures. */

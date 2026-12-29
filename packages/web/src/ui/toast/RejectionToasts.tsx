@@ -1,7 +1,7 @@
 import { createEffect, createMemo, Show } from "solid-js";
 
 import type { LinkState } from "@/core/domain/model/Link";
-import { createRevision } from "@/web/fn/createRevision";
+import { createChangeCount } from "@/web/fn/createChangeCount";
 import type { ClientSession, Rejection } from "@/web/sync/ClientSession";
 
 import { describeOperation } from "../describeOperation";
@@ -31,8 +31,8 @@ const RejectionToast = (props: { session: ClientSession; rejection: Rejection })
  * closes the toast.
  */
 const RejectionToastActions = (props: { session: ClientSession; rejection: Rejection; onClose: () => void }) => {
-  const revision = createRevision((listener) => props.session.subscribe(listener));
-  const rejected = createMemo(() => (revision(), props.session.statusOf(props.rejection.id).kind === "rejected"));
+  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
+  const rejected = createMemo(() => (changeCount(), props.session.statusOf(props.rejection.id).kind === "rejected"));
   return (
     <Show
       when={rejected()}

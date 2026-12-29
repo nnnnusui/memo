@@ -92,6 +92,122 @@ test("older entries follow the latest, and a failed read is told in its place un
   await expect(entries).toHaveCount(1);
   await list.getByRole("button", { name: "再読み込み" }).click();
   await expect(entries).toHaveText([/後の人/, /先の人/]);
-  await expect(list.getByRole("button")).toHaveCount(0);
+  await expect(list.getByRole("button", { name: "以前の履歴を表示" })).toHaveCount(0);
   expect(asked).toEqual([undefined, { "document:d": 5 }, { "document:d": 5 }]);
+});
+
+/** Has the history tell of an entry that ended at each of `times`, in milliseconds. */
+const tellEntries = (page: Page, times: readonly number[]) => page.route("**/api/history", (route) => route.fulfill({
+  json: { entries: times.map((ended) => ({ began: ended, ended, changes: [], actor: { kind: "user", id: "人" } })) },
+}));
+
+/** Later than what was stored so far, and earlier than what is stored next. */
+const momentBetween = async (page: Page) => {
+  await page.waitForTimeout(20);
+  const moment = Date.now();
+  await page.waitForTimeout(20);
+  return moment;
+};
+
+test("an entry shows the memo as it was, only to be read, until the present is asked for", async ({ page }) => {
+  const memo = await newMemo(page);
+  const [text, past] = [memo.getByTestId("editable-text"), memo.getByTestId("past-text")];
+  await write(page, text.first(), "買い物");
+  const before = await momentBetween(page);
+  await write(page, text.first(), "明日の");
+  await memo.getByRole("button", { name: "テキストを追加" }).click();
+  await write(page, text.nth(1), "牛乳");
+  await tellEntries(page, [await momentBetween(page), before]);
+  const { toggle, entries } = historyOf(page);
+  await toggle.click();
+  const [latest, older] = [entries.nth(0).getByRole("button"), entries.nth(1).getByRole("button")];
+
+  await older.click();
+  await expect(older).toHaveAttribute("aria-pressed", "true");
+  await expect(memo.getByRole("status")).toHaveText(/時点の本文/);
+  await expect(past).toHaveText(["買い物"]);
+  await expect(text).toHaveCount(0);
+  await expect(memo.locator("[contenteditable=plaintext-only]")).toHaveCount(0);
+  await latest.click();
+  await expect(past).toHaveCount(2);
+  await expect(past.nth(1)).toHaveText("牛乳");
+
+  await memo.getByRole("button", { name: "最新に戻る" }).click();
+  await expect(text).toHaveCount(2);
+  await expect(text.first()).toBeEditable();
+  await older.click();
+  await expect(past).toHaveText(["買い物"]);
+  await older.click();
+  await expect(text).toHaveCount(2);
+  await older.click();
+  await expect(past).toHaveText(["買い物"]);
+  await toggle.click();
+  await expect(text).toHaveCount(2);
+});
+
+test("an entry of a section shows the section alone as it was, and one of the memo masks it", async ({ page }) => {
+  const memo = await newMemo(page);
+  await write(page, memo.getByTestId("editable-text").first(), "買い物");
+  await memo.getByRole("button", { name: "セクションを追加" }).first().click();
+  const section = memo.getByTestId("embed-block");
+  await write(page, section.getByTestId("editable-text").first(), "卵");
+  await tellEntries(page, [await momentBetween(page)]);
+  await write(page, section.getByTestId("editable-text").first(), "牛乳と");
+  const { toggle, entries } = historyOf(page);
+
+  await section.focus();
+  await page.getByRole("toolbar", { name: "ブロックの操作" }).getByRole("button", { name: "履歴" }).click();
+  await entries.first().getByRole("button").click();
+  await expect(section.getByTestId("past-text")).toHaveText(["卵"]);
+  await expect(memo.getByTestId("editable-text")).toHaveCount(1);
+  await section.getByRole("button", { name: "最新に戻る" }).click();
+  await expect(section.getByTestId("editable-text")).toHaveCount(1);
+
+  await toggle.click();
+  await entries.first().getByRole("button").click();
+  await expect(memo.getByTestId("past-text")).toHaveText(["買い物"]);
+  await expect(memo.getByTestId("masked-section")).toHaveText(/セクションの内容は、この履歴に含まれません/);
+});
+
+test("the text of then has the annotations of now, and a failed read is told in its place until a retry succeeds", async ({ page }) => {
+  const memo = await newMemo(page);
+  await page.getByRole("button", { name: "Learning notes" }).click();
+  const mark = (of: Locator) => of.locator("[aria-expanded]").filter({ hasText: /^Event Sourcing$/ }).first();
+  await expect(mark(memo)).toBeVisible();
+  await tellEntries(page, [Date.now()]);
+  let fails = true;
+  await page.route("**/api/history/body", (route) => (fails ? route.fulfill({ status: 500 }) : route.continue()));
+  const { toggle, entries } = historyOf(page);
+  await toggle.click();
+  await entries.first().getByRole("button").click();
+  await expect(memo.getByRole("alert").first()).toHaveText(/この時点の本文を読み込めません/);
+  await expect(memo.getByTestId("past-text")).toHaveCount(0);
+  fails = false;
+  await memo.getByRole("button", { name: "再読み込み" }).first().click();
+  await mark(memo.getByTestId("past-text").filter({ hasText: "Event Sourcing" }).first()).hover();
+  await expect(page.getByRole("tooltip").filter({ hasText: "Event Sourcing" })).toBeVisible();
+});
+
+test("in the detail view, the history of the details and of a section in them show in place, with the past body", async ({ page }) => {
+  await newMemo(page);
+  await tellEntries(page, [Date.now()]);
+  await page.getByRole("button", { name: "Event Sourcing" }).first().click();
+  const detail = page.getByRole("article", { name: "参照先の詳細" });
+  await detail.getByRole("button", { name: "履歴" }).click();
+  await detail.getByRole("listitem").first().getByRole("button", { name: /人/ }).click();
+  await expect(detail.getByTestId("past-text").first()).toHaveText(/^アプリケーションの状態を/);
+  await expect(detail.getByTestId("editable-text")).toHaveCount(0);
+  await detail.getByRole("button", { name: "最新に戻る" }).click();
+  await expect(detail.getByTestId("editable-text").first()).toBeVisible();
+
+  await detail.getByRole("button", { name: "参照先を編集" }).click();
+  await detail.getByRole("button", { name: "セクションを追加" }).first().click();
+  const section = detail.getByTestId("embed-block");
+  await write(page, section.getByTestId("editable-text").first(), "例");
+  await page.unroute("**/api/history");
+  await section.focus();
+  await page.getByRole("toolbar", { name: "ブロックの操作" }).getByRole("button", { name: "履歴" }).click();
+  await section.getByRole("listitem").first().getByRole("button").click();
+  await expect(section.getByTestId("past-text")).toHaveText(["例"]);
+  await expect(detail.getByTestId("editable-text").first()).toBeVisible();
 });

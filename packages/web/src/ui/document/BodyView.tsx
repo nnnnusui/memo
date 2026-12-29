@@ -1,10 +1,10 @@
-import { createContext, createMemo, createSignal, For, Match, onSettled, Show, Switch, useContext, type ParentProps } from "solid-js";
+import { createContext, createMemo, For, Match, onSettled, Show, Switch, useContext, type ParentProps } from "solid-js";
 
 import type { Block, DocumentState } from "@/core/domain/model/Document";
 import { Details, type BlockId, type DocumentId, type ReferentId, type TextChunkId } from "@/core/domain/id";
 import { cn } from "@/web/fn/cn";
 import { useReadOnly } from "@/web/fn/context/ReadOnly";
-import { createRevision } from "@/web/fn/createRevision";
+import { createChangeCount } from "@/web/fn/createChangeCount";
 import { Annotate } from "@/web/notes/Annotate";
 import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
@@ -15,18 +15,13 @@ import { ReadFailureNote } from "../ReadFailure";
 import { useAggregate, useDetails } from "../subscription";
 import { TextChunkView } from "../TextChunkView";
 import { BodyHistory } from "../history/BodyHistory";
-import { useHistoryColumn } from "../history/HistoryColumn";
+import { useHistory, type HistoryState } from "../history/HistoryColumn";
+import { PastBodyView } from "../history/PastBodyView";
 import { BlockToolbar } from "./BlockToolbar";
+import { blockRowClass, bodyClass, headingDepth, sectionClass, textBlockClass } from "./BodyLayout";
 import { StyleRef } from "@/core/domain/model/Vocabulary";
 
 const controlClass = "px-1.5 py-0.5 border border-dim/40 rounded text-xs text-dim hover:text-main";
-/**
- * The grid of the outermost body, the gutter on the left and the text on the right, is shared through a subgrid at each
- * level by every body embedded in it, so that the text of a section lines up with the text around it instead of being
- * indented. The rail of a section, its left border and padding, widens the gutter rather than narrowing the text, so
- * the rails of nested sections stand side by side there and show the structure.
- */
-const blockRowClass = "col-span-2 grid grid-cols-subgrid gap-y-2";
 const actionClass = "px-2 py-1 rounded-md hover:bg-main/10 focus-visible:bg-main/10 whitespace-nowrap";
 
 type BlockProps = {
@@ -158,18 +153,12 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
     if (active) focusPreviousText(active);
     props.operation.send([Annotate.removeBlock(props.document, props.block.id)]);
   };
-  // A heading is sized by how deep its body is embedded: the body of a page, then each level of sections.
   return (
-    <BlockToolbar
-      class={cn(
-        blockRowClass,
-        "data-[heading]:font-bold data-[heading]:text-lg data-[heading]:data-[depth=0]:text-2xl",
-        "data-[heading]:data-[depth=1]:text-xl",
-      )}
+    <BlockToolbar class={textBlockClass}
       enabled={!readOnly()}
       data-block-style={props.block.style && StyleRef.key(props.block.style)}
       data-heading={heading() ? "" : undefined}
-      data-depth={Math.min(props.depth, 2)}
+      data-depth={headingDepth(props.depth)}
       data-testid="text-block"
       actions={(
         <>
@@ -231,31 +220,30 @@ const EmbedActions = (props: BlockProps & { history: boolean; onHistory: () => v
  * embeds stops at its first repeat.
  */
 function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" }> }) {
-  const revision = createRevision((listener) => props.session.subscribe(listener));
-  const column = useHistoryColumn();
-  const [inPlace, setInPlace] = createSignal(false);
-  const history = () => (column ? column.referent() === props.block.referent : inPlace());
-  const toggleHistory = () => (column ? column.toggle(props.block.referent) : setInPlace((open) => !open));
+  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
+  const history = useHistory(() => props.block.referent);
   const cycle = () => props.ancestors.includes(props.block.referent);
   useAggregate(() => (cycle() ? undefined : { kind: "referent", id: props.block.referent }));
   const state = createMemo(() => {
-    revision();
+    changeCount();
     return props.session.view({ kind: "referent", id: props.block.referent }) as { deleted: boolean } | undefined;
   });
   return (
-    <BlockToolbar class={cn(blockRowClass, "cursor-pointer pl-2 border-l-2 border-dim/30 focus:border-link/60 hover:border-dim/60 outline-none")}
+    <BlockToolbar class={cn(sectionClass, "cursor-pointer focus:border-link/60 hover:border-dim/60 outline-none")}
       enabled
       focusable
       data-testid="embed-block"
-      actions={<EmbedActions {...props} history={history()} onHistory={toggleHistory} />}
+      actions={<EmbedActions {...props} history={history.open()} onHistory={history.toggle} />}
     >
       <section class={blockRowClass}
-        aria-label={(revision(), Referents.nameOfId(props.session, props.block.referent)) ?? "セクション"}
+        aria-label={(changeCount(), Referents.nameOfId(props.session, props.block.referent)) ?? "セクション"}
       >
-        <Show when={inPlace()}>
+        <Show when={history.inPlace()}>
           <BodyHistory class="cursor-auto col-start-2 font-normal"
             session={props.session}
             referent={props.block.referent}
+            past={history.past()}
+            onChoose={history.choose}
           />
         </Show>
         <Switch>
@@ -266,7 +254,8 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
             <p class="col-start-2 text-sm text-dim">削除されたセクション</p>
           </Match>
           <Match when={state()}>
-            <BodyView session={props.session}
+            <BodyInHistory session={props.session}
+              history={history}
               referent={props.block.referent}
               depth={props.depth + 1}
               ancestors={props.ancestors}
@@ -285,25 +274,34 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
   );
 }
 
+type BodyProps = {
+  session: ClientSession;
+  referent: ReferentId;
+  depth: number;
+  ancestors: readonly ReferentId[];
+  onOpen: (referent: ReferentId) => void;
+};
+
+/** The body as it is, or as it was while a point of its history is chosen. */
+export const BodyInHistory = (props: BodyProps & { history: HistoryState }) => (
+  <Show when={props.history.past()} fallback={<BodyView {...props} />}>
+    {(past) => <PastBodyView {...props} at={past().at} onLeave={() => props.history.choose(undefined)} />}
+  </Show>
+);
+
 /**
  * `depth` sizes the headings. `ancestors` are the referents whose bodies show this one, outermost first, for stopping a
  * cycle of embeds.
  * @example
  *   <BodyView session={session} referent={memo} depth={0} ancestors={[]} onOpen={open} />
  */
-export function BodyView(props: {
-  session: ClientSession;
-  referent: ReferentId;
-  depth: number;
-  ancestors: readonly ReferentId[];
-  onOpen: (referent: ReferentId) => void;
-}) {
-  const revision = createRevision((listener) => props.session.subscribe(listener));
+export function BodyView(props: BodyProps) {
+  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   const readOnly = useReadOnly();
   const details = useDetails(() => props.referent);
   const operation = useOperation(props.session);
   const blocks = createMemo((): readonly Block[] => {
-    revision();
+    changeCount();
     const id = details.document();
     return id ? (props.session.view({ kind: "document", id }) as DocumentState | undefined)?.blocks ?? [] : [];
   });
@@ -312,7 +310,7 @@ export function BodyView(props: {
 
   return (
     <ProvideFocusRequest>
-      <div class="data-[nested]:col-span-2 grid grid-cols-[auto_minmax(0,1fr)] data-[nested]:grid-cols-subgrid gap-y-2"
+      <div class={bodyClass}
         data-nested={props.ancestors.length === 0 ? undefined : ""}
         {...{ [bodyRootAttribute]: props.ancestors.length === 0 ? "" : undefined }}
       >

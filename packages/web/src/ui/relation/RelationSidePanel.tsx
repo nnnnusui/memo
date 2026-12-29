@@ -2,7 +2,7 @@ import { createMemo, For, Show } from "solid-js";
 
 import type { ReferentId, WorkspaceId } from "@/core/domain/id";
 import { RelationGraph, type RelationEdge } from "@/core/domain/readModel/RelationGraph";
-import { createRevision } from "@/web/fn/createRevision";
+import { createChangeCount } from "@/web/fn/createChangeCount";
 import { Referents } from "@/web/notes/Referents";
 import { Relations } from "@/web/notes/Relations";
 import type { ClientSession } from "@/web/sync/ClientSession";
@@ -19,7 +19,7 @@ export function RelationSidePanel(props: {
   referent: ReferentId;
   onOpen: (referent: ReferentId) => void;
 }) {
-  const revision = createRevision((listener) => props.session.subscribe(listener));
+  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   const focus = useRelationFocus();
   const graph = useRelationGraph(() => props.workspace, () => true);
   useAggregate(() => ({ kind: "referent", id: props.referent }));
@@ -32,8 +32,8 @@ export function RelationSidePanel(props: {
   const listed = createMemo(() => Relations.edgesOf(props.referent, edges()));
   const undefinedInverses = createMemo(() =>
     [...new Set(edges().flatMap((edge) => (edge.kind === "derived" && edge.relation === undefined ? [edge.stated] : [])))]);
-  const label = (id: ReferentId) => (revision(), Referents.nameOfId(props.session, id) ?? "(missing)");
-  const edgeLabel = (edge: RelationEdge) => (revision(), Relations.edgeLabelOf(props.session, edge));
+  const label = (id: ReferentId) => (changeCount(), Referents.nameOfId(props.session, id) ?? "(missing)");
+  const edgeLabel = (edge: RelationEdge) => (changeCount(), Relations.edgeLabelOf(props.session, edge));
 
   return (
     <aside class="p-3 bg-base border border-link/40 rounded flex flex-col gap-3"

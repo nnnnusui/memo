@@ -1,4 +1,4 @@
-import { createSignal, For, Match, onCleanup, onSettled, Switch } from "solid-js";
+import { createSignal, For, Match, onCleanup, onSettled, Show, Switch } from "solid-js";
 
 import { Details, type ReferentId } from "@/core/domain/id";
 import type { HistoryCursor, HistoryEntry } from "@/core/domain/readModel/History";
@@ -7,13 +7,13 @@ import { syncLogger } from "@/web/logger";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
 import { describeEntry } from "./describeEntry";
+import type { HistoryState } from "./HistoryColumn";
+import { historyButtonClass, RequestNote, type RequestStatus } from "./RequestNote";
 
 const pageSize = 20;
 
-const button = "self-start px-2 py-0.5 border border-dim/40 rounded text-xs text-dim hover:text-main";
-
 export const HistoryToggle = (props: { open: boolean; onToggle: () => void; class?: string }) => (
-  <button class={cn(button, "aria-expanded:text-main", props.class)}
+  <button class={cn(historyButtonClass, "aria-expanded:text-main", props.class)}
     type="button"
     aria-expanded={props.open ? "true" : "false"}
     onClick={() => props.onToggle()}
@@ -22,13 +22,17 @@ export const HistoryToggle = (props: { open: boolean; onToggle: () => void; clas
   </button>
 );
 
-type Status = "loading" | "failed" | "unreadable" | "read";
-
-/** Of the body of `referent`, as of when this is shown. */
-export function BodyHistory(props: { session: ClientSession; referent: ReferentId; class?: string }) {
+/** Of the body of `referent`, as of when this is shown. Pressing the entry chosen leaves the past body. */
+export function BodyHistory(props: {
+  session: ClientSession;
+  referent: ReferentId;
+  past: ReturnType<HistoryState["past"]>;
+  onChoose: HistoryState["choose"];
+  class?: string;
+}) {
   const [entries, setEntries] = createSignal<readonly HistoryEntry[]>([]);
   const [next, setNext] = createSignal<HistoryCursor>();
-  const [status, setStatus] = createSignal<Status>("loading");
+  const [status, setStatus] = createSignal<RequestStatus>("loading");
   let left = false;
   onCleanup(() => {
     left = true;
@@ -50,6 +54,7 @@ export function BodyHistory(props: { session: ClientSession; referent: ReferentI
     }
   };
   onSettled(() => void load(undefined));
+  const chosen = (entry: HistoryEntry) => props.past?.at === entry.ended;
 
   return (
     <section class={cn("p-2 border border-dim/40 rounded flex flex-col gap-2 text-sm", props.class)}
@@ -60,51 +65,48 @@ export function BodyHistory(props: { session: ClientSession; referent: ReferentI
           {(entry) => {
             const { who, when, what } = describeEntry(entry, props.session.actor);
             return (
-              <li class="flex flex-wrap items-baseline gap-x-3">
-                <span class="text-xs text-dim">{when}</span>
-                <span class="max-w-40 truncate"
-                  title={who}
-                >{who}</span>
-                <span class="text-dim">{what}</span>
+              <li>
+                <button
+                  class={cn(
+                    "w-full",
+                    "px-1 aria-pressed:bg-link/20 hover:bg-main/10 rounded",
+                    "flex flex-wrap items-baseline gap-x-3",
+                    "text-left",
+                  )}
+                  type="button"
+                  aria-pressed={chosen(entry) ? "true" : "false"}
+                  onClick={() => props.onChoose(chosen(entry) ? undefined : entry.ended)}
+                >
+                  <span class="text-xs text-dim">{when}</span>
+                  <span class="max-w-40 truncate"
+                    title={who}
+                  >{who}</span>
+                  <span class="text-dim">{what}</span>
+                </button>
               </li>
             );
           }}
         </For>
       </ol>
-      <Switch>
-        <Match when={status() === "loading"}>
-          <p class="text-dim">履歴を読み込んでいます</p>
-        </Match>
-        <Match when={status() === "unreadable"}>
-          <p class="text-dim">この本文の履歴は表示できません</p>
-        </Match>
-        <Match when={status() === "failed"}>
-          <p class="flex flex-wrap items-center gap-2 text-accent"
-            role="alert"
-          >
-            履歴を読み込めません
-            <button class={button}
-              type="button"
-              onClick={() => void load(next())}
-            >
-              再読み込み
-            </button>
-          </p>
-        </Match>
-        <Match when={next()}>
-          {(before) => (
-            <button class={button}
-              type="button"
-              onClick={() => void load(before())}
-            >
-              以前の履歴を表示
-            </button>
-          )}
-        </Match>
-        <Match when={entries().length === 0}>
-          <p class="text-dim">履歴はまだありません</p>
-        </Match>
-      </Switch>
+      <Show when={status() === "read"}
+        fallback={<RequestNote status={status()} what="履歴" onRetry={() => void load(next())} />}
+      >
+        <Switch>
+          <Match when={next()}>
+            {(before) => (
+              <button class={historyButtonClass}
+                type="button"
+                onClick={() => void load(before())}
+              >
+                以前の履歴を表示
+              </button>
+            )}
+          </Match>
+          <Match when={entries().length === 0}>
+            <p class="text-dim">履歴はまだありません</p>
+          </Match>
+        </Switch>
+      </Show>
     </section>
   );
 }

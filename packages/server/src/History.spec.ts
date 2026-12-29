@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { AccessId, WorkspaceAccess } from "@/core/authz/Access";
 import { BlockId, Details, PieceId, ReferentId, TextChunkId, WorkspaceId, type DocumentId } from "@/core/domain/id";
 import type { HistoryPage } from "@/core/domain/readModel/History";
+import type { PastBody } from "@/core/domain/readModel/PastBody";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command, targetOf, type Target } from "@/shared/core/es/runtime/Command";
 
@@ -65,10 +66,19 @@ const setup = async () => {
     const each = changes.map(({ stream, from, to }) => `${names.get(targetOf(stream).id)} ${from}-${to}`);
     return `${(actor as { id: string }).id}: ${each.sort().join(", ")}`;
   });
-  return { document: memo.document.id, s, briefly };
+  /** Such as `s 2`, by how many characters show, or `t ?` for a text chunk that is missing. */
+  const outline = (past: PastBody | undefined) => past?.blocks.map((block) => {
+    if (block.kind === "embed") return "section";
+    const shown = past.chunks[block.chunk]?.placement.map(({ span }) => past.pieces[span.piece]!.slice(span.start, span.end)).join("");
+    return `${names.get(block.chunk)} ${shown?.length ?? "?"}`;
+  });
+  return { document: memo.document.id, s, briefly, outline };
 };
 
 const all = ["alice: memo 4-4, t 1-2", "bob: s 3-3", "alice: memo 1-3, s 1-2"];
+
+/** After each of `all`. */
+const past = [["t 2", "section", "s 4"], ["section", "s 4"], ["section", "s 2"]];
 
 describe("the history that the server in memory answers", () => {
   it("has the changes of the body by actor, without those in an embedded section", async () => {
@@ -82,5 +92,18 @@ describe("the history that the server in memory answers", () => {
     const { document, briefly } = await setup();
     expect(briefly(await server.history({ document, limit: 10 }, bob))).toEqual(["alice: memo 4-4", ...all.slice(1)]);
     expect(await server.history({ document, limit: 10 }, carol)).toBeUndefined();
+  });
+
+  it("shows the body as it was after each entry", async () => {
+    const { document, outline } = await setup();
+    const { entries } = (await server.history({ document, limit: 10 }, alice))!;
+    const bodies = await Promise.all(entries.map(({ ended }) => server.pastBody({ document, at: ended }, alice)));
+    expect(bodies.map(outline)).toEqual(past);
+  });
+
+  it("misses the past of a text chunk that the reader may not read, and answers nothing of such a document", async () => {
+    const { document, outline } = await setup();
+    expect(outline(await server.pastBody({ document, at: Date.now() }, bob))).toEqual(["t ?", ...past[0]!.slice(1)]);
+    expect(await server.pastBody({ document, at: Date.now() }, carol)).toBeUndefined();
   });
 });

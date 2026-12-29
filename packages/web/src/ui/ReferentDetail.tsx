@@ -5,7 +5,7 @@ import type { LinkState } from "@/core/domain/model/Link";
 import type { RelationEdge } from "@/core/domain/readModel/RelationGraph";
 import { isRelation, type ReferentState } from "@/core/domain/model/Referent";
 import type { Target } from "@/shared/core/es/runtime/Command";
-import { createRevision } from "@/web/fn/createRevision";
+import { createChangeCount } from "@/web/fn/createChangeCount";
 import { Annotate, type Step } from "@/web/notes/Annotate";
 import { Referents } from "@/web/notes/Referents";
 import { Relations } from "@/web/notes/Relations";
@@ -24,17 +24,18 @@ import { UnmarkRelation } from "./relation/UnmarkRelation";
 import { ReferentSearch } from "./ReferentSearch";
 import { useRelationGraph, type RelationGraphReader } from "./relation/useRelationGraph";
 import { OperationNote, useOperation, type Operation } from "./operation";
-import { BodyView } from "./document/BodyView";
+import { BodyInHistory } from "./document/BodyView";
 import { BodyHistory, HistoryToggle } from "./history/BodyHistory";
+import { useHistory } from "./history/HistoryColumn";
 import { useAggregate, useAggregates, useDetails, useWatch } from "./subscription";
 import { LinkKind, ReferentKind } from "@/core/domain/model/Vocabulary";
 
 const Mention = (props: { session: ClientSession; link: LinkState }) => {
-  const revision = createRevision((listener) => props.session.subscribe(listener));
-  const chunkIds = createMemo(() => (revision(), Referents.mentionTrail(props.session, props.link)));
+  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
+  const chunkIds = createMemo(() => (changeCount(), Referents.mentionTrail(props.session, props.link)));
   useAggregates(() => chunkIds().map((id): Target => ({ kind: "textChunk", id })));
   const text = createMemo(() => {
-    revision();
+    changeCount();
     return Referents.mentionText(props.session, props.link, chunkIds());
   });
   return <li>「{text() ?? "(表示されていない範囲)"}」</li>;
@@ -47,8 +48,8 @@ const RelationItem = (props: {
   graph: RelationGraphReader;
   onOpen: (referent: ReferentId) => void;
 }) => {
-  const revision = createRevision((listener) => props.session.subscribe(listener));
-  const label = (id: ReferentId) => (revision(), Referents.nameOfId(props.session, id) ?? "(missing)");
+  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
+  const label = (id: ReferentId) => (changeCount(), Referents.nameOfId(props.session, id) ?? "(missing)");
   const object = () => (
     <button class="text-link hover:underline"
       type="button"
@@ -71,7 +72,7 @@ const RelationItem = (props: {
         when={props.edge.kind === "stated" ? props.edge : undefined}
         fallback={(
           <>
-            <span>-({(revision(), Relations.edgeLabelOf(props.session, props.edge))})-&gt; <span class="text-xs text-dim">(導出)</span></span>
+            <span>-({(changeCount(), Relations.edgeLabelOf(props.session, props.edge))})-&gt; <span class="text-xs text-dim">(導出)</span></span>
             {object()}
           </>
         )}
@@ -139,10 +140,10 @@ const kindLabel = (referent: ReferentState): string => {
  * result is predicted.
  */
 const Promote = (props: { session: ClientSession; referent: ReferentState }) => {
-  const revision = createRevision((listener) => props.session.subscribe(listener));
+  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   // The streams up to the workspace of a comment, so that it knows where the comment goes.
-  useAggregates(() => (revision(), Referents.referentChain(props.session, props.referent.id)));
-  const workspace = createMemo(() => (revision(), Referents.workspaceOf(props.session, props.referent.id)));
+  useAggregates(() => (changeCount(), Referents.referentChain(props.session, props.referent.id)));
+  const workspace = createMemo(() => (changeCount(), Referents.workspaceOf(props.session, props.referent.id)));
   const operation = useOperation(props.session);
   const send = (step: Step) => operation.send([step]);
   const readOnly = useReadOnly();
@@ -190,9 +191,9 @@ export function ReferentDetail(props: {
   onOpen: (referent: ReferentId) => void;
   onClose: () => void;
 }) {
-  const revision = createRevision((listener) => props.session.subscribe(listener));
+  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   const role = useRole(() => props.session, () => {
-    revision();
+    changeCount();
     const above = Referents.referentChain(props.session, props.referent).slice(1).map((target) => target.id);
     const workspace = Referents.workspaceOf(props.session, props.referent);
     return [props.referent, ...above, ...(workspace ? [workspace] : [])];
@@ -210,16 +211,16 @@ function DetailBody(props: {
   onOpen: (referent: ReferentId) => void;
   onClose: () => void;
 }) {
-  const revision = createRevision((listener) => props.session.subscribe(listener));
+  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   useAggregate(() => ({ kind: "referent", id: props.referent }));
-  const referent = createMemo(() => (revision(), Referents.get(props.session, props.referent)));
+  const referent = createMemo(() => (changeCount(), Referents.get(props.session, props.referent)));
   const details = useDetails(() => props.referent);
   const outgoingIds = useWatch(() => ({ kind: "linksFrom", id: props.referent }));
   useAggregates(() => (outgoingIds() ?? []).map((id): Target => ({ kind: "link", id })));
-  const outgoing = createMemo(() => (revision(), Referents.linksOf(props.session, outgoingIds() ?? [])));
+  const outgoing = createMemo(() => (changeCount(), Referents.linksOf(props.session, outgoingIds() ?? [])));
   const incomingIds = useWatch(() => ({ kind: "linksTo", id: props.referent }));
   useAggregates(() => (incomingIds() ?? []).map((id): Target => ({ kind: "link", id })));
-  const incoming = createMemo(() => (revision(), Referents.linksOf(props.session, incomingIds() ?? [])));
+  const incoming = createMemo(() => (changeCount(), Referents.linksOf(props.session, incomingIds() ?? [])));
   const mentions = createMemo(() => incoming().filter(Referents.isMention));
   const relations = createMemo(() =>
     Referents.related(props.referent, [...outgoing(), ...incoming()]).filter((relation) => !isRelational(relation.link)));
@@ -229,14 +230,14 @@ function DetailBody(props: {
   });
   const graph = useRelationGraph(workspace);
   const readOnly = useReadOnly();
-  const [history, setHistory] = createSignal(false);
+  const history = useHistory(() => props.referent);
   // Changing, removing and adding the referent's relations, which shows below its list.
   const relationOperation = useOperation(props.session);
   const focus = useRelationFocus();
   const edges = createMemo(() => Relations.edgesOf(props.referent, graph.edges()));
   useAggregates(() => relations().map((relation): Target => ({ kind: "referent", id: relation.other })));
   const related = createMemo(() => {
-    revision();
+    changeCount();
     return relations().map((relation) => ({
       ...relation,
       label: Referents.nameOfId(props.session, relation.other) ?? "(missing)",
@@ -280,13 +281,13 @@ function DetailBody(props: {
       <section class="flex flex-col gap-2">
         <div class="flex items-center gap-2">
           <h4 class="font-bold text-sm text-dim">詳細</h4>
-          <HistoryToggle open={history()} onToggle={() => setHistory((open) => !open)} />
+          <HistoryToggle open={history.open()} onToggle={history.toggle} />
         </div>
-        <Show when={history()}>
-          <BodyHistory session={props.session} referent={props.referent} />
+        <Show when={history.inPlace()}>
+          <BodyHistory session={props.session} referent={props.referent} past={history.past()} onChoose={history.choose} />
         </Show>
         <Show when={details.known() && details.document() === undefined}
-          fallback={<BodyView session={props.session} referent={props.referent} depth={1} ancestors={[]} onOpen={props.onOpen} />}
+          fallback={<BodyInHistory session={props.session} history={history} referent={props.referent} depth={1} ancestors={[]} onOpen={props.onOpen} />}
         >
           <p class="text-sm text-dim">詳細の Document がありません</p>
         </Show>

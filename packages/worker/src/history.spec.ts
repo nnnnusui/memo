@@ -5,6 +5,7 @@ import { aggregates, stateVersion } from "@/core/app/common/aggregates";
 import { AccessId, WorkspaceAccess } from "@/core/authz/Access";
 import { BlockId, Details, PieceId, ReferentId, TextChunkId, WorkspaceId, type DocumentId } from "@/core/domain/id";
 import type { HistoryPage } from "@/core/domain/readModel/History";
+import type { PastBody } from "@/core/domain/readModel/PastBody";
 import type { Actor } from "@/shared/core/es/Actor";
 import { DomainEvent } from "@/shared/core/es/DomainEvent";
 import { targetOf, type Target } from "@/shared/core/es/runtime/Command";
@@ -18,10 +19,12 @@ const run = async (actor: Actor, target: Target, kind: string, payload: unknown)
   if (!result.ok) throw new Error(JSON.stringify(result.error));
 };
 
-const ask = (user: string, body: unknown) =>
-  request("/history", { method: "POST", headers: { "Development-User": user }, body: JSON.stringify(body) });
+const ask = (user: string, body: unknown, path = "/history") =>
+  request(path, { method: "POST", headers: { "Development-User": user }, body: JSON.stringify(body) });
 
 const read = async (user: string, body: unknown) => await (await ask(user, body)).json() as HistoryPage;
+
+const readPast = async (user: string, body: unknown) => await (await ask(user, body, "/history/body")).json() as PastBody;
 
 /** The order of what is stored in one millisecond is not told between streams. */
 const nextMoment = () => new Promise<void>((resolve) => setTimeout(resolve, 2));
@@ -72,10 +75,19 @@ const setup = async () => {
     const each = changes.map(({ stream, from, to }) => `${names.get(targetOf(stream).id)} ${from}-${to}`);
     return `${(actor as { id: string }).id}: ${each.sort().join(", ")}`;
   });
-  return { document: memo.document.id, s, briefly };
+  /** Such as `s 2`, by how many characters show, or `t ?` for a text chunk that is missing. */
+  const outline = (past: PastBody | undefined) => past?.blocks.map((block) => {
+    if (block.kind === "embed") return "section";
+    const shown = past.chunks[block.chunk]?.placement.map(({ span }) => past.pieces[span.piece]!.slice(span.start, span.end)).join("");
+    return `${names.get(block.chunk)} ${shown?.length ?? "?"}`;
+  });
+  return { document: memo.document.id, s, briefly, outline };
 };
 
 const all = ["alice: memo 4-4, t 1-2", "bob: s 3-3", "alice: memo 1-3, s 1-2"];
+
+/** After each of `all`. */
+const past = [["t 2", "section", "s 4"], ["section", "s 4"], ["section", "s 2"]];
 
 it("answers the changes of the body by actor, without those in an embedded section", async () => {
   const { document, briefly } = await setup();
@@ -93,7 +105,7 @@ it("leaves out a text chunk that the reader may not read, and answers 404 for su
 });
 
 it("reads a stream to its start over several pages of events", async () => {
-  const { document, s, briefly } = await setup();
+  const { document, s, briefly, outline } = await setup();
   const placed = { from: { piece: "p", offset: 0 }, to: { piece: "p", offset: 0 }, target: "t", after: null };
   await runInDurableObject(stubOf("AGGREGATE", s.id), async (_, { storage }) => {
     const store = createSqliteEventStore({ storage, aggregates, stateVersion });
@@ -105,11 +117,31 @@ it("reads a stream to its start over several pages of events", async () => {
   });
   await eventually(async () => expect(briefly(await read("alice", { document, limit: 10 })))
     .toEqual(["bob: s 4-1203", ...all]));
+  expect(outline(await readPast("alice", { document, at: Date.now() }))).toEqual(past[0]);
+});
+
+it("shows the body as it was after each entry", async () => {
+  const { document, outline } = await setup();
+  await eventually(async () => {
+    const { entries } = await read("alice", { document, limit: 10 });
+    const bodies = await Promise.all(entries.map(({ ended }) => readPast("alice", { document, at: ended })));
+    expect(bodies.map(outline)).toEqual(past);
+  });
+});
+
+it("misses the past of a text chunk that the reader may not read, and answers 404 for such a document", async () => {
+  const { document, outline } = await setup();
+  await eventually(async () =>
+    expect(outline(await readPast("bob", { document, at: Date.now() }))).toEqual(["t ?", ...past[0]!.slice(1)]));
+  expect((await ask("carol", { document, at: Date.now() }, "/history/body")).status).toBe(404);
 });
 
 it("refuses a request that is malformed or asks for too much", async () => {
   const document = uuidv7();
   for (const body of [{ limit: 1 }, { document, limit: 0 }, { document, limit: 101 }, { document: "1", limit: 1 }, { document, limit: 1, before: { a: "1" } }]) {
     expect((await ask("alice", body)).status).toBe(400);
+  }
+  for (const body of [{ document }, { document: "1", at: 1 }, { document, at: "1" }]) {
+    expect((await ask("alice", body, "/history/body")).status).toBe(400);
   }
 });
