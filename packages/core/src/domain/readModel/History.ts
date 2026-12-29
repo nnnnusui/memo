@@ -153,4 +153,30 @@ async function* track(events: AsyncGenerator<StoredEvent>, next: Record<string, 
   }
 }
 
-export const History = { page };
+/**
+ * `entries` with the next event of one of its streams. `undefined` when the event is not the latest of all, so that the
+ * entries have to be read again.
+ */
+const extend = (entries: readonly HistoryEntry[], event: StoredEvent): readonly HistoryEntry[] | undefined => {
+  const { stream, revision, metadata: { actor, timestamp } } = event;
+  const [latest, ...older] = entries;
+  const joined = latest !== undefined && timestamp - latest.ended <= longestPause
+    && (isOfSystem(event) || Actor.is(latest.actor, actor));
+  if (!joined) return latest && timestamp < latest.ended ? undefined : [entryOf([event]), ...entries];
+  const from = latest.changes.find((change) => change.stream === stream)?.from ?? revision;
+  return [{
+    ...latest,
+    began: Math.min(latest.began, timestamp),
+    ended: Math.max(latest.ended, timestamp),
+    changes: [{ stream, from, to: revision }, ...latest.changes.filter((change) => change.stream !== stream)],
+  }, ...older];
+};
+
+/** By stream, the latest revision that the latest page covers. A stream that is missing had no event to read. */
+const covered = ({ entries, next }: HistoryPage): Map<string, number> => {
+  const revisions = new Map(Object.entries(next ?? {}).map(([stream, before]) => [stream, before - 1]));
+  for (const { changes } of [...entries].reverse()) for (const { stream, to } of changes) revisions.set(stream, to);
+  return revisions;
+};
+
+export const History = { page, extend, covered };
