@@ -2,7 +2,7 @@ import { createMemo, createSignal, Show } from "solid-js";
 
 import type { AliasId, ReferentId } from "@/core/domain/id";
 import type { Target } from "@/shared/core/es/runtime/Command";
-import { createRevision } from "@/web/fn/createRevision";
+import { createChangeCount } from "@/web/fn/createChangeCount";
 import { Annotate, type Relating, type SelectedSpan, type Step } from "@/web/notes/Annotate";
 import { Referents } from "@/web/notes/Referents";
 import { Relations } from "@/web/notes/Relations";
@@ -19,17 +19,17 @@ const button = "rounded border border-link/60 px-2 py-0.5 text-sm text-link hove
 
 /** `onDone` is called once the commands are submitted, or when the panel is closed. */
 export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpan; onDone: () => void }) {
-  const revision = createRevision((listener) => props.session.subscribe(listener));
+  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   const [comment, setComment] = createSignal("");
   // The streams up to the workspace are read while the panel is open, so that it knows where new referents belong.
-  useAggregates(() => (revision(), Referents.placeChain(props.session, props.span.chunk)));
-  const place = createMemo(() => (revision(), Referents.placeOf(props.session, props.span.chunk)));
+  useAggregates(() => (changeCount(), Referents.placeChain(props.session, props.span.chunk)));
+  const place = createMemo(() => (changeCount(), Referents.placeOf(props.session, props.span.chunk)));
   const referentIds = useWatch(() => {
     const current = place();
     return current ? { kind: "referentsOf", workspace: current.workspace } : undefined;
   });
   useAggregates(() => (referentIds() ?? []).map((id): Target => ({ kind: "referent", id })));
-  const referents = createMemo(() => (revision(), Referents.referentsOf(props.session, referentIds() ?? [])));
+  const referents = createMemo(() => (changeCount(), Referents.referentsOf(props.session, referentIds() ?? [])));
 
   const submit = (steps: readonly Step[]) => {
     props.session.submitFlow(steps);
@@ -39,14 +39,14 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
   const focus = useRelationFocus();
   const [relation, setRelation] = createSignal<RelationChoice>();
   const relations = createMemo(() => Relations.relationsOf(referents()));
-  const subject = createMemo(() => (revision(), Relations.subjectOfChunk(props.session, props.span.chunk)));
+  const subject = createMemo(() => (changeCount(), Relations.subjectOfChunk(props.session, props.span.chunk)));
   // The relations already stated from the subject, so that one is not stated twice.
   const statedIds = useWatch(() => {
     const from = subject();
     return from ? { kind: "linksFrom", id: from } : undefined;
   });
   useAggregates(() => (statedIds() ?? []).map((id): Target => ({ kind: "link", id })));
-  const stated = createMemo(() => (revision(), Referents.linksOf(props.session, statedIds() ?? [])));
+  const stated = createMemo(() => (changeCount(), Referents.linksOf(props.session, statedIds() ?? [])));
   /**
    * `target` is the referent that the span is linked to, when it exists already: the relation is left out when the
    * subject already states it to that referent.

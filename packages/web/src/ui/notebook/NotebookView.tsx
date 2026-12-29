@@ -5,7 +5,7 @@ import type { ReferentId, WorkspaceId } from "@/core/domain/id";
 import { type ReferentState } from "@/core/domain/model/Referent";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { cn } from "@/web/fn/cn";
-import { createRevision } from "@/web/fn/createRevision";
+import { createChangeCount } from "@/web/fn/createChangeCount";
 import { Annotate } from "@/web/notes/Annotate";
 import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
@@ -39,11 +39,11 @@ const byLabel = (a: ReferentState, b: ReferentState) => Referents.nameOf(a).loca
 /** `menus` go to the end of the header. */
 export function NotebookView(props: { session: ClientSession; workspace: WorkspaceId; menus?: JSX.Element }) {
   useRejectionToasts(() => props.session, "却下された操作");
-  const revision = createRevision((listener) => props.session.subscribe(listener));
+  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   const role = useRole(() => props.session, () => [props.workspace]);
   const referentIds = useWatch(() => ({ kind: "referentsOf", workspace: props.workspace }));
   useAggregates(() => (referentIds() ?? []).map((id): Target => ({ kind: "referent", id })));
-  const referents = createMemo(() => (revision(), Referents.referentsOf(props.session, referentIds() ?? [])));
+  const referents = createMemo(() => (changeCount(), Referents.referentsOf(props.session, referentIds() ?? [])));
   const memos = createMemo(() => referents().filter((it) => it.kind === ReferentKind.memo));
   const topics = createMemo(() => referents().filter((it) => it.kind === ReferentKind.topic).sort(byLabel));
 

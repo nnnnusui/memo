@@ -2,7 +2,7 @@ import { createMemo, createSignal, Show } from "solid-js";
 
 import { PieceId, type ReferentId, type TextChunkId } from "@/core/domain/id";
 import type { Target } from "@/shared/core/es/runtime/Command";
-import { createRevision } from "@/web/fn/createRevision";
+import { createChangeCount } from "@/web/fn/createChangeCount";
 import type { SelectedSpan } from "@/web/notes/Annotate";
 import { Referents, type MarkStatus } from "@/web/notes/Referents";
 import { shownThrough, type ClientSession } from "@/web/sync/ClientSession";
@@ -45,7 +45,7 @@ export function TextChunkView(props: {
   /** Called when Backspace is pressed, not held, in the empty text. A space or a line break counts as a character. */
   onBackspaceEmpty?: () => void;
 }) {
-  const revision = createRevision((listener) => props.session.subscribe(listener));
+  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   const [span, setSpan] = createSignal<SelectedSpan>();
   const mode = useEditMode();
   const readOnly = useReadOnly();
@@ -56,16 +56,16 @@ export function TextChunkView(props: {
   // The answer has the client's own links too, pending or rejected, read through every layer.
   const linkIds = useWatch(() => ({ kind: "linksOfChunk", chunk: props.chunk }));
   useAggregates(() => (linkIds() ?? []).map((id): Target => ({ kind: "link", id })));
-  const chars = createMemo((): VisibleChar[] => (revision(), Referents.chars(props.session, props.chunk)));
+  const chars = createMemo((): VisibleChar[] => (changeCount(), Referents.chars(props.session, props.chunk)));
   const lineStyles = createMemo(() =>
-    (revision(), (props.session.view({ kind: "textChunk", id: props.chunk }) as TextChunkState | undefined)?.lineStyles));
-  const links = createMemo(() => (revision(), Referents.linksOf(shownThrough(props.session), linkIds() ?? [])));
+    (changeCount(), (props.session.view({ kind: "textChunk", id: props.chunk }) as TextChunkState | undefined)?.lineStyles));
+  const links = createMemo(() => (changeCount(), Referents.linksOf(shownThrough(props.session), linkIds() ?? [])));
   const marks = createMemo(() => {
-    revision();
+    changeCount();
     return Referents.marks(links(), chars(), (link) => markStatusOf(props.session, link));
   });
   const status = createMemo((): EditStatus | undefined => {
-    revision();
+    changeCount();
     const target = { kind: "textChunk", id: props.chunk };
     const predicted = props.session.view(target) as TextChunkState | undefined;
     if (!predicted) return undefined;

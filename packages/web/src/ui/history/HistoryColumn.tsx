@@ -1,7 +1,7 @@
 import { createContext, createMemo, createSignal, Show, useContext, type ParentProps } from "solid-js";
 
 import type { ReferentId } from "@/core/domain/id";
-import { createRevision } from "@/web/fn/createRevision";
+import { createChangeCount } from "@/web/fn/createChangeCount";
 import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
@@ -30,8 +30,8 @@ export function HistorySplit(props: ParentProps<{ session: ClientSession; memo: 
     return current && (current.memo === props.memo ? current.referent : props.memo);
   });
   const toggle = (next: ReferentId) => setShown(referent() === next ? undefined : { memo: props.memo, referent: next });
-  const revision = createRevision((listener) => props.session.subscribe(listener));
-  const name = (id: ReferentId) => (revision(), Referents.nameOfId(props.session, id));
+  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
+  const name = (id: ReferentId) => (changeCount(), Referents.nameOfId(props.session, id));
 
   return (
     <HistoryColumnContext value={{ referent, toggle }}>

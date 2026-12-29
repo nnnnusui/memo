@@ -1,7 +1,7 @@
 import { createMemo, For } from "solid-js";
 
 import { targetOf } from "@/shared/core/es/runtime/Command";
-import { createRevision } from "@/web/fn/createRevision";
+import { createChangeCount } from "@/web/fn/createChangeCount";
 import type { WorkerServer } from "@/web/sync/WorkerServer";
 
 /** The latest events only. */
@@ -14,12 +14,12 @@ const summary = (payload: unknown): string => {
 
 /** The newest first. */
 export function ServerPane(props: { server: WorkerServer }) {
-  const revision = createRevision((listener) => props.server.follow(listener));
+  const changeCount = createChangeCount((listener) => props.server.follow(listener));
   const events = createMemo(() => {
-    revision();
+    changeCount();
     return props.server.log().slice(-shownEvents).reverse();
   });
-  const count = createMemo(() => (revision(), props.server.log().length));
+  const count = createMemo(() => (changeCount(), props.server.log().length));
 
   return (
     <section class="p-4 bg-panel rounded-lg flex flex-col gap-2">

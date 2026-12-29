@@ -3,7 +3,7 @@ import { createMemo, createSignal, For, Loading, Show } from "solid-js";
 import type { ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
 import type { RelationEdge } from "@/core/domain/readModel/RelationGraph";
 import { type ReferentState } from "@/core/domain/model/Referent";
-import { createRevision } from "@/web/fn/createRevision";
+import { createChangeCount } from "@/web/fn/createChangeCount";
 import { createSteady } from "@/web/fn/steady";
 import { Annotate } from "@/web/notes/Annotate";
 import { Referents, type TextMark } from "@/web/notes/Referents";
@@ -77,7 +77,7 @@ const AddPairRelation = (props: {
  * opened.
  */
 const TipRelations = (props: { session: ClientSession; referent: ReferentState; subject: ReferentId | undefined }) => {
-  const revision = createRevision((listener) => props.session.subscribe(listener));
+  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   const workspace = () => (props.referent.parent.kind === "workspace" ? props.referent.parent.id : undefined);
   const graph = useRelationGraph(workspace);
   // Changing, removing and adding the relations with the subject, which shows below them.
@@ -87,7 +87,7 @@ const TipRelations = (props: { session: ClientSession; referent: ReferentState; 
   const withSubject = (edge: StatedEdge) => props.subject !== undefined && (edge.subject === props.subject || edge.object === props.subject);
   const pair = createMemo(() => stated().filter(withSubject));
   const others = createMemo(() => stated().filter((edge) => !withSubject(edge)));
-  const label = (id: ReferentId) => (revision(), Referents.nameOfId(props.session, id) ?? "(missing)");
+  const label = (id: ReferentId) => (changeCount(), Referents.nameOfId(props.session, id) ?? "(missing)");
   const [adding, setAdding] = createSignal(false);
   const role = useRole(() => props.session, () => {
     const id = workspace();
@@ -166,7 +166,7 @@ const TipRelations = (props: { session: ClientSession; referent: ReferentState; 
               <li>
                 {arrow(edge)}
                 {" "}
-                <span class="text-dim">{(revision(), Relations.edgeLabelOf(props.session, edge))}</span>
+                <span class="text-dim">{(changeCount(), Relations.edgeLabelOf(props.session, edge))}</span>
                 {" "}
                 {label(edge.subject === props.referent.id ? edge.object : edge.subject)}
               </li>
@@ -189,23 +189,23 @@ type ItemProps = { session: ClientSession; chunk: TextChunkId; mark: TextMark; o
  * and the text it sent show with it.
  */
 const Item = (props: ItemProps) => {
-  const revision = createRevision((listener) => props.session.subscribe(listener));
+  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   const through = () => (props.mark.status ? "read" : "view");
   const views = () => (through() === "read" ? shownThrough(props.session) : props.session);
   const referent = createMemo(() => {
-    revision();
+    changeCount();
     return props.mark.referent ? Referents.get(views(), props.mark.referent) : undefined;
   });
   const details = useDetails(() => props.mark.referent, through);
   // The streams up to the referent whose details hold the mark, the subject of the relations it is shown with.
-  useAggregates(() => (revision(), Referents.placeChain(props.session, props.chunk)));
+  useAggregates(() => (changeCount(), Referents.placeChain(props.session, props.chunk)));
   const subject = createMemo(() => {
-    revision();
+    changeCount();
     return props.mark.status ? undefined : Relations.subjectOfChunk(props.session, props.chunk);
   });
   // Pending until the details are known, so `<Loading>` shows that they are loading rather than that they are empty.
   const summary = createMemo<string>(() => {
-    revision();
+    changeCount();
     if (!details.known()) return new Promise<string>(() => {});
     return Referents.summarize(Referents.textOfChunks(views(), details.chunks()));
   });

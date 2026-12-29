@@ -6,7 +6,7 @@ import { Details, type TextChunkId, type WorkspaceId } from "@/core/domain/id";
 import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 import type { WorkspaceState } from "@/core/domain/space/Workspace";
 import type { Target } from "@/shared/core/es/runtime/Command";
-import { createRevision } from "@/web/fn/createRevision";
+import { createChangeCount } from "@/web/fn/createChangeCount";
 import { Grants } from "@/web/notes/Grants";
 import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
@@ -38,16 +38,16 @@ export function AccessPanel(props: {
   chunk?: TextChunkId;
   onClose: () => void;
 }) {
-  const revision = createRevision((listener) => props.session.subscribe(listener));
+  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   const me = props.session.name;
 
   const document = createMemo(() => {
-    revision();
+    changeCount();
     if (props.chunk === undefined) return undefined;
     return (props.session.view({ kind: "textChunk", id: props.chunk }) as TextChunkState | undefined)?.document;
   });
   const assigned = createMemo((): Assigned[] => {
-    revision();
+    changeCount();
     const workspaceName = (props.session.view({ kind: "workspace", id: props.workspace }) as WorkspaceState | undefined)?.name;
     const list: Assigned[] = [{ id: props.workspace, label: `ワークスペース「${workspaceName ?? "…"}」` }];
     const id = document();
@@ -60,7 +60,7 @@ export function AccessPanel(props: {
   });
   // The names of the IDs, and the access each names.
   useAggregates((): (Target | undefined)[] => {
-    revision();
+    changeCount();
     const id = document();
     const referent = id && Details.referentOf(id);
     return [
@@ -85,26 +85,26 @@ export function AccessPanel(props: {
       </header>
       {/* Keyed by ID, since the list is built anew on each change: a half-filled grant must survive it. */}
       <For each={assigned()} keyed={(it) => it.id}>
-        {(it) => <AssignedAccess session={props.session} assigned={it()} me={me} revision={revision} />}
+        {(it) => <AssignedAccess session={props.session} assigned={it()} me={me} changeCount={changeCount} />}
       </For>
     </section>
   );
 }
 
-function AssignedAccess(props: { session: ClientSession; assigned: Assigned; me: string | undefined; revision: () => number }) {
+function AssignedAccess(props: { session: ClientSession; assigned: Assigned; me: string | undefined; changeCount: () => number }) {
   const [user, setUser] = createSignal("");
   const [role, setRole] = createSignal<Role>("viewer");
-  const access = createMemo(() => (props.revision(), Grants.accessIdOf(props.session, props.assigned.id)));
+  const access = createMemo(() => (props.changeCount(), Grants.accessIdOf(props.session, props.assigned.id)));
   /** Whether the ID is decided by the access of its workspace, whose roles the panel already shows. */
   const shared = createMemo(() => {
-    props.revision();
+    props.changeCount();
     const { workspace } = props.assigned;
     return workspace !== undefined && access() !== undefined && access() === Grants.accessIdOf(props.session, workspace);
   });
 
-  const grants = createMemo(() => (props.revision(), shared() ? undefined : Grants.on(props.session, props.assigned.id)));
-  const owner = createMemo(() => (props.revision(), Grants.roleOf(props.session, props.assigned.id, props.me) === "owner"));
-  const users = createMemo(() => (props.revision(), Grants.users(props.session, props.assigned.id)));
+  const grants = createMemo(() => (props.changeCount(), shared() ? undefined : Grants.on(props.session, props.assigned.id)));
+  const owner = createMemo(() => (props.changeCount(), Grants.roleOf(props.session, props.assigned.id, props.me) === "owner"));
+  const users = createMemo(() => (props.changeCount(), Grants.users(props.session, props.assigned.id)));
 
   const submit = (kind: string, payload: unknown) => {
     const id = access();

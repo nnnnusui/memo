@@ -2,7 +2,7 @@ import { createMemo, createSignal, Match, Switch } from "solid-js";
 
 import type { LinkState } from "@/core/domain/model/Link";
 import { cn } from "@/web/fn/cn";
-import { createRevision } from "@/web/fn/createRevision";
+import { createChangeCount } from "@/web/fn/createChangeCount";
 import { createSteady } from "@/web/fn/steady";
 import type { Step } from "@/web/notes/Annotate";
 import type { ClientSession, OperationStatus } from "@/web/sync/ClientSession";
@@ -26,10 +26,10 @@ export type Operation = {
  * result is predicted, and comes back when it is rejected.
  */
 export const useOperation = (session: ClientSession): Operation => {
-  const revision = createRevision((listener) => session.subscribe(listener));
+  const changeCount = createChangeCount((listener) => session.subscribe(listener));
   const [id, setId] = createSignal<string>();
   const status = createMemo((): OperationStatus | undefined => {
-    revision();
+    changeCount();
     const current = id();
     return current === undefined ? undefined : session.statusOf(current);
   });
@@ -38,14 +38,14 @@ export const useOperation = (session: ClientSession): Operation => {
 
 /** Tells that the operation is being sent only once that takes long enough to notice. Shows nothing once it is done. */
 export const OperationNote = (props: { session: ClientSession; operation: Operation; class?: string }) => {
-  const revision = createRevision((listener) => props.session.subscribe(listener));
+  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   const pending = createSteady(() => props.operation.status()?.kind === "pending", { delay: 300, minimum: 600 });
   const rejection = () => {
     const status = props.operation.status();
     return status?.kind === "rejected" ? status.rejection : undefined;
   };
   const link = () => {
-    revision();
+    changeCount();
     const target = rejection()?.target;
     return target?.kind === "link" ? props.session.read(target)?.value as LinkState | undefined : undefined;
   };

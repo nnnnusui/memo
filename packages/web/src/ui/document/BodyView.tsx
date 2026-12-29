@@ -4,7 +4,7 @@ import type { Block, DocumentState } from "@/core/domain/model/Document";
 import { Details, type BlockId, type DocumentId, type ReferentId, type TextChunkId } from "@/core/domain/id";
 import { cn } from "@/web/fn/cn";
 import { useReadOnly } from "@/web/fn/context/ReadOnly";
-import { createRevision } from "@/web/fn/createRevision";
+import { createChangeCount } from "@/web/fn/createChangeCount";
 import { Annotate } from "@/web/notes/Annotate";
 import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
@@ -231,7 +231,7 @@ const EmbedActions = (props: BlockProps & { history: boolean; onHistory: () => v
  * embeds stops at its first repeat.
  */
 function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" }> }) {
-  const revision = createRevision((listener) => props.session.subscribe(listener));
+  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   const column = useHistoryColumn();
   const [inPlace, setInPlace] = createSignal(false);
   const history = () => (column ? column.referent() === props.block.referent : inPlace());
@@ -239,7 +239,7 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
   const cycle = () => props.ancestors.includes(props.block.referent);
   useAggregate(() => (cycle() ? undefined : { kind: "referent", id: props.block.referent }));
   const state = createMemo(() => {
-    revision();
+    changeCount();
     return props.session.view({ kind: "referent", id: props.block.referent }) as { deleted: boolean } | undefined;
   });
   return (
@@ -250,7 +250,7 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
       actions={<EmbedActions {...props} history={history()} onHistory={toggleHistory} />}
     >
       <section class={blockRowClass}
-        aria-label={(revision(), Referents.nameOfId(props.session, props.block.referent)) ?? "セクション"}
+        aria-label={(changeCount(), Referents.nameOfId(props.session, props.block.referent)) ?? "セクション"}
       >
         <Show when={inPlace()}>
           <BodyHistory class="cursor-auto col-start-2 font-normal"
@@ -298,12 +298,12 @@ export function BodyView(props: {
   ancestors: readonly ReferentId[];
   onOpen: (referent: ReferentId) => void;
 }) {
-  const revision = createRevision((listener) => props.session.subscribe(listener));
+  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   const readOnly = useReadOnly();
   const details = useDetails(() => props.referent);
   const operation = useOperation(props.session);
   const blocks = createMemo((): readonly Block[] => {
-    revision();
+    changeCount();
     const id = details.document();
     return id ? (props.session.view({ kind: "document", id }) as DocumentState | undefined)?.blocks ?? [] : [];
   });

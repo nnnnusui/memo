@@ -1,7 +1,7 @@
 import { createMemo, Show } from "solid-js";
 
 import type { ReferentId } from "@/core/domain/id";
-import { createRevision } from "@/web/fn/createRevision";
+import { createChangeCount } from "@/web/fn/createChangeCount";
 import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
@@ -11,9 +11,9 @@ import { useHistoryColumn } from "../history/HistoryColumn";
 import { useAggregate } from "../subscription";
 
 export function MemoEditor(props: { session: ClientSession; memo: ReferentId; onOpen: (referent: ReferentId) => void }) {
-  const revision = createRevision((listener) => props.session.subscribe(listener));
+  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   useAggregate(() => ({ kind: "referent", id: props.memo }));
-  const memo = createMemo(() => (revision(), Referents.get(props.session, props.memo)));
+  const memo = createMemo(() => (changeCount(), Referents.get(props.session, props.memo)));
   const history = useHistoryColumn();
 
   return (

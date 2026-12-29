@@ -2,7 +2,7 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 
 import type { ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
 import type { Target } from "@/shared/core/es/runtime/Command";
-import { createRevision } from "@/web/fn/createRevision";
+import { createChangeCount } from "@/web/fn/createChangeCount";
 import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
@@ -35,7 +35,7 @@ export function ClientPane(props: {
 }) {
   useRejectionToasts(() => props.session);
   useReadFailureToast(() => props.session, () => clientName(props.session));
-  const revision = createRevision((listener) => props.session.subscribe(listener));
+  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   const [signInName, setSignInName] = createSignal("");
   const [opened, setOpened] = createSignal<ReferentId>();
   const [settings, setSettings] = createSignal(false);
@@ -44,10 +44,10 @@ export function ClientPane(props: {
   // The referents of the workspace leave out comments, which belong to the documents they annotate.
   const referentIds = useWatch(() => ({ kind: "referentsOf", workspace: props.workspace }));
   useAggregates(() => (referentIds() ?? []).map((id): Target => ({ kind: "referent", id })));
-  const referents = createMemo(() => (revision(), Referents.referentsOf(props.session, referentIds() ?? [])));
+  const referents = createMemo(() => (changeCount(), Referents.referentsOf(props.session, referentIds() ?? [])));
 
   const status = createMemo(() => {
-    revision();
+    changeCount();
     const rejections = props.session.rejections();
     return {
       online: props.session.online(),

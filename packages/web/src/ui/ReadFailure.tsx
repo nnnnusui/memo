@@ -2,7 +2,7 @@ import { createEffect, createMemo, Show } from "solid-js";
 
 import type { Topic } from "@/core/app/common/Topic";
 import { cn } from "@/web/fn/cn";
-import { createRevision } from "@/web/fn/createRevision";
+import { createChangeCount } from "@/web/fn/createChangeCount";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
 import { Button } from "./Button";
@@ -39,8 +39,8 @@ const ReadFailureActions = (props: { session: ClientSession; topics: () => Itera
 
 /** Shows nothing unless reading any of `topics` keeps failing. */
 export const ReadFailureNote = (props: { session: ClientSession; topics: readonly Topic[]; class?: string }) => {
-  const revision = createRevision((listener) => props.session.subscribe(listener));
-  const failed = createMemo(() => (revision(), props.topics.some((topic) => props.session.failedReads().has(topic))));
+  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
+  const failed = createMemo(() => (changeCount(), props.topics.some((topic) => props.session.failedReads().has(topic))));
   return (
     <Show when={failed()}>
       <span class={cn("flex flex-wrap items-center gap-2 text-xs text-accent", props.class)}
@@ -60,8 +60,8 @@ export const ReadFailureNote = (props: { session: ClientSession; topics: readonl
  */
 export const useReadFailureToast = (session: () => ClientSession, title: () => string) => {
   const toasts = useToasts();
-  const revision = createRevision((listener) => session().subscribe(listener));
-  const failed = createMemo(() => (revision(), session().failedReads().size > 0));
+  const changeCount = createChangeCount((listener) => session().subscribe(listener));
+  const failed = createMemo(() => (changeCount(), session().failedReads().size > 0));
   createEffect(() => (failed() ? { session: session(), title: title() } : undefined), (current) => {
     if (!current) return;
     return toasts.show({
