@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 
 import { aggregates, stateVersion } from "@/core/app/common/aggregates";
 import type { HistoryRequest } from "@/core/app/common/HistoryRequest";
+import type { PastBodyRequest } from "@/core/app/common/PastBodyRequest";
 import { isAnswerKind, type Push, type Topic, type TopicRead } from "@/core/app/common/Topic";
 import type { AccessState } from "@/core/authz/Access";
 import type { AssignmentState } from "@/core/authz/Assignment";
@@ -9,6 +10,7 @@ import { canRead } from "@/core/authz/Policy";
 import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
 import { History, type HistoryPage } from "@/core/domain/readModel/History";
+import { PastBody, type PastState } from "@/core/domain/readModel/PastBody";
 import { referencesOf } from "@/core/domain/readModel/References";
 import type { Actor } from "@/shared/core/es/Actor";
 import { Loaded } from "@/shared/core/es/runtime/Aggregate";
@@ -124,6 +126,19 @@ export class ProjectionDO extends DurableObject<Env> implements ProjectionRpc {
   async eventsBefore(stream: string, before: number | undefined, actor: Actor): Promise<StoredEvent[]> {
     const target = targetOf(stream);
     return (await this.readable(target, actor)) ? aggregateOf(this.env, target.id).eventsBefore(stream, before) : [];
+  }
+
+  async pastBody(request: PastBodyRequest, actor: Actor): Promise<PastBody | undefined> {
+    return PastBody.read({
+      ...request,
+      read: (target, at) => (target.id === request.document
+        ? this.pastState(target, at, actor)
+        : projectionOf(this.env, target.id).pastState(target, at, actor)),
+    });
+  }
+
+  async pastState(target: Target, at: number, actor: Actor): Promise<PastState | undefined> {
+    return (await this.readable(target, actor)) ? aggregateOf(this.env, target.id).pastState(target, at) : undefined;
   }
 
   async load(target: Target): Promise<Loaded> {

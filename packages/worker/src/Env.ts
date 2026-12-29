@@ -1,7 +1,9 @@
 import type { HistoryRequest } from "@/core/app/common/HistoryRequest";
+import type { PastBodyRequest } from "@/core/app/common/PastBodyRequest";
 import type { Push, Topic, TopicRead } from "@/core/app/common/Topic";
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
 import type { HistoryPage } from "@/core/domain/readModel/History";
+import type { PastBody, PastState } from "@/core/domain/readModel/PastBody";
 import type { DispatchResult } from "@/shared/core/app/server/CommandBus";
 import type { Actor } from "@/shared/core/es/Actor";
 import type { Loaded } from "@/shared/core/es/runtime/Aggregate";
@@ -48,6 +50,8 @@ export type AggregateRpc = {
   eventsAfter: (stream: string, after: number) => Promise<EventBatch>;
   /** As `eventsAfter`, the latest first. */
   eventsBefore: (stream: string, before: number | undefined) => Promise<StoredEvent[]>;
+  /** Folds the stream from its start. */
+  pastState: (target: Target, at: number) => Promise<PastState>;
 };
 
 /** `gap`: `stream` is held up to the revision before `expected`, and none of the events were taken. */
@@ -71,6 +75,10 @@ export type ProjectionRpc = {
   history: (request: HistoryRequest, actor: Actor) => Promise<HistoryPage | undefined>;
   /** None when `actor` may not read `stream`. */
   eventsBefore: (stream: string, before: number | undefined, actor: Actor) => Promise<StoredEvent[]>;
+  /** As `history`. */
+  pastBody: (request: PastBodyRequest, actor: Actor) => Promise<PastBody | undefined>;
+  /** `undefined` when `actor` may not read `target`. */
+  pastState: (target: Target, at: number, actor: Actor) => Promise<PastState | undefined>;
   /** For deciding who may read, so it checks no reader itself. */
   load: (target: Target) => Promise<Loaded>;
   /**

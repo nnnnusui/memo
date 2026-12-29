@@ -2,6 +2,7 @@ import { createValidate, type tags } from "typia";
 
 import { aggregates } from "@/core/app/common/aggregates";
 import type { HistoryRequest } from "@/core/app/common/HistoryRequest";
+import type { PastBodyRequest } from "@/core/app/common/PastBodyRequest";
 import { isAnswerKind, type Topic, type TopicRead } from "@/core/app/common/Topic";
 import type { DocumentId } from "@/core/domain/id";
 import type { HistoryCursor } from "@/core/domain/readModel/History";
@@ -112,6 +113,16 @@ const handleHistory = async (request: Request, env: Env, actor: Actor): Promise<
   return page ? Response.json(page) : refuse(404, { kind: "notFound" });
 };
 
+const validatePastBody = createValidate<{ document: string; at: number }>();
+
+const handlePastBody = async (request: Request, env: Env, actor: Actor): Promise<Response> => {
+  const body = validatePastBody(await request.json().catch(() => undefined));
+  if (!body.success || !Id.is(body.data.document)) return refuse(400, { kind: "invalid" });
+  const asked: PastBodyRequest = { ...body.data, document: body.data.document as DocumentId };
+  const past = await projectionOf(env, asked.document).pastBody(asked, actor);
+  return past ? Response.json(past) : refuse(404, { kind: "notFound" });
+};
+
 const handleConnect = async (request: Request, env: Env, session: Session | undefined, params: URLSearchParams): Promise<Response> => {
   if (request.headers.get("Upgrade") !== "websocket") return refuse(426, { kind: "webSocketOnly" });
   const connection = params.get("connection") ?? "";
@@ -182,6 +193,7 @@ const handleAccount = async (request: Request, env: Env, route: string, session:
  * - `POST /unsubscribe` with `{ connection, topics }` ends it.
  * - `POST /history` with a `HistoryRequest` answers the `HistoryPage` of the document, and 404 for one the actor may not
  *   read. `limit` is 100 at most.
+ * - `POST /history/body` with a `PastBodyRequest` answers the `PastBody`, and 404 as above.
  * - `GET /streams/<kind>/<id>` answers the state and the facts of a stream, and 404 for one the actor may not read, as
  *   for one that does not exist.
  */
@@ -216,6 +228,7 @@ export default {
     if (route === "POST /command") return handleCommand(request, env, actor);
     if (["POST /subscribe", "POST /unsubscribe", "POST /read"].includes(route)) return handleTopics(request, env, actor, pathname);
     if (route === "POST /history") return handleHistory(request, env, actor);
+    if (route === "POST /history/body") return handlePastBody(request, env, actor);
     const [, kind, id] = /^\/streams\/([^/]+)\/([^/]+)$/.exec(pathname) ?? [];
     if (request.method === "GET" && kind !== undefined && id !== undefined) return handleRead({ kind, id }, env, actor);
     return refuse(404, { kind: "notFound" });
