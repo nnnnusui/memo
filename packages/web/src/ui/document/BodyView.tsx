@@ -18,7 +18,7 @@ import { BodyHistory } from "../history/BodyHistory";
 import { useHistory, type HistoryState } from "../history/HistoryColumn";
 import { PastBodyView } from "../history/PastBodyView";
 import { BlockToolbar } from "./BlockToolbar";
-import { blockRowClass, bodyClass, headingDepth, RepeatedSection, sectionClass, textBlockClass } from "./BodyLayout";
+import { blockRowClass, bodyClass, headingDepth, sectionClass, textBlockClass } from "./BodyLayout";
 import { StyleRef } from "@/core/domain/model/Vocabulary";
 
 const controlClass = "px-1.5 py-0.5 border border-dim/40 rounded text-xs text-dim hover:text-main";
@@ -248,7 +248,7 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
         </Show>
         <Switch>
           <Match when={cycle()}>
-            <RepeatedSection />
+            <p class="col-start-2 text-sm text-dim">このセクションはすでに上に表示されているため、ここには表示しません</p>
           </Match>
           <Match when={state()?.deleted}>
             <p class="col-start-2 text-sm text-dim">削除されたセクション</p>

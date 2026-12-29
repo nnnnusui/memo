@@ -258,7 +258,7 @@ The build of `@/web` is a static shell that chooses its page in the browser: the
 - **Typing becomes a command only when it is committed,** on a pause, on blur or as the caret moves, and never during IME composition. The browser edits freely until then, and changes from elsewhere wait.
 - **What only shows a status is in the text but not part of it,** so an edit can be shown where it is without being edited or read as text.
 - **Annotating changes links, not text,** so it is offered while the text is only read.
-- **A past body takes the place of the body whose history it is chosen from,** the sections in it as of the same time, and nothing around it changes. It carries the annotations of the present, on the characters that show in both.
+- **A past body takes the place of the body whose history it is chosen from,** and nothing around it changes. A section in it is masked, as its changes are not in that history and its text would seem to be what an entry led to. It carries the annotations of the present, on the characters that show in both.
 - **Being read-only is a context,** which a part inside may replace by its own: the means of editing are not drawn, rather than disabled.
 - **What a tooltip or a panel needs is read while it is open.** What the client kept shows at once, and is marked while it is refreshed.
 - **The parts in `ui` that know nothing of the project** carry no style but placement, and are composed through `as`.

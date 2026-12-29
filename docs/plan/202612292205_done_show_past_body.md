@@ -14,8 +14,10 @@ changed between two. What is read and drawn here is what the third step compares
 - **Choosing an entry shows the body after it,** at the time of its last event. What the entry changed is left to the
   third step.
 - **It replaces the body whose history it is, where that body is shown:** the memo for the history of a memo, the section
-  alone for that of a section. The sections in it are shown as of the same time. The place on the page is thus kept, and
-  what does not belong to the history is not changed by it.
+  alone for that of a section. The place on the page is thus kept, and what does not belong to the history is not changed
+  by it.
+- **A section in a past body is masked,** by its name alone. The history around it does not tell of its changes, so with
+  its text shown the latest entry would not lead to the present, and some of what was written would be at no entry.
 - **It is only read.** Leaving it, by the button over it, by the entry pressed again or by closing the history, shows the
   present again.
 - **The events are folded by the Aggregate DO,** which holds them, so that only a state goes over RPC. It starts from the
@@ -72,7 +74,7 @@ type PastBody = {
 | T7 | Read a stream longer than one page of events | Its state is whole | Pass (`history.spec.ts`, 1200 events) |
 | T8 | Send a malformed request | 400 | Pass (`history.spec.ts`) |
 | T9 | In the browser, choose an older entry, then the way back | The text of then, which cannot be edited, then that of now, which can | Pass (`history.e2e.ts`) |
-| T10 | In the browser, choose an entry of the history of a section | The section alone is shown as it was | Pass (`history.e2e.ts`) |
+| T10 | In the browser, choose an entry of the history of a section | The section alone is shown as it was; an entry of the memo masks it | Pass (`history.e2e.ts`) |
 | T11 | In the browser, show a past text whose annotated characters are still there | The annotation shows, with its tooltip | Pass (`history.e2e.ts`) |
 | T12 | In the browser, fail the read | The failure shows in its place, and a retry shows the body | Pass (`history.e2e.ts`) |
 | T13 | In the browser, choose an entry in the detail view, then one of a section in it | Each is shown as it was, in place | Pass (`history.e2e.ts`) |

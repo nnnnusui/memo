@@ -5,13 +5,16 @@ import type { Block } from "@/core/domain/model/Document";
 import { StyleRef } from "@/core/domain/model/Vocabulary";
 import type { PastBody } from "@/core/domain/readModel/PastBody";
 import { cn } from "@/web/fn/cn";
+import { createChangeCount } from "@/web/fn/createChangeCount";
 import { syncLogger } from "@/web/logger";
+import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 
-import { bodyClass, headingDepth, RepeatedSection, sectionClass, textBlockClass } from "../document/BodyLayout";
+import { bodyClass, headingDepth, sectionClass, textBlockClass } from "../document/BodyLayout";
 import { noStatus, textBoxClass, TextRuns } from "../editable/TextRuns";
 import { ReferentTip } from "../ReferentTip";
+import { useAggregate } from "../subscription";
 import { useTextMarks } from "../useTextMarks";
 import { momentOf } from "./describeEntry";
 import { historyButtonClass, RequestNote, type RequestStatus } from "./RequestNote";
@@ -54,10 +57,27 @@ const PastText = (props: PastProps & { body: PastBody; block: Extract<Block, { k
   );
 };
 
+/** By its name of the present, as its changes are in a history of its own. */
+const MaskedSection = (props: { session: ClientSession; referent: ReferentId }) => {
+  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
+  useAggregate(() => ({ kind: "referent", id: props.referent }));
+  const name = createMemo(() => (changeCount(), Referents.nameOfId(props.session, props.referent)) ?? "セクション");
+  return (
+    <section class={sectionClass}
+      aria-label={name()}
+      data-testid="masked-section"
+    >
+      <div class="col-start-2 p-2 bg-dim/10 rounded text-sm">
+        <p class="truncate">{name()}</p>
+        <p class="text-xs text-dim">セクションの内容は、この履歴に含まれません</p>
+      </div>
+    </section>
+  );
+};
+
 /** The body shown before stays, faded, until that of another time is read. */
 const PastBlocks = (props: PastProps) => {
   const [read, setRead] = createSignal<{ status: RequestStatus; body?: PastBody | undefined }>({ status: "loading" });
-  const ancestors = createMemo(() => [...props.ancestors, props.referent]);
   let asked = 0;
   onCleanup(() => {
     asked = -1;
@@ -100,16 +120,7 @@ const PastBlocks = (props: PastProps) => {
                   {(text) => <PastText {...props} body={body()} block={text()} />}
                 </Match>
                 <Match when={block().kind === "embed" ? block() as Extract<Block, { kind: "embed" }> : undefined}>
-                  {(embed) => (
-                    <section class={sectionClass}
-                      aria-label="セクション"
-                      data-testid="past-section"
-                    >
-                      <Show when={!ancestors().includes(embed().referent)} fallback={<RepeatedSection />}>
-                        <PastBlocks {...props} referent={embed().referent} depth={props.depth + 1} ancestors={ancestors()} />
-                      </Show>
-                    </section>
-                  )}
+                  {(embed) => <MaskedSection session={props.session} referent={embed().referent} />}
                 </Match>
               </Switch>
             )}
@@ -120,7 +131,7 @@ const PastBlocks = (props: PastProps) => {
   );
 };
 
-/** The sections in it are shown as of the same time. `onLeave` is for showing the present again. */
+/** `onLeave` is for showing the present again. */
 export const PastBodyView = (props: PastProps & { onLeave: () => void }) => (
   <>
     <p class="col-start-2 px-2 py-1 bg-link/10 rounded flex flex-wrap items-center gap-2 font-normal text-sm"

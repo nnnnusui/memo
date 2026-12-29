@@ -145,7 +145,7 @@ test("an entry shows the memo as it was, only to be read, until the present is a
   await expect(text).toHaveCount(2);
 });
 
-test("an entry of a section shows the section alone as it was, and one of the memo the section too", async ({ page }) => {
+test("an entry of a section shows the section alone as it was, and one of the memo masks it", async ({ page }) => {
   const memo = await newMemo(page);
   await write(page, memo.getByTestId("editable-text").first(), "買い物");
   await memo.getByRole("button", { name: "セクションを追加" }).first().click();
@@ -165,8 +165,8 @@ test("an entry of a section shows the section alone as it was, and one of the me
 
   await toggle.click();
   await entries.first().getByRole("button").click();
-  await expect(memo.getByTestId("past-text")).toHaveText(["買い物", "卵"]);
-  await expect(memo.getByTestId("past-section").getByTestId("past-text")).toHaveText(["卵"]);
+  await expect(memo.getByTestId("past-text")).toHaveText(["買い物"]);
+  await expect(memo.getByTestId("masked-section")).toHaveText(/セクションの内容は、この履歴に含まれません/);
 });
 
 test("the text of then has the annotations of now, and a failed read is told in its place until a retry succeeds", async ({ page }) => {
