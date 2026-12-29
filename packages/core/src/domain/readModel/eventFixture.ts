@@ -5,7 +5,7 @@ import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 const revisions = new Map<string, number>();
 
 /** Numbered after the ones made before it for the same stream. */
-export const event = (stream: string, kind: string, payload: unknown, actor: Actor = Actor.user("alice")): StoredEvent => {
+export const event = (stream: string, kind: string, payload: unknown, actor: Actor = Actor.user("alice"), at = 0): StoredEvent => {
   const revision = (revisions.get(stream) ?? 0) + 1;
   revisions.set(stream, revision);
   return {
@@ -13,7 +13,7 @@ export const event = (stream: string, kind: string, payload: unknown, actor: Act
     revision,
     kind,
     payload,
-    metadata: { id: DomainEvent.Id.from(crypto.randomUUID()), timestamp: DomainEvent.Timestamp.from(0), actor },
+    metadata: { id: DomainEvent.Id.from(crypto.randomUUID()), timestamp: DomainEvent.Timestamp.from(at), actor },
   };
 };
 

@@ -1,5 +1,6 @@
 import type { AccessEvents } from "@/shared/core/authz/Access";
 import type { AssignmentEvents } from "@/shared/core/authz/Assignment";
+import { targetOf } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 import { Id } from "@/shared/type/struct/Id";
 
@@ -25,9 +26,6 @@ export type AssignmentReader = {
   followersOf: (id: string, access: string) => readonly string[];
 };
 
-const kindOf = (stream: string): string => stream.slice(0, stream.indexOf(":"));
-const idOf = (stream: string): string => stream.slice(stream.indexOf(":") + 1);
-
 const idOfEnd = (end: LinkEnd): string => (end.kind === "text" ? end.chunk : end.id);
 
 const ofReferent = (kind: ReferentKind, parent: AssignmentAttributes): AssignmentAttributes => {
@@ -47,8 +45,7 @@ const ofPart = ({ writes, inComment }: AssignmentAttributes): AssignmentAttribut
  */
 export const assignmentChangesOf = async (event: StoredEvent, reader: AssignmentReader): Promise<AssignmentChange[]> => {
   const payload = event.payload as Record<string, unknown>;
-  const id = idOf(event.stream);
-  const kind = kindOf(event.stream);
+  const { kind, id } = targetOf(event.stream);
   const target = { kind: "assignment", id } as const;
 
   /** None when `followed` has none, so that the ID stays unreadable. */

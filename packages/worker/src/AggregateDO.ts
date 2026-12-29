@@ -8,11 +8,11 @@ import { createCommandBus, type DispatchResult, type Loader } from "@/shared/cor
 import { runProcess } from "@/shared/core/app/server/ProcessRunner";
 import { Actor } from "@/shared/core/es/Actor";
 import type { Loaded } from "@/shared/core/es/runtime/Aggregate";
-import { Command, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
+import { Command, targetOf, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
 import type { ProcessCommand, ProcessManager } from "@/shared/core/es/runtime/Process";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
-import { aggregateOf, projectionOf, targetOf, type AggregateRpc, type Cause, type Env, type EventBatch, type PieceTexts } from "./Env";
+import { aggregateOf, projectionOf, type AggregateRpc, type Cause, type Env, type EventBatch, type PieceTexts } from "./Env";
 import { createFollowers } from "./Followers";
 import { createLaneRunner, retryDelay } from "./LaneRunner";
 import { createNameSource } from "./NameSource";
@@ -93,6 +93,10 @@ export class AggregateDO extends DurableObject<Env> implements AggregateRpc {
   async eventsAfter(stream: string, after: number): Promise<EventBatch> {
     const events = this.store.page(stream, after);
     return { events, pieces: this.pieces.placedIn(events) };
+  }
+
+  async eventsBefore(stream: string, before: number | undefined): Promise<StoredEvent[]> {
+    return this.store.pageBefore(stream, before);
   }
 
   /** Never throws, as the platform gives an alarm up after a few failures. */

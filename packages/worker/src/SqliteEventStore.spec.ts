@@ -103,5 +103,7 @@ describe("lanes", () => {
     await store.append("a", 0, Array.from({ length: 4 }, () => written("x".repeat(1_500_000))));
     expect(store.lane("one").next()).toHaveLength(2);
     expect(store.page("a", 3)).toHaveLength(1);
+    expect(ids(store.pageBefore("a", undefined))).toEqual(["a@4", "a@3"]);
+    expect(ids(store.pageBefore("a", 2))).toEqual(["a@1"]);
   }));
 });

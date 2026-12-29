@@ -1,5 +1,7 @@
+import type { HistoryRequest } from "@/core/app/common/HistoryRequest";
 import type { Push, Topic, TopicRead } from "@/core/app/common/Topic";
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
+import type { HistoryPage } from "@/core/domain/readModel/History";
 import type { DispatchResult } from "@/shared/core/app/server/CommandBus";
 import type { Actor } from "@/shared/core/es/Actor";
 import type { Loaded } from "@/shared/core/es/runtime/Aggregate";
@@ -44,6 +46,8 @@ export type AggregateRpc = {
   load: (target: Target) => Promise<Loaded>;
   /** As many events as one answer holds; none at the end of the stream. */
   eventsAfter: (stream: string, after: number) => Promise<EventBatch>;
+  /** As `eventsAfter`, the latest first. */
+  eventsBefore: (stream: string, before: number | undefined) => Promise<StoredEvent[]>;
 };
 
 /** `gap`: `stream` is held up to the revision before `expected`, and none of the events were taken. */
@@ -63,6 +67,10 @@ export type ProjectionRpc = {
   /** `undefined` when `actor` may not read `target`, or there is no such stream. */
   read: (target: Target, actor: Actor) => Promise<Loaded | undefined>;
   readTopic: (topic: Topic, actor: Actor) => Promise<TopicRead>;
+  /** `document` is this ID. `undefined` when `actor` may not read it. */
+  history: (request: HistoryRequest, actor: Actor) => Promise<HistoryPage | undefined>;
+  /** None when `actor` may not read `stream`. */
+  eventsBefore: (stream: string, before: number | undefined, actor: Actor) => Promise<StoredEvent[]>;
   /** For deciding who may read, so it checks no reader itself. */
   load: (target: Target) => Promise<Loaded>;
   /**
@@ -118,8 +126,3 @@ export const realtimeOf = (env: Env, connection: string): RealtimeRpc =>
   env.REALTIME.getByName(connection) as unknown as RealtimeRpc;
 
 export const userOf = (env: Env, id: string): UserRpc => env.USER.getByName(id) as unknown as UserRpc;
-
-export const targetOf = (stream: string): Target => {
-  const at = stream.indexOf(":");
-  return { kind: stream.slice(0, at), id: stream.slice(at + 1) };
-};

@@ -1,5 +1,6 @@
 import { createMemo, For } from "solid-js";
 
+import { targetOf } from "@/shared/core/es/runtime/Command";
 import { createRevision } from "@/web/fn/createRevision";
 import type { WorkerServer } from "@/web/sync/WorkerServer";
 
@@ -27,7 +28,7 @@ export function ServerPane(props: { server: WorkerServer }) {
         <For each={events()}>
           {(event) => (
             <li class="flex gap-2">
-              <span class="shrink-0 text-dim">{event.stream.slice(0, event.stream.indexOf(":"))}#{event.revision}</span>
+              <span class="shrink-0 text-dim">{targetOf(event.stream).kind}#{event.revision}</span>
               <span class="shrink-0 text-link">{event.kind}</span>
               <span class="truncate text-dim">{summary(event.payload)}</span>
             </li>

@@ -1,9 +1,8 @@
+import { targetOf } from "@/shared/core/es/runtime/Command";
 import type { ProcessCommand, ProcessInput } from "@/shared/core/es/runtime/Process";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
 import type { BlockContent } from "./Document";
-
-const idOf = (stream: string): string => stream.slice(stream.indexOf(":") + 1);
 
 /**
  * The referent decides, and refuses when it is no section of that document, so the process has no state and reads
@@ -24,7 +23,7 @@ const step = (_state: undefined, input: ProcessInput): { state: undefined; comma
       target: { kind: "referent", id: content.referent },
       idempotencyKey: `${input.event.metadata.id}/delete`,
       kind: "deleteAsPartOf",
-      payload: { document: idOf((input.event as StoredEvent).stream) },
+      payload: { document: targetOf((input.event as StoredEvent).stream).id },
     }],
   };
 };

@@ -6,6 +6,8 @@ export type StreamCopies = {
   /** Returns the events not held before. Throws on a gap in a stream before adding any, so all can be sent again. */
   add: (events: readonly StoredEvent[]) => readonly StoredEvent[];
   read: (stream: string, after: number) => StoredEvent[];
+  /** The latest first. */
+  readBefore: (stream: string, before: number | undefined) => StoredEvent[];
   state: (target: Target) => unknown;
 };
 
@@ -32,6 +34,7 @@ export const createStreamCopies = (): StreamCopies => {
       return added;
     },
     read: (stream, after) => copies.get(stream)?.events.slice(after) ?? [],
+    readBefore: (stream, before) => (copies.get(stream)?.events ?? []).slice(0, before === undefined ? undefined : before - 1).reverse(),
     state: (target) => {
       const copy = copies.get(streamOf(target));
       const aggregate = aggregates[target.kind];

@@ -66,6 +66,8 @@ What each term of this project means, and the text it is shown with on screen. A
 | Effect | A command that the system sends because an event was stored | |
 | Flow | The commands of one operation of a user, submitted together | |
 | Snapshot | The state of a stream at a revision, kept to load it sooner | |
+| History (of a body) | The changes of a document and of every text chunk it holds or held, as entries | |
+| Entry (of a history) | Changes that one actor made to a body without a long pause or another actor's change in between | `HistoryEntry` |
 
 ## Server
 
@@ -145,6 +147,7 @@ What each term of this project means, and the text it is shown with on screen. A
 | Detail view | | All there is of one referent | `ReferentDetail` |
 | Relation map | 関係性マップ | The relation edges of a workspace as a graph | |
 | Side panel | 関係 | The relations of the referent in focus | `RelationSidePanel` |
+| History column | 履歴 | The history of the memo shown, or of a section in it, on the left of the memo | `HistorySplit` |
 | Access panel | | The roles on a workspace and a document | |
 | Toast | | A notice at the edge of the screen | |
 | Read-only mode | 閲覧モード | A part shown without the means of editing it | `ReadOnly` |

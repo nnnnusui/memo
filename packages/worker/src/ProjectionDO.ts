@@ -1,20 +1,22 @@
 import { DurableObject } from "cloudflare:workers";
 
 import { aggregates, stateVersion } from "@/core/app/common/aggregates";
+import type { HistoryRequest } from "@/core/app/common/HistoryRequest";
 import { isAnswerKind, type Push, type Topic, type TopicRead } from "@/core/app/common/Topic";
 import type { AccessState } from "@/core/authz/Access";
 import type { AssignmentState } from "@/core/authz/Assignment";
 import { canRead } from "@/core/authz/Policy";
 import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
+import { History, type HistoryPage } from "@/core/domain/readModel/History";
 import { referencesOf } from "@/core/domain/readModel/References";
 import type { Actor } from "@/shared/core/es/Actor";
 import { Loaded } from "@/shared/core/es/runtime/Aggregate";
-import { streamOf, type Target } from "@/shared/core/es/runtime/Command";
+import { streamOf, targetOf, type Target } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
 import {
-  aggregateOf, fanoutOf, projectionOf, targetOf,
+  aggregateOf, fanoutOf, projectionOf,
   type Env, type EventBatch, type PieceTexts, type ProjectionRpc, type Receipt, type ReferenceRecord,
 } from "./Env";
 import { createOutgoing } from "./Outgoing";
@@ -103,6 +105,25 @@ export class ProjectionDO extends DurableObject<Env> implements ProjectionRpc {
       commands: this.sql.exec<{ id: string }>("SELECT id FROM commands WHERE stream = ?", topic).toArray().map((row) => row.id),
       pieces: target.kind === "textChunk" ? this.texts() : {},
     };
+  }
+
+  async history(request: HistoryRequest, actor: Actor): Promise<HistoryPage | undefined> {
+    const { document } = request;
+    if (!(await this.readable({ kind: "document", id: document }, actor))) return undefined;
+    return History.page({
+      ...request,
+      read: (stream, before) => {
+        const { id } = targetOf(stream);
+        return id === document
+          ? aggregateOf(this.env, id).eventsBefore(stream, before)
+          : projectionOf(this.env, id).eventsBefore(stream, before, actor);
+      },
+    });
+  }
+
+  async eventsBefore(stream: string, before: number | undefined, actor: Actor): Promise<StoredEvent[]> {
+    const target = targetOf(stream);
+    return (await this.readable(target, actor)) ? aggregateOf(this.env, target.id).eventsBefore(stream, before) : [];
   }
 
   async load(target: Target): Promise<Loaded> {

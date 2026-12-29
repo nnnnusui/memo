@@ -1,5 +1,7 @@
 import type { Connection, ServerMessage } from "@/core/app/common/Connection";
+import type { HistoryRequest } from "@/core/app/common/HistoryRequest";
 import type { Topic } from "@/core/app/common/Topic";
+import type { HistoryPage } from "@/core/domain/readModel/History";
 import type { Actor } from "@/shared/core/es/Actor";
 import type { AnyCommand, Target } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
@@ -19,6 +21,8 @@ export type Server = {
    * on trying to read them.
    */
   connect: (actor: Actor, deliver: (message: ServerMessage) => void, onFailing?: (topics: ReadonlySet<Topic>) => void) => ServerConnection;
+  /** `undefined` when `actor` may not read the document. Rejects when it cannot be read now, and is not tried again. */
+  history: (request: HistoryRequest, actor: Actor) => Promise<HistoryPage | undefined>;
 };
 
 /** Saves the token that the server answers with. */

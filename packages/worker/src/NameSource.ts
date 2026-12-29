@@ -3,10 +3,10 @@ import { Details, type DocumentId } from "@/core/domain/id";
 import type { DocumentState } from "@/core/domain/model/Document";
 import { derivedName, leadingLine } from "@/core/domain/readModel/NameIndex";
 import type { Loader } from "@/shared/core/app/server/CommandBus";
-import { Command, type AnyCommand } from "@/shared/core/es/runtime/Command";
+import { Command, targetOf, type AnyCommand } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
-import { targetOf, type Cause } from "./Env";
+import type { Cause } from "./Env";
 
 /**
  * Run by the Aggregate DOs of a document and of its text chunks: a text chunk sends the document its first line when

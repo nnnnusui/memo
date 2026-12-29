@@ -3,7 +3,7 @@ import type { Span } from "@/core/domain/model/Piece";
 import type { Connection, ServerMessage } from "@/core/app/common/Connection";
 import type { AssignmentState } from "@/core/authz/Assignment";
 import type { Actor } from "@/shared/core/es/Actor";
-import type { Target } from "@/shared/core/es/runtime/Command";
+import { targetOf, type Target } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
 import type { StreamCopies } from "./StreamCopies";
@@ -12,9 +12,6 @@ export type SubscriptionHub = {
   connect: (actor: Actor, deliver: (message: ServerMessage) => void) => Connection;
   refresh: (added: readonly StoredEvent[]) => void;
 };
-
-const kindOf = (stream: string): string => stream.slice(0, stream.indexOf(":"));
-const idOf = (stream: string): string => stream.slice(stream.indexOf(":") + 1);
 
 const answerKind = (query: DiscoveryQuery): string => {
   if (query.kind === "workspacesOf") return "access";
@@ -32,7 +29,7 @@ export const createSubscriptionHub = (p: {
   const pieceTexts = new Map<string, string>();
   const refreshes = new Set<(events: readonly StoredEvent[]) => void>();
 
-  const readable = (actor: Actor, stream: string) => p.canRead(actor, { kind: kindOf(stream), id: idOf(stream) });
+  const readable = (actor: Actor, stream: string) => p.canRead(actor, targetOf(stream));
 
   const refreshAll = (events: readonly StoredEvent[]) => {
     for (const event of events) {
@@ -107,11 +104,12 @@ export const createSubscriptionHub = (p: {
 
     const refresh = (events: readonly StoredEvent[]) => {
       const own = new Set(events.map((event) => event.stream));
-      const idsBy = (kind: string) => new Set([...own].filter((stream) => kindOf(stream) === kind).map(idOf));
+      const targets = [...own].map(targetOf);
+      const idsBy = (kind: string) => new Set(targets.filter((target) => target.kind === kind).map(({ id }) => id));
       const accesses = idsBy("access");
       const assigned = idsBy("assignment");
       for (const stream of subscriptions.keys()) {
-        const id = idOf(stream);
+        const { id } = targetOf(stream);
         const access = accesses.size === 0 ? undefined : accessOf(id);
         if (own.has(stream) || assigned.has(id) || (access !== undefined && accesses.has(access))) flush(stream);
       }

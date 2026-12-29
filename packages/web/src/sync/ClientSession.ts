@@ -3,11 +3,13 @@ import { Replica, type Layer, type LayerSource } from "@/shared/core/app/client/
 import { aggregates } from "@/core/app/common/aggregates";
 import type { PieceId } from "@/core/domain/id";
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
+import type { HistoryPage } from "@/core/domain/readModel/History";
 import { LocalAnswers, type Held } from "@/core/app/client/LocalAnswers";
 import type { Piece } from "@/core/domain/model/Piece";
 import type { Actor } from "@/shared/core/es/Actor";
-import { Command, streamOf, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
+import { Command, streamOf, targetOf, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
 
+import type { HistoryRequest } from "@/core/app/common/HistoryRequest";
 import type { ServerMessage } from "@/core/app/common/Connection";
 import type { Topic } from "@/core/app/common/Topic";
 
@@ -95,6 +97,8 @@ export type ClientSession = {
   retryReads: () => void;
   /** Until `topics` were read, or are retried. */
   dismissReads: (topics: Iterable<Topic>) => void;
+  /** From the server each time, and kept nowhere. Rejects when it cannot be read now, such as offline. */
+  history: (request: HistoryRequest) => Promise<HistoryPage | undefined>;
   online: () => boolean;
   setOnline: (online: boolean) => void;
   latency: () => number;
@@ -104,10 +108,8 @@ export type ClientSession = {
   disconnect: () => void;
 };
 
-const kindOf = (stream: string): string => stream.slice(0, stream.indexOf(":"));
-
 const aggregateOf = (stream: string) => {
-  const aggregate = aggregates[kindOf(stream)];
+  const aggregate = aggregates[targetOf(stream).kind];
   if (!aggregate) throw new Error(`Unknown aggregate of stream ${stream}`);
   return aggregate;
 };
@@ -378,7 +380,7 @@ export const connectClient = (
   const own = (): Held[] =>
     [...replicas].flatMap(([stream, replica]) => {
       if (replica.confirmed !== undefined) return [];
-      const target = { kind: kindOf(stream), id: stream.slice(stream.indexOf(":") + 1) };
+      const target = targetOf(stream);
       const read = readOf(target);
       return read ? [{ target, state: read.value }] : [];
     });
@@ -524,6 +526,13 @@ export const connectClient = (
     dismissReads: (topics) => setFailing(failing, new Set([...dismissed, ...topics])),
     pendingCount: () => [...replicas.values()].reduce((count, replica) => count + replica.pending.length, 0),
     rejections: () => rejections,
+    history: async (request) => {
+      await wait(latency);
+      if (!online) throw new Error("The client is offline");
+      const page = await server.history(request, actor);
+      await wait(latency);
+      return page;
+    },
     online: () => online,
     setOnline: (next) => {
       online = next;

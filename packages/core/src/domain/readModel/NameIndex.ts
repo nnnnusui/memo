@@ -1,4 +1,5 @@
 import type { AnyAggregate } from "@/shared/core/es/runtime/Aggregate";
+import { targetOf } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
 import { Blocks, Document, type DocumentState } from "../model/Document";
@@ -23,9 +24,6 @@ export type NameIndex = {
 
 const document = Document as unknown as AnyAggregate;
 const textChunk = TextChunk as unknown as AnyAggregate;
-
-const kindOf = (stream: string): string => stream.slice(0, stream.indexOf(":"));
-const idOf = (stream: string): string => stream.slice(stream.indexOf(":") + 1);
 
 const firstLine = (text: string): string | undefined => {
   const line = Array.from(text.split("\n")[0]!.trim());
@@ -73,9 +71,9 @@ export const createNameIndex = (): NameIndex => {
   };
 
   const apply = (event: StoredEvent): ReferentId[] => {
-    const id = idOf(event.stream);
+    const { kind, id } = targetOf(event.stream);
     const payload = event.payload as Record<string, unknown>;
-    switch (kindOf(event.stream)) {
+    switch (kind) {
       case "document":
         documents.set(id, document.apply(documents.get(id), event) as DocumentState);
         return ownerOf(id as DocumentId);

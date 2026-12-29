@@ -7,6 +7,11 @@ export type Target = { kind: string; id: string };
 
 export const streamOf = (target: Target): string => `${target.kind}:${target.id}`;
 
+export const targetOf = (stream: string): Target => {
+  const at = stream.indexOf(":");
+  return { kind: stream.slice(0, at), id: stream.slice(at + 1) };
+};
+
 /** The ID is fixed before the command is sent, so that re-running a pending one gives the same result. */
 const create = (
   kind: string,

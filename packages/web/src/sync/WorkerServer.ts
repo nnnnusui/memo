@@ -1,7 +1,8 @@
 import type { ServerMessage } from "@/core/app/common/Connection";
 import { isAnswerKind, topicOf, type Push, type Topic, type TopicRead } from "@/core/app/common/Topic";
+import type { HistoryPage } from "@/core/domain/readModel/History";
 import type { Actor } from "@/shared/core/es/Actor";
-import { streamOf, type Target } from "@/shared/core/es/runtime/Command";
+import { streamOf, targetOf, type Target } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 import { syncLogger } from "@/web/logger";
 
@@ -23,11 +24,6 @@ export const toldAfter = 5;
 
 /** In milliseconds. A connection that did not answer the last check is opened anew. */
 const checkEvery = 20_000;
-
-const targetOf = (topic: Topic): Target => {
-  const at = topic.indexOf(":");
-  return { kind: topic.slice(0, at), id: topic.slice(at + 1) };
-};
 
 /**
  * `held`: the revision or version delivered last. `asked`: the number of the read under way, whose answer is not to be
@@ -410,6 +406,13 @@ export const createWorkerServer = (network: Network, signedIn?: { user: string; 
     connect: (actor, deliver, onFailing = () => {}) => openConnection({
       network, headers: headersOf(actor), user: signedIn?.user, onEnded, deliver, onFailing,
     }),
+    history: async (request, actor) => {
+      const response = await network.fetch("/history", { method: "POST", headers: headersOf(actor), body: JSON.stringify(request) });
+      if (response.status === 401) onEnded();
+      if (response.status === 404) return undefined;
+      if (!response.ok) throw new Error(`/history answered ${response.status}`);
+      return await response.json() as HistoryPage;
+    },
     canRead: async (target, actor) =>
       (await send(`/streams/${streamOf(target).replace(":", "/")}`, { headers: headersOf(actor) })).ok,
     log: () => log,

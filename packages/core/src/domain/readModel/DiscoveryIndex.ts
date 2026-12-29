@@ -1,3 +1,4 @@
+import { targetOf } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 
 import { DerivedId } from "../id";
@@ -44,9 +45,6 @@ type LinkEntry = { source: LinkEnd; target: LinkEnd; relation: string | undefine
 
 const isOfWorkspace = (access: string): boolean => DerivedId.sourceOf(access) !== undefined;
 
-const kindOf = (stream: string): string => stream.slice(0, stream.indexOf(":"));
-const idOf = (stream: string): string => stream.slice(stream.indexOf(":") + 1);
-
 const add = (map: Map<string, Set<string>>, key: string, value: string) => {
   const set = map.get(key) ?? new Set<string>();
   set.add(value);
@@ -67,9 +65,9 @@ export const createDiscoveryIndex = (): DiscoveryIndex => {
   const place = (chunk: string, piece: string) => add(piecesOfChunk, chunk, piece);
 
   const apply = (event: StoredEvent) => {
-    const id = idOf(event.stream);
+    const { kind, id } = targetOf(event.stream);
     const payload = event.payload as Record<string, unknown>;
-    switch (`${kindOf(event.stream)}.${event.kind}`) {
+    switch (`${kind}.${event.kind}`) {
       case "textChunk.textWritten":
         place(id, (payload.piece as { id: string }).id);
         break;
