@@ -8,6 +8,7 @@ import type { PastBody } from "@/core/domain/readModel/PastBody";
 import { LocalAnswers, type Held } from "@/core/app/client/LocalAnswers";
 import type { Piece } from "@/core/domain/model/Piece";
 import type { Actor } from "@/shared/core/es/Actor";
+import type { StoredEvent } from "@/shared/core/es/runtime/Event";
 import { Command, streamOf, targetOf, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
 
 import type { HistoryRequest } from "@/core/app/common/HistoryRequest";
@@ -29,6 +30,9 @@ export const shownThrough = (session: ClientSession) => ({
 });
 
 export type Read = { value: unknown; origin: Origin };
+
+/** What came of a stream from the server. `events` is empty when the state came in place of them, up to `revision`. */
+export type Arrival = { stream: string; revision: number; events: readonly StoredEvent[] };
 
 export type FlowStep = { target: Target; kind: string; payload: unknown };
 
@@ -107,6 +111,8 @@ export type ClientSession = {
   setOnline: (online: boolean) => void;
   latency: () => number;
   setLatency: (ms: number) => void;
+  /** Of the streams that are subscribed. */
+  onArrival: (listener: (arrival: Arrival) => void) => () => void;
   /** After every change of what this client shows. */
   subscribe: (listener: () => void) => () => void;
   disconnect: () => void;
@@ -140,6 +146,7 @@ export const connectClient = (
   const accepted = new Map<string, { stream: string; revision: number }>();
   let rejections: readonly Rejection[] = [];
   const listeners = new Set<() => void>();
+  const arrivalListeners = new Set<(arrival: Arrival) => void>();
   const rejectionListeners = new Set<(rejection: Rejection) => void>();
   let online = true;
   let latency = options.latency ?? 0;
@@ -265,6 +272,7 @@ export const connectClient = (
   };
 
   const receive = (messages: readonly ServerMessage[]) => {
+    const arrivals: Arrival[] = [];
     for (const message of messages) {
       if (message.kind === "answer") {
         const entry = watchesById.get(message.watch);
@@ -291,10 +299,16 @@ export const connectClient = (
         }
         replicas.set(stream, Replica.receive(aggregateOf(stream), replica, message.events));
       }
+      arrivals.push({
+        stream,
+        revision: message.kind === "state" ? message.revision : message.events.at(-1)?.revision ?? 0,
+        events: message.kind === "state" ? [] : message.events,
+      });
       confirmAccepted(stream);
       if (subscribed.has(stream)) caughtUp.add(stream);
       settledPending(stream);
     }
+    for (const arrival of arrivals) for (const listener of arrivalListeners) listener(arrival);
     changed();
   };
 
@@ -553,6 +567,10 @@ export const connectClient = (
       latency = ms;
       changed();
     },
+    onArrival: (listener) => {
+      arrivalListeners.add(listener);
+      return () => arrivalListeners.delete(listener);
+    },
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -563,6 +581,7 @@ export const connectClient = (
       for (const timer of lingering.values()) clearTimeout(timer);
       listeners.clear();
       rejectionListeners.clear();
+      arrivalListeners.clear();
     },
   };
 };
