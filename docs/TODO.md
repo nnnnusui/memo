@@ -17,7 +17,7 @@ Remaining work, grouped by area: features, UX, infrastructure, and the server.
 - Documents: embedding an existing section elsewhere, moving blocks, and setting the kind of a line from the UI; editing across blocks, as recorded in the requirements' open questions.
 - Read models: backlinks, the tag hierarchy, search.
 - Showing a masked section of a past body as of the same time when it is pressed, with its history nested in the list; how this is best used is open.
-- Readable history: diffs between two points in time, named versions, and the annotations of a past body as they were then.
+- Readable history: a diff between any two entries, marks on what a diff tells to have moved, named versions, and the annotations of a past body as they were then.
 - Crediting the text that a cross-chunk move places to who moved it, before the UI for moving text.
 
 ## UX
