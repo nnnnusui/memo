@@ -14,10 +14,10 @@ export type HistoryColumn = {
   toggle: (referent: ReferentId) => void;
 };
 
-const HistoryColumnContext = createContext<HistoryColumn | undefined>(undefined);
+const HistoryColumnContext = createContext<HistoryColumn | null>(null);
 
 /** `undefined` for a body with no column beside it, such as that in the detail view. */
-export const useHistoryColumn = (): HistoryColumn | undefined => useContext(HistoryColumnContext);
+export const useHistoryColumn = (): HistoryColumn | undefined => useContext(HistoryColumnContext) ?? undefined;
 
 /**
  * `children` on the right, and on the left, while it is asked for, the history of `memo` or of a section in it. Open,
