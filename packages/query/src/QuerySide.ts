@@ -1,9 +1,11 @@
 import type { Connection, ServerMessage } from "@/core/app/common/Connection";
 import type { HistoryRequest } from "@/core/app/common/HistoryRequest";
+import type { PastBodyRequest } from "@/core/app/common/PastBodyRequest";
 import type { AccessState } from "@/core/authz/Access";
 import type { AssignmentState } from "@/core/authz/Assignment";
 import { canRead, type PolicyContext } from "@/core/authz/Policy";
 import { History, type HistoryPage } from "@/core/domain/readModel/History";
+import { PastBody } from "@/core/domain/readModel/PastBody";
 import type { Actor } from "@/shared/core/es/Actor";
 import { streamOf, targetOf } from "@/shared/core/es/runtime/Command";
 import type { EventSink } from "@/shared/core/es/runtime/EventSink";
@@ -16,6 +18,8 @@ export type QuerySide = EventSink & {
   connect: (actor: Actor, deliver: (message: ServerMessage) => void) => Connection;
   /** `actor` is trusted, not authenticated. `undefined` when they may not read the document. */
   history: (request: HistoryRequest, actor: Actor) => Promise<HistoryPage | undefined>;
+  /** As `history`. */
+  pastBody: (request: PastBodyRequest, actor: Actor) => Promise<PastBody | undefined>;
 };
 
 export const createQuerySide = (): QuerySide => {
@@ -39,5 +43,11 @@ export const createQuerySide = (): QuerySide => {
         read: async (stream, before) => ((await readable(stream)) ? copies.readBefore(stream, before) : []),
       });
     },
+    pastBody: (request, actor) => PastBody.read({
+      ...request,
+      read: async (target, at) => ((await canRead(load, actor, target))
+        ? PastBody.stateOf({ target, events: copies.read(streamOf(target), 0), at, textOf: copies.pieceText })
+        : undefined),
+    }),
   };
 };

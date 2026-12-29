@@ -20,6 +20,7 @@ export type LocalServer = {
   signInAsGuest: (token: string | undefined) => GuestSession;
   connect: (actor: Actor, deliver: (message: ServerMessage) => void) => Connection;
   history: QuerySide["history"];
+  pastBody: QuerySide["pastBody"];
   /** Starts with every event stored so far. */
   follow: (listener: ServerListener) => () => void;
   log: () => readonly StoredEvent[];
@@ -43,6 +44,7 @@ export const startLocalServer = (): LocalServer => {
     signInAsGuest: (token) => guests.resume(token),
     connect: query.connect,
     history: query.history,
+    pastBody: query.pastBody,
     follow: (listener) => {
       listener([...log]);
       listeners.add(listener);

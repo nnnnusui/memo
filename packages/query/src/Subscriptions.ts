@@ -26,19 +26,12 @@ export const createSubscriptionHub = (p: {
   canRead: (actor: Actor, target: Target) => Promise<boolean>;
 }): SubscriptionHub => {
   const discovery = createDiscoveryIndex();
-  const pieceTexts = new Map<string, string>();
   const refreshes = new Set<(events: readonly StoredEvent[]) => void>();
 
   const readable = (actor: Actor, stream: string) => p.canRead(actor, targetOf(stream));
 
   const refreshAll = (events: readonly StoredEvent[]) => {
-    for (const event of events) {
-      discovery.apply(event);
-      if (event.kind === "textWritten") {
-        const piece = (event.payload as { piece: { id: string; text: string } }).piece;
-        pieceTexts.set(piece.id, piece.text);
-      }
-    }
+    for (const event of events) discovery.apply(event);
     for (const refresh of refreshes) refresh(events);
   };
 
@@ -50,7 +43,7 @@ export const createSubscriptionHub = (p: {
     for (const event of events) {
       if (event.kind !== "rangePlaced") continue;
       for (const span of (event.payload as { spans: Span[] }).spans) {
-        const text = pieceTexts.get(span.piece);
+        const text = p.copies.pieceText(span.piece);
         if (text !== undefined) pieces[span.piece] = text;
       }
     }

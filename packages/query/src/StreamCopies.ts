@@ -9,12 +9,14 @@ export type StreamCopies = {
   /** The latest first. */
   readBefore: (stream: string, before: number | undefined) => StoredEvent[];
   state: (target: Target) => unknown;
+  pieceText: (piece: string) => string | undefined;
 };
 
 type Copy = { events: StoredEvent[]; state: unknown; appliedCount: number };
 
 export const createStreamCopies = (): StreamCopies => {
   const copies = new Map<string, Copy>();
+  const pieceTexts = new Map<string, string>();
 
   return {
     add: (events) => {
@@ -30,6 +32,10 @@ export const createStreamCopies = (): StreamCopies => {
         const copy = copies.get(event.stream) ?? { events: [], state: undefined, appliedCount: 0 };
         copy.events.push(event);
         copies.set(event.stream, copy);
+        if (event.kind === "textWritten") {
+          const { piece } = event.payload as { piece: { id: string; text: string } };
+          pieceTexts.set(piece.id, piece.text);
+        }
       }
       return added;
     },
@@ -44,5 +50,6 @@ export const createStreamCopies = (): StreamCopies => {
       }
       return copy.state;
     },
+    pieceText: (piece) => pieceTexts.get(piece),
   };
 };
