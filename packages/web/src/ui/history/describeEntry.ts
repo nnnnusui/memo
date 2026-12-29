@@ -10,7 +10,8 @@ const who = (actor: Actor | undefined, me: Actor): string => {
 
 const dateOf = (time: Date): string => time.toLocaleDateString("ja-JP");
 const minuteOf = (time: Date): string => time.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" });
-const momentOf = (time: Date): string => `${dateOf(time)} ${minuteOf(time)}`;
+/** To the minute. */
+export const momentOf = (time: Date): string => `${dateOf(time)} ${minuteOf(time)}`;
 
 const when = (began: Date, ended: Date): string => {
   if (momentOf(began) === momentOf(ended)) return momentOf(began);

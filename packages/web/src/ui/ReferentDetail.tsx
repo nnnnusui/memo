@@ -24,8 +24,9 @@ import { UnmarkRelation } from "./relation/UnmarkRelation";
 import { ReferentSearch } from "./ReferentSearch";
 import { useRelationGraph, type RelationGraphReader } from "./relation/useRelationGraph";
 import { OperationNote, useOperation, type Operation } from "./operation";
-import { BodyView } from "./document/BodyView";
+import { BodyInHistory } from "./document/BodyView";
 import { BodyHistory, HistoryToggle } from "./history/BodyHistory";
+import { useHistory } from "./history/HistoryColumn";
 import { useAggregate, useAggregates, useDetails, useWatch } from "./subscription";
 import { LinkKind, ReferentKind } from "@/core/domain/model/Vocabulary";
 
@@ -229,7 +230,7 @@ function DetailBody(props: {
   });
   const graph = useRelationGraph(workspace);
   const readOnly = useReadOnly();
-  const [history, setHistory] = createSignal(false);
+  const history = useHistory(() => props.referent);
   // Changing, removing and adding the referent's relations, which shows below its list.
   const relationOperation = useOperation(props.session);
   const focus = useRelationFocus();
@@ -280,13 +281,13 @@ function DetailBody(props: {
       <section class="flex flex-col gap-2">
         <div class="flex items-center gap-2">
           <h4 class="font-bold text-sm text-dim">詳細</h4>
-          <HistoryToggle open={history()} onToggle={() => setHistory((open) => !open)} />
+          <HistoryToggle open={history.open()} onToggle={history.toggle} />
         </div>
-        <Show when={history()}>
-          <BodyHistory session={props.session} referent={props.referent} />
+        <Show when={history.inPlace()}>
+          <BodyHistory session={props.session} referent={props.referent} past={history.past()} onChoose={history.choose} />
         </Show>
         <Show when={details.known() && details.document() === undefined}
-          fallback={<BodyView session={props.session} referent={props.referent} depth={1} ancestors={[]} onOpen={props.onOpen} />}
+          fallback={<BodyInHistory session={props.session} history={history} referent={props.referent} depth={1} ancestors={[]} onOpen={props.onOpen} />}
         >
           <p class="text-sm text-dim">詳細の Document がありません</p>
         </Show>
