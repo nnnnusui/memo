@@ -208,14 +208,14 @@ test("in the detail view, the history of the details and of a section in them sh
   await section.focus();
   await page.getByRole("toolbar", { name: "ブロックの操作" }).getByRole("button", { name: "履歴" }).click();
   await section.getByRole("listitem").first().getByRole("button").click();
-  await expect(section.getByTestId("past-text")).toHaveText(["例"]);
+  await expect(section.getByTestId("past-text")).toHaveText([/例$/]);
   await expect(detail.getByTestId("editable-text").first()).toBeVisible();
 });
 
 test("an entry marks what it added, removed and changed, until the marks are turned off", async ({ page }) => {
   const opened = Date.now();
   const memo = await newMemo(page);
-  const [text, past, notes] = [memo.getByTestId("editable-text"), memo.getByTestId("past-text"), memo.getByTestId("change-note")];
+  const [text, past, changed] = [memo.getByTestId("editable-text"), memo.getByTestId("past-text"), memo.locator("[data-change]")];
   await write(page, text.first(), "買い物");
   await memo.getByRole("button", { name: "テキストを追加" }).click();
   await write(page, text.nth(1), "牛乳");
@@ -236,14 +236,19 @@ test("an entry marks what it added, removed and changed, until the marks are tur
   await toggle.click();
 
   await entries.nth(1).getByRole("button").click();
-  await expect(notes).toHaveText(["ブロックを追加", "セクションを追加"]);
+  await expect(changed).toHaveText([/^ブロックを追加卵$/, /^セクションを追加店/]);
+  const railOf = (block: Locator) => block.evaluate((element) => {
+    const { borderLeftWidth, borderLeftColor } = getComputedStyle(element);
+    return [element.getBoundingClientRect().x, borderLeftWidth, borderLeftColor];
+  });
+  expect(await railOf(changed.nth(0))).toEqual(await railOf(changed.nth(1)));
   await expect(memo.locator("ins")).toHaveText(["明日の", "卵"]);
   await expect(memo.locator("del")).toHaveText(["買"]);
   await expect(past.nth(1)).toHaveText("牛乳");
   const marks = memo.getByRole("button", { name: "変更箇所を表示" });
   await marks.click();
   await expect(memo.locator("ins, del")).toHaveCount(0);
-  await expect(notes).toHaveCount(0);
+  await expect(changed).toHaveCount(0);
   await expect(past).toHaveCount(3);
   await marks.click();
   await expect(memo.locator("ins")).toHaveCount(2);

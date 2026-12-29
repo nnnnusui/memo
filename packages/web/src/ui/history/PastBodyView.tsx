@@ -71,32 +71,28 @@ const compare = (after: PastBody, before: PastBody | undefined) => {
   return { rows, reordered, same: before !== undefined && same };
 };
 
-/** What the marks on the text do not tell. */
-const notesOf = ({ block, change, styled, diff, restyled }: Row): string => {
-  const what = block.kind === "embed" ? "セクション" : "ブロック";
-  const heading = block.kind === "text" && StyleRef.is(block.style, "heading");
-  return [
-    ...(change === "added" ? [`${what}を追加`] : []),
-    ...(change === "removed" ? [`${what}を削除`] : []),
-    ...(styled ? [heading ? "見出しに変更" : "ブロックの形式を変更"] : []),
-    ...(restyled ? ["行の形式を変更"] : []),
-    ...(diff?.moved ? ["テキストを移動"] : []),
-  ].join("、");
-};
+/** What neither the rail nor the marks on the text tell. */
+const notesOf = ({ block, styled, diff, restyled }: Row): string => [
+  ...(styled ? [block.kind === "text" && StyleRef.is(block.style, "heading") ? "見出しに変更" : "ブロックの形式を変更"] : []),
+  ...(restyled ? ["行の形式を変更"] : []),
+  ...(diff?.moved ? ["テキストを移動"] : []),
+].join("、");
 
-const ChangeNote = (props: { row: Row }) => (
-  <Show when={notesOf(props.row)}>
-    {(notes) => (
-      <p
-        class={cn(
-          "col-start-2",
-          "font-normal text-xs text-dim data-[change=added]:text-added data-[change=removed]:text-accent",
-        )}
-        data-change={props.row.change}
-        data-testid="change-note"
-      >
-        {notes()}
-      </p>
+/** The rail of a section, which a text block has too while it was added or removed, in the color of the change. */
+const changeRailClass = [
+  "relative data-[change]:pl-2 data-[change]:border-l-2",
+  "data-[change=added]:border-added data-[change=removed]:border-accent",
+].join(" ");
+
+const railOf = ({ change }: Row) => (change === "kept" ? undefined : change);
+
+/** The color of the rail in words, for who does not see it. */
+const RailLabel = (props: { row: Row }) => (
+  <Show when={railOf(props.row)}>
+    {(change) => (
+      <span class="sr-only">
+        {props.row.block.kind === "embed" ? "セクション" : "ブロック"}を{change() === "added" ? "追加" : "削除"}
+      </span>
     )}
   </Show>
 );
@@ -105,11 +101,13 @@ const ChangeNote = (props: { row: Row }) => (
 const PastText = (props: PastProps & { row: Row; block: Extract<Block, { kind: "text" }> }) => {
   const marks = useTextMarks(props.session, () => props.block.chunk, () => props.row.chars);
   return (
-    <div class={textBlockClass}
+    <div class={cn(textBlockClass, changeRailClass)}
+      data-change={railOf(props.row)}
       data-heading={StyleRef.is(props.block.style, "heading") ? "" : undefined}
       data-depth={headingDepth(props.depth)}
       data-testid="past-text"
     >
+      <RailLabel row={props.row} />
       <Show when={props.row.text} fallback={<p class="col-start-2 text-sm text-dim">このテキストは表示できません</p>}>
         {(text) => (
           <div class={cn("col-start-2", textBoxClass)}>
@@ -125,15 +123,17 @@ const PastText = (props: PastProps & { row: Row; block: Extract<Block, { kind: "
 };
 
 /** By its name of the present, as its changes are in a history of its own. */
-const MaskedSection = (props: { session: ClientSession; referent: ReferentId }) => {
+const MaskedSection = (props: { session: ClientSession; row: Row; referent: ReferentId }) => {
   const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   useAggregate(() => ({ kind: "referent", id: props.referent }));
   const name = createMemo(() => (changeCount(), Referents.nameOfId(props.session, props.referent)) ?? "セクション");
   return (
-    <section class={sectionClass}
+    <section class={cn(sectionClass, changeRailClass)}
+      data-change={railOf(props.row)}
       aria-label={name()}
       data-testid="masked-section"
     >
+      <RailLabel row={props.row} />
       <div class="col-start-2 p-2 bg-dim/10 rounded text-sm">
         <p class="truncate">{name()}</p>
         <p class="text-xs text-dim">セクションの内容は、この履歴に含まれません</p>
@@ -197,13 +197,15 @@ const PastBlocks = (props: PastProps) => {
             >
               {(row) => (
                 <>
-                  <ChangeNote row={row()} />
+                  <Show when={notesOf(row())}>
+                    {(notes) => <p class="col-start-2 text-xs text-dim">{notes()}</p>}
+                  </Show>
                   <Switch>
                     <Match when={row().block.kind === "text" ? row().block as Extract<Block, { kind: "text" }> : undefined}>
                       {(text) => <PastText {...props} row={row()} block={text()} />}
                     </Match>
                     <Match when={row().block.kind === "embed" ? row().block as Extract<Block, { kind: "embed" }> : undefined}>
-                      {(embed) => <MaskedSection session={props.session} referent={embed().referent} />}
+                      {(embed) => <MaskedSection session={props.session} row={row()} referent={embed().referent} />}
                     </Match>
                   </Switch>
                 </>

@@ -15,12 +15,14 @@ Mark in a past body what the chosen entry of the history changed. This is the la
   shows where it was, and no algorithm has to guess what became what. Text that was removed and typed again is thus both.
 - **The changes are marked in the body after the entry:** what was added is highlighted, and what was removed is struck
   out in its place, a whole block too. A changed line break is drawn, as it would not be seen otherwise.
-- **What a mark on the text cannot show is told in words over the block:** that it was added or removed, that its style or
-  that of its lines changed, and that text moved within it. That blocks changed their order is told over the body. When
+- **A block that was added or removed has the rail of a section,** in the color of the change, so that an empty one shows
+  too. The rail of a section takes that color itself.
+- **What neither shows is told in words over the block:** that its style or that of its lines changed, and that text moved
+  within it. That blocks changed their order is told over the body. When
   nothing differs, such as after an edit that was taken back, that is told too.
 - **The marks are shown first, and can be turned off** to read the body alone. Turning them off holds for the entries
   chosen next, until the present is shown again.
-- **A masked section is told to be added or removed,** and nothing of its text.
+- **A masked section shows that it was added or removed,** and nothing of its text.
 
 ## Steps
 
@@ -39,7 +41,7 @@ Mark in a past body what the chosen entry of the history changed. This is the la
 | T4 | In the browser, choose an entry that added, removed and changed text and blocks | The marks show, and the button hides and shows them | Pass (`history.e2e.ts`) |
 | T5 | In the browser, choose the first entry | Everything is added | Pass (`history.e2e.ts`) |
 | T6 | In the browser, choose an entry that left nothing changed | That is told | Pass (`history.e2e.ts`) |
-| T7 | In the browser, choose an entry that added a section | The masked section is told to be added | Pass (`history.e2e.ts`) |
+| T7 | In the browser, choose an entry that added a section | The masked section has the rail of an added block | Pass (`history.e2e.ts`) |
 | T8 | `pnpm lint`, `pnpm test`, `pnpm test:lint-plugins`, `pnpm test:e2e` | All pass | Pass (477 unit, 59 of the lint plugin, 69 in the browser) |
 
 ## Pending Checks
