@@ -5,6 +5,7 @@ import type { LineStyle } from "@/core/domain/editing/TextChunk";
 import { StyleRef } from "@/core/domain/model/Vocabulary";
 import type { TextMark } from "@/web/notes/Referents";
 import type { CharStatus, EditStatus, RejectedEdit, StatusOnly } from "@/web/text/EditStatus";
+import type { AddedChar, RemovedText, TextDiff } from "@/web/text/TextDiff";
 import { LineMarks, type LineMark } from "@/web/text/LineMarks";
 import type { VisibleChar } from "@/web/text/VisibleText";
 import { RejectionActions, type StatusActions } from "@/web/ui/RejectionActions";
@@ -12,23 +13,25 @@ import { TextTip } from "@/web/ui/TextTip";
 
 import { statusOnlyAttribute } from "./domText";
 
+type RunStatus = CharStatus | AddedChar;
+
 /** The `key` of a run is its first character, its marks and its status, so that it keeps its element as its text grows. */
 type Item
-  = | { kind: "run"; key: string; text: string; marks: TextMark[]; status: CharStatus | undefined }
-    | { kind: "statusOnly"; key: string; item: StatusOnly }
+  = | { kind: "run"; key: string; text: string; marks: TextMark[]; status: RunStatus | undefined }
+    | { kind: "statusOnly"; key: string; item: StatusOnly | RemovedText }
     | { kind: "line"; key: string; mark: LineMark };
 
-const statusKeyOf = (status: CharStatus | undefined): string =>
+const statusKeyOf = (status: RunStatus | undefined): string =>
   status === undefined ? "" : status.kind === "rejected" ? `rejected:${status.rejection.id}` : status.kind;
 
-const keyOf = (marks: readonly TextMark[], status: CharStatus | undefined): string =>
+const keyOf = (marks: readonly TextMark[], status: RunStatus | undefined): string =>
   `${marks.map((mark) => mark.link.id).join("\n")}|${statusKeyOf(status)}`;
 
 /** A mark whose ends are not both visible, or are out of order after a move, is left out. */
 const itemsOf = (
   chars: readonly VisibleChar[],
   marks: readonly TextMark[],
-  status: EditStatus,
+  status: EditStatus | TextDiff,
   lines: readonly LineMark[],
 ): Item[] => {
   const covering = chars.map(() => [] as TextMark[]);
@@ -36,7 +39,7 @@ const itemsOf = (
     if (mark.start < 0 || mark.end < mark.start) continue;
     for (let index = mark.start; index <= mark.end; index++) covering[index]?.push(mark);
   }
-  const after = new Map<number, StatusOnly[]>();
+  const after = new Map<number, (StatusOnly | RemovedText)[]>();
   for (const item of status.statusOnly) after.set(item.after, [...(after.get(item.after) ?? []), item]);
   const lineAfter = new Map(lines.map((mark) => [mark.after, mark]));
   const items: Item[] = [];
@@ -98,13 +101,34 @@ const Rejected = (p: ParentProps<{
   </TextTip>
 );
 
-const StatusOnlyView = (p: { item: StatusOnly; actions: StatusActions }) => {
+/** A line break that changed is drawn, as it would not be seen otherwise. */
+const withLineBreaks = (text: string): string => text.replaceAll("\n", "↵\n");
+
+const RunText = (p: { text: string; status: RunStatus | undefined }) => (
+  <Show when={p.status?.kind === "added"}
+    fallback={(
+      <span class={pendingClass}
+        data-status={p.status?.kind === "pending" ? "pending" : undefined}
+      >{p.text}</span>
+    )}
+  >
+    <ins class="bg-added/25 rounded-sm no-underline">{withLineBreaks(p.text)}</ins>
+  </Show>
+);
+
+const StatusOnlyView = (p: { item: StatusOnly | RemovedText; actions: StatusActions }) => {
   const attributes = { [statusOnlyAttribute]: "", contenteditable: "false" } as const;
   const item = () => p.item;
   return (
     <Show
       when={item().kind === "rejectedWrite" ? item() as Extract<StatusOnly, { kind: "rejectedWrite" }> : undefined}
-      fallback={<s {...attributes} class="select-none text-dim" title="削除を送信中">{item().text}</s>}
+      fallback={(
+        <Show when={item().kind === "removed"}
+          fallback={<s {...attributes} class="select-none text-dim" title="削除を送信中">{item().text}</s>}
+        >
+          <del {...attributes} class="bg-accent/15 rounded-sm text-dim line-through decoration-accent">{withLineBreaks(item().text)}</del>
+        </Show>
+      )}
     >
       {(write) => (
         <span {...attributes} class="select-none">
@@ -124,7 +148,7 @@ const StatusOnlyView = (p: { item: StatusOnly; actions: StatusActions }) => {
 export type Shown = {
   chars: readonly VisibleChar[];
   marks: readonly TextMark[];
-  status: EditStatus;
+  status: EditStatus | TextDiff;
   lineStyles: Readonly<Record<string, LineStyle>>;
 };
 
@@ -179,7 +203,6 @@ export const TextRuns = (p: {
                 const status = run().status;
                 return status?.kind === "rejected" ? status.rejection : undefined;
               };
-              const pending = () => run().status?.kind === "pending";
               return (
                 <Switch>
                   <Match when={rejection()}>
@@ -200,15 +223,11 @@ export const TextRuns = (p: {
                       tip={p.tip(() => run().marks)}
                       pinnable={false}
                     >
-                      <span class={pendingClass}
-                        data-status={pending() ? "pending" : undefined}
-                      >{run().text}</span>
+                      <RunText text={run().text} status={run().status} />
                     </TextTip>
                   </Match>
                   <Match when={true}>
-                    <span class={pendingClass}
-                      data-status={pending() ? "pending" : undefined}
-                    >{run().text}</span>
+                    <RunText text={run().text} status={run().status} />
                   </Match>
                 </Switch>
               );

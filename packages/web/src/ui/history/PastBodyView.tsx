@@ -1,14 +1,17 @@
 import { createEffect, createMemo, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
 
-import { Details, type ReferentId } from "@/core/domain/id";
+import type { TextChunkState } from "@/core/domain/editing/TextChunk";
+import { Details, type PieceId, type ReferentId } from "@/core/domain/id";
 import type { Block } from "@/core/domain/model/Document";
 import { StyleRef } from "@/core/domain/model/Vocabulary";
+import { BlockDiff, type BlockChange } from "@/core/domain/readModel/BlockDiff";
 import type { PastBody } from "@/core/domain/readModel/PastBody";
 import { cn } from "@/web/fn/cn";
 import { createChangeCount } from "@/web/fn/createChangeCount";
 import { syncLogger } from "@/web/logger";
 import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
+import { TextDiff } from "@/web/text/TextDiff";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 
 import { bodyClass, headingDepth, sectionClass, textBlockClass } from "../document/BodyLayout";
@@ -17,37 +20,99 @@ import { ReferentTip } from "../ReferentTip";
 import { useAggregate } from "../subscription";
 import { useTextMarks } from "../useTextMarks";
 import { momentOf } from "./describeEntry";
+import type { ChosenEntry } from "./HistoryColumn";
 import { historyButtonClass, RequestNote, type RequestStatus } from "./RequestNote";
 
 type PastProps = {
   session: ClientSession;
   referent: ReferentId;
-  at: number;
+  entry: ChosenEntry;
+  /** Whether what the entry changed is marked. */
+  marked: boolean;
   depth: number;
   ancestors: readonly ReferentId[];
   onOpen: (referent: ReferentId) => void;
 };
 
+/** `diff` and `restyled`, whether the style of a line changed, are of its text while the changes are marked. */
+type Row = BlockChange & {
+  chars: readonly VisibleChar[];
+  text: TextChunkState | undefined;
+  diff: TextDiff | undefined;
+  restyled: boolean;
+};
+
+const rowOf = (each: BlockChange, after: PastBody, before: PastBody | undefined): Row => {
+  if (each.block.kind === "embed") return { ...each, chars: [], text: undefined, diff: undefined, restyled: false };
+  const { chunk } = each.block;
+  const [old, now] = [each.change === "added" ? undefined : before?.chunks[chunk], each.change === "removed" ? undefined : after.chunks[chunk]];
+  const pieceText = (piece: PieceId) => after.pieces[piece] ?? before?.pieces[piece];
+  const text = now ?? old;
+  return {
+    ...each,
+    text,
+    chars: now ? VisibleText.of(now.placement, pieceText) : [],
+    diff: before && text && TextDiff.of({ before: old?.placement, after: now?.placement, pieceText }),
+    restyled: old !== undefined && now !== undefined && !sameLineStyles(old, now),
+  };
+};
+
+const sameLineStyles = (a: TextChunkState, b: TextChunkState): boolean => {
+  const listOf = (state: TextChunkState) => JSON.stringify(Object.entries(state.lineStyles).sort(([one], [other]) => (one < other ? -1 : 1)));
+  return listOf(a) === listOf(b);
+};
+
+/** Without `before`, no change is told. */
+const compare = (after: PastBody, before: PastBody | undefined) => {
+  const { blocks, reordered } = BlockDiff.of((before ?? after).blocks, after.blocks);
+  const rows = blocks.map((each) => rowOf(each, after, before));
+  const same = !reordered && rows.every(({ change, styled, diff, restyled }) =>
+    change === "kept" && !styled && !restyled && (!diff || TextDiff.isEmpty(diff)));
+  return { rows, reordered, same: before !== undefined && same };
+};
+
+/** What neither the rail nor the marks on the text tell. */
+const notesOf = ({ block, styled, diff, restyled }: Row): string => [
+  ...(styled ? [block.kind === "text" && StyleRef.is(block.style, "heading") ? "見出しに変更" : "ブロックの形式を変更"] : []),
+  ...(restyled ? ["行の形式を変更"] : []),
+  ...(diff?.moved ? ["テキストを移動"] : []),
+].join("、");
+
+/** The rail of a section, which a text block has too while it was added or removed, in the color of the change. */
+const changeRailClass = [
+  "relative data-[change]:pl-2 data-[change]:border-l-2",
+  "data-[change=added]:border-added data-[change=removed]:border-accent",
+].join(" ");
+
+const railOf = ({ change }: Row) => (change === "kept" ? undefined : change);
+
+/** The color of the rail in words, for who does not see it. */
+const RailLabel = (props: { row: Row }) => (
+  <Show when={railOf(props.row)}>
+    {(change) => (
+      <span class="sr-only">
+        {props.row.block.kind === "embed" ? "セクション" : "ブロック"}を{change() === "added" ? "追加" : "削除"}
+      </span>
+    )}
+  </Show>
+);
+
 /** With the annotations of the present, on the characters that show in both. */
-const PastText = (props: PastProps & { body: PastBody; block: Extract<Block, { kind: "text" }> }) => {
-  const state = () => props.body.chunks[props.block.chunk];
-  const chars = createMemo((): readonly VisibleChar[] => {
-    const { body } = props;
-    const chunk = state();
-    return chunk ? VisibleText.of(chunk.placement, (piece) => body.pieces[piece]) : [];
-  });
-  const marks = useTextMarks(props.session, () => props.block.chunk, chars);
+const PastText = (props: PastProps & { row: Row; block: Extract<Block, { kind: "text" }> }) => {
+  const marks = useTextMarks(props.session, () => props.block.chunk, () => props.row.chars);
   return (
-    <div class={textBlockClass}
+    <div class={cn(textBlockClass, changeRailClass)}
+      data-change={railOf(props.row)}
       data-heading={StyleRef.is(props.block.style, "heading") ? "" : undefined}
       data-depth={headingDepth(props.depth)}
       data-testid="past-text"
     >
-      <Show when={state()} fallback={<p class="col-start-2 text-sm text-dim">このテキストは表示できません</p>}>
-        {(chunk) => (
+      <RailLabel row={props.row} />
+      <Show when={props.row.text} fallback={<p class="col-start-2 text-sm text-dim">このテキストは表示できません</p>}>
+        {(text) => (
           <div class={cn("col-start-2", textBoxClass)}>
             <TextRuns
-              shown={{ chars: chars(), marks: marks(), status: noStatus, lineStyles: chunk().lineStyles }}
+              shown={{ chars: props.row.chars, marks: marks(), status: props.row.diff ?? noStatus, lineStyles: text().lineStyles }}
               tip={(own) => <ReferentTip session={props.session} chunk={props.block.chunk} marks={own()} onOpen={props.onOpen} />}
             />
           </div>
@@ -58,15 +123,17 @@ const PastText = (props: PastProps & { body: PastBody; block: Extract<Block, { k
 };
 
 /** By its name of the present, as its changes are in a history of its own. */
-const MaskedSection = (props: { session: ClientSession; referent: ReferentId }) => {
+const MaskedSection = (props: { session: ClientSession; row: Row; referent: ReferentId }) => {
   const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   useAggregate(() => ({ kind: "referent", id: props.referent }));
   const name = createMemo(() => (changeCount(), Referents.nameOfId(props.session, props.referent)) ?? "セクション");
   return (
-    <section class={sectionClass}
+    <section class={cn(sectionClass, changeRailClass)}
+      data-change={railOf(props.row)}
       aria-label={name()}
       data-testid="masked-section"
     >
+      <RailLabel row={props.row} />
       <div class="col-start-2 p-2 bg-dim/10 rounded text-sm">
         <p class="truncate">{name()}</p>
         <p class="text-xs text-dim">セクションの内容は、この履歴に含まれません</p>
@@ -75,21 +142,27 @@ const MaskedSection = (props: { session: ClientSession; referent: ReferentId }) 
   );
 };
 
+type Read = { status: RequestStatus; after?: PastBody | undefined; before?: PastBody | undefined };
+
 /** The body shown before stays, faded, until that of another time is read. */
 const PastBlocks = (props: PastProps) => {
-  const [read, setRead] = createSignal<{ status: RequestStatus; body?: PastBody | undefined }>({ status: "loading" });
+  const [read, setRead] = createSignal<Read>({ status: "loading" });
   let asked = 0;
   onCleanup(() => {
     asked = -1;
   });
 
-  const request = () => ({ document: Details.of(props.referent), at: props.at });
-  const load = async (wanted: ReturnType<typeof request>) => {
+  const request = () => ({ document: Details.of(props.referent), at: props.entry.ended, since: props.marked ? props.entry.began : undefined });
+  const load = async ({ document, at, since }: ReturnType<typeof request>) => {
     const own = ++asked;
-    setRead(({ body }) => ({ status: "loading", body }));
+    setRead((shown) => ({ ...shown, status: "loading" }));
     try {
-      const body = await props.session.pastBody(wanted);
-      if (own === asked) setRead({ status: body ? "read" : "unreadable", body });
+      const [after, before] = await Promise.all([
+        props.session.pastBody({ document, at }),
+        since === undefined ? undefined : props.session.pastBody({ document, at: since - 1 }),
+      ]);
+      const readable = after && (since === undefined || before);
+      if (own === asked) setRead(readable ? { status: "read", after, before } : { status: "unreadable" });
     } catch (error) {
       if (own !== asked) return;
       syncLogger.warn("The past body could not be read: {error}", { error });
@@ -97,6 +170,10 @@ const PastBlocks = (props: PastProps) => {
     }
   };
   createEffect(request, (wanted) => void load(wanted));
+  const compared = createMemo(() => {
+    const { after, before } = read();
+    return after && compare(after, before);
+  });
 
   return (
     <div class={cn(bodyClass, "aria-busy:opacity-60")}
@@ -108,23 +185,33 @@ const PastBlocks = (props: PastProps) => {
         what="この時点の本文"
         onRetry={() => void load(request())}
       />
-      <Show when={read().body}>
+      <Show when={compared()}>
         {(body) => (
-          <For each={body().blocks}
-            keyed={(block) => block.id}
-            fallback={<p class="col-start-2 text-sm text-dim">この時点では本文はまだありません</p>}
-          >
-            {(block) => (
-              <Switch>
-                <Match when={block().kind === "text" ? block() as Extract<Block, { kind: "text" }> : undefined}>
-                  {(text) => <PastText {...props} body={body()} block={text()} />}
-                </Match>
-                <Match when={block().kind === "embed" ? block() as Extract<Block, { kind: "embed" }> : undefined}>
-                  {(embed) => <MaskedSection session={props.session} referent={embed().referent} />}
-                </Match>
-              </Switch>
-            )}
-          </For>
+          <>
+            <Show when={body().same || body().reordered}>
+              <p class="col-start-2 text-sm text-dim">{body().same ? "この編集の前後で本文に違いはありません" : "ブロックの順序を変更"}</p>
+            </Show>
+            <For each={body().rows}
+              keyed={(row) => row.block.id}
+              fallback={<p class="col-start-2 text-sm text-dim">この時点では本文はまだありません</p>}
+            >
+              {(row) => (
+                <>
+                  <Show when={notesOf(row())}>
+                    {(notes) => <p class="col-start-2 text-xs text-dim">{notes()}</p>}
+                  </Show>
+                  <Switch>
+                    <Match when={row().block.kind === "text" ? row().block as Extract<Block, { kind: "text" }> : undefined}>
+                      {(text) => <PastText {...props} row={row()} block={text()} />}
+                    </Match>
+                    <Match when={row().block.kind === "embed" ? row().block as Extract<Block, { kind: "embed" }> : undefined}>
+                      {(embed) => <MaskedSection session={props.session} row={row()} referent={embed().referent} />}
+                    </Match>
+                  </Switch>
+                </>
+              )}
+            </For>
+          </>
         )}
       </Show>
     </div>
@@ -132,19 +219,29 @@ const PastBlocks = (props: PastProps) => {
 };
 
 /** `onLeave` is for showing the present again. */
-export const PastBodyView = (props: PastProps & { onLeave: () => void }) => (
-  <>
-    <p class="col-start-2 px-2 py-1 bg-link/10 rounded flex flex-wrap items-center gap-2 font-normal text-sm"
-      role="status"
-    >
-      {momentOf(new Date(props.at))} 時点の本文
-      <button class={historyButtonClass}
-        type="button"
-        onClick={() => props.onLeave()}
+export const PastBodyView = (props: Omit<PastProps, "marked"> & { onLeave: () => void }) => {
+  const [marked, setMarked] = createSignal(true);
+  return (
+    <>
+      <p class="col-start-2 px-2 py-1 bg-link/10 rounded flex flex-wrap items-center gap-2 font-normal text-sm"
+        role="status"
       >
-        最新に戻る
-      </button>
-    </p>
-    <PastBlocks {...props} />
-  </>
-);
+        {momentOf(new Date(props.entry.ended))} 時点の本文
+        <button class={cn(historyButtonClass, "aria-pressed:border-link/60 aria-pressed:text-link")}
+          type="button"
+          aria-pressed={marked() ? "true" : "false"}
+          onClick={() => setMarked(!marked())}
+        >
+          変更箇所を表示
+        </button>
+        <button class={historyButtonClass}
+          type="button"
+          onClick={() => props.onLeave()}
+        >
+          最新に戻る
+        </button>
+      </p>
+      <PastBlocks {...props} marked={marked()} />
+    </>
+  );
+};

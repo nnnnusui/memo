@@ -96,9 +96,9 @@ test("older entries follow the latest, and a failed read is told in its place un
   expect(asked).toEqual([undefined, { "document:d": 5 }, { "document:d": 5 }]);
 });
 
-/** Has the history tell of an entry that ended at each of `times`, in milliseconds. */
-const tellEntries = (page: Page, times: readonly number[]) => page.route("**/api/history", (route) => route.fulfill({
-  json: { entries: times.map((ended) => ({ began: ended, ended, changes: [], actor: { kind: "user", id: "人" } })) },
+/** Has the history tell of an entry for each of `times`, in milliseconds: when it began and ended, or both at once. */
+const tellEntries = (page: Page, times: readonly (number | readonly [number, number])[]) => page.route("**/api/history", (route) => route.fulfill({
+  json: { entries: times.map((time) => (typeof time === "number" ? [time, time] : time)).map(([began, ended]) => ({ began, ended, changes: [], actor: { kind: "user", id: "人" } })) },
 }));
 
 /** Later than what was stored so far, and earlier than what is stored next. */
@@ -208,6 +208,54 @@ test("in the detail view, the history of the details and of a section in them sh
   await section.focus();
   await page.getByRole("toolbar", { name: "ブロックの操作" }).getByRole("button", { name: "履歴" }).click();
   await section.getByRole("listitem").first().getByRole("button").click();
-  await expect(section.getByTestId("past-text")).toHaveText(["例"]);
+  await expect(section.getByTestId("past-text")).toHaveText([/例$/]);
   await expect(detail.getByTestId("editable-text").first()).toBeVisible();
+});
+
+test("an entry marks what it added, removed and changed, until the marks are turned off", async ({ page }) => {
+  const opened = Date.now();
+  const memo = await newMemo(page);
+  const [text, past, changed] = [memo.getByTestId("editable-text"), memo.getByTestId("past-text"), memo.locator("[data-change]")];
+  await write(page, text.first(), "買い物");
+  await memo.getByRole("button", { name: "テキストを追加" }).click();
+  await write(page, text.nth(1), "牛乳");
+  const first = await momentBetween(page);
+  await write(page, text.first(), "明日の");
+  await text.first().click();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Delete");
+  await text.first().blur();
+  await expect(memo.locator("s")).toHaveCount(0);
+  await memo.getByRole("button", { name: "テキストを追加", exact: true }).click();
+  await write(page, text.nth(2), "卵");
+  await memo.getByRole("button", { name: "セクションを追加", exact: true }).click();
+  await write(page, memo.getByTestId("embed-block").getByTestId("editable-text"), "店");
+  const second = await momentBetween(page);
+  await tellEntries(page, [second, [first, second], [opened, first]]);
+  const { toggle, entries } = historyOf(page);
+  await toggle.click();
+
+  await entries.nth(1).getByRole("button").click();
+  await expect(changed).toHaveText([/^ブロックを追加卵$/, /^セクションを追加店/]);
+  const railOf = (block: Locator) => block.evaluate((element) => {
+    const { borderLeftWidth, borderLeftColor } = getComputedStyle(element);
+    return [element.getBoundingClientRect().x, borderLeftWidth, borderLeftColor];
+  });
+  expect(await railOf(changed.nth(0))).toEqual(await railOf(changed.nth(1)));
+  await expect(memo.locator("ins")).toHaveText(["明日の", "卵"]);
+  await expect(memo.locator("del")).toHaveText(["買"]);
+  await expect(past.nth(1)).toHaveText("牛乳");
+  const marks = memo.getByRole("button", { name: "変更箇所を表示" });
+  await marks.click();
+  await expect(memo.locator("ins, del")).toHaveCount(0);
+  await expect(changed).toHaveCount(0);
+  await expect(past).toHaveCount(3);
+  await marks.click();
+  await expect(memo.locator("ins")).toHaveCount(2);
+
+  await entries.nth(2).getByRole("button").click();
+  await expect(memo.locator("ins")).toHaveText(["買い物", "牛乳"]);
+  await entries.nth(0).getByRole("button").click();
+  await expect(memo.getByText("この編集の前後で本文に違いはありません")).toBeVisible();
+  await expect(memo.locator("ins, del")).toHaveCount(0);
 });
