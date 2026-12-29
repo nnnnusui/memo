@@ -242,7 +242,7 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
           <BodyHistory class="cursor-auto col-start-2 font-normal"
             session={props.session}
             referent={props.block.referent}
-            past={history.past()}
+            chosen={history.chosen()}
             onChoose={history.choose}
           />
         </Show>
@@ -282,10 +282,10 @@ type BodyProps = {
   onOpen: (referent: ReferentId) => void;
 };
 
-/** The body as it is, or as it was while a point of its history is chosen. */
+/** The body as it is, or as it was after an entry of its history while that is chosen. */
 export const BodyInHistory = (props: BodyProps & { history: HistoryState }) => (
-  <Show when={props.history.past()} fallback={<BodyView {...props} />}>
-    {(past) => <PastBodyView {...props} at={past().at} onLeave={() => props.history.choose(undefined)} />}
+  <Show when={props.history.chosen()} fallback={<BodyView {...props} />}>
+    {(entry) => <PastBodyView {...props} entry={entry()} onLeave={() => props.history.choose(undefined)} />}
   </Show>
 );
 

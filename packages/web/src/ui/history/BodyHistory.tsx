@@ -7,7 +7,7 @@ import { syncLogger } from "@/web/logger";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
 import { describeEntry } from "./describeEntry";
-import type { HistoryState } from "./HistoryColumn";
+import type { ChosenEntry, HistoryState } from "./HistoryColumn";
 import { historyButtonClass, RequestNote, type RequestStatus } from "./RequestNote";
 
 const pageSize = 20;
@@ -26,7 +26,7 @@ export const HistoryToggle = (props: { open: boolean; onToggle: () => void; clas
 export function BodyHistory(props: {
   session: ClientSession;
   referent: ReferentId;
-  past: ReturnType<HistoryState["past"]>;
+  chosen: ChosenEntry | undefined;
   onChoose: HistoryState["choose"];
   class?: string;
 }) {
@@ -54,7 +54,7 @@ export function BodyHistory(props: {
     }
   };
   onSettled(() => void load(undefined));
-  const chosen = (entry: HistoryEntry) => props.past?.at === entry.ended;
+  const isChosen = ({ began, ended }: HistoryEntry) => props.chosen?.began === began && props.chosen.ended === ended;
 
   return (
     <section class={cn("p-2 border border-dim/40 rounded flex flex-col gap-2 text-sm", props.class)}
@@ -74,8 +74,8 @@ export function BodyHistory(props: {
                     "text-left",
                   )}
                   type="button"
-                  aria-pressed={chosen(entry) ? "true" : "false"}
-                  onClick={() => props.onChoose(chosen(entry) ? undefined : entry.ended)}
+                  aria-pressed={isChosen(entry) ? "true" : "false"}
+                  onClick={() => props.onChoose(isChosen(entry) ? undefined : entry)}
                 >
                   <span class="text-xs text-dim">{when}</span>
                   <span class="max-w-40 truncate"

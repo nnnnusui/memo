@@ -284,7 +284,7 @@ function DetailBody(props: {
           <HistoryToggle open={history.open()} onToggle={history.toggle} />
         </div>
         <Show when={history.inPlace()}>
-          <BodyHistory session={props.session} referent={props.referent} past={history.past()} onChoose={history.choose} />
+          <BodyHistory session={props.session} referent={props.referent} chosen={history.chosen()} onChoose={history.choose} />
         </Show>
         <Show when={details.known() && details.document() === undefined}
           fallback={<BodyInHistory session={props.session} history={history} referent={props.referent} depth={1} ancestors={[]} onOpen={props.onOpen} />}

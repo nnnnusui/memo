@@ -1,6 +1,7 @@
 import { createContext, createMemo, createSignal, Show, useContext, type ParentProps } from "solid-js";
 
 import type { ReferentId } from "@/core/domain/id";
+import type { HistoryEntry } from "@/core/domain/readModel/History";
 import { createChangeCount } from "@/web/fn/createChangeCount";
 import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
@@ -8,26 +9,25 @@ import type { ClientSession } from "@/web/sync/ClientSession";
 import { Resizable } from "../render/Resizable";
 import { BodyHistory } from "./BodyHistory";
 
-/** `at` is the time of the past body that shows in place of the present one. */
-type Past = { at: number };
+/** The entry whose past body shows in place of the present one. */
+export type ChosenEntry = Pick<HistoryEntry, "began" | "ended">;
 
 type HistoryColumn = {
   /** Whose history shows, if any. */
   referent: () => ReferentId | undefined;
-  past: () => Past | undefined;
+  chosen: () => ChosenEntry | undefined;
   toggle: (referent: ReferentId) => void;
-  choose: (at: number | undefined) => void;
+  choose: (entry: ChosenEntry | undefined) => void;
 };
 
 /** Of one body. `inPlace`: whether its history shows where the body is, for want of a column. */
 export type HistoryState = {
   open: () => boolean;
   inPlace: () => boolean;
-  /** While a point of the history is chosen. */
-  past: () => Past | undefined;
+  chosen: () => ChosenEntry | undefined;
   toggle: () => void;
   /** `undefined` for the present. */
-  choose: (at: number | undefined) => void;
+  choose: (entry: ChosenEntry | undefined) => void;
 };
 
 const HistoryColumnContext = createContext<HistoryColumn | null>(null);
@@ -36,21 +36,21 @@ const HistoryColumnContext = createContext<HistoryColumn | null>(null);
 export const useHistory = (referent: () => ReferentId): HistoryState => {
   const column = useContext(HistoryColumnContext);
   const [open, setOpen] = createSignal(false);
-  const [past, setPast] = createSignal<Past>();
+  const [chosen, setChosen] = createSignal<ChosenEntry>();
   if (column) {
     const own = () => column.referent() === referent();
     return {
-      open: own, inPlace: () => false, past: () => (own() ? column.past() : undefined),
+      open: own, inPlace: () => false, chosen: () => (own() ? column.chosen() : undefined),
       toggle: () => column.toggle(referent()), choose: column.choose,
     };
   }
   return {
-    open, inPlace: open, past,
+    open, inPlace: open, chosen,
     toggle: () => {
-      setPast(undefined);
+      setChosen(undefined);
       setOpen((current) => !current);
     },
-    choose: (at) => setPast(at === undefined ? undefined : { at }),
+    choose: (entry) => setChosen(entry),
   };
 };
 
@@ -59,25 +59,25 @@ export const useHistory = (referent: () => ReferentId): HistoryState => {
  * it goes on to the memo opened next.
  */
 export function HistorySplit(props: ParentProps<{ session: ClientSession; memo: ReferentId }>) {
-  const [shown, setShown] = createSignal<{ memo: ReferentId; referent: ReferentId; past?: Past }>();
+  const [shown, setShown] = createSignal<{ memo: ReferentId; referent: ReferentId; chosen?: ChosenEntry | undefined }>();
   const referent = createMemo(() => {
     const current = shown();
     return current && (current.memo === props.memo ? current.referent : props.memo);
   });
-  const past = createMemo(() => {
+  const chosen = createMemo(() => {
     const current = shown();
-    return current?.memo === props.memo ? current.past : undefined;
+    return current?.memo === props.memo ? current.chosen : undefined;
   });
-  const choose = (at: number | undefined) => {
+  const choose = (entry: ChosenEntry | undefined) => {
     const current = referent();
-    if (current) setShown({ memo: props.memo, referent: current, ...(at === undefined ? {} : { past: { at } }) });
+    if (current) setShown({ memo: props.memo, referent: current, chosen: entry });
   };
   const toggle = (next: ReferentId) => setShown(referent() === next ? undefined : { memo: props.memo, referent: next });
   const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   const name = (id: ReferentId) => (changeCount(), Referents.nameOfId(props.session, id));
 
   return (
-    <HistoryColumnContext value={{ referent, past, toggle, choose }}>
+    <HistoryColumnContext value={{ referent, chosen, toggle, choose }}>
       <Show when={referent()} keyed>
         {(id) => (
           <Resizable class="shrink-0 min-w-48 w-72 max-w-[50%] border-r border-dim/40"
@@ -99,7 +99,7 @@ export function HistorySplit(props: ParentProps<{ session: ClientSession; memo: 
               <BodyHistory class="p-0 border-0"
                 session={props.session}
                 referent={id}
-                past={past()}
+                chosen={chosen()}
                 onChoose={choose}
               />
             </div>
