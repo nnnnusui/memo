@@ -218,6 +218,7 @@ It builds copies of the streams from the events it is sent, and answers every re
 - **Discovery queries give the IDs that no stream leads to,** such as the links on a text chunk. A client subscribes to each ID it is given, and each is permitted on its own.
 - **A history is made of the events as it is asked for,** and nothing is kept for it. It is of a body, whose streams have no common revision, so its entries are ordered by the time that the server gave the events.
 - **An entry joins neighbors in time alone,** so that entries do not overlap, and the body before and after each is well defined. An event of the system belongs to the change before it, as that led to it.
+- **A past body is named by a time,** for the same want of a common revision, and each stream is folded up to it from its start, as only the latest state is kept.
 - **Who may read a body may read its history,** each text chunk deciding on its own. What was removed already reaches them with the pieces.
 - **Who may read is decided again whenever a grant or an assignment changes,** not only on subscribing: a reader who lost access is told to forget the stream, and one who regained it is sent it again.
 
@@ -248,7 +249,7 @@ A client session holds a replica of each stream it shows. A replica is layers: w
 - **Only what is shown is read.** A component retains the streams it shows; a released one stays subscribed for a grace period, and is kept after that to be shown at once, marked as cache, when it is opened again.
 - **The commands of one operation are a flow,** which is sent again or discarded as a whole.
 - **A client finds what it missed by itself:** events carry revisions, and a gap has it read the stream again.
-- **Failures are told twice,** in the place they concern and in a toast, with the means to try again or to dismiss them. This holds for rejected operations and for reads that keep failing alike, and what the client holds stays shown and queued meanwhile. A history, read only when it is asked for, tells it in its place alone.
+- **Failures are told twice,** in the place they concern and in a toast, with the means to try again or to dismiss them. This holds for rejected operations and for reads that keep failing alike, and what the client holds stays shown and queued meanwhile. A history and a past body, read only when they are asked for, tell it in their place alone.
 
 ## Web
 
@@ -257,6 +258,7 @@ The build of `@/web` is a static shell that chooses its page in the browser: the
 - **Typing becomes a command only when it is committed,** on a pause, on blur or as the caret moves, and never during IME composition. The browser edits freely until then, and changes from elsewhere wait.
 - **What only shows a status is in the text but not part of it,** so an edit can be shown where it is without being edited or read as text.
 - **Annotating changes links, not text,** so it is offered while the text is only read.
+- **A past body takes the place of the body whose history it is chosen from,** the sections in it as of the same time, and nothing around it changes. It carries the annotations of the present, on the characters that show in both.
 - **Being read-only is a context,** which a part inside may replace by its own: the means of editing are not drawn, rather than disabled.
 - **What a tooltip or a panel needs is read while it is open.** What the client kept shows at once, and is marked while it is refreshed.
 - **The parts in `ui` that know nothing of the project** carry no style but placement, and are composed through `as`.
@@ -301,8 +303,8 @@ Another ID has DOs of the same kinds, so what is sent there goes through that ID
 | Aggregate DO | Aggregate DOs of other IDs | What a decision reads, such as an `Access` | Answered |
 | Projection DO | Projection DOs of the IDs it refers to | References | Until accepted |
 | Projection DO | Projection DO of the `Access` | The grants, to decide who may read | Answered |
-| Projection DO | Aggregate DO | The events again, to rebuild a state of another version, or for a history | Answered |
-| Projection DO | Projection DOs of the text chunks of a document | Their events, for a history | Answered |
+| Projection DO | Aggregate DO | The events again, to rebuild a state of another version, or for a history; a state at a time, for a past body | Answered |
+| Projection DO | Projection DOs of the text chunks of a document | Their events, for a history, and their states at a time, for a past body | Answered |
 | Fanout DO | Projection DOs of its ID and of the `Access` | That it watches them | Answered |
 | Projection DO | Fanout DOs that watch it | A change of the assignment or the grants | Until accepted |
 | Realtime DO | User DO | A socket opened or closed | Answered |
