@@ -1,6 +1,7 @@
 import type { ServerMessage } from "@/core/app/common/Connection";
 import { isAnswerKind, topicOf, type Push, type Topic, type TopicRead } from "@/core/app/common/Topic";
 import type { HistoryPage } from "@/core/domain/readModel/History";
+import type { PastBody } from "@/core/domain/readModel/PastBody";
 import type { Actor } from "@/shared/core/es/Actor";
 import { streamOf, targetOf, type Target } from "@/shared/core/es/runtime/Command";
 import type { StoredEvent } from "@/shared/core/es/runtime/Event";
@@ -382,6 +383,15 @@ export const createWorkerServer = (network: Network, signedIn?: { user: string; 
     return response;
   };
 
+  /** Once, for what the user asks to see. `undefined` for what `actor` may not read. */
+  const ask = async <Answered>(path: string, request: unknown, actor: Actor): Promise<Answered | undefined> => {
+    const response = await network.fetch(path, { method: "POST", headers: headersOf(actor), body: JSON.stringify(request) });
+    if (response.status === 401) onEnded();
+    if (response.status === 404) return undefined;
+    if (!response.ok) throw new Error(`${path} answered ${response.status}`);
+    return await response.json() as Answered;
+  };
+
   return {
     dispatch: async (target, command, actor): Promise<Answer> => {
       const metadata = { ...command.metadata, idempotencyKey: command.metadata.idempotencyKey ?? command.metadata.id };
@@ -406,13 +416,8 @@ export const createWorkerServer = (network: Network, signedIn?: { user: string; 
     connect: (actor, deliver, onFailing = () => {}) => openConnection({
       network, headers: headersOf(actor), user: signedIn?.user, onEnded, deliver, onFailing,
     }),
-    history: async (request, actor) => {
-      const response = await network.fetch("/history", { method: "POST", headers: headersOf(actor), body: JSON.stringify(request) });
-      if (response.status === 401) onEnded();
-      if (response.status === 404) return undefined;
-      if (!response.ok) throw new Error(`/history answered ${response.status}`);
-      return await response.json() as HistoryPage;
-    },
+    history: (request, actor) => ask<HistoryPage>("/history", request, actor),
+    pastBody: (request, actor) => ask<PastBody>("/history/body", request, actor),
     canRead: async (target, actor) =>
       (await send(`/streams/${streamOf(target).replace(":", "/")}`, { headers: headersOf(actor) })).ok,
     log: () => log,

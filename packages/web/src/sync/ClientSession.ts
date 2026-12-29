@@ -4,12 +4,14 @@ import { aggregates } from "@/core/app/common/aggregates";
 import type { PieceId } from "@/core/domain/id";
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
 import type { HistoryPage } from "@/core/domain/readModel/History";
+import type { PastBody } from "@/core/domain/readModel/PastBody";
 import { LocalAnswers, type Held } from "@/core/app/client/LocalAnswers";
 import type { Piece } from "@/core/domain/model/Piece";
 import type { Actor } from "@/shared/core/es/Actor";
 import { Command, streamOf, targetOf, type AnyCommand, type Target } from "@/shared/core/es/runtime/Command";
 
 import type { HistoryRequest } from "@/core/app/common/HistoryRequest";
+import type { PastBodyRequest } from "@/core/app/common/PastBodyRequest";
 import type { ServerMessage } from "@/core/app/common/Connection";
 import type { Topic } from "@/core/app/common/Topic";
 
@@ -99,6 +101,8 @@ export type ClientSession = {
   dismissReads: (topics: Iterable<Topic>) => void;
   /** From the server each time, and kept nowhere. Rejects when it cannot be read now, such as offline. */
   history: (request: HistoryRequest) => Promise<HistoryPage | undefined>;
+  /** As `history`. */
+  pastBody: (request: PastBodyRequest) => Promise<PastBody | undefined>;
   online: () => boolean;
   setOnline: (online: boolean) => void;
   latency: () => number;
@@ -425,6 +429,14 @@ export const connectClient = (
     return pending ? { kind: "pending" } : { kind: "done" };
   };
 
+  const ask = async <Answered>(send: () => Promise<Answered>): Promise<Answered> => {
+    await wait(latency);
+    if (!online) throw new Error("The client is offline");
+    const answer = await send();
+    await wait(latency);
+    return answer;
+  };
+
   return {
     name: actor.kind === "user" ? actor.id : undefined,
     actor,
@@ -526,13 +538,8 @@ export const connectClient = (
     dismissReads: (topics) => setFailing(failing, new Set([...dismissed, ...topics])),
     pendingCount: () => [...replicas.values()].reduce((count, replica) => count + replica.pending.length, 0),
     rejections: () => rejections,
-    history: async (request) => {
-      await wait(latency);
-      if (!online) throw new Error("The client is offline");
-      const page = await server.history(request, actor);
-      await wait(latency);
-      return page;
-    },
+    history: (request) => ask(() => server.history(request, actor)),
+    pastBody: (request) => ask(() => server.pastBody(request, actor)),
     online: () => online,
     setOnline: (next) => {
       online = next;
