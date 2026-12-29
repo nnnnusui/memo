@@ -147,6 +147,7 @@ What each term of this project means, and the text it is shown with on screen. A
 | Detail view | | All there is of one referent | `ReferentDetail` |
 | Relation map | 関係性マップ | The relation edges of a workspace as a graph | |
 | Side panel | 関係 | The relations of the referent in focus | `RelationSidePanel` |
+| History column | 履歴 | The history of the memo shown, or of a section in it, on the left of the memo | `HistorySplit` |
 | Access panel | | The roles on a workspace and a document | |
 | Toast | | A notice at the edge of the screen | |
 | Read-only mode | 閲覧モード | A part shown without the means of editing it | `ReadOnly` |

@@ -15,6 +15,7 @@ import { ReadFailureNote } from "../ReadFailure";
 import { useAggregate, useDetails } from "../subscription";
 import { TextChunkView } from "../TextChunkView";
 import { BodyHistory } from "../history/BodyHistory";
+import { useHistoryColumn } from "../history/HistoryColumn";
 import { BlockToolbar } from "./BlockToolbar";
 import { StyleRef } from "@/core/domain/model/Vocabulary";
 
@@ -231,7 +232,10 @@ const EmbedActions = (props: BlockProps & { history: boolean; onHistory: () => v
  */
 function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" }> }) {
   const revision = createRevision((listener) => props.session.subscribe(listener));
-  const [history, setHistory] = createSignal(false);
+  const column = useHistoryColumn();
+  const [inPlace, setInPlace] = createSignal(false);
+  const history = () => (column ? column.referent() === props.block.referent : inPlace());
+  const toggleHistory = () => (column ? column.toggle(props.block.referent) : setInPlace((open) => !open));
   const cycle = () => props.ancestors.includes(props.block.referent);
   useAggregate(() => (cycle() ? undefined : { kind: "referent", id: props.block.referent }));
   const state = createMemo(() => {
@@ -243,12 +247,12 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
       enabled
       focusable
       data-testid="embed-block"
-      actions={<EmbedActions {...props} history={history()} onHistory={() => setHistory((open) => !open)} />}
+      actions={<EmbedActions {...props} history={history()} onHistory={toggleHistory} />}
     >
       <section class={blockRowClass}
         aria-label={(revision(), Referents.nameOfId(props.session, props.block.referent)) ?? "セクション"}
       >
-        <Show when={history()}>
+        <Show when={inPlace()}>
           <BodyHistory class="cursor-auto col-start-2 font-normal"
             session={props.session}
             referent={props.block.referent}

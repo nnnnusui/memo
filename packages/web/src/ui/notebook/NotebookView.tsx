@@ -14,6 +14,7 @@ import { AccessPanel } from "../AccessPanel";
 import { HeaderMenu } from "../account/HeaderMenu";
 import { ButtonMutation } from "../ButtonMutation";
 import { EditMode, EditToggle } from "../EditScope";
+import { HistorySplit } from "../history/HistoryColumn";
 import { OperationNote, useOperation } from "../operation";
 import { ReferentDetail } from "../ReferentDetail";
 import { RelationFocusProvider, useRelationFocus } from "../relation/RelationFocus";
@@ -143,9 +144,15 @@ export function NotebookView(props: { session: ClientSession; workspace: Workspa
                 ),
               }}
             </ListsColumn>
-            <main class="flex-1 min-w-0 p-4 overflow-y-auto">
-              <Show when={memo()} keyed fallback={<p class="text-sm text-dim">メモを選んでください</p>}>
-                {(id) => <MemoEditor session={props.session} memo={id} onOpen={open} />}
+            <main class="flex-1 min-w-0 flex">
+              <Show when={memo()} fallback={<p class="p-4 text-sm text-dim">メモを選んでください</p>}>
+                {(current) => (
+                  <HistorySplit session={props.session} memo={current()}>
+                    <Show when={current()} keyed>
+                      {(id) => <MemoEditor session={props.session} memo={id} onOpen={open} />}
+                    </Show>
+                  </HistorySplit>
+                )}
               </Show>
             </main>
             <SideColumn session={props.session} workspace={props.workspace} side={side()} onOpen={open} onClose={() => setSide(undefined)} />

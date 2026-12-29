@@ -3,9 +3,11 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { signIn } from "./signIn";
 import { samplesStored, test } from "./test";
 
-const historyIn = (part: Locator) => {
-  const list = part.getByRole("region", { name: "履歴" });
-  return { toggle: part.getByRole("button", { name: "履歴" }), list, entries: list.getByRole("listitem") };
+/** The column beside the memo, and the button of the memo that opens it. */
+const historyOf = (page: Page) => {
+  const list = page.getByRole("main").getByRole("region", { name: "履歴" });
+  const toggle = page.getByRole("article", { name: "メモ" }).getByRole("button", { name: "履歴" });
+  return { toggle, list, entries: list.getByRole("listitem") };
 };
 
 const newMemo = async (page: Page) => {
@@ -27,7 +29,7 @@ const write = async (page: Page, editor: Locator, text: string) => {
 test("the history of a memo shows an edit once it is opened again, apart from that of its section", async ({ page }) => {
   const memo = await newMemo(page);
   await write(page, memo.getByTestId("editable-text").first(), "買い物");
-  const history = historyIn(memo);
+  const history = historyOf(page);
   await history.toggle.click();
   await expect(history.entries).toHaveText([/自分.*テキスト 1 か所、ブロックの構成$/]);
   await history.toggle.click();
@@ -44,9 +46,29 @@ test("the history of a memo shows an edit once it is opened again, apart from th
   await write(page, section.getByTestId("editable-text").first(), "卵");
   await section.focus();
   await page.getByRole("toolbar", { name: "ブロックの操作" }).getByRole("button", { name: "履歴" }).click();
-  await expect(historyIn(section).entries).toHaveText([/テキスト 1 か所/]);
+  await expect(history.entries).toHaveText([/テキスト 1 か所/]);
+  await expect(history.toggle).toHaveAttribute("aria-expanded", "false");
   await history.toggle.click();
   await expect(history.entries.filter({ hasText: "テキスト 2 か所" })).toHaveCount(1);
+});
+
+test("the history is a column on the left of the memo, which keeps its width and goes on to the memo opened next", async ({ page }) => {
+  const memo = await newMemo(page);
+  await write(page, memo.getByTestId("editable-text").first(), "買い物");
+  const { toggle, list, entries } = historyOf(page);
+  await toggle.click();
+  await expect(entries).toHaveCount(1);
+  const [left, right] = [(await list.boundingBox())!, (await memo.boundingBox())!];
+  expect(left.x + left.width).toBeLessThanOrEqual(right.x);
+
+  await page.getByRole("separator", { name: "履歴の幅" }).press("ArrowRight");
+  await expect.poll(async () => (await list.boundingBox())!.width).toBe(left.width + 16);
+  await page.getByRole("button", { name: "Learning notes" }).click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(entries.first()).toHaveText(/テキスト [2-9] か所/);
+  expect((await list.boundingBox())!.width).toBe(left.width + 16);
+  await page.getByRole("main").getByRole("button", { name: "閉じる" }).click();
+  await expect(list).toHaveCount(0);
 });
 
 test("older entries follow the latest, and a failed read is told in its place until a retry succeeds", async ({ page }) => {
@@ -56,13 +78,13 @@ test("older entries follow the latest, and a failed read is told in its place un
     { entries: [{ began: 0, ended: 0, changes: [], actor: { kind: "user", id: "先の人" } }] },
   ];
   const asked: unknown[] = [];
-  const memo = await newMemo(page);
+  await newMemo(page);
   await page.route("**/api/history", async (route) => {
     asked.push((route.request().postDataJSON() as { before?: unknown }).before);
     const answer = answers.shift();
     await (answer ? route.fulfill({ json: answer }) : route.fulfill({ status: 500 }));
   });
-  const { toggle, list, entries } = historyIn(memo);
+  const { toggle, list, entries } = historyOf(page);
   await toggle.click();
   await expect(entries).toHaveText([/後の人/]);
   await list.getByRole("button", { name: "以前の履歴を表示" }).click();
