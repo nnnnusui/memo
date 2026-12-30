@@ -6,9 +6,9 @@ import { keyTriggers, pointerTriggers } from "./triggers";
 export { bindKeys } from "./bindKeys";
 
 export type KeyGuide = {
-  /** Whether the guides show. */
-  shown: () => boolean;
-  /** Of what the keys do from where the focus is. None while the guides do not show, as with `atPointer`. */
+  /** Whether Ctrl is held by itself. */
+  ctrlHeld: () => boolean;
+  /** Of what the keys do from where the focus is. */
   atFocus: () => readonly Guide[];
   /** Of what a press does where the pointer is. */
   atPointer: () => readonly Guide[];
@@ -49,22 +49,37 @@ const listenHold = (onChange: (held: boolean) => void): (() => void) => {
   };
 };
 
-/** Collects the guides of the page while Ctrl is held. */
+/** Collects the guides of the page, at most once a frame as the focus, the selection and the pointer move. */
 export const KeyGuideProvider = (p: ParentProps) => {
-  const [shown, setShown] = createSignal(false);
-  /** Counts what the conditions of the bindings may read besides signals. */
-  const [moves, setMoves] = createSignal(0);
-  const [pointed, setPointed] = createSignal<Element | undefined>();
+  const [ctrlHeld, setCtrlHeld] = createSignal(false);
+  /**
+   * Where to ask from, anew for each move, as the conditions of the bindings may read more than signals. `undefined`
+   * until the page runs in the browser.
+   */
+  const [from, setFrom] = createSignal<{ focus: Element; pointer: Element | undefined } | undefined>();
 
   onSettled(() => {
-    const move = () => setMoves((count) => count + 1);
-    const onPointerOver = ({ target }: PointerEvent) => setPointed(() => (target instanceof Element ? target : undefined));
-    const release = listenHold((held) => setShown(held));
+    let pointer: Element | undefined;
+    let frame = 0;
+    const move = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => setFrom({
+        focus: document.activeElement ?? document.body,
+        pointer: pointer?.isConnected ? pointer : undefined,
+      }));
+    };
+    const onPointerOver = ({ target }: PointerEvent) => {
+      pointer = target instanceof Element ? target : undefined;
+      move();
+    };
+    move();
+    const release = listenHold((held) => setCtrlHeld(held));
     document.addEventListener("focusin", move);
     document.addEventListener("focusout", move);
     document.addEventListener("selectionchange", move);
     document.addEventListener("pointerover", onPointerOver);
     return () => {
+      cancelAnimationFrame(frame);
       release();
       document.removeEventListener("focusin", move);
       document.removeEventListener("focusout", move);
@@ -74,17 +89,13 @@ export const KeyGuideProvider = (p: ParentProps) => {
   });
 
   const atFocus = createMemo((): readonly Guide[] => {
-    if (!shown()) return [];
-    moves();
-    const target = document.activeElement ?? document.body;
-    return keyTriggers.flatMap((trigger) => askGuides(target, trigger));
+    const target = from()?.focus;
+    return !target ? [] : keyTriggers.flatMap((trigger) => askGuides(target, trigger));
   });
   const atPointer = createMemo((): readonly Guide[] => {
-    const target = pointed();
-    if (!shown() || !target) return [];
-    moves();
-    return pointerTriggers.flatMap((trigger) => askGuides(target, trigger));
+    const target = from()?.pointer;
+    return !target ? [] : pointerTriggers.flatMap((trigger) => askGuides(target, trigger));
   });
 
-  return <KeyGuideContext value={{ shown, atFocus, atPointer }}>{p.children}</KeyGuideContext>;
+  return <KeyGuideContext value={{ ctrlHeld, atFocus, atPointer }}>{p.children}</KeyGuideContext>;
 };

@@ -1,8 +1,16 @@
+.hint {
+  animation: fade-in 0.3s ease-out;
+}
+
 /* A figure of eight in steps of a pixel, as in a game of old. */
 @media (prefers-reduced-motion: no-preference) {
-  .sway {
-    animation: sway 1.6s steps(2, end) infinite;
+  .hint {
+    animation: fade-in 0.3s ease-out, sway 1.6s steps(2, end) infinite;
   }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
 }
 
 @keyframes sway {

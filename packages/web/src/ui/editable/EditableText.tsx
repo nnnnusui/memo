@@ -177,10 +177,9 @@ export function EditableText(props: {
     const target = element;
     if (!target) return;
     const removable = () => props.onBackspaceEmpty && !composing && !readOnly() && DomText.readText(target) === "";
-    const selected = () => DomText.selectionOf(target);
     const mayExtend = () => {
-      const selection = selected();
-      return mayAnnotate() && selection !== undefined && selection.anchor === selection.focus && shown().chars.length > 0;
+      const selection = document.getSelection();
+      return mayAnnotate() && shown().chars.length > 0 && selection?.isCollapsed === true && target.contains(selection.anchorNode);
     };
     return bindKeys(target, [
       { trigger: "クリック", guide: () => (readOnly() || document.activeElement === target ? undefined : "編集する") },

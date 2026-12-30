@@ -451,79 +451,67 @@ test("Tab goes past the rail of a section, and stops once at the buttons that en
   await expect(n.editor).toBeFocused();
 });
 
-const guidesOf = (page: Page) => page.getByRole("region", { name: "操作ガイド" });
+const guidesOf = (page: Page) => page.getByRole("region", { name: "操作ガイド" }).getByRole("listitem");
 
-test("holding Ctrl lists what the keys do at the caret, and marks the toolbar that Ctrl+. leads into", async ({ page }) => {
+test("the guides tell what the keys do at the caret, and follow the focus into a toolbar", async ({ page }) => {
   const n = notebook(page);
-  const guides = guidesOf(page).getByRole("listitem");
-  const hint = page.getByTestId("next-key-hint");
+  const guides = guidesOf(page);
   await n.editor.click();
   await page.keyboard.press("ControlOrMeta+End");
-  await expect(guidesOf(page)).toHaveCount(0);
-
-  await page.keyboard.down("Control");
   await expect(guides).toHaveText(["Ctrl.ブロックの操作へ", "Tab次の項目へ", "ShiftTab前の項目へ", "Enter改行", "Shift←→選択して操作を開く"]);
-  await expect(hint).toBeVisible();
 
-  // Still held, the guides follow the focus into the toolbar. The text is under the pointer, and no longer edited.
-  await page.keyboard.press(".");
+  // The text is under the pointer, and no longer edited.
+  await page.keyboard.press("Control+.");
   await expect(guides).toHaveText(["Tab元の位置に戻る", "ShiftTab元の位置に戻る", "Esc元の位置に戻る", "クリック編集する"]);
-  await page.keyboard.up("Control");
-  await expect(guidesOf(page)).toHaveCount(0);
-  await expect(hint).toHaveCount(0);
 
   await page.keyboard.press("Escape");
-  await expect(n.editor).toBeFocused();
   await selectText(n.editor, "Event");
-  await expect(menuOf(page)).toBeVisible();
-  await page.keyboard.down("Control");
-  await expect(guides.first()).toHaveText("Ctrl.選択範囲の操作へ");
-  await expect(menuOf(page).getByTestId("next-key-hint")).toBeVisible();
-  await page.keyboard.up("Control");
+  await expect(guides).toHaveText(["Ctrl.選択範囲の操作へ", "Tab次の項目へ", "ShiftTab前の項目へ", "Enter改行"]);
 });
 
-test("a key pressed right after Ctrl shows no guide", async ({ page }) => {
-  await notebook(page).editor.click();
+test("holding Ctrl marks the toolbar that Ctrl+. leads into, and pressing another key right after it does not", async ({ page }) => {
+  const n = notebook(page);
+  const hint = page.getByTestId("next-key-hint");
+  await n.editor.click();
   await page.keyboard.down("Control");
   await page.keyboard.press("c");
-  // Longer than Ctrl has to be held for the guides.
+  // Longer than Ctrl has to be held.
   await page.waitForTimeout(800);
-  await expect(guidesOf(page)).toHaveCount(0);
+  await expect(hint).toHaveCount(0);
+  await page.keyboard.up("Control");
+
+  await page.keyboard.down("Control");
+  await expect(page.getByRole("toolbar", { name: "ブロックの操作" }).getByTestId("next-key-hint")).toBeVisible();
+  await page.keyboard.up("Control");
+  await expect(hint).toHaveCount(0);
+
+  await selectText(n.editor, "Event");
+  await page.keyboard.down("Control");
+  await expect(hint).toHaveCount(1);
+  await expect(menuOf(page).getByTestId("next-key-hint")).toBeVisible();
   await page.keyboard.up("Control");
 });
 
 test("the guides tell of a press on the text under the pointer, until it is the one edited", async ({ page }) => {
   const n = notebook(page);
-  const press = guidesOf(page).getByRole("listitem").filter({ hasText: "クリック" });
+  const press = guidesOf(page).filter({ hasText: "クリック" });
   await n.title.click();
-  await page.keyboard.down("Control");
-  await expect(guidesOf(page)).toBeVisible();
+  await expect(guidesOf(page).filter({ hasText: "Enter" })).toHaveCount(1);
   await expect(press).toHaveCount(0);
   await n.editor.hover();
   await expect(press).toHaveText("クリック編集する");
-  await page.keyboard.up("Control");
   await n.editor.click();
-  await page.keyboard.down("Control");
-  await expect(guidesOf(page)).toBeVisible();
   await expect(press).toHaveCount(0);
-  await page.keyboard.up("Control");
 });
 
 test("the guides tell of Backspace only in an empty text", async ({ page }) => {
   const n = notebook(page);
   const blocks = n.memo.getByTestId("text-block");
-  const remove = guidesOf(page).getByRole("listitem").filter({ hasText: "Backspace" });
+  const remove = guidesOf(page).filter({ hasText: "Backspace" });
   const toolbar = await toolbarOf(page, blocks.last());
-  const count = await blocks.count();
-  await toolbar.getByRole("button", { name: "直前にテキストを追加" }).click();
-  await expect(blocks).toHaveCount(count + 1);
-  await expect(blocks.nth(count - 1).getByTestId("editable-text")).toBeFocused();
-  await page.keyboard.down("Control");
-  await expect(remove).toHaveText("Backspace空のブロックを削除");
-  await page.keyboard.up("Control");
-  await page.keyboard.type("字");
-  await page.keyboard.down("Control");
-  await expect(guidesOf(page)).toBeVisible();
   await expect(remove).toHaveCount(0);
-  await page.keyboard.up("Control");
+  await toolbar.getByRole("button", { name: "直前にテキストを追加" }).click();
+  await expect(remove).toHaveText("Backspace空のブロックを削除");
+  await page.keyboard.type("字");
+  await expect(remove).toHaveCount(0);
 });

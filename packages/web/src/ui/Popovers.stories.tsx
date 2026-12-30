@@ -155,7 +155,7 @@ export const AllOpen: StoryObj = {
 export const NextKey: StoryObj = {
   render: () => (
     <div class="p-12">
-      <KeyGuideContext value={{ shown: () => true, atFocus: () => [], atPointer: () => [] }}>
+      <KeyGuideContext value={{ ctrlHeld: () => true, atFocus: () => [], atPointer: () => [] }}>
       <Focused>
         <BlockToolbar class="outline-none"
           enabled
@@ -168,6 +168,7 @@ export const NextKey: StoryObj = {
     </div>
   ),
   play: async () => {
-    await expect(await screen.findByTestId("next-key-hint")).toBeVisible();
+    const hint = await screen.findByTestId("next-key-hint");
+    await waitFor(() => expect(hint).toBeVisible());
   },
 };
