@@ -31,7 +31,7 @@ const write = async (page: Page, editor: Locator, text: string) => {
 /** Pressed at its rail, as pressing its text would focus the text. */
 const toggleHistoryOf = async (page: Page, section: Locator) => {
   await section.click({ position: { x: 3, y: 3 } });
-  await page.getByRole("toolbar", { name: "ブロックの操作" }).getByRole("button", { name: "履歴" }).click();
+  await page.getByRole("toolbar", { name: "セクションの操作" }).getByRole("button", { name: "履歴" }).click();
 };
 
 test("the open history of a memo and of its section shows each edit, without another request for texts that it has", async ({ page }) => {
@@ -261,7 +261,8 @@ test("in the detail view, the history of the details and of a section in them sh
 test("an entry marks what it added, removed and changed, until the marks are turned off", async ({ page }) => {
   const opened = Date.now();
   const memo = await newMemo(page);
-  const [text, past, changed] = [memo.getByTestId("editable-text"), memo.getByTestId("past-text"), memo.locator("[data-change]")];
+  const [text, past] = [memo.getByTestId("editable-text"), memo.getByTestId("past-text")];
+  const changed = memo.locator("[data-testid=past-text], [data-testid=past-section]").filter({ has: page.locator(":scope > [data-change]") });
   await write(page, text.first(), "買い物");
   await memo.getByRole("button", { name: "テキストを追加" }).click();
   await write(page, text.nth(1), "牛乳");
@@ -283,7 +284,7 @@ test("an entry marks what it added, removed and changed, until the marks are tur
 
   await entries.nth(1).getByRole("button").click();
   await expect(changed).toHaveText([/^ブロックを追加卵$/, /^セクションを追加店/]);
-  const railOf = (block: Locator) => block.evaluate((element) => {
+  const railOf = (block: Locator) => block.getByTestId("rail").first().evaluate((element) => {
     const { borderLeftWidth, borderLeftColor } = getComputedStyle(element);
     return [element.getBoundingClientRect().x, borderLeftWidth, borderLeftColor];
   });
@@ -385,7 +386,7 @@ test("what an entry removed comes back from the diff, and is offered only while 
   await expectText(text.nth(1), /^$/);
   await page.keyboard.press("Backspace");
   await section.click({ position: { x: 3, y: 3 } });
-  await page.getByRole("toolbar", { name: "ブロックの操作" }).getByRole("button", { name: "セクションを外す" }).click();
+  await page.getByRole("toolbar", { name: "セクションの操作" }).getByRole("button", { name: "セクションを外す" }).click();
   await deleteAnnotation(page, link);
   await expect(text).toHaveCount(1);
   await expect(text.locator("[aria-expanded]")).toHaveCount(0);
@@ -423,7 +424,7 @@ test("what an entry removed comes back from the diff, and is offered only while 
 
   await removedBlock.focus();
   await page.keyboard.press("Control+.");
-  await expect(restore("ブロック")).toBeFocused();
+  await expect(restore("ブロック")).toHaveAttribute("data-active");
   await page.keyboard.press("Escape");
   await expect(removedBlock).toBeFocused();
   await page.keyboard.press("Control+.");
