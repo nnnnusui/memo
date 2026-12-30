@@ -22,6 +22,7 @@ import { StyleRef } from "@/core/domain/model/Vocabulary";
 import { HistoryToggle } from "../history/HistoryList";
 import { IconButton } from "../IconButton";
 import { iconButtonClass } from "../iconButtonClass";
+import { structureToolbarClass } from "../toolbarClass";
 import { addSectionIcon, addTextIcon, headingIcon, takeOutIcon } from "../icon/names";
 
 type BlockProps = {
@@ -167,6 +168,7 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
   };
   return (
     <BlockToolbar class={textBlockClass}
+      toolbarClass={structureToolbarClass}
       enabled={!readOnly()}
       data-block-style={props.block.style && StyleRef.key(props.block.style)}
       data-heading={heading() ? "" : undefined}
@@ -238,6 +240,7 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
   });
   return (
     <BlockToolbar class={cn(sectionClass, "cursor-pointer focus:border-link/60 hover:border-dim/60 outline-none")}
+      toolbarClass={structureToolbarClass}
       enabled
       focusable
       data-testid="embed-block"

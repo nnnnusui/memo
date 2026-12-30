@@ -396,11 +396,22 @@ test("what an entry removed comes back from the diff, and is offered only while 
   const restore = (what: string) => page.getByRole("button", { name: `${what}を元に戻す` });
   const removed = past.first().locator("del");
   const mark = past.first().locator('[data-state="removed"]');
+  /** Selects a block by its rail. */
+  const select = (block: Locator) => block.click({ position: { x: 1, y: 3 } });
+  const [removedBlock, removedSection] = [past.nth(1), memo.getByTestId("past-section")];
+  const lookOf = (toolbar: Locator) => toolbar.evaluate((element) => getComputedStyle(element).backgroundColor);
   await expect(removed).toHaveText("買い物");
+  await expect(restore("ブロック")).toHaveCount(0);
+  await select(removedBlock);
   await expect(restore("ブロック")).toBeVisible();
+  const look = await lookOf(page.getByRole("toolbar", { name: "ブロックの操作" }));
+  await removed.hover();
+  expect(await lookOf(page.getByRole("toolbar", { name: "削除されたテキストの操作" }))).toBe(look);
 
   await page.getByRole("button", { name: "メモ帳の編集を終える" }).click();
+  await select(removedBlock);
   await expect(restore("ブロック")).toHaveCount(0);
+  await select(removedSection);
   await expect(restore("セクション")).toHaveCount(0);
   await removed.hover();
   await mark.hover();
@@ -409,8 +420,10 @@ test("what an entry removed comes back from the diff, and is offered only while 
   await expect(restore("注釈")).toHaveCount(0);
   await page.getByRole("button", { name: "メモ帳を編集" }).click();
 
+  await select(removedBlock);
   await restore("ブロック").click();
   await expect(restore("ブロック")).toHaveCount(0);
+  await select(removedSection);
   await restore("セクション").click();
   await expect(restore("セクション")).toHaveCount(0);
   await removed.hover();

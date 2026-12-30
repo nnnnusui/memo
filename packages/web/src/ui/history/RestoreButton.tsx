@@ -1,21 +1,16 @@
-import { Show } from "solid-js";
-
 import type { Step } from "@/web/notes/Annotate";
 
 import { ButtonMutation } from "../ButtonMutation";
-import { Editable } from "../EditScope";
+import { restoreIcon } from "../icon/names";
+import { IconButton } from "../IconButton";
 import type { Operation } from "../operation";
-import { textButtonClass } from "./textButtonClass";
+import { contentToolbarButtonClass } from "../toolbarClass";
 
-/** Not drawn while there are no `steps`. */
 export const RestoreButton = (props: { steps: readonly Step[]; operation: Operation; label: string }) => (
-  <Editable>
-    <Show when={props.steps.length > 0}>
-      <ButtonMutation class={textButtonClass}
-        onApply={() => props.operation.send(props.steps)}
-      >
-        {props.label}
-      </ButtonMutation>
-    </Show>
-  </Editable>
+  <IconButton class={contentToolbarButtonClass}
+    as={ButtonMutation}
+    icon={restoreIcon}
+    label={props.label}
+    onApply={() => props.operation.send(props.steps)}
+  />
 );

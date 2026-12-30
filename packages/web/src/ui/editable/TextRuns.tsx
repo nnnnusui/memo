@@ -120,18 +120,18 @@ const RunText = (p: { text: string; status: RunStatus | undefined }) => (
   </Show>
 );
 
-/** Of a text that a diff tells to be removed. `offered` says whether there is one. */
-export type RemovedTip = { offered: (removed: RemovedText) => boolean; content: (removed: RemovedText) => JSX.Element };
+/** The toolbar of a text that a diff tells to be removed. `offered` says whether there is one. */
+export type RemovedActions = { offered: (removed: RemovedText) => boolean; content: (removed: RemovedText) => JSX.Element };
 
-const StatusOnlyView = (p: { item: StatusOnly | RemovedText; actions: StatusActions; removedTip: RemovedTip | undefined }) => {
+const StatusOnlyView = (p: { item: StatusOnly | RemovedText; actions: StatusActions; removedActions: RemovedActions | undefined }) => {
   const attributes = { [statusOnlyAttribute]: "", contenteditable: "false" } as const;
   const item = () => p.item;
   const text = () => (
     <del {...attributes} class="bg-accent/15 rounded-sm text-dim line-through decoration-accent">{withLineBreaks(item().text)}</del>
   );
   const removed = () => (
-    <Show when={p.removedTip?.offered(item() as RemovedText) ? p.removedTip : undefined} fallback={text()}>
-      {(tip) => <TextTip tip={tip().content(item() as RemovedText)}>{text()}</TextTip>}
+    <Show when={p.removedActions?.offered(item() as RemovedText) ? p.removedActions : undefined} fallback={text()}>
+      {(removedActions) => <TextTip tip={removedActions().content(item() as RemovedText)} toolbar="削除されたテキストの操作">{text()}</TextTip>}
     </Show>
   );
   return (
@@ -190,7 +190,7 @@ export const textBoxClass = "min-h-12 p-2 leading-relaxed whitespace-pre-wrap";
 export const TextRuns = (p: {
   shown: Shown;
   tip: (marks: Accessor<readonly TextMark[]>) => JSX.Element;
-  removedTip?: RemovedTip;
+  removedActions?: RemovedActions;
   actions?: StatusActions | undefined;
   onDrawn?: () => void;
 }) => {
@@ -207,7 +207,7 @@ export const TextRuns = (p: {
             fallback={(
               <Show
                 when={item().kind === "line" ? item() as Extract<Item, { kind: "line" }> : undefined}
-                fallback={<StatusOnlyView item={(item() as Extract<Item, { kind: "statusOnly" }>).item} actions={actions()} removedTip={p.removedTip} />}
+                fallback={<StatusOnlyView item={(item() as Extract<Item, { kind: "statusOnly" }>).item} actions={actions()} removedActions={p.removedActions} />}
               >
                 {(line) => <LineMarkView mark={line().mark} />}
               </Show>

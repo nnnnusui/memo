@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Match, omit, onCleanup, Show, Switch, type ParentProps } from "solid-js";
 
 import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 import { Details, type BlockId, type PieceId, type ReferentId } from "@/core/domain/id";
@@ -18,8 +18,9 @@ import type { RequestStatus } from "@/web/sync/HistoryFeed";
 import { TextDiff, type RemovedText } from "@/web/text/TextDiff";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 
+import { BlockToolbar } from "../document/BlockToolbar";
 import { blockRowClass, bodyClass, headingDepth, repeatedSection, sectionClass, textBlockClass } from "../document/BodyLayout";
-import { noStatus, textBoxClass, TextRuns, type RemovedTip } from "../editable/TextRuns";
+import { noStatus, textBoxClass, TextRuns, type RemovedActions } from "../editable/TextRuns";
 import { OperationNote, useOperation, type Operation } from "../operation";
 import { ReferentTip } from "../ReferentTip";
 import { useAggregate, useAggregates } from "../subscription";
@@ -27,10 +28,12 @@ import { momentOf } from "./describeEntry";
 import { useHistoryScope, type ChosenEntry } from "./HistoryScope";
 import { RequestNote } from "./RequestNote";
 import { RestoreButton } from "./RestoreButton";
-import { textButtonClass } from "./textButtonClass";
 import { IconButton } from "../IconButton";
 import { iconButtonClass } from "../iconButtonClass";
+import { contentToolbarClass } from "../toolbarClass";
 import { hideIcon } from "../icon/names";
+
+const textButtonClass = "px-2 py-0.5 border border-dim/40 rounded text-xs text-dim hover:text-main";
 
 type PastProps = {
   session: ClientSession;
@@ -107,6 +110,11 @@ const changeRailClass = [
 
 const railOf = ({ change }: Row) => (change === "kept" ? undefined : change);
 
+const restorableClass = [
+  "data-[restorable]:cursor-pointer data-[restorable]:hover:bg-accent/5 data-[restorable]:focus:bg-accent/10",
+  "outline-none",
+].join(" ");
+
 /** The color of the rail in words, for who does not see it. */
 const RailLabel = (props: { row: Row }) => (
   <Show when={railOf(props.row)}>
@@ -120,24 +128,35 @@ const RailLabel = (props: { row: Row }) => (
 
 type PartProps = PastProps & { row: Row; operation: Operation };
 
-/** On what the entry removed, while it can come back. */
-const RestoreBlock = (props: PartProps) => {
-  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
+/** What can be restored offers it while the block is selected, as a section does its own actions. */
+const PastBlock = (props: ParentProps<{ part: PartProps; class: string }> & Record<`data-${string}`, string | number | undefined>) => {
+  const changeCount = createChangeCount((listener) => props.part.session.subscribe(listener));
+  const readOnly = useReadOnly();
   const steps = createMemo(() => {
     changeCount();
-    const { change, block, previous, text } = props.row;
-    if (change !== "removed") return [];
-    return Restoring.block(props.session, { document: Details.of(props.referent), block, held: text?.placement, previous });
+    const { session, referent, row: { change, block, previous, text } } = props.part;
+    if (change !== "removed" || readOnly()) return [];
+    return Restoring.block(session, { document: Details.of(referent), block, held: text?.placement, previous });
   });
+  const restorable = () => steps().length > 0;
   return (
-    <Show when={steps().length > 0}>
-      <div class="col-start-2">
+    <BlockToolbar {...omit(props, "part", "class", "children")}
+      class={cn(props.class, changeRailClass, restorableClass)}
+      data-change={railOf(props.part.row)}
+      data-restorable={restorable() ? "" : undefined}
+      enabled={restorable()}
+      focusable={restorable()}
+      toolbarClass={contentToolbarClass}
+      actions={(
         <RestoreButton steps={steps()}
-          operation={props.operation}
-          label={props.row.block.kind === "embed" ? "セクションを元に戻す" : "ブロックを元に戻す"}
+          operation={props.part.operation}
+          label={props.part.row.block.kind === "embed" ? "セクションを元に戻す" : "ブロックを元に戻す"}
         />
-      </div>
-    </Show>
+      )}
+    >
+      <RailLabel row={props.part.row} />
+      {props.children}
+    </BlockToolbar>
   );
 };
 
@@ -154,7 +173,7 @@ const PastText = (props: PartProps & { block: Extract<Block, { kind: "text" }> }
   const stepsOfText = ({ spans }: RemovedText) => (changeCount(), Restoring.text(props.session, { ...place(), spans }));
   const stepsOfMark = ({ change, link }: TextMark) =>
     (changeCount(), change === "removed" ? Restoring.annotation(props.session, { ...place(), link }) : []);
-  const removedTip: RemovedTip = {
+  const removedActions: RemovedActions = {
     offered: (removed) => !readOnly() && stepsOfText(removed).length > 0,
     content: (removed) => <RestoreButton steps={stepsOfText(removed)} operation={props.operation} label="テキストを元に戻す" />,
   };
@@ -163,33 +182,35 @@ const PastText = (props: PartProps & { block: Extract<Block, { kind: "text" }> }
       {(note) => (
         <div class="flex items-center gap-2 text-xs text-dim">
           {note()[1]}
-          <RestoreButton steps={stepsOfMark(mark)} operation={props.operation} label="注釈を元に戻す" />
+          <Show when={!readOnly() && stepsOfMark(mark).length > 0}>
+            <span class={cn(contentToolbarClass, "ml-auto")}>
+              <RestoreButton steps={stepsOfMark(mark)} operation={props.operation} label="注釈を元に戻す" />
+            </span>
+          </Show>
         </div>
       )}
     </Show>
   );
   useAggregates(() => props.row.marks.map(({ referent }) => (referent ? { kind: "referent", id: referent } : undefined)));
   return (
-    <div class={cn(textBlockClass, changeRailClass)}
-      data-change={railOf(props.row)}
+    <PastBlock class={textBlockClass}
+      part={props}
       data-heading={StyleRef.is(props.block.style, "heading") ? "" : undefined}
       data-depth={headingDepth(props.depth)}
       data-testid="past-text"
     >
-      <RailLabel row={props.row} />
-      <RestoreBlock {...props} />
       <Show when={props.row.text} fallback={<p class="col-start-2 text-sm text-dim">このテキストは表示できません</p>}>
         {(text) => (
           <div class={cn("col-start-2", textBoxClass)}>
             <TextRuns
               shown={{ chars: props.row.chars, marks: props.row.marks, status: props.row.diff ?? noStatus, lineStyles: text().lineStyles }}
               tip={(own) => <ReferentTip session={props.session} chunk={props.block.chunk} marks={own()} note={noteOf} onOpen={props.onOpen} />}
-              removedTip={removedTip}
+              removedActions={removedActions}
             />
           </div>
         )}
       </Show>
-    </div>
+    </PastBlock>
   );
 };
 
@@ -204,40 +225,41 @@ const PastSection = (props: PartProps & { parent: ReferentId }) => {
   const name = createMemo(() => (changeCount(), Referents.nameOfId(props.session, props.referent)) ?? "セクション");
   const toggle = () => history.toggle(props.referent);
   return (
-    <section class={cn(sectionClass, changeRailClass)}
-      data-change={railOf(props.row)}
-      aria-label={name()}
+    <PastBlock class={sectionClass}
+      part={{ ...props, referent: props.parent }}
       data-testid="past-section"
     >
-      <RailLabel row={props.row} />
-      <RestoreBlock {...props} referent={props.parent} />
-      <Switch>
-        <Match when={props.ancestors.includes(props.referent)}>
-          <p class="col-start-2 text-sm text-dim">{repeatedSection}</p>
-        </Match>
-        <Match when={history.has(props.referent)}>
-          <div class={blockRowClass}>
-            <IconButton class={cn(iconButtonClass, "justify-self-end col-start-2")}
-              icon={hideIcon}
-              label="セクションを隠す"
-              aria-expanded="true"
-              onApply={toggle}
-            />
-            <PastBlocks {...props} depth={props.depth + 1} />
-          </div>
-        </Match>
-        <Match when={true}>
-          <button class="col-start-2 min-w-0 p-2 bg-dim/10 hover:bg-dim/20 rounded text-left text-sm"
-            type="button"
-            aria-expanded="false"
-            onClick={toggle}
-          >
-            <span class="block truncate">{name()}</span>
-            <span class="block text-xs text-dim">押すと、この時点の内容と履歴を表示します</span>
-          </button>
-        </Match>
-      </Switch>
-    </section>
+      <section class={blockRowClass}
+        aria-label={name()}
+      >
+        <Switch>
+          <Match when={props.ancestors.includes(props.referent)}>
+            <p class="col-start-2 text-sm text-dim">{repeatedSection}</p>
+          </Match>
+          <Match when={history.has(props.referent)}>
+            <div class={blockRowClass}>
+              <IconButton class={cn(iconButtonClass, "justify-self-end col-start-2")}
+                icon={hideIcon}
+                label="セクションを隠す"
+                aria-expanded="true"
+                onApply={toggle}
+              />
+              <PastBlocks {...props} depth={props.depth + 1} />
+            </div>
+          </Match>
+          <Match when={true}>
+            <button class="col-start-2 min-w-0 p-2 bg-dim/10 hover:bg-dim/20 rounded text-left text-sm"
+              type="button"
+              aria-expanded="false"
+              onClick={toggle}
+            >
+              <span class="block truncate">{name()}</span>
+              <span class="block text-xs text-dim">押すと、この時点の内容と履歴を表示します</span>
+            </button>
+          </Match>
+        </Switch>
+      </section>
+    </PastBlock>
   );
 };
 
