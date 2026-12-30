@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
-import { annotate, expectText } from "./text";
+import { annotate, expectText, menuOf, selectText } from "./text";
 import { samplesStored, test } from "./test";
 import { signIn } from "./signIn";
 
@@ -291,4 +291,63 @@ test("a button whose icon cannot be loaded shows its name", async ({ page }) => 
   await page.route("https://api.iconify.design/**", (route) => route.abort());
   await page.reload();
   await expect(map).toHaveText("関係性マップ");
+});
+
+test("Alt+F10 leads from a text into the toolbar of its block, the arrow keys along it, and Escape back to the caret", async ({ page }) => {
+  const n = notebook(page);
+  const toolbar = await toolbarOf(page, n.memo.getByTestId("text-block").last());
+  const editor = n.memo.getByTestId("text-block").last().getByTestId("editable-text");
+  await page.keyboard.press("ControlOrMeta+End");
+  // The draft is committed as the focus leaves, which draws the text anew.
+  await page.keyboard.type("追");
+  await page.keyboard.press("Alt+F10");
+  await expect(toolbar.getByRole("button", { name: "直前にテキストを追加" })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(toolbar.getByRole("button", { name: "直前にセクションを追加" })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(toolbar.getByRole("button", { name: "直前にテキストを追加" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(editor).toBeFocused();
+  await expect(toolbar).toBeVisible();
+  await page.keyboard.type("記");
+  await expectText(editor, /追記$/);
+
+  const blocks = n.memo.getByTestId("text-block");
+  const count = await blocks.count();
+  await page.keyboard.press("Alt+F10");
+  await page.keyboard.press("Enter");
+  await expect(blocks).toHaveCount(count + 1);
+  await expect(blocks.nth(count - 1).getByTestId("editable-text")).toBeFocused();
+});
+
+test("Alt+F10 leads into the toolbar of a selection first, then into that of its block, and Escape keeps the selection", async ({ page }) => {
+  const n = notebook(page);
+  await n.editor.click();
+  await selectText(n.editor, "Event");
+  const annotating = menuOf(page).getByRole("button", { name: "注釈を付ける" });
+  await expect(annotating).toBeVisible();
+  await page.keyboard.press("Alt+F10");
+  await expect(annotating).toBeFocused();
+  await page.keyboard.press("Alt+F10");
+  await expect(page.getByRole("toolbar", { name: "ブロックの操作" }).getByRole("button").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(n.editor).toBeFocused();
+  expect(await page.evaluate(() => document.getSelection()!.toString())).toBe("Event");
+
+  await page.keyboard.press("Alt+F10");
+  await expect(annotating).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(n.panel).toBeVisible();
+  await expect(n.editor).toBeFocused();
+});
+
+test("Alt+F10 leads into the toolbar of a section that holds the focus", async ({ page }) => {
+  const n = notebook(page);
+  await (await toolbarOf(page, n.memo.getByTestId("text-block").last())).getByRole("button", { name: "直前にセクションを追加" }).click();
+  const section = n.memo.getByTestId("embed-block");
+  const toolbar = await toolbarOf(page, section);
+  await page.keyboard.press("Alt+F10");
+  await expect(toolbar.getByRole("button", { name: "履歴" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(section).toBeFocused();
 });
