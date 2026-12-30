@@ -120,9 +120,20 @@ const RunText = (p: { text: string; status: RunStatus | undefined }) => (
   </Show>
 );
 
-const StatusOnlyView = (p: { item: StatusOnly | RemovedText; actions: StatusActions }) => {
+/** Of a text that a diff tells to be removed. `offered` says whether there is one. */
+export type RemovedTip = { offered: (removed: RemovedText) => boolean; content: (removed: RemovedText) => JSX.Element };
+
+const StatusOnlyView = (p: { item: StatusOnly | RemovedText; actions: StatusActions; removedTip: RemovedTip | undefined }) => {
   const attributes = { [statusOnlyAttribute]: "", contenteditable: "false" } as const;
   const item = () => p.item;
+  const text = () => (
+    <del {...attributes} class="bg-accent/15 rounded-sm text-dim line-through decoration-accent">{withLineBreaks(item().text)}</del>
+  );
+  const removed = () => (
+    <Show when={p.removedTip?.offered(item() as RemovedText) ? p.removedTip : undefined} fallback={text()}>
+      {(tip) => <TextTip tip={tip().content(item() as RemovedText)}>{text()}</TextTip>}
+    </Show>
+  );
   return (
     <Show
       when={item().kind === "rejectedWrite" ? item() as Extract<StatusOnly, { kind: "rejectedWrite" }> : undefined}
@@ -130,7 +141,7 @@ const StatusOnlyView = (p: { item: StatusOnly | RemovedText; actions: StatusActi
         <Show when={item().kind === "removed"}
           fallback={<s {...attributes} class="select-none text-dim" title="削除を送信中">{item().text}</s>}
         >
-          <del {...attributes} class="bg-accent/15 rounded-sm text-dim line-through decoration-accent">{withLineBreaks(item().text)}</del>
+          {removed()}
         </Show>
       )}
     >
@@ -179,6 +190,7 @@ export const textBoxClass = "min-h-12 p-2 leading-relaxed whitespace-pre-wrap";
 export const TextRuns = (p: {
   shown: Shown;
   tip: (marks: Accessor<readonly TextMark[]>) => JSX.Element;
+  removedTip?: RemovedTip;
   actions?: StatusActions | undefined;
   onDrawn?: () => void;
 }) => {
@@ -195,7 +207,7 @@ export const TextRuns = (p: {
             fallback={(
               <Show
                 when={item().kind === "line" ? item() as Extract<Item, { kind: "line" }> : undefined}
-                fallback={<StatusOnlyView item={(item() as Extract<Item, { kind: "statusOnly" }>).item} actions={actions()} />}
+                fallback={<StatusOnlyView item={(item() as Extract<Item, { kind: "statusOnly" }>).item} actions={actions()} removedTip={p.removedTip} />}
               >
                 {(line) => <LineMarkView mark={line().mark} />}
               </Show>

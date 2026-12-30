@@ -48,7 +48,7 @@ restored all the same, once a command brings one.
 3. [x] The links that a text chunk ever had, in the history and in a past body, in memory and on Durable Objects.
 4. [x] The open history follows the links, and an entry tells of them.
 5. [x] The annotations of a past body, and the marks on those added and removed.
-6. [ ] Restoring text, blocks, sections and annotations from the diff.
+6. [x] Restoring text, blocks, sections and annotations from the diff.
 7. [ ] The glossary, the architecture, the requirements and the TODO.
 
 ## Test Cases
@@ -62,8 +62,8 @@ restored all the same, once a command brings one.
 | T5 | Read as an actor who may not read the link | It is left out | Pass (`History.spec.ts` of the server in memory, `history.spec.ts` of the worker) |
 | T6 | Annotate and delete an annotation while the history is open | The entries are those that the server answers | Pass (`HistoryFeed.spec.ts`) |
 | T7 | In the browser, choose an entry that annotated a text, then one that deleted the annotation | Marked as added, then as removed, and told in words | Pass (`history.e2e.ts`) |
-| T8 | In the browser, restore removed text, a removed block, a removed section and a removed annotation | Each is back in the present, and is no longer offered | |
-| T9 | In the browser, show an entry while the body is only read | Nothing is offered to restore | |
+| T8 | In the browser, restore removed text, a removed block, a removed section and a removed annotation | Each is back in the present, and is no longer offered | Pass (`history.e2e.ts`) |
+| T9 | In the browser, show an entry while the body is only read | Nothing is offered to restore | Pass (`history.e2e.ts`) |
 | T10 | In the browser, press 「差分を表示」 | The marks hide and show | Pass (`history.e2e.ts`) |
 | T11 | `pnpm lint`, `pnpm test`, `pnpm test:lint-plugins`, `pnpm test:e2e` | All pass | |
 

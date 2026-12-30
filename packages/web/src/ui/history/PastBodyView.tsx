@@ -1,33 +1,36 @@
 import { createEffect, createMemo, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
 
 import type { TextChunkState } from "@/core/domain/editing/TextChunk";
-import { Details, type PieceId, type ReferentId } from "@/core/domain/id";
+import { Details, type BlockId, type PieceId, type ReferentId } from "@/core/domain/id";
 import type { Block } from "@/core/domain/model/Document";
 import { StyleRef } from "@/core/domain/model/Vocabulary";
 import { BlockDiff, type BlockChange } from "@/core/domain/readModel/BlockDiff";
 import type { PastBody } from "@/core/domain/readModel/PastBody";
 import { cn } from "@/web/fn/cn";
+import { useReadOnly } from "@/web/fn/context/ReadOnly";
 import { createChangeCount } from "@/web/fn/createChangeCount";
 import { syncLogger } from "@/web/logger";
 import { AnnotationDiff } from "@/web/notes/AnnotationDiff";
 import { Referents, type AnnotationChange, type TextMark } from "@/web/notes/Referents";
+import { Restoring } from "@/web/notes/Restoring";
 import type { ClientSession } from "@/web/sync/ClientSession";
 import type { RequestStatus } from "@/web/sync/HistoryFeed";
-import { TextDiff } from "@/web/text/TextDiff";
+import { TextDiff, type RemovedText } from "@/web/text/TextDiff";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 
 import { blockRowClass, bodyClass, headingDepth, repeatedSection, sectionClass, textBlockClass } from "../document/BodyLayout";
-import { noStatus, textBoxClass, TextRuns } from "../editable/TextRuns";
+import { noStatus, textBoxClass, TextRuns, type RemovedTip } from "../editable/TextRuns";
+import { OperationNote, useOperation, type Operation } from "../operation";
 import { ReferentTip } from "../ReferentTip";
 import { useAggregate, useAggregates } from "../subscription";
 import { momentOf } from "./describeEntry";
 import { useHistoryScope, type ChosenEntry } from "./HistoryScope";
 import { RequestNote } from "./RequestNote";
+import { RestoreButton } from "./RestoreButton";
+import { textButtonClass } from "./textButtonClass";
 import { IconButton } from "../IconButton";
 import { iconButtonClass } from "../iconButtonClass";
 import { hideIcon } from "../icon/names";
-
-const textButtonClass = "px-2 py-0.5 border border-dim/40 rounded text-xs text-dim hover:text-main";
 
 type PastProps = {
   session: ClientSession;
@@ -40,8 +43,9 @@ type PastProps = {
   onOpen: (referent: ReferentId) => void;
 };
 
-/** `diff` and `restyled`, whether the style of a line changed, are of its text while the changes are marked. */
+/** `previous` are the blocks shown before it. `diff` and `restyled`, whether the style of a line changed, are of its text while the changes are marked. */
 type Row = BlockChange & {
+  previous: readonly BlockId[];
   chars: readonly VisibleChar[];
   marks: readonly TextMark[];
   text: TextChunkState | undefined;
@@ -49,8 +53,8 @@ type Row = BlockChange & {
   restyled: boolean;
 };
 
-const rowOf = (each: BlockChange, after: PastBody, before: PastBody | undefined): Row => {
-  if (each.block.kind === "embed") return { ...each, chars: [], marks: [], text: undefined, diff: undefined, restyled: false };
+const rowOf = (each: BlockChange, previous: readonly BlockId[], after: PastBody, before: PastBody | undefined): Row => {
+  if (each.block.kind === "embed") return { ...each, previous, chars: [], marks: [], text: undefined, diff: undefined, restyled: false };
   const { chunk } = each.block;
   const [old, now] = [each.change === "added" ? undefined : before?.chunks[chunk], each.change === "removed" ? undefined : after.chunks[chunk]];
   const pieceText = (piece: PieceId) => after.pieces[piece] ?? before?.pieces[piece];
@@ -58,6 +62,7 @@ const rowOf = (each: BlockChange, after: PastBody, before: PastBody | undefined)
   const chars = now ? VisibleText.of(now.placement, pieceText) : [];
   return {
     ...each,
+    previous,
     text,
     chars,
     marks: AnnotationDiff.marksOf({ before: before?.links, after: after.links, chars }),
@@ -74,7 +79,7 @@ const sameLineStyles = (a: TextChunkState, b: TextChunkState): boolean => {
 /** Without `before`, no change is told. */
 const compare = (after: PastBody, before: PastBody | undefined) => {
   const { blocks, reordered } = BlockDiff.of((before ?? after).blocks, after.blocks);
-  const rows = blocks.map((each) => rowOf(each, after, before));
+  const rows = blocks.map((each, index) => rowOf(each, blocks.slice(0, index).map(({ block }) => block.id), after, before));
   const same = !reordered && rows.every(({ change, styled, diff, restyled, marks }) =>
     change === "kept" && !styled && !restyled && marks.every((mark) => mark.change === undefined) && (!diff || TextDiff.isEmpty(diff)));
   return { rows, reordered, same: before !== undefined && same };
@@ -113,8 +118,56 @@ const RailLabel = (props: { row: Row }) => (
   </Show>
 );
 
+type PartProps = PastProps & { row: Row; operation: Operation };
+
+/** On what the entry removed, while it can come back. */
+const RestoreBlock = (props: PartProps) => {
+  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
+  const steps = createMemo(() => {
+    changeCount();
+    const { change, block, previous, text } = props.row;
+    if (change !== "removed") return [];
+    return Restoring.block(props.session, { document: Details.of(props.referent), block, held: text?.placement, previous });
+  });
+  return (
+    <Show when={steps().length > 0}>
+      <div class="col-start-2">
+        <RestoreButton steps={steps()}
+          operation={props.operation}
+          label={props.row.block.kind === "embed" ? "セクションを元に戻す" : "ブロックを元に戻す"}
+        />
+      </div>
+    </Show>
+  );
+};
+
 /** What a tooltip tells of a referent is that of the present. */
-const PastText = (props: PastProps & { row: Row; block: Extract<Block, { kind: "text" }> }) => {
+const PastText = (props: PartProps & { block: Extract<Block, { kind: "text" }> }) => {
+  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
+  const readOnly = useReadOnly();
+  // What can be restored depends on the present.
+  useAggregates(() => [
+    { kind: "textChunk", id: props.block.chunk },
+    ...props.row.marks.filter(({ change }) => change === "removed").map(({ link }) => ({ kind: "link", id: link.id })),
+  ]);
+  const place = () => ({ document: Details.of(props.referent), chunk: props.block.chunk });
+  const stepsOfText = ({ spans }: RemovedText) => (changeCount(), Restoring.text(props.session, { ...place(), spans }));
+  const stepsOfMark = ({ change, link }: TextMark) =>
+    (changeCount(), change === "removed" ? Restoring.annotation(props.session, { ...place(), link }) : []);
+  const removedTip: RemovedTip = {
+    offered: (removed) => !readOnly() && stepsOfText(removed).length > 0,
+    content: (removed) => <RestoreButton steps={stepsOfText(removed)} operation={props.operation} label="テキストを元に戻す" />,
+  };
+  const noteOf = (mark: TextMark) => (
+    <Show when={annotationNotes.find(([change]) => change === mark.change)}>
+      {(note) => (
+        <div class="flex items-center gap-2 text-xs text-dim">
+          {note()[1]}
+          <RestoreButton steps={stepsOfMark(mark)} operation={props.operation} label="注釈を元に戻す" />
+        </div>
+      )}
+    </Show>
+  );
   useAggregates(() => props.row.marks.map(({ referent }) => (referent ? { kind: "referent", id: referent } : undefined)));
   return (
     <div class={cn(textBlockClass, changeRailClass)}
@@ -124,12 +177,14 @@ const PastText = (props: PastProps & { row: Row; block: Extract<Block, { kind: "
       data-testid="past-text"
     >
       <RailLabel row={props.row} />
+      <RestoreBlock {...props} />
       <Show when={props.row.text} fallback={<p class="col-start-2 text-sm text-dim">このテキストは表示できません</p>}>
         {(text) => (
           <div class={cn("col-start-2", textBoxClass)}>
             <TextRuns
               shown={{ chars: props.row.chars, marks: props.row.marks, status: props.row.diff ?? noStatus, lineStyles: text().lineStyles }}
-              tip={(own) => <ReferentTip session={props.session} chunk={props.block.chunk} marks={own()} onOpen={props.onOpen} />}
+              tip={(own) => <ReferentTip session={props.session} chunk={props.block.chunk} marks={own()} note={noteOf} onOpen={props.onOpen} />}
+              removedTip={removedTip}
             />
           </div>
         )}
@@ -138,8 +193,11 @@ const PastText = (props: PastProps & { row: Row; block: Extract<Block, { kind: "
   );
 };
 
-/** Masked, by its name of the present, until its history is in the list too. */
-const PastSection = (props: PastProps & { row: Row }) => {
+/**
+ * Masked, by its name of the present, until its history is in the list too. `referent` is the section, and `parent` the
+ * one whose body it is in.
+ */
+const PastSection = (props: PartProps & { parent: ReferentId }) => {
   const history = useHistoryScope();
   const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   useAggregate(() => ({ kind: "referent", id: props.referent }));
@@ -152,6 +210,7 @@ const PastSection = (props: PastProps & { row: Row }) => {
       data-testid="past-section"
     >
       <RailLabel row={props.row} />
+      <RestoreBlock {...props} referent={props.parent} />
       <Switch>
         <Match when={props.ancestors.includes(props.referent)}>
           <p class="col-start-2 text-sm text-dim">{repeatedSection}</p>
@@ -191,6 +250,9 @@ const PastBlocks = (props: PastProps) => {
   onCleanup(() => {
     asked = -1;
   });
+
+  const operation = useOperation(props.session);
+  useAggregate(() => ({ kind: "document", id: Details.of(props.referent) }));
 
   const request = () => ({
     document: Details.of(props.referent),
@@ -246,15 +308,19 @@ const PastBlocks = (props: PastProps) => {
                   </Show>
                   <Switch>
                     <Match when={row().block.kind === "text" ? row().block as Extract<Block, { kind: "text" }> : undefined}>
-                      {(text) => <PastText {...props} row={row()} block={text()} />}
+                      {(text) => <PastText {...props} row={row()} operation={operation} block={text()} />}
                     </Match>
                     <Match when={row().block.kind === "embed" ? row().block as Extract<Block, { kind: "embed" }> : undefined}>
-                      {(embed) => <PastSection {...props} row={row()} referent={embed().referent} ancestors={[...props.ancestors, props.referent]} />}
+                      {(embed) => <PastSection {...props} row={row()} operation={operation} parent={props.referent} referent={embed().referent} ancestors={[...props.ancestors, props.referent]} />}
                     </Match>
                   </Switch>
                 </>
               )}
             </For>
+            <OperationNote class="col-start-2"
+              session={props.session}
+              operation={operation}
+            />
           </>
         )}
       </Show>

@@ -1,3 +1,4 @@
+import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, Loading, Show } from "solid-js";
 
 import type { ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
@@ -184,7 +185,13 @@ const TipRelations = (props: { session: ClientSession; referent: ReferentState; 
 };
 
 /** `chunk` is the text chunk that the mark is shown in, which holds its span now. */
-type ItemProps = { session: ClientSession; chunk: TextChunkId; mark: TextMark; onOpen: (referent: ReferentId) => void };
+type ItemProps = {
+  session: ClientSession;
+  chunk: TextChunkId;
+  mark: TextMark;
+  note?: ((mark: TextMark) => JSX.Element) | undefined;
+  onOpen: (referent: ReferentId) => void;
+};
 
 /**
  * Reads the details through every layer while the mark is the client's own pending or rejected link, so that the label
@@ -225,6 +232,7 @@ const Item = (props: ItemProps) => {
 
   return (
     <li class="flex flex-col gap-0.5">
+      {props.note?.(props.mark)}
       <Show when={rejection()}>
         {(rejected) => (
           <div class="flex items-center gap-2"
@@ -288,18 +296,20 @@ const Item = (props: ItemProps) => {
 
 /**
  * The details are read only while the tooltip is open. Those kept from an earlier opening show at once, with an
- * indicator while they are refreshed. A rejected referent has no detail view to open.
+ * indicator while they are refreshed. A rejected referent has no detail view to open. `note` comes before what is told of
+ * each mark.
  */
 export function ReferentTip(props: {
   session: ClientSession;
   chunk: TextChunkId;
   marks: readonly TextMark[];
+  note?: (mark: TextMark) => JSX.Element;
   onOpen: (referent: ReferentId) => void;
 }) {
   return (
     <ul class="pb-1 flex flex-col gap-2">
       <For each={props.marks} keyed={(mark) => mark.link.id}>
-        {(mark) => <Item session={props.session} chunk={props.chunk} mark={mark()} onOpen={props.onOpen} />}
+        {(mark) => <Item session={props.session} chunk={props.chunk} mark={mark()} note={props.note} onOpen={props.onOpen} />}
       </For>
     </ul>
   );

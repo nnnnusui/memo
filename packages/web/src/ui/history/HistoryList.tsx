@@ -76,7 +76,8 @@ export function HistoryList(props: { session: ClientSession; root: ReferentId; c
   const nameOf = (id: ReferentId) => (changeCount(), Referents.nameOfId(props.session, id)) ?? "セクション";
   const isChosen = ({ referent, entry }: HistoryRow) => {
     const chosen = scope.chosen();
-    return chosen?.referent === referent && chosen.began === entry.began && chosen.ended === entry.ended;
+    // Not by its end, as the latest entry may still grow, such as by what is restored from it.
+    return chosen?.referent === referent && chosen.began === entry.began;
   };
   const press = (row: HistoryRow) => {
     const { referent, entry: { began, ended } } = row;
