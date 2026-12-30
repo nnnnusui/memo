@@ -77,17 +77,19 @@ describe("createFocusTree", () => {
     expect(tree.within(group)).toBe(true);
   });
 
-  it("orders the popovers from the region that holds the focus outwards, the latest first", () => {
-    const { tree, sectionPart, sectionToolbar, menu, text, moveTo } = setup();
-    const names = () => tree.popovers().map(({ name }) => name);
+  it("leads from the innermost popover outwards and round again, the latest first, past those that cannot be entered", () => {
+    const { tree, sectionPart, sectionToolbar, blockToolbar, menu, text, moveTo } = setup();
+    const next = (canEnter: (popover: Part) => boolean = () => true) => tree.nextPopover(canEnter)?.element.name;
     moveTo(text);
-    expect(names()).toEqual(["menu", "block toolbar", "section toolbar"]);
-    for (const popover of [menu, sectionToolbar]) {
+    expect(next()).toBe("menu");
+    expect(next((popover) => popover !== menu)).toBe("block toolbar");
+    expect(next(() => false)).toBeUndefined();
+    for (const [popover, name] of [[menu, "block toolbar"], [blockToolbar, "section toolbar"], [sectionToolbar, "menu"]] as const) {
       moveTo(popover);
-      expect(names()).toEqual(["menu", "block toolbar", "section toolbar"]);
+      expect(next()).toBe(name);
     }
     moveTo(sectionPart);
-    expect(names()).toEqual(["section toolbar", "menu", "block toolbar"]);
+    expect(next()).toBe("section toolbar");
   });
 
   it("keeps what had the focus before the popovers as the origin", () => {

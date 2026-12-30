@@ -1,7 +1,8 @@
-import { createContext, createEffect, onSettled, useContext, type Accessor, type ParentProps } from "solid-js";
+import { createContext, createEffect, createMemo, onSettled, useContext, type Accessor, type ParentProps } from "solid-js";
 
 import { createFocusTree, type FocusScope, type FocusScopeKind, type FocusTree } from "./createFocusTree";
 import { listenFocus } from "./listenFocus";
+import { canEnter } from "./partsOf";
 
 export { createFocusTree } from "./createFocusTree";
 
@@ -36,6 +37,15 @@ export const createFocusScope = (kind: FocusScopeKind, element?: Accessor<HTMLEl
   const scope: FocusScope = { kind, parent: useContext(FocusScopeContext) ?? undefined };
   if (element) createEffect(element, (own) => (own ? tree.attach(scope, own) : undefined));
   return scope;
+};
+
+/** The popover that Ctrl+. leads into next, unless it has the focus already. */
+export const useNextPopover = (): Accessor<FocusScope | undefined> => {
+  const tree = useFocusTree();
+  return createMemo(() => {
+    const next = tree.nextPopover(canEnter);
+    return next && !tree.within(next.scope) ? next.scope : undefined;
+  });
 };
 
 export const FocusScopeProvider = (p: ParentProps<{ scope: FocusScope }>) => (

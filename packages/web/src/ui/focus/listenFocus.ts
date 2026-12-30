@@ -1,13 +1,6 @@
 import { createCaret } from "./createCaret";
 import type { FocusTree } from "./createFocusTree";
-
-const focusable = [
-  "button:not(:disabled)", "input:not(:disabled)", "select:not(:disabled)", "textarea:not(:disabled)", "a[href]", "[tabindex='0']",
-].map((each) => `${each}:not([tabindex='-1'])`).join(", ");
-
-/** The stops of Tab in a popover, which may be one itself, as a toolbar is. */
-const partsOf = (popover: HTMLElement): HTMLElement[] =>
-  [...(popover.matches(focusable) ? [popover] : []), ...popover.querySelectorAll<HTMLElement>(focusable)];
+import { canEnter, partsOf } from "./partsOf";
 
 /**
  * Tells `tree` of the focus of the page, and moves the focus by keys:
@@ -42,10 +35,8 @@ export const listenFocus = (tree: FocusTree): (() => void) => {
   };
 
   const enterNext = (): boolean => {
-    const popovers = tree.popovers().filter((each) => partsOf(each).length > 0);
-    const current = tree.popover();
-    const next = popovers[(current ? popovers.indexOf(current) + 1 : 0) % popovers.length];
-    if (next) partsOf(next)[0]?.focus();
+    const next = tree.nextPopover(canEnter);
+    if (next) partsOf(next.element)[0]?.focus();
     return next !== undefined;
   };
 

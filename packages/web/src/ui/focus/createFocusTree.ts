@@ -38,6 +38,8 @@ export const createFocusTree = <E extends Node<E>>() => {
   // Beside the signal, as a signal gives a value just written only after the next flush.
   let now: FocusScope | undefined;
   const [current, setCurrent] = createSignal<FocusScope | undefined>(undefined, { ownedWrite: true });
+  /** Changes with `elements`. */
+  const [attached, setAttached] = createSignal(0, { ownedWrite: true });
   let origin: E | undefined;
   /** The region that the focus is in, or came from into a popover of it or of a region around it. */
   let homeNow: FocusScope | undefined;
@@ -62,12 +64,16 @@ export const createFocusTree = <E extends Node<E>>() => {
     return undefined;
   };
 
+  const popoverNow = () => pathOf(now).find(({ kind }) => kind === "popover");
+
   return {
     /** Returns the release. */
     attach: (scope: FocusScope, element: E) => {
       elements.set(scope, element);
+      setAttached((count) => count + 1);
       return () => {
         elements.delete(scope);
+        setAttached((count) => count + 1);
         if (now === scope) set(undefined);
       };
     },
@@ -91,16 +97,24 @@ export const createFocusTree = <E extends Node<E>>() => {
     within: (scope: FocusScope) => pathOf(current()).includes(scope),
     /** The popover that has the focus now. */
     popover: () => {
-      const scope = pathOf(now).find(({ kind }) => kind === "popover");
+      const scope = popoverNow();
       return scope && elements.get(scope);
     },
-    /** The open popovers, those of the innermost region that holds the focus first, then of the one around it; the latest first in each. */
-    popovers: (): E[] => {
+    /**
+     * The one that comes after the popover that has the focus, or else the first: of the open ones that `canEnter`,
+     * those of the innermost region that holds the focus first, then of the one around it; the latest first in each.
+     * After the last is the first again.
+     */
+    nextPopover: (canEnter: (popover: E) => boolean): { scope: FocusScope; element: E } | undefined => {
+      // What it is made of is not signals, so these have it followed.
+      void [attached(), home(), current()];
       const regions = [...pathOf(homeNow).filter(isRegion), undefined];
       const distance = (scope: FocusScope) => regions.findIndex((region) => region === undefined || pathOf(scope).includes(region));
-      return [...elements].filter(([{ kind }]) => kind === "popover").reverse()
-        .sort(([a], [b]) => distance(a) - distance(b))
-        .map(([, element]) => element);
+      const popovers = [...elements].filter(([{ kind }, element]) => kind === "popover" && canEnter(element)).reverse()
+        .sort(([a], [b]) => distance(a) - distance(b));
+      const now = popoverNow();
+      const [scope, element] = popovers[(now ? popovers.findIndex(([each]) => each === now) + 1 : 0) % popovers.length] ?? [];
+      return scope && element && { scope, element };
     },
     /** What had the focus last outside every popover. */
     origin: () => origin,
