@@ -13,7 +13,7 @@ export default defineConfig({
         },
         test: {
           name: "node",
-          include: ["packages/*/src/**/*.spec.ts"],
+          include: ["packages/*/src/**/*.spec.ts", "develop/*.spec.ts"],
           // The lint plugin's tests run Oxlint many times over; `pnpm test:lint-plugins` runs them apart. The worker's
           // run in workerd.
           exclude: ["packages/_eslint-plugin-jsx-class/**", "packages/worker/**", "**/node_modules/**"],
