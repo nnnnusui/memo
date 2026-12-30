@@ -39,7 +39,7 @@ export const listenFocus = (tree: FocusTree): (() => void) => {
 
   const guideNext = (): string | undefined => {
     const next = tree.nextPopover(canEnter);
-    return next && `${next.element.getAttribute("aria-label") ?? "開いている表示"}へ`;
+    return next && !tree.within(next.scope) ? `${next.element.getAttribute("aria-label") ?? "開いている表示"}へ` : undefined;
   };
   const enterNext = () => {
     const next = tree.nextPopover(canEnter);

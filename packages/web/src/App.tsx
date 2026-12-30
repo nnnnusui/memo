@@ -4,6 +4,7 @@ import { Notebook } from "@/web/page/Notebook";
 import { initLogging } from "@/web/logger";
 import { Prototype } from "@/web/page/Prototype";
 import { FocusProvider } from "@/web/ui/focus";
+import { KeyGuideProvider } from "@/web/ui/keyGuide";
 import "./App.css";
 
 /** `#/prototype` works on a development build of the server only. */
@@ -27,10 +28,12 @@ export default function App() {
   });
   return (
     <FocusProvider>
-      <Switch>
-        <Match when={page() === "notebook"}><Notebook /></Match>
-        <Match when={page() === "prototype"}><Prototype /></Match>
-      </Switch>
+      <KeyGuideProvider>
+        <Switch>
+          <Match when={page() === "notebook"}><Notebook /></Match>
+          <Match when={page() === "prototype"}><Prototype /></Match>
+        </Switch>
+      </KeyGuideProvider>
     </FocusProvider>
   );
 }

@@ -14,7 +14,7 @@ import { EditMode } from "./EditScope";
 import { IconButton } from "./IconButton";
 import { iconButtonClass } from "./iconButtonClass";
 import type { Operation } from "./operation";
-import { NextKeyHint } from "./NextKeyHint";
+import { KeyGuideContext } from "./keyGuide";
 import { RovingFocus } from "./rovingFocus";
 import { TextTip } from "./TextTip";
 
@@ -155,19 +155,16 @@ export const AllOpen: StoryObj = {
 export const NextKey: StoryObj = {
   render: () => (
     <div class="p-12">
+      <KeyGuideContext value={{ shown: () => true, atFocus: () => [], atPointer: () => [] }}>
       <Focused>
         <BlockToolbar class="outline-none"
           enabled
-          actions={(
-            <>
-              <RestoreButton steps={[]} operation={noOperation} label="ブロックを元に戻す" />
-              <NextKeyHint />
-            </>
-          )}
+          actions={<RestoreButton steps={[]} operation={noOperation} label="ブロックを元に戻す" />}
         >
           <p class={textBoxClass}>{sentence}</p>
         </BlockToolbar>
       </Focused>
+      </KeyGuideContext>
     </div>
   ),
   play: async () => {

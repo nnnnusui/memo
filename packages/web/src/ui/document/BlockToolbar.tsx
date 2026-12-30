@@ -4,6 +4,7 @@ import { createEffect, createSignal, untrack, type ParentProps } from "solid-js"
 import { cn } from "@/web/fn/cn";
 import { placeAboveBefore, placeAboveStart, withEdges } from "@/web/fn/place";
 import { createFocusScope, FocusScopeProvider, useFocusTree } from "@/web/ui/focus";
+import { NextKeyHint } from "@/web/ui/NextKeyHint";
 import { Popover, type Placer } from "@/web/ui/popover";
 import { RovingFocus } from "@/web/ui/rovingFocus";
 import { toolbarClass } from "@/web/ui/toolbarClass";
@@ -77,6 +78,7 @@ export const BlockToolbar = (p: ParentProps<{
           onMouseDown={(event: MouseEvent) => event.preventDefault()}
         >
           {p.actions}
+          <NextKeyHint />
         </RovingFocus>
       </Popover>
     </FocusScopeProvider>

@@ -1,6 +1,7 @@
 import { Show } from "solid-js";
 
 import { useFocusScope, useNextPopover } from "./focus";
+import { useKeyGuide } from "./keyGuide";
 import styles from "./NextKeyHint.module.css";
 
 const hintClass = [
@@ -10,12 +11,13 @@ const hintClass = [
   "after:absolute after:left-2.5 after:top-full after:w-1.5 after:h-1 after:bg-base after:border-x after:border-b after:border-main/30",
 ].join(" ");
 
-/** In a toolbar, shown while Ctrl+. leads into it next. */
+/** In a toolbar, shown with the guides while Ctrl+. leads into it next. */
 export const NextKeyHint = () => {
   const scope = useFocusScope();
   const next = useNextPopover();
+  const guide = useKeyGuide();
   return (
-    <Show when={scope && next() === scope}>
+    <Show when={guide?.shown() && scope && next() === scope}>
       <kbd class={hintClass}
         aria-hidden="true"
         data-testid="next-key-hint"
