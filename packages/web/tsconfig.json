@@ -19,6 +19,8 @@
     }
   },
   "include": ["src/**/*"],
+  // Type-checked by `packages/_storybook`, where Storybook is installed.
+  "exclude": ["src/**/*.stories.tsx"],
   "references": [
     { "path": "../shared" },
     { "path": "../core" },

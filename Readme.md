@@ -11,10 +11,12 @@ pnpm install
 pnpm dev    # the web prototype at http://localhost:3000, and the server on Cloudflare's runtime at http://127.0.0.1:3100
 pnpm dev:web     # the web prototype alone, which needs the server
 pnpm dev:worker  # the server alone
+pnpm storybook   # the parts of the web side by side, at http://localhost:6006
 pnpm lint   # build the lint plugin, then tsc -b and oxlint in every package
 pnpm test   # vitest over every package but the lint plugin
 pnpm test:lint-plugins  # the lint plugin's tests, which run Oxlint
 pnpm test:e2e  # browser tests of the web prototype (Playwright), on servers of their own
+pnpm test:storybook  # every story as a test in a browser
 ```
 
 The server keeps its data in `packages/worker/.cloudflare/state`. It records no traces (`X_LOCAL_OBSERVABILITY`), which would double the time of a command.

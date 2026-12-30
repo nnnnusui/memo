@@ -1,0 +1,9 @@
+@import "@/web/src/App.css";
+@source "../../web/src";
+
+@layer base {
+  body,
+  .docs-story {
+    @apply bg-base font-sans text-main;
+  }
+}

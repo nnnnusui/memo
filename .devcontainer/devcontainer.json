@@ -20,7 +20,8 @@
   "postCreateCommand": "pnpm install",
   "forwardPorts": [
     3000,
-    3100
+    3100,
+    6006
   ],
   "portsAttributes": {
     "3000": {
@@ -28,6 +29,9 @@
     },
     "3100": {
       "label": "worker (pnpm dev)"
+    },
+    "6006": {
+      "label": "storybook (pnpm storybook)"
     }
   },
   "customizations": {

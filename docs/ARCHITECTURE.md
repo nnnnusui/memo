@@ -337,6 +337,7 @@ A user is signed in by a session, in an `HttpOnly` cookie of which the User DO k
 The commands are in the [Readme](../Readme.md).
 
 - **Tests run where the code does:** those of `@/worker` on workerd, the others on Node.js, and the browser tests on servers of their own, several at once, since a local worker does little at once.
+- **A story is beside the component it shows,** and `packages/_storybook` draws, type-checks and tests it, so that no other package installs Storybook.
 - **Every event store meets one set of specs** (`describeEventStore`), so a new adapter is held to the same contract.
 - **Typia writes the validators at build time** from the types of the commands, so that the types stay their only source. Its first run builds a native plugin, which takes a minute or more.
 - **pnpm is pinned to 10.32.1,** as later 10.x versions reject `@/<name>` as a dependency name.

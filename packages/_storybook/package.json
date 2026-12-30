@@ -1,0 +1,33 @@
+{
+  "name": "@/storybook",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "storybook dev --host 0.0.0.0 --port 6006 --exact-port --no-open",
+    "build": "storybook build",
+    "lint": "pnpm lint:ts && pnpm lint:oxlint",
+    "lint:ts": "tsc -p tsconfig.json",
+    "lint:oxlint": "oxlint .storybook *.ts --deny-warnings",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@/web": "workspace:*",
+    "@solidjs/web": "2.0.3",
+    "solid-js": "2.0.3"
+  },
+  "devDependencies": {
+    "@solidjs/vite-plugin": "3.0.1",
+    "@storybook/addon-a11y": "^11.1.2",
+    "@storybook/addon-docs": "^11.1.2",
+    "@storybook/addon-vitest": "^11.1.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitest/browser-playwright": "^5.1.2",
+    "playwright": "1.66.0",
+    "storybook": "^11.1.2",
+    "storybook-solidjs-vite": "^11.0.3",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}
