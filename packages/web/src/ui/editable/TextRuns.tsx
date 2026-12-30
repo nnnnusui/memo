@@ -127,7 +127,7 @@ const StatusOnlyView = (p: { item: StatusOnly | RemovedText; actions: StatusActi
   const attributes = { [statusOnlyAttribute]: "", contenteditable: "false" } as const;
   const item = () => p.item;
   const text = () => (
-    <del {...attributes} class="bg-accent/15 rounded-sm text-dim line-through decoration-accent">{withLineBreaks(item().text)}</del>
+    <del {...attributes} class="bg-accent/25 rounded-sm no-underline">{withLineBreaks(item().text)}</del>
   );
   const removed = () => (
     <Show when={p.removedActions?.offered(item() as RemovedText) ? p.removedActions : undefined} fallback={text()}>

@@ -290,6 +290,7 @@ test("an entry marks what it added, removed and changed, until the marks are tur
   expect(await railOf(changed.nth(0))).toEqual(await railOf(changed.nth(1)));
   await expect(memo.locator("ins")).toHaveText(["明日の", "卵"]);
   await expect(memo.locator("del")).toHaveText(["買"]);
+  await expect(memo.locator("del")).toHaveCSS("text-decoration-line", "none");
   await expect(past.nth(1)).toHaveText("牛乳");
   const marks = memo.getByRole("button", { name: "差分を表示" });
   await marks.click();
