@@ -1,6 +1,15 @@
 # TODO
 
-Remaining work, grouped by area: features, UX, infrastructure, and the server.
+Remaining work: what comes next, in its order, then the rest grouped by area: features, UX, infrastructure, and the server.
+
+## Next
+
+Each has a plan and a pull request of its own.
+
+1. A package `packages/_storybook` that shows the parts of the web side by side, with the ways a text shows a removal (pending, rejected, and of a diff) and the looks of the popovers first.
+2. The design of these, compared there: whether what restores from a diff looks as the toolbar on a selection does or as the one that sends a rejected edit again, and how a removal of a diff differs from one not synced yet.
+3. Reaching the popovers from the keyboard: the toolbars of a block and of a section, such as for adding a text before it, and what restores from a diff. Decide the key that moves the focus into the nearest open one, such as Alt or Alt+F10, and that Escape brings it back.
+4. The present and a past body side by side, switched to in the history column, with the same blocks and lines level with each other as they are scrolled.
 
 ## Feature
 
