@@ -52,6 +52,10 @@ export const placeAboveEnd = (
   return { x, y: clamp(y, size.height, viewport.height), side, arrowX };
 };
 
+/** A `DOMRect` keeps its edges on its prototype, which spreading would leave out. */
+export const withEdges = ({ left, top, right, bottom }: PlaceRect, edges: Partial<PlaceRect>): PlaceRect =>
+  ({ left, top, right, bottom, ...edges });
+
 /** Over a top corner of a block: above the anchor, or inside it below its top edge when there is no room. */
 const placeAboveCorner = (
   corner: "left" | "right",
@@ -83,9 +87,14 @@ type PlaceAboveCorner = (
 export const placeAboveStart: PlaceAboveCorner = (anchor, size, viewport, options = {}) =>
   placeAboveCorner("left", anchor, size, viewport, options);
 
-/** As `placeAboveStart`, but over the top right corner, aligned to the right edge. */
-export const placeAboveRight: PlaceAboveCorner = (anchor, size, viewport, options = {}) =>
-  placeAboveCorner("right", anchor, size, viewport, options);
+/**
+ * As `placeAboveStart`, but with its right edge at `x`, so that it is beside what starts there; aligned to the right edge
+ * of the anchor when there is no room left of `x`.
+ */
+export const placeAboveBefore = (x: number, ...[anchor, size, viewport, options = {}]: Parameters<PlaceAboveCorner>) => {
+  const fits = x - size.width >= (options.margin ?? 8);
+  return placeAboveCorner("right", fits ? withEdges(anchor, { right: x }) : anchor, size, viewport, options);
+};
 
 /** As `placeNear`, but to the right of the anchor, or to its left, and centered on it vertically. */
 export const placeBeside = (

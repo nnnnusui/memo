@@ -370,7 +370,7 @@ test("Ctrl+. leads into the toolbar of a selection first, then into that of its 
   await expectText(n.editor, /^Event！ Sourcing/);
 });
 
-test("Ctrl+. goes on from a text to its section and the one around it, whose rails pile up to the left and tell the nearest", async ({ page }) => {
+test("Ctrl+. goes on from a text to its section and the one around it, whose rails tell the nearest, each left of the one around it", async ({ page }) => {
   const n = notebook(page);
   await n.memo.getByRole("button", { name: "セクションを追加", exact: true }).last().click();
   const outer = n.memo.getByTestId("embed-block").first();
@@ -385,9 +385,9 @@ test("Ctrl+. goes on from a text to its section and the one around it, whose rai
 
   const railOf = (section: ReturnType<Page["locator"]>) => section.locator("> [data-testid=rail]");
   const xOf = async (section: ReturnType<Page["locator"]>) => (await railOf(section).boundingBox())!.x;
-  expect(await xOf(inner)).toBeCloseTo(await xOf(alone), 0);
-  expect(await xOf(outer)).toBeLessThan(await xOf(inner));
-  expect(await xOf(inner)).toBeLessThan((await text.boundingBox())!.x);
+  expect(await xOf(outer)).toBeCloseTo(await xOf(alone), 0);
+  expect(await xOf(inner)).toBeLessThan(await xOf(outer));
+  expect(await xOf(outer)).toBeLessThan((await text.boundingBox())!.x);
 
   await text.click();
   await expect(railOf(inner)).toHaveAttribute("data-focus", "nearest");
@@ -395,7 +395,19 @@ test("Ctrl+. goes on from a text to its section and the one around it, whose rai
   await expect(railOf(alone)).not.toHaveAttribute("data-focus");
   const toolbars = page.getByRole("toolbar", { name: "セクションの操作" });
   await expect(toolbars).toHaveCount(2);
-  await expect(page.locator("[aria-label=セクションの操作]:not([data-outer])")).toHaveCount(1);
+  const shownToolbar = page.locator("[aria-label=セクションの操作]:not([data-outer])");
+  await expect(shownToolbar).toHaveCount(1);
+  const endOf = async (toolbar: ReturnType<Page["locator"]>) => {
+    const box = (await toolbar.boundingBox())!;
+    return box.x + box.width;
+  };
+  expect(Math.abs(await endOf(shownToolbar) - await xOf(inner))).toBeLessThanOrEqual(2);
+  const top = (await text.boundingBox())!.y;
+  for (const toolbar of [shownToolbar, page.getByRole("toolbar", { name: "ブロックの操作" })]) {
+    const { y, height } = (await toolbar.boundingBox())!;
+    expect(Math.abs(y + height - top)).toBeLessThan(12);
+  }
+  expect((await page.getByRole("toolbar", { name: "ブロックの操作" }).boundingBox())!.x).toBeGreaterThanOrEqual(await xOf(outer));
 
   await page.keyboard.press("Control+.");
   await expect(page.getByRole("toolbar", { name: "ブロックの操作" })).toBeFocused();
@@ -404,7 +416,11 @@ test("Ctrl+. goes on from a text to its section and the one around it, whose rai
   await expect(railOf(inner)).toHaveAttribute("data-focus", "nearest");
   await page.keyboard.press("Control+.");
   await expect(railOf(outer)).toHaveAttribute("data-focus", "nearest");
-  await expect(page.locator("[aria-label=セクションの操作]:focus")).toHaveCSS("opacity", "1");
+  const focusedToolbar = page.locator("[aria-label=セクションの操作]:focus");
+  await expect(focusedToolbar).toHaveCSS("opacity", "1");
+  await expect(focusedToolbar).toHaveCSS("outline-style", "solid");
+  await expect(focusedToolbar).toHaveCSS("outline-width", "2px");
+  await expect.poll(async () => Math.abs(await endOf(focusedToolbar) - await xOf(outer))).toBeLessThanOrEqual(2);
   await page.keyboard.press("Control+.");
   await expect(page.getByRole("toolbar", { name: "ブロックの操作" })).toBeFocused();
   await page.keyboard.press("Escape");

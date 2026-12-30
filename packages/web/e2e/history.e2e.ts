@@ -407,6 +407,8 @@ test("what an entry removed comes back from the diff, and is offered only while 
   await select(removedBlock);
   await expect(restore("ブロック")).toBeVisible();
   const color = await colorOf(page.getByRole("toolbar", { name: "ブロックの操作" }));
+  // The toolbar is over the start of the text above.
+  await page.keyboard.press("Escape");
   await removed.hover();
   expect(await colorOf(page.getByRole("tooltip").filter({ has: restore("テキスト") }))).toBe(color);
 

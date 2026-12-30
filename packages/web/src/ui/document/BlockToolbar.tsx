@@ -2,15 +2,23 @@ import type { JSX } from "@solidjs/web";
 import { createEffect, createSignal, untrack, type ParentProps } from "solid-js";
 
 import { cn } from "@/web/fn/cn";
-import { placeAboveRight, placeAboveStart } from "@/web/fn/place";
+import { placeAboveBefore, placeAboveStart, withEdges } from "@/web/fn/place";
 import { createFocusScope, FocusScopeProvider, useFocusTree } from "@/web/ui/focus";
-import { Popover } from "@/web/ui/popover";
+import { Popover, type Placer } from "@/web/ui/popover";
 import { RovingFocus } from "@/web/ui/rovingFocus";
 import { toolbarClass } from "@/web/ui/toolbarClass";
 
+import { gutterOf, railEndOf } from "./Rails";
+
+/** Apart from each other, also where a section starts with the text: left of the rail for a section, and at the text for a block. */
+const placerOf = (block: HTMLElement, section: boolean): Placer => (anchor, size, viewport, options) => {
+  if (section) return placeAboveBefore(railEndOf(block) ?? anchor.right, anchor, size, viewport, options);
+  return placeAboveStart(withEdges(anchor, { left: anchor.left + gutterOf(block) }), size, viewport, options);
+};
+
 /**
  * The toolbar is open while the block holds the focus, which one in a popover of it, or of a section around it, still
- * does. That of a section is at the right, and transparent while a section in it is nearer to the focus, so that each
+ * does. That of a section is transparent while a section in it is nearer to the focus, so that each
  * level does not add one over the text. Pressing in a toolbar keeps the focus and the caret where they are.
  * @example
  *   <BlockToolbar enabled actions={<button type="button">見出し</button>}><TextChunkView ... /></BlockToolbar>
@@ -56,7 +64,10 @@ export const BlockToolbar = (p: ParentProps<{
           as={Popover.Content}
           data-outer={p.section && focus.container() !== scope ? "" : undefined}
           anchor={anchor()}
-          place={p.section ? placeAboveRight : placeAboveStart}
+          place={(...args) => {
+            const block = anchor();
+            return (block ? placerOf(block, p.section === true) : placeAboveStart)(...args);
+          }}
           gap={4}
           takeFocus={false}
           closeOnPress={false}
