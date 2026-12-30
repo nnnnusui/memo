@@ -3,7 +3,7 @@ import { For, Match, onSettled, Show, Switch, type Accessor, type ParentProps } 
 
 import type { LineStyle } from "@/core/domain/editing/TextChunk";
 import { StyleRef } from "@/core/domain/model/Vocabulary";
-import type { TextMark } from "@/web/notes/Referents";
+import type { AnnotationChange, TextMark } from "@/web/notes/Referents";
 import type { CharStatus, EditStatus, RejectedEdit, StatusOnly } from "@/web/text/EditStatus";
 import type { AddedChar, RemovedText, TextDiff } from "@/web/text/TextDiff";
 import { LineMarks, type LineMark } from "@/web/text/LineMarks";
@@ -25,7 +25,7 @@ const statusKeyOf = (status: RunStatus | undefined): string =>
   status === undefined ? "" : status.kind === "rejected" ? `rejected:${status.rejection.id}` : status.kind;
 
 const keyOf = (marks: readonly TextMark[], status: RunStatus | undefined): string =>
-  `${marks.map((mark) => mark.link.id).join("\n")}|${statusKeyOf(status)}`;
+  `${marks.map((mark) => `${mark.link.id}:${mark.change ?? ""}`).join("\n")}|${statusKeyOf(status)}`;
 
 /** A mark whose ends are not both visible, or are out of order after a move, is left out. */
 const itemsOf = (
@@ -69,11 +69,15 @@ const markClass = [
   "rounded-sm bg-link/20 underline decoration-link underline-offset-4",
   "data-[state=pending]:bg-link/10 data-[state=pending]:decoration-dotted",
   "data-[state=rejected]:bg-accent/15 data-[state=rejected]:decoration-accent data-[state=rejected]:decoration-wavy",
+  "data-[state=added]:bg-added/25 data-[state=added]:decoration-added",
+  "data-[state=changed]:bg-added/25 data-[state=changed]:decoration-added data-[state=changed]:decoration-dashed",
+  "data-[state=removed]:bg-accent/15 data-[state=removed]:decoration-accent data-[state=removed]:decoration-dashed",
 ].join(" ");
 
-const markStatusOf = (marks: readonly TextMark[]): "rejected" | "pending" | undefined => {
+const markStateOf = (marks: readonly TextMark[]): "rejected" | "pending" | AnnotationChange | undefined => {
   if (marks.some((mark) => mark.status?.kind === "rejected")) return "rejected";
-  return marks.some((mark) => mark.status?.kind === "pending") ? "pending" : undefined;
+  if (marks.some((mark) => mark.status?.kind === "pending")) return "pending";
+  return (["removed", "added", "changed"] as const).find((change) => marks.some((mark) => mark.change === change));
 };
 const pendingClass = [
   "data-[status=pending]:opacity-60 data-[status=pending]:underline data-[status=pending]:decoration-dotted",
@@ -219,7 +223,7 @@ export const TextRuns = (p: {
                   </Match>
                   <Match when={marked()}>
                     <TextTip class={markClass}
-                      state={markStatusOf(run().marks)}
+                      state={markStateOf(run().marks)}
                       tip={p.tip(() => run().marks)}
                       pinnable={false}
                     >

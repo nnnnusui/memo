@@ -1,7 +1,8 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page, type Request } from "@playwright/test";
 
 import { signIn } from "./signIn";
 import { samplesStored, test } from "./test";
+import { annotate } from "./text";
 
 /** The column beside the memo, and the button of the header that opens it. `present` is the row before the entries. */
 const historyOf = (page: Page) => {
@@ -208,7 +209,7 @@ test("a section in a past memo is masked until it is pressed, which adds its his
   await expect(ofSection).toHaveCount(0);
 });
 
-test("the text of then has the annotations of now, and a failed read is told in its place until a retry succeeds", async ({ page }) => {
+test("the text of then has its annotations, and a failed read is told in its place until a retry succeeds", async ({ page }) => {
   const memo = await newMemo(page);
   await page.getByRole("button", { name: "Learning notes" }).click();
   const mark = (of: Locator) => of.locator("[aria-expanded]").filter({ hasText: /^Event Sourcing$/ }).first();
@@ -303,4 +304,59 @@ test("an entry marks what it added, removed and changed, until the marks are tur
   await entries.nth(0).getByRole("button").click();
   await expect(memo.getByText("この編集の前後で本文に違いはありません")).toBeVisible();
   await expect(memo.locator("ins, del")).toHaveCount(0);
+});
+
+/** Annotates `text` as a new topic of its name. Answers the ID of the link. */
+const annotateAsTopic = async (page: Page, editor: Locator, text: string): Promise<string> => {
+  const linkOf = (request: Request) =>
+    (request.url().endsWith("/api/command") ? request.postDataJSON() as { target: { kind: string; id: string } } : undefined)?.target;
+  const sent = page.waitForRequest((request) => linkOf(request)?.kind === "link");
+  await annotate(page, editor, text);
+  await page.getByRole("group", { name: "注釈" }).getByRole("button", { name: "を登録" }).click();
+  const link = linkOf(await sent)!.id;
+  await expect(editor.locator('[data-state="pending"]')).toHaveCount(0);
+  return link;
+};
+
+/** By a command alone, as nothing on the page does it. */
+const deleteAnnotation = async (page: Page, id: string) => {
+  const metadata = { id: crypto.randomUUID(), timestamp: Date.now() };
+  const answer = await page.request.post("/api/command", {
+    data: { target: { kind: "link", id }, command: { kind: "delete", payload: {}, metadata } },
+  });
+  expect(await answer.json()).toMatchObject({ ok: true });
+};
+
+test("an entry marks the annotations that it added and removed, and tells them in words", async ({ page }) => {
+  const memo = await newMemo(page);
+  const text = memo.getByTestId("editable-text").first();
+  await write(page, text, "買い物に行く");
+  const written = await momentBetween(page);
+  const link = await annotateAsTopic(page, text, "買い物");
+  const annotated = await momentBetween(page);
+  await deleteAnnotation(page, link);
+  await expect(text.locator("[aria-expanded]")).toHaveCount(0);
+  const deleted = await momentBetween(page);
+  const { toggle, entries } = historyOf(page);
+  await toggle.click();
+  await expect(entries.first()).toHaveText(/注釈 1 か所/);
+  await toggle.click();
+  await tellEntries(page, [[annotated, deleted], [written, annotated]]);
+  await toggle.click();
+  const mark = memo.getByTestId("past-text").locator("[aria-expanded]");
+
+  await entries.nth(1).getByRole("button").click();
+  await expect(mark).toHaveText("買い物");
+  await expect(mark).toHaveAttribute("data-state", "added");
+  await expect(memo.getByText("注釈を追加", { exact: true })).toBeVisible();
+  await expect(memo.locator("ins, del")).toHaveCount(0);
+  await mark.hover();
+  await expect(page.getByRole("tooltip")).toContainText("買い物");
+
+  await entries.nth(0).getByRole("button").click();
+  await expect(mark).toHaveAttribute("data-state", "removed");
+  await expect(memo.getByText("注釈を削除", { exact: true })).toBeVisible();
+  await memo.getByRole("button", { name: "差分を表示" }).click();
+  await expect(memo.getByTestId("past-text")).toHaveText("買い物に行く");
+  await expect(mark).toHaveCount(0);
 });

@@ -9,7 +9,8 @@ import type { PastBody } from "@/core/domain/readModel/PastBody";
 import { cn } from "@/web/fn/cn";
 import { createChangeCount } from "@/web/fn/createChangeCount";
 import { syncLogger } from "@/web/logger";
-import { Referents } from "@/web/notes/Referents";
+import { AnnotationDiff } from "@/web/notes/AnnotationDiff";
+import { Referents, type AnnotationChange, type TextMark } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
 import type { RequestStatus } from "@/web/sync/HistoryFeed";
 import { TextDiff } from "@/web/text/TextDiff";
@@ -18,8 +19,7 @@ import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 import { blockRowClass, bodyClass, headingDepth, repeatedSection, sectionClass, textBlockClass } from "../document/BodyLayout";
 import { noStatus, textBoxClass, TextRuns } from "../editable/TextRuns";
 import { ReferentTip } from "../ReferentTip";
-import { useAggregate } from "../subscription";
-import { useTextMarks } from "../useTextMarks";
+import { useAggregate, useAggregates } from "../subscription";
 import { momentOf } from "./describeEntry";
 import { useHistoryScope, type ChosenEntry } from "./HistoryScope";
 import { RequestNote } from "./RequestNote";
@@ -43,21 +43,24 @@ type PastProps = {
 /** `diff` and `restyled`, whether the style of a line changed, are of its text while the changes are marked. */
 type Row = BlockChange & {
   chars: readonly VisibleChar[];
+  marks: readonly TextMark[];
   text: TextChunkState | undefined;
   diff: TextDiff | undefined;
   restyled: boolean;
 };
 
 const rowOf = (each: BlockChange, after: PastBody, before: PastBody | undefined): Row => {
-  if (each.block.kind === "embed") return { ...each, chars: [], text: undefined, diff: undefined, restyled: false };
+  if (each.block.kind === "embed") return { ...each, chars: [], marks: [], text: undefined, diff: undefined, restyled: false };
   const { chunk } = each.block;
   const [old, now] = [each.change === "added" ? undefined : before?.chunks[chunk], each.change === "removed" ? undefined : after.chunks[chunk]];
   const pieceText = (piece: PieceId) => after.pieces[piece] ?? before?.pieces[piece];
   const text = now ?? old;
+  const chars = now ? VisibleText.of(now.placement, pieceText) : [];
   return {
     ...each,
     text,
-    chars: now ? VisibleText.of(now.placement, pieceText) : [],
+    chars,
+    marks: AnnotationDiff.marksOf({ before: before?.links, after: after.links, chars }),
     diff: before && text && TextDiff.of({ before: old?.placement, after: now?.placement, pieceText }),
     restyled: old !== undefined && now !== undefined && !sameLineStyles(old, now),
   };
@@ -72,16 +75,23 @@ const sameLineStyles = (a: TextChunkState, b: TextChunkState): boolean => {
 const compare = (after: PastBody, before: PastBody | undefined) => {
   const { blocks, reordered } = BlockDiff.of((before ?? after).blocks, after.blocks);
   const rows = blocks.map((each) => rowOf(each, after, before));
-  const same = !reordered && rows.every(({ change, styled, diff, restyled }) =>
-    change === "kept" && !styled && !restyled && (!diff || TextDiff.isEmpty(diff)));
+  const same = !reordered && rows.every(({ change, styled, diff, restyled, marks }) =>
+    change === "kept" && !styled && !restyled && marks.every((mark) => mark.change === undefined) && (!diff || TextDiff.isEmpty(diff)));
   return { rows, reordered, same: before !== undefined && same };
 };
 
-/** What neither the rail nor the marks on the text tell. */
-const notesOf = ({ block, styled, diff, restyled }: Row): string => [
+const annotationNotes: readonly (readonly [AnnotationChange, string])[] = [
+  ["added", "注釈を追加"],
+  ["changed", "注釈を変更"],
+  ["removed", "注釈を削除"],
+];
+
+/** What the rail and the marks on the text do not tell, or by color alone. */
+const notesOf = ({ block, styled, diff, restyled, marks }: Row): string => [
   ...(styled ? [block.kind === "text" && StyleRef.is(block.style, "heading") ? "見出しに変更" : "ブロックの形式を変更"] : []),
   ...(restyled ? ["行の形式を変更"] : []),
   ...(diff?.moved ? ["テキストを移動"] : []),
+  ...annotationNotes.flatMap(([change, note]) => (marks.some((mark) => mark.change === change) ? [note] : [])),
 ].join("、");
 
 /** The rail of a section, which a text block has too while it was added or removed, in the color of the change. */
@@ -103,9 +113,9 @@ const RailLabel = (props: { row: Row }) => (
   </Show>
 );
 
-/** With the annotations of the present, on the characters that show in both. */
+/** What a tooltip tells of a referent is that of the present. */
 const PastText = (props: PastProps & { row: Row; block: Extract<Block, { kind: "text" }> }) => {
-  const marks = useTextMarks(props.session, () => props.block.chunk, () => props.row.chars);
+  useAggregates(() => props.row.marks.map(({ referent }) => (referent ? { kind: "referent", id: referent } : undefined)));
   return (
     <div class={cn(textBlockClass, changeRailClass)}
       data-change={railOf(props.row)}
@@ -118,7 +128,7 @@ const PastText = (props: PastProps & { row: Row; block: Extract<Block, { kind: "
         {(text) => (
           <div class={cn("col-start-2", textBoxClass)}>
             <TextRuns
-              shown={{ chars: props.row.chars, marks: marks(), status: props.row.diff ?? noStatus, lineStyles: text().lineStyles }}
+              shown={{ chars: props.row.chars, marks: props.row.marks, status: props.row.diff ?? noStatus, lineStyles: text().lineStyles }}
               tip={(own) => <ReferentTip session={props.session} chunk={props.block.chunk} marks={own()} onOpen={props.onOpen} />}
             />
           </div>

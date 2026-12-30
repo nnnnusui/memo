@@ -204,6 +204,9 @@ const related = (id: ReferentId, links: readonly LinkState[]): Relation[] =>
     return [];
   });
 
+/** Of an annotation, between two times of its text. */
+export type AnnotationChange = "added" | "changed" | "removed";
+
 /** `start` and `end` are the indices of the first and the last character in the visible text. */
 export type TextMark = {
   link: LinkState;
@@ -211,6 +214,7 @@ export type TextMark = {
   end: number;
   referent: ReferentId | undefined;
   status?: MarkStatus | undefined;
+  change?: AnnotationChange | undefined;
 };
 
 const marks = (
