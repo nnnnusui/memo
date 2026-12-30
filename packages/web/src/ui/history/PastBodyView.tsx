@@ -19,7 +19,8 @@ import { TextDiff, type RemovedText } from "@/web/text/TextDiff";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 
 import { BlockToolbar } from "../document/BlockToolbar";
-import { blockRowClass, bodyClass, headingDepth, repeatedSection, sectionClass, textBlockClass } from "../document/BodyLayout";
+import { blockRowClass, headingDepth, railedClass, repeatedSection, textBlockClass } from "../document/BodyLayout";
+import { BodyGrid, Railed } from "../document/Rails";
 import { noStatus, textBoxClass, TextRuns, type RemovedActions } from "../editable/TextRuns";
 import { OperationNote, useOperation, type Operation } from "../operation";
 import { ReferentTip } from "../ReferentTip";
@@ -101,12 +102,7 @@ const notesOf = ({ block, styled, diff, restyled, marks }: Row): string => [
   ...annotationNotes.flatMap(([change, note]) => (marks.some((mark) => mark.change === change) ? [note] : [])),
 ].join("、");
 
-/** The rail of a section, which a text block has too while it was added or removed, in the color of the change. */
-const changeRailClass = [
-  "relative data-[change]:pl-2 data-[change]:border-l-2",
-  "data-[change=added]:border-added data-[change=removed]:border-accent",
-].join(" ");
-
+/** A text block has a rail too while it was added or removed, in the color of the change. */
 const railOf = ({ change }: Row) => (change === "kept" ? undefined : change);
 
 const restorableClass = [
@@ -140,11 +136,11 @@ const PastBlock = (props: ParentProps<{ part: PartProps; class: string }> & Reco
   const restorable = () => steps().length > 0;
   return (
     <BlockToolbar {...omit(props, "part", "class", "children")}
-      class={cn(props.class, changeRailClass, restorableClass)}
-      data-change={railOf(props.part.row)}
+      class={cn(props.class, restorableClass)}
       data-restorable={restorable() ? "" : undefined}
       enabled={restorable()}
-      focusable={restorable()}
+      focusable={restorable() ? "tab" : undefined}
+      section={props.part.row.block.kind === "embed"}
       actions={(
         <RestoreButton steps={steps()}
           operation={props.part.operation}
@@ -153,7 +149,11 @@ const PastBlock = (props: ParentProps<{ part: PartProps; class: string }> & Reco
       )}
     >
       <RailLabel row={props.part.row} />
-      {props.children}
+      <Railed shown={props.part.row.block.kind === "embed" || railOf(props.part.row) !== undefined}
+        change={railOf(props.part.row)}
+      >
+        {props.children}
+      </Railed>
     </BlockToolbar>
   );
 };
@@ -191,7 +191,7 @@ const PastText = (props: PartProps & { block: Extract<Block, { kind: "text" }> }
   );
   useAggregates(() => props.row.marks.map(({ referent }) => (referent ? { kind: "referent", id: referent } : undefined)));
   return (
-    <PastBlock class={textBlockClass}
+    <PastBlock class={cn(textBlockClass, "relative")}
       part={props}
       data-heading={StyleRef.is(props.block.style, "heading") ? "" : undefined}
       data-depth={headingDepth(props.depth)}
@@ -223,7 +223,7 @@ const PastSection = (props: PartProps & { parent: ReferentId }) => {
   const name = createMemo(() => (changeCount(), Referents.nameOfId(props.session, props.referent)) ?? "セクション");
   const toggle = () => history.toggle(props.referent);
   return (
-    <PastBlock class={sectionClass}
+    <PastBlock class={railedClass}
       part={{ ...props, referent: props.parent }}
       data-testid="past-section"
     >
@@ -302,8 +302,8 @@ const PastBlocks = (props: PastProps) => {
   });
 
   return (
-    <div class={cn(bodyClass, "aria-busy:opacity-60")}
-      data-nested={props.ancestors.length === 0 ? undefined : ""}
+    <BodyGrid class="aria-busy:opacity-60"
+      nested={props.ancestors.length > 0}
       aria-busy={read().status === "loading" ? "true" : undefined}
     >
       <RequestNote class="col-start-2"
@@ -344,7 +344,7 @@ const PastBlocks = (props: PastProps) => {
           </>
         )}
       </Show>
-    </div>
+    </BodyGrid>
   );
 };
 

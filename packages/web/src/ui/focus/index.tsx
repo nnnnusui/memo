@@ -10,6 +10,9 @@ export const FocusTreeContext = createContext<FocusTree | null>(null);
 
 const FocusScopeContext = createContext<FocusScope | null>(null);
 
+/** The innermost one around. */
+export const useFocusScope = () => useContext(FocusScopeContext);
+
 /** Throws outside a FocusProvider. */
 export const useFocusTree = (): FocusTree => {
   const tree = useContext(FocusTreeContext);

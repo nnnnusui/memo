@@ -11,7 +11,7 @@ const scope = (kind: FocusScopeKind, parent?: FocusScope): FocusScope => ({ kind
 /** A section with a block in it, each with a toolbar at the end of the page, and a menu of the block opened last. */
 const setup = () => {
   const tree = createFocusTree<Part>();
-  const section = scope("region");
+  const section = scope("container");
   const block = scope("region", section);
   const group = scope("group", block);
   const [sectionPart, sectionToolbar] = [part("section"), part("section toolbar")];
@@ -25,20 +25,48 @@ const setup = () => {
     tree.moveTo(to);
     flush();
   };
-  return { tree, section, block, group, sectionPart, blockPart, menu, blockToolbar, closeMenu, moveTo, text: part("text", blockPart) };
+  return { tree, section, block, group, sectionPart, blockPart, menu, blockToolbar, sectionToolbar, closeMenu, moveTo, text: part("text", blockPart) };
 };
 
 describe("createFocusTree", () => {
-  it("tells the innermost region, also from a popover of it", () => {
-    const { tree, section, block, sectionPart, menu, text, moveTo } = setup();
+  it("has a region and those around it hold the focus, also from a popover of them", () => {
+    const { tree, section, block, sectionPart, menu, sectionToolbar, text, moveTo } = setup();
+    const held = () => [tree.holds(block), tree.holds(section)];
     moveTo(text);
-    expect(tree.region()).toBe(block);
+    expect(held()).toEqual([true, true]);
     moveTo(part("button", menu));
-    expect(tree.region()).toBe(block);
+    expect(held()).toEqual([true, true]);
+    moveTo(sectionToolbar);
+    expect(held()).toEqual([true, true]);
     moveTo(sectionPart);
-    expect(tree.region()).toBe(section);
+    expect(held()).toEqual([false, true]);
     moveTo(part("elsewhere"));
-    expect(tree.region()).toBeUndefined();
+    expect(held()).toEqual([false, false]);
+  });
+
+  it("does not have a region hold the focus of a popover of another", () => {
+    const { tree, block, menu, moveTo } = setup();
+    const other = scope("region");
+    const otherPart = part("other");
+    tree.attach(other, otherPart);
+    moveTo(otherPart);
+    moveTo(menu);
+    expect([tree.holds(other), tree.holds(block)]).toEqual([false, true]);
+  });
+
+  it("tells the innermost container of where the focus is itself", () => {
+    const { tree, section, text, moveTo } = setup();
+    const outer = scope("container");
+    const inner = scope("container", outer);
+    const [innerPart, outerToolbar] = [part("inner"), part("outer toolbar")];
+    tree.attach(inner, innerPart);
+    tree.attach(scope("popover", outer), outerToolbar);
+    moveTo(text);
+    expect(tree.container()).toBe(section);
+    moveTo(innerPart);
+    expect(tree.container()).toBe(inner);
+    moveTo(outerToolbar);
+    expect(tree.container()).toBe(outer);
   });
 
   it("has a group hold the focus only while a scope in it does", () => {
@@ -49,13 +77,15 @@ describe("createFocusTree", () => {
     expect(tree.within(group)).toBe(true);
   });
 
-  it("orders the popovers from the region with the focus outwards, the latest first", () => {
-    const { tree, sectionPart, menu, text, moveTo } = setup();
+  it("orders the popovers from the region that holds the focus outwards, the latest first", () => {
+    const { tree, sectionPart, sectionToolbar, menu, text, moveTo } = setup();
     const names = () => tree.popovers().map(({ name }) => name);
     moveTo(text);
     expect(names()).toEqual(["menu", "block toolbar", "section toolbar"]);
-    moveTo(menu);
-    expect(names()).toEqual(["menu", "block toolbar", "section toolbar"]);
+    for (const popover of [menu, sectionToolbar]) {
+      moveTo(popover);
+      expect(names()).toEqual(["menu", "block toolbar", "section toolbar"]);
+    }
     moveTo(sectionPart);
     expect(names()).toEqual(["section toolbar", "menu", "block toolbar"]);
   });

@@ -14,6 +14,7 @@ import { EditMode } from "./EditScope";
 import { IconButton } from "./IconButton";
 import { iconButtonClass } from "./iconButtonClass";
 import type { Operation } from "./operation";
+import { RovingFocus } from "./rovingFocus";
 import { TextTip } from "./TextTip";
 
 const noOperation: Operation = { send: () => {}, status: () => undefined };
@@ -47,7 +48,7 @@ const popovers: readonly { name: string; view: () => JSX.Element }[] = [
     view: () => (
       <BlockToolbar class="pl-2 border-l-2 border-accent outline-none"
         enabled
-        focusable
+        focusable="tab"
         actions={<RestoreButton steps={[]} operation={noOperation} label="ブロックを元に戻す" />}
       >
         <p class={textBoxClass}>{sentence}</p>
@@ -63,20 +64,25 @@ const popovers: readonly { name: string; view: () => JSX.Element }[] = [
     view: () => (
       <BlockToolbar class="outline-none"
         enabled
-        focusable
         actions={(
           <>
-            <IconButton class={iconButtonClass}
+            <RovingFocus.Item class={iconButtonClass}
+              value="heading"
+              as={IconButton}
               icon={headingIcon}
               label="見出し"
               onApply={() => {}}
             />
-            <IconButton class={iconButtonClass}
+            <RovingFocus.Item class={iconButtonClass}
+              value="addText"
+              as={IconButton}
               icon={addTextIcon}
               label="直前にテキストを追加"
               onApply={() => {}}
             />
-            <IconButton class={iconButtonClass}
+            <RovingFocus.Item class={iconButtonClass}
+              value="addSection"
+              as={IconButton}
               icon={addSectionIcon}
               label="直前にセクションを追加"
               onApply={() => {}}

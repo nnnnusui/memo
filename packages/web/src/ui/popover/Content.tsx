@@ -31,6 +31,8 @@ type ContentProps = Omit<JSX.IntrinsicElements["dialog"], "children" | "class"> 
    * focus.
    */
   takeFocus?: boolean | undefined;
+  /** `false` for what is open by the focus alone, which a press elsewhere moves by itself. */
+  closeOnPress?: boolean;
 }>;
 
 export type Placer = (anchor: PlaceRect, size: Size, viewport: Size, options: { gap?: number }) => Placement;
@@ -46,7 +48,7 @@ export const usePlacement = () => {
 
 /** Hidden until placed, as the placement needs its size. */
 const Dialog = (p: ContentProps & { anchor: PopoverAnchor }) => {
-  const wrappedProps = omit(p, "class", "anchor", "children", "gap", "axis", "place", "takeFocus");
+  const wrappedProps = omit(p, "class", "anchor", "children", "gap", "axis", "place", "takeFocus", "closeOnPress");
   const popover = usePopoverContext();
   const [placement, setPlacement] = createSignal<Placement>();
   const [dialog, setDialog] = createSignal<HTMLDialogElement | undefined>(undefined, { ownedWrite: true });
@@ -75,6 +77,7 @@ const Dialog = (p: ContentProps & { anchor: PopoverAnchor }) => {
     };
     // The anchor is left out, so that a press on it toggles the popover rather than closing and reopening it.
     const onPointerDown = (event: PointerEvent) => {
+      if (p.closeOnPress === false) return;
       if (event.target instanceof Node && (element.contains(event.target) || anchor.contains(event.target))) return;
       popover.close();
     };

@@ -239,6 +239,7 @@ export function EditableText(props: {
         aria-label="選択範囲の操作"
       >
         <BubbleMenu.Item class={selectionToolbarButtonClass}
+          value="annotate"
           aria-label="注釈を付ける"
           title="注釈を付ける"
           onApply={(selection) => {
@@ -252,6 +253,7 @@ export function EditableText(props: {
         <Show when={mode?.writable() ? mode : undefined}>
           {(current) => (
             <BubbleMenu.Item class={selectionToolbarButtonClass}
+              value="edit"
               aria-label={editToggleLabel(current())}
               title={current().editing() ? "編集を終える" : "編集する"}
               onApply={() => current().setEditing(!current().editing())}

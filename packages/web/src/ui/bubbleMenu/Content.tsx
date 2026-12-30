@@ -3,6 +3,7 @@ import { createMemo, omit, Show, type ParentProps } from "solid-js";
 import { cn } from "@/web/fn/cn";
 import { placeAboveEnd } from "@/web/fn/place";
 import { Popover, type PopoverAnchor } from "@/web/ui/popover";
+import { RovingFocus } from "@/web/ui/rovingFocus";
 
 import { useBubbleMenu } from "./Root";
 
@@ -37,7 +38,8 @@ export const Content = (p: ParentProps<{ class?: string; "aria-label": string; g
         if (!opened) menu.close();
       }}
     >
-      <Popover.Content {...wrappedProps}
+      <RovingFocus {...wrappedProps}
+        as={Popover.Content}
         class={cn("flex items-center", p.class)}
         anchor={anchor()}
         place={placeAboveEnd}
@@ -46,10 +48,10 @@ export const Content = (p: ParentProps<{ class?: string; "aria-label": string; g
         gap={p.gap ?? 6}
         role="toolbar"
         // Pressing an item would clear the selection before its click.
-        onMouseDown={(event) => event.preventDefault()}
+        onMouseDown={(event: MouseEvent) => event.preventDefault()}
       >
         <Show when={menu.selection}>{p.children}</Show>
-      </Popover.Content>
+      </RovingFocus>
     </Popover>
   );
 };

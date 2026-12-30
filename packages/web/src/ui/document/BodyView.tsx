@@ -17,11 +17,13 @@ import { TextChunkView } from "../TextChunkView";
 import { useHistoryScope } from "../history/HistoryScope";
 import { PastBodyView } from "../history/PastBodyView";
 import { BlockToolbar } from "./BlockToolbar";
-import { blockRowClass, bodyClass, headingDepth, repeatedSection, sectionClass, textBlockClass } from "./BodyLayout";
+import { blockRowClass, headingDepth, railedClass, repeatedSection, textBlockClass } from "./BodyLayout";
+import { BodyGrid, Railed } from "./Rails";
 import { StyleRef } from "@/core/domain/model/Vocabulary";
 import { HistoryToggle } from "../history/HistoryList";
 import { IconButton } from "../IconButton";
 import { iconButtonClass } from "../iconButtonClass";
+import { RovingFocus } from "../rovingFocus";
 import { addSectionIcon, addTextIcon, headingIcon, takeOutIcon } from "../icon/names";
 
 type BlockProps = {
@@ -87,14 +89,16 @@ const AddBefore = (p: { document: DocumentId; previous: BlockId | null; operatio
   const add = () => addBlock(focus, p.operation, p.document, p.previous);
   return (
     <>
-      <IconButton class={iconButtonClass}
-        as={ButtonMutation}
+      <RovingFocus.Item class={iconButtonClass}
+        value="addText"
+        as={[IconButton, ButtonMutation]}
         icon={addTextIcon}
         label="直前にテキストを追加"
         onApply={() => add().text()}
       />
-      <IconButton class={iconButtonClass}
-        as={ButtonMutation}
+      <RovingFocus.Item class={iconButtonClass}
+        value="addSection"
+        as={[IconButton, ButtonMutation]}
         icon={addSectionIcon}
         label="直前にセクションを追加"
         onApply={() => add().section()}
@@ -107,20 +111,25 @@ const AddAtEnd = (p: { document: DocumentId; last: BlockId | null; operation: Op
   const focus = useFocusRequest();
   const add = () => addBlock(focus, p.operation, p.document, p.last);
   return (
-    <div class="col-start-2 flex gap-1">
-      <IconButton class={iconButtonClass}
-        as={ButtonMutation}
+    <RovingFocus class="justify-self-start col-start-2 outline-none flex gap-1"
+      role="toolbar"
+      aria-label="末尾に追加"
+    >
+      <RovingFocus.Item class={iconButtonClass}
+        value="addText"
+        as={[IconButton, ButtonMutation]}
         icon={addTextIcon}
         label="テキストを追加"
         onApply={() => add().text()}
       />
-      <IconButton class={iconButtonClass}
-        as={ButtonMutation}
+      <RovingFocus.Item class={iconButtonClass}
+        value="addSection"
+        as={[IconButton, ButtonMutation]}
         icon={addSectionIcon}
         label="セクションを追加"
         onApply={() => add().section()}
       />
-    </div>
+    </RovingFocus>
   );
 };
 
@@ -175,8 +184,9 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
       actions={(
         <>
           <Show when={props.first || heading()}>
-            <IconButton class={iconButtonClass}
-              as={ButtonMutation}
+            <RovingFocus.Item class={iconButtonClass}
+              value="heading"
+              as={[IconButton, ButtonMutation]}
               icon={headingIcon}
               label="見出し"
               aria-pressed={heading() ? "true" : "false"}
@@ -211,8 +221,9 @@ const EmbedActions = (props: BlockProps & { history: boolean; onHistory: () => v
     <>
       <HistoryToggle open={props.history} onToggle={props.onHistory} />
       <Show when={!readOnly()}>
-        <IconButton class={iconButtonClass}
-          as={ButtonMutation}
+        <RovingFocus.Item class={iconButtonClass}
+          value="takeOut"
+          as={[IconButton, ButtonMutation]}
           icon={takeOutIcon}
           label="セクションを外す"
           onApply={() => props.operation.send([Annotate.removeBlock(props.document, props.block.id)])}
@@ -237,38 +248,41 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
     return props.session.view({ kind: "referent", id: props.block.referent }) as { deleted: boolean } | undefined;
   });
   return (
-    <BlockToolbar class={cn(sectionClass, "cursor-pointer focus:border-link/60 hover:border-dim/60 outline-none")}
+    <BlockToolbar class={cn(railedClass, "cursor-pointer")}
       enabled
-      focusable
+      focusable="press"
+      section
       data-testid="embed-block"
       actions={<EmbedActions {...props} history={history.has(props.block.referent)} onHistory={() => history.toggle(props.block.referent)} />}
     >
-      <section class={blockRowClass}
-        aria-label={(changeCount(), Referents.nameOfId(props.session, props.block.referent)) ?? "セクション"}
-      >
-        <Switch>
-          <Match when={cycle()}>
-            <p class="col-start-2 text-sm text-dim">{repeatedSection}</p>
-          </Match>
-          <Match when={state()?.deleted}>
-            <p class="col-start-2 text-sm text-dim">削除されたセクション</p>
-          </Match>
-          <Match when={state()}>
-            <BodyInHistory session={props.session}
-              referent={props.block.referent}
-              depth={props.depth + 1}
-              ancestors={props.ancestors}
-              onOpen={props.onOpen}
-            />
-          </Match>
-          <Match when={true}>
-            <div class="col-start-2 flex flex-col gap-1">
-              <p class="text-sm text-dim">セクションを読み込んでいます</p>
-              <ReadFailureNote session={props.session} topics={[`referent:${props.block.referent}`]} />
-            </div>
-          </Match>
-        </Switch>
-      </section>
+      <Railed shown>
+        <section class={blockRowClass}
+          aria-label={(changeCount(), Referents.nameOfId(props.session, props.block.referent)) ?? "セクション"}
+        >
+          <Switch>
+            <Match when={cycle()}>
+              <p class="col-start-2 text-sm text-dim">{repeatedSection}</p>
+            </Match>
+            <Match when={state()?.deleted}>
+              <p class="col-start-2 text-sm text-dim">削除されたセクション</p>
+            </Match>
+            <Match when={state()}>
+              <BodyInHistory session={props.session}
+                referent={props.block.referent}
+                depth={props.depth + 1}
+                ancestors={props.ancestors}
+                onOpen={props.onOpen}
+              />
+            </Match>
+            <Match when={true}>
+              <div class="col-start-2 flex flex-col gap-1">
+                <p class="text-sm text-dim">セクションを読み込んでいます</p>
+                <ReadFailureNote session={props.session} topics={[`referent:${props.block.referent}`]} />
+              </div>
+            </Match>
+          </Switch>
+        </section>
+      </Railed>
     </BlockToolbar>
   );
 }
@@ -312,8 +326,7 @@ export function BodyView(props: BodyProps) {
 
   return (
     <ProvideFocusRequest>
-      <div class={bodyClass}
-        data-nested={props.ancestors.length === 0 ? undefined : ""}
+      <BodyGrid nested={props.ancestors.length > 0}
         {...{ [bodyRootAttribute]: props.ancestors.length === 0 ? "" : undefined }}
       >
         <ReadFailureNote class="col-start-2"
@@ -370,7 +383,7 @@ export function BodyView(props: BodyProps) {
           session={props.session}
           operation={operation}
         />
-      </div>
+      </BodyGrid>
     </ProvideFocusRequest>
   );
 }

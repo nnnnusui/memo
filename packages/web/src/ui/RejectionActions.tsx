@@ -4,6 +4,7 @@ import { Button } from "@/web/ui/Button";
 import { ButtonMutation } from "@/web/ui/ButtonMutation";
 import { Icon } from "@/web/ui/icon";
 import { discardIcon, resendIcon } from "@/web/ui/icon/names";
+import { RovingFocus } from "@/web/ui/rovingFocus";
 
 export type StatusActions = {
   resend: (rejection: string) => void;
@@ -20,26 +21,31 @@ export const smallButton = "data-[small]:p-0.5 data-[small]:rounded disabled:opa
  * note.
  */
 export const RejectionActions = (p: { rejection: RejectedEdit; actions: StatusActions; label?: string; small?: boolean }) => (
-  <span class="flex data-[small]:gap-0.5 text-base/none data-[small]:text-xs/none"
+  <RovingFocus class="outline-none flex data-[small]:gap-0.5 text-base/none data-[small]:text-xs/none"
+    as="span"
     role="toolbar"
     data-small={p.small}
     aria-label={p.label ?? "却下された編集"}
     title={`却下: ${p.actions.describe(p.rejection.error)}`}
   >
-    <ButtonMutation class={cn(smallButton, "p-1.5 focus-visible:bg-main/15 hover:bg-main/15 text-accent")}
+    <RovingFocus.Item class={cn(smallButton, "p-1.5 data-[active]:bg-main/15 focus-visible:bg-main/15 hover:bg-main/15 text-accent")}
+      as={ButtonMutation}
+      value="resend"
       data-small={p.small}
       aria-label="再送"
       onApply={() => p.actions.resend(p.rejection.id)}
     >
       <Icon icon={resendIcon} />
-    </ButtonMutation>
-    <Button class={cn(smallButton, "p-1.5 focus-visible:bg-main/15 hover:bg-main/15 text-dim hover:text-main")}
+    </RovingFocus.Item>
+    <RovingFocus.Item class={cn(smallButton, "p-1.5 data-[active]:bg-main/15 focus-visible:bg-main/15 hover:bg-main/15 text-dim hover:text-main")}
+      as={Button}
+      value="discard"
       data-small={p.small}
       aria-label="取り消し"
       onApply={() => p.actions.discard(p.rejection.id)}
     >
       <Icon icon={discardIcon} />
-    </Button>
-  </span>
+    </RovingFocus.Item>
+  </RovingFocus>
 );
 

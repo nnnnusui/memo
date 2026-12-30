@@ -1,22 +1,22 @@
 import { createCaret } from "./createCaret";
 import type { FocusTree } from "./createFocusTree";
 
-const focusable = "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex='0']";
+const focusable = [
+  "button:not(:disabled)", "input:not(:disabled)", "select:not(:disabled)", "textarea:not(:disabled)", "a[href]", "[tabindex='0']",
+].map((each) => `${each}:not([tabindex='-1'])`).join(", ");
 
-const partsOf = (element: Element): HTMLElement[] => [...element.querySelectorAll<HTMLElement>(focusable)];
-
-/** By how far an arrow key moves in a toolbar. */
-const steps: Readonly<Record<string, number>> = { ArrowLeft: -1, ArrowRight: 1 };
+/** The stops of Tab in a popover, which may be one itself, as a toolbar is. */
+const partsOf = (popover: HTMLElement): HTMLElement[] =>
+  [...(popover.matches(focusable) ? [popover] : []), ...popover.querySelectorAll<HTMLElement>(focusable)];
 
 /**
  * Tells `tree` of the focus of the page, and moves the focus by keys:
  *
- * - Ctrl+. goes into the nearest open popover, and from inside one into the next. One with nothing to focus is passed
+ * - Ctrl+. goes into the innermost open popover, and from inside one into the next outwards. One with nothing to focus is passed
  *   over.
  * - Escape goes back to where the focus and the caret were before the popovers, and leaves the popover open. One that
  *   took the focus as it opened (`data-take-focus`) is closed by it instead.
  * - Tab from the last part of a popover, and Shift+Tab from the first, go back as Escape does.
- * - The arrow keys go along a toolbar in a popover.
  *
  * The focus goes back too once an action closes the popover, unless the action moves it. Returns the release.
  */
@@ -49,15 +49,6 @@ export const listenFocus = (tree: FocusTree): (() => void) => {
     return next !== undefined;
   };
 
-  const step = (by: number): boolean => {
-    const active = document.activeElement;
-    const toolbar = active?.closest("[role=toolbar]");
-    if (!(active instanceof HTMLElement) || !toolbar || !tree.popover()) return false;
-    const parts = partsOf(toolbar);
-    parts[(parts.indexOf(active) + by + parts.length) % parts.length]?.focus();
-    return true;
-  };
-
   const handle = (event: KeyboardEvent): boolean => {
     if (event.isComposing) return false;
     if (event.key === "." && event.ctrlKey && !event.altKey && !event.metaKey) return enterNext();
@@ -66,8 +57,7 @@ export const listenFocus = (tree: FocusTree): (() => void) => {
       const popover = tree.popover();
       return popover !== undefined && !popover.hasAttribute("data-take-focus") && goBack();
     }
-    const by = steps[event.key];
-    return by !== undefined && step(by);
+    return false;
   };
 
   // On the window, so that Escape is handled before an open popover hears it on the document and closes.
