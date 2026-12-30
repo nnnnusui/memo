@@ -1,39 +1,39 @@
 import type { JSX } from "@solidjs/web";
 import { For, Match, onSettled, Show, Switch, type Accessor, type ParentProps } from "solid-js";
 
-import type { LineStyle } from "@/core/domain/editing/TextChunk";
+import { charKey, type LineStyle } from "@/core/domain/editing/TextChunk";
 import { StyleRef } from "@/core/domain/model/Vocabulary";
+import { cn } from "@/web/fn/cn";
 import type { AnnotationChange, TextMark } from "@/web/notes/Referents";
 import type { CharStatus, EditStatus, RejectedEdit, StatusOnly } from "@/web/text/EditStatus";
-import type { AddedChar, RemovedText, TextDiff } from "@/web/text/TextDiff";
+import type { AddedChar, GoneChar, RemovedText, TextDiff } from "@/web/text/TextDiff";
 import { LineMarks, type LineMark } from "@/web/text/LineMarks";
 import type { VisibleChar } from "@/web/text/VisibleText";
 import { RejectionActions, type StatusActions } from "@/web/ui/RejectionActions";
 import { TextTip } from "@/web/ui/TextTip";
 
+import { levelClass } from "../levelColumns";
 import { statusOnlyAttribute } from "./domText";
 
-type RunStatus = CharStatus | AddedChar;
+type RunStatus = CharStatus | AddedChar | GoneChar;
 
 /** The `key` of a run is its first character, its marks and its status, so that it keeps its element as its text grows. */
 type Item
-  = | { kind: "run"; key: string; text: string; marks: TextMark[]; status: RunStatus | undefined }
+  = | { kind: "run"; key: string; text: string; marks: TextMark[]; status: RunStatus | undefined; level: string | undefined }
     | { kind: "statusOnly"; key: string; item: StatusOnly | RemovedText }
     | { kind: "line"; key: string; mark: LineMark };
 
-const statusKeyOf = (status: RunStatus | undefined): string =>
-  status === undefined ? "" : status.kind === "rejected" ? `rejected:${status.rejection.id}` : status.kind;
+const statusKeyOf = (status: RunStatus | undefined): string => {
+  if (status?.kind === "rejected") return `rejected:${status.rejection.id}`;
+  return status?.kind === "gone" ? `gone:${status.removed.key}` : status?.kind ?? "";
+};
 
 const keyOf = (marks: readonly TextMark[], status: RunStatus | undefined): string =>
   `${marks.map((mark) => `${mark.link.id}:${mark.change ?? ""}`).join("\n")}|${statusKeyOf(status)}`;
 
-/** A mark whose ends are not both visible, or are out of order after a move, is left out. */
-const itemsOf = (
-  chars: readonly VisibleChar[],
-  marks: readonly TextMark[],
-  status: EditStatus | TextDiff,
-  lines: readonly LineMark[],
-): Item[] => {
+/** A mark whose ends are not both visible, or are out of order after a move, is left out. With `levelOf`, a run ends with its line. */
+const itemsOf = ({ chars, marks, status, lineStyles, levelOf }: Shown): Item[] => {
+  const lines = LineMarks.of(chars, lineStyles);
   const covering = chars.map(() => [] as TextMark[]);
   for (const mark of marks) {
     if (mark.start < 0 || mark.end < mark.start) continue;
@@ -53,10 +53,11 @@ const itemsOf = (
     const own = covering[index] ?? [];
     const charStatus = status.chars[index];
     const last = items.at(-1);
-    if (last?.kind === "run" && keyOf(last.marks, last.status) === keyOf(own, charStatus)) last.text += char.text;
+    const startsLine = levelOf !== undefined && (index === 0 || chars[index - 1]?.text === "\n");
+    if (!startsLine && last?.kind === "run" && keyOf(last.marks, last.status) === keyOf(own, charStatus)) last.text += char.text;
     else {
       const key = `${char.ref.piece}:${char.ref.offset}|${keyOf(own, charStatus)}`;
-      items.push({ kind: "run", key, text: char.text, marks: own, status: charStatus });
+      items.push({ kind: "run", key, text: char.text, marks: own, status: charStatus, level: startsLine ? levelOf(charKey(char.ref)) : undefined });
     }
     addStatusOnly(index);
   });
@@ -90,13 +91,15 @@ const Rejected = (p: ParentProps<{
   class: string;
   status: string;
   marked?: boolean;
+  level?: string | undefined;
 }>) => (
   <TextTip class={p.class}
     tip={<RejectionActions rejection={p.rejection} actions={p.actions} />}
     pinnable={false}
     compact
   >
-    <span class="data-[marked]:bg-link/20 data-[marked]:rounded-sm"
+    <span class={cn(levelClass, "data-[marked]:bg-link/20 data-[marked]:rounded-sm")}
+      data-level-key={p.level}
       data-status={p.status}
       data-marked={p.marked}
     >
@@ -108,17 +111,30 @@ const Rejected = (p: ParentProps<{
 /** A line break that changed is drawn, as it would not be seen otherwise. */
 const withLineBreaks = (text: string): string => text.replaceAll("\n", "↵\n");
 
-const RunText = (p: { text: string; status: RunStatus | undefined }) => (
-  <Show when={p.status?.kind === "added"}
-    fallback={(
-      <span class={pendingClass}
-        data-status={p.status?.kind === "pending" ? "pending" : undefined}
-      >{p.text}</span>
-    )}
-  >
-    <ins class="bg-added/25 rounded-sm no-underline">{withLineBreaks(p.text)}</ins>
-  </Show>
-);
+/** `editable` leaves out what would be read as text. */
+const RunText = (p: { text: string; status: RunStatus | undefined; level: string | undefined; editable: boolean }) => {
+  const changed = () => (p.editable ? p.text : withLineBreaks(p.text));
+  return (
+    <Switch>
+      <Match when={p.status?.kind === "added"}>
+        <ins class={cn(levelClass, "bg-added/25 rounded-sm no-underline")}
+          data-level-key={p.level}
+        >{changed()}</ins>
+      </Match>
+      <Match when={p.status?.kind === "gone"}>
+        <del class={cn(levelClass, "bg-accent/25 rounded-sm no-underline")}
+          data-level-key={p.level}
+        >{changed()}</del>
+      </Match>
+      <Match when={true}>
+        <span class={cn(levelClass, pendingClass)}
+          data-level-key={p.level}
+          data-status={p.status?.kind === "pending" ? "pending" : undefined}
+        >{p.text}</span>
+      </Match>
+    </Switch>
+  );
+};
 
 /** What restores a text that a diff tells to be removed. `offered` says whether there is one. */
 export type RemovedActions = { offered: (removed: RemovedText) => boolean; content: (removed: RemovedText) => JSX.Element };
@@ -160,11 +176,15 @@ const StatusOnlyView = (p: { item: StatusOnly | RemovedText; actions: StatusActi
   );
 };
 
+export type ShownStatus = { chars: readonly (RunStatus | undefined)[]; statusOnly: (EditStatus | TextDiff)["statusOnly"] };
+
 export type Shown = {
   chars: readonly VisibleChar[];
   marks: readonly TextMark[];
-  status: EditStatus | TextDiff;
+  status: ShownStatus | TextDiff;
   lineStyles: Readonly<Record<string, LineStyle>>;
+  /** In a comparison, the key that the line named by its first character is level by, as `levelColumns` reads it. */
+  levelOf?: ((line: string) => string | undefined) | undefined;
 };
 
 export const noStatus: EditStatus = { chars: [], statusOnly: [] };
@@ -192,9 +212,11 @@ export const TextRuns = (p: {
   tip: (marks: Accessor<readonly TextMark[]>) => JSX.Element;
   removedActions?: RemovedActions;
   actions?: StatusActions | undefined;
+  /** Whether what is drawn is read as text again. */
+  editable?: boolean;
   onDrawn?: () => void;
 }) => {
-  const items = () => itemsOf(p.shown.chars, p.shown.marks, p.shown.status, LineMarks.of(p.shown.chars, p.shown.lineStyles));
+  const items = () => itemsOf(p.shown);
   const actions = () => p.actions ?? noActions;
   onSettled(() => p.onDrawn?.());
   return (
@@ -219,8 +241,16 @@ export const TextRuns = (p: {
                 const status = run().status;
                 return status?.kind === "rejected" ? status.rejection : undefined;
               };
+              const gone = () => {
+                const status = run().status;
+                return status?.kind === "gone" && p.removedActions?.offered(status.removed) ? status.removed : undefined;
+              };
+              const text = () => <RunText text={run().text} status={run().status} level={run().level} editable={p.editable === true} />;
               return (
                 <Switch>
+                  <Match when={gone()}>
+                    {(removed) => <TextTip tip={p.removedActions?.content(removed())} compact>{text()}</TextTip>}
+                  </Match>
                   <Match when={rejection()}>
                     {(rejected) => (
                       <Rejected class={rejectedRemovalClass}
@@ -228,6 +258,7 @@ export const TextRuns = (p: {
                         rejection={rejected()}
                         actions={actions()}
                         status="rejected"
+                        level={run().level}
                       >
                         {run().text}
                       </Rejected>
@@ -239,12 +270,10 @@ export const TextRuns = (p: {
                       tip={p.tip(() => run().marks)}
                       pinnable={false}
                     >
-                      <RunText text={run().text} status={run().status} />
+                      {text()}
                     </TextTip>
                   </Match>
-                  <Match when={true}>
-                    <RunText text={run().text} status={run().status} />
-                  </Match>
+                  <Match when={true}>{text()}</Match>
                 </Switch>
               );
             }}

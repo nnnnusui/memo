@@ -4,7 +4,6 @@ import { createEffect, createSignal, getOwner, runWithOwner, Show, type Accessor
 import { cn } from "@/web/fn/cn";
 import { useReadOnly } from "@/web/fn/context/ReadOnly";
 import type { TextMark } from "@/web/notes/Referents";
-import type { EditStatus } from "@/web/text/EditStatus";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 import type { LineStyle } from "@/core/domain/editing/TextChunk";
 import { BubbleMenu } from "@/web/ui/bubbleMenu";
@@ -16,7 +15,7 @@ import type { StatusActions } from "@/web/ui/RejectionActions";
 import { selectionToolbarButtonClass, selectionToolbarClass } from "@/web/ui/toolbarClass";
 
 import { DomText, type TextSelectionOffsets } from "./domText";
-import { noLineStyles, noStatus, textBoxClass, TextRuns, type Shown } from "./TextRuns";
+import { noLineStyles, noStatus, textBoxClass, TextRuns, type Shown, type ShownStatus } from "./TextRuns";
 
 /** Of a pause in typing. */
 const idleCommitMs = 700;
@@ -55,11 +54,12 @@ const carry = (
 export function EditableText(props: {
   chars: readonly VisibleChar[];
   marks: readonly TextMark[];
-  status?: EditStatus | undefined;
+  status?: ShownStatus | undefined;
   actions?: StatusActions;
   placeholder?: string | undefined;
   /** By the line break that ends each line. */
   lineStyles?: Readonly<Record<string, LineStyle>> | undefined;
+  levelOf?: Shown["levelOf"];
   tip: (marks: Accessor<readonly TextMark[]>) => JSX.Element;
   onEdit: (base: readonly VisibleChar[], next: string) => void;
   onAnnotate: (from: VisibleChar, to: VisibleChar) => void;
@@ -101,7 +101,7 @@ export function EditableText(props: {
     if (!target) return;
     dispose?.();
     dispose = runWithOwner(owner, () =>
-      render(() => <TextRuns shown={shown()} tip={props.tip} actions={props.actions} onDrawn={onDrawn} />, target));
+      render(() => <TextRuns shown={shown()} tip={props.tip} actions={props.actions} editable onDrawn={onDrawn} />, target));
   };
 
   const annotate = (chars: readonly VisibleChar[], start: number, end: number) => {
@@ -116,11 +116,12 @@ export function EditableText(props: {
       marks: props.marks,
       status: props.status ?? noStatus,
       lineStyles: props.lineStyles ?? noLineStyles,
+      levelOf: props.levelOf,
       resync: resync(),
     }),
-    ({ chars, marks, status, lineStyles }) => {
+    ({ chars, marks, status, lineStyles, levelOf }) => {
       if (!element || base !== null) return;
-      const next = { chars, marks, status, lineStyles };
+      const next = { chars, marks, status, lineStyles, levelOf };
       const selection = DomText.selectionOf(element);
       if (!committed && !selection && dispose) {
         setShown(next);

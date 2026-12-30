@@ -29,4 +29,18 @@ const marksOf = (p: {
     .map((mark) => ({ ...mark, change: changeOf(mark.link) }));
 };
 
-export const AnnotationDiff = { marksOf };
+/**
+ * `marks` with how each differs from what `linkOf` has of it elsewhere: `missing` when that is `null`, and nothing while
+ * it is not known.
+ */
+const against = (
+  marks: readonly TextMark[],
+  linkOf: (link: LinkState) => LinkState | null | undefined,
+  missing: AnnotationChange,
+): TextMark[] => marks.map((mark) => {
+  const other = linkOf(mark.link);
+  if (other === null) return { ...mark, change: missing };
+  return other && !sameEnds(other, mark.link) ? { ...mark, change: "changed" } : mark;
+});
+
+export const AnnotationDiff = { marksOf, against };

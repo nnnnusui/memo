@@ -26,6 +26,14 @@ describe("the marks of the annotations of two times", () => {
     ]);
   });
 
+  it("tells of marks how they differ from what is known of them elsewhere", () => {
+    const [kept, unknown, changed, missing] = [link(), link(), link(), link()];
+    const others = new Map<string, LinkState | null>([[kept.id, kept], [changed.id, { ...changed, target: link().target }], [missing.id, null]]);
+    const marks = AnnotationDiff.marksOf({ before: undefined, after: [kept, unknown, changed, missing], chars });
+    expect(AnnotationDiff.against(marks, ({ id }) => others.get(id), "removed").map(({ change }) => change))
+      .toEqual([undefined, undefined, "changed", "removed"]);
+  });
+
   it("tells of no change without an earlier time", () => {
     const only = link();
     expect(changesOf(undefined, [only])).toEqual([[only.id, undefined]]);
