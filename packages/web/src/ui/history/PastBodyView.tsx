@@ -11,23 +11,24 @@ import { createChangeCount } from "@/web/fn/createChangeCount";
 import { syncLogger } from "@/web/logger";
 import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
+import type { RequestStatus } from "@/web/sync/HistoryFeed";
 import { TextDiff } from "@/web/text/TextDiff";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 
-import { bodyClass, headingDepth, sectionClass, textBlockClass } from "../document/BodyLayout";
+import { blockRowClass, bodyClass, headingDepth, repeatedSection, sectionClass, textBlockClass } from "../document/BodyLayout";
 import { noStatus, textBoxClass, TextRuns } from "../editable/TextRuns";
 import { ReferentTip } from "../ReferentTip";
 import { useAggregate } from "../subscription";
 import { useTextMarks } from "../useTextMarks";
 import { momentOf } from "./describeEntry";
-import type { ChosenEntry } from "./HistoryColumn";
-import { historyButtonClass, RequestNote, type RequestStatus } from "./RequestNote";
+import { useHistoryScope, type ChosenEntry } from "./HistoryScope";
+import { historyButtonClass, RequestNote } from "./RequestNote";
 
 type PastProps = {
   session: ClientSession;
   referent: ReferentId;
   entry: ChosenEntry;
-  /** Whether what the entry changed is marked. */
+  /** Whether what the entry changed is marked, in the body that it is of. */
   marked: boolean;
   depth: number;
   ancestors: readonly ReferentId[];
@@ -122,22 +123,47 @@ const PastText = (props: PastProps & { row: Row; block: Extract<Block, { kind: "
   );
 };
 
-/** By its name of the present, as its changes are in a history of its own. */
-const MaskedSection = (props: { session: ClientSession; row: Row; referent: ReferentId }) => {
+/** Masked, by its name of the present, until its history is in the list too. */
+const PastSection = (props: PastProps & { row: Row }) => {
+  const history = useHistoryScope();
   const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   useAggregate(() => ({ kind: "referent", id: props.referent }));
   const name = createMemo(() => (changeCount(), Referents.nameOfId(props.session, props.referent)) ?? "セクション");
+  const toggle = () => history.toggle(props.referent);
   return (
     <section class={cn(sectionClass, changeRailClass)}
       data-change={railOf(props.row)}
       aria-label={name()}
-      data-testid="masked-section"
+      data-testid="past-section"
     >
       <RailLabel row={props.row} />
-      <div class="col-start-2 p-2 bg-dim/10 rounded text-sm">
-        <p class="truncate">{name()}</p>
-        <p class="text-xs text-dim">セクションの内容は、この履歴に含まれません</p>
-      </div>
+      <Switch>
+        <Match when={props.ancestors.includes(props.referent)}>
+          <p class="col-start-2 text-sm text-dim">{repeatedSection}</p>
+        </Match>
+        <Match when={history.has(props.referent)}>
+          <div class={blockRowClass}>
+            <button class={cn(historyButtonClass, "justify-self-end col-start-2")}
+              type="button"
+              aria-expanded="true"
+              onClick={toggle}
+            >
+              セクションを隠す
+            </button>
+            <PastBlocks {...props} depth={props.depth + 1} />
+          </div>
+        </Match>
+        <Match when={true}>
+          <button class="col-start-2 min-w-0 p-2 bg-dim/10 hover:bg-dim/20 rounded text-left text-sm"
+            type="button"
+            aria-expanded="false"
+            onClick={toggle}
+          >
+            <span class="block truncate">{name()}</span>
+            <span class="block text-xs text-dim">押すと、この時点の内容と履歴を表示します</span>
+          </button>
+        </Match>
+      </Switch>
     </section>
   );
 };
@@ -152,7 +178,11 @@ const PastBlocks = (props: PastProps) => {
     asked = -1;
   });
 
-  const request = () => ({ document: Details.of(props.referent), at: props.entry.ended, since: props.marked ? props.entry.began : undefined });
+  const request = () => ({
+    document: Details.of(props.referent),
+    at: props.entry.ended,
+    since: props.entry.referent === props.referent && props.marked ? props.entry.began : undefined,
+  });
   const load = async ({ document, at, since }: ReturnType<typeof request>) => {
     const own = ++asked;
     setRead((shown) => ({ ...shown, status: "loading" }));
@@ -205,7 +235,7 @@ const PastBlocks = (props: PastProps) => {
                       {(text) => <PastText {...props} row={row()} block={text()} />}
                     </Match>
                     <Match when={row().block.kind === "embed" ? row().block as Extract<Block, { kind: "embed" }> : undefined}>
-                      {(embed) => <MaskedSection session={props.session} row={row()} referent={embed().referent} />}
+                      {(embed) => <PastSection {...props} row={row()} referent={embed().referent} ancestors={[...props.ancestors, props.referent]} />}
                     </Match>
                   </Switch>
                 </>
@@ -218,8 +248,8 @@ const PastBlocks = (props: PastProps) => {
   );
 };
 
-/** `onLeave` is for showing the present again. */
-export const PastBodyView = (props: Omit<PastProps, "marked"> & { onLeave: () => void }) => {
+export const PastBodyView = (props: Omit<PastProps, "marked">) => {
+  const history = useHistoryScope();
   const [marked, setMarked] = createSignal(true);
   return (
     <>
@@ -236,7 +266,7 @@ export const PastBodyView = (props: Omit<PastProps, "marked"> & { onLeave: () =>
         </button>
         <button class={historyButtonClass}
           type="button"
-          onClick={() => props.onLeave()}
+          onClick={() => history.choose(undefined)}
         >
           最新に戻る
         </button>

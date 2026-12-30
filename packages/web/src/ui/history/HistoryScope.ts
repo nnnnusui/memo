@@ -1,0 +1,48 @@
+import { createContext, createMemo, createSignal, useContext } from "solid-js";
+
+import type { ReferentId } from "@/core/domain/id";
+import type { HistoryEntry } from "@/core/domain/readModel/History";
+
+/** An entry of the history of `referent`. */
+export type ChosenEntry = Pick<HistoryEntry, "began" | "ended"> & { referent: ReferentId };
+
+/** The list of histories beside a body, which can hold those of the sections in it too. */
+export type HistoryScope = {
+  /** Whose histories are in the list, which is closed while there are none. */
+  bodies: () => readonly ReferentId[];
+  has: (referent: ReferentId) => boolean;
+  /** Taking the outermost body out closes the list. */
+  toggle: (referent: ReferentId) => void;
+  close: () => void;
+  /** The bodies in the list show as of this entry. `undefined` for the present. */
+  chosen: () => ChosenEntry | undefined;
+  choose: (entry: ChosenEntry | undefined) => void;
+};
+
+export const HistoryScopeContext = createContext<HistoryScope>();
+
+export const useHistoryScope = (): HistoryScope => useContext(HistoryScopeContext);
+
+type Shown = { root: ReferentId; bodies: readonly ReferentId[]; chosen?: ChosenEntry | undefined };
+
+/** `root` is the outermost body. A list that is open goes on to the next one. */
+export const createHistoryScope = (root: () => ReferentId): HistoryScope => {
+  const [stored, setStored] = createSignal<Shown>();
+  const shown = createMemo((): Shown | undefined => {
+    const current = stored();
+    return current && (current.root === root() ? current : { root: root(), bodies: [root()] });
+  });
+  const bodies = createMemo(() => shown()?.bodies ?? []);
+  const has = (referent: ReferentId) => bodies().includes(referent);
+  const close = () => setStored(undefined);
+  return {
+    bodies, has, close,
+    toggle: (referent) => {
+      const rest = bodies().filter((id) => id !== referent);
+      if (has(referent) && (referent === root() || rest.length === 0)) close();
+      else setStored({ root: root(), bodies: has(referent) ? rest : [...rest, referent], chosen: shown()?.chosen });
+    },
+    chosen: () => shown()?.chosen,
+    choose: (chosen) => setStored({ root: root(), bodies: bodies(), chosen }),
+  };
+};

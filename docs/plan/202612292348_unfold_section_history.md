@@ -33,22 +33,22 @@ that list, and keep the list up to date while it is open. This opens up what
 1. [x] Add an event to the entries of a history by the rule that joins them, and tell what a page covers.
 2. [x] Let the client session tell what arrives, and keep a history up to date with it.
 3. [x] Put the histories of several bodies in one list.
-4. [ ] The list with the present first, sections unfolded in the past body, and the detail view.
+4. [x] The list with the present first, sections unfolded in the past body, and the detail view.
 5. [ ] The glossary, the architecture, the requirements and the TODO.
 
 ## Test Cases
 
 | ID | Procedure | Expected | Result |
 | --- | --- | --- | --- |
-| T1 | Read a history at any point of a scenario, then add the rest event by event | The same entries as reading it at the end | |
-| T2 | With a list open, edit as this client and as another | The entries appear without a request | |
-| T3 | Go offline, edit elsewhere, and come back; add a text block elsewhere | The list has all of it | |
-| T4 | Put two histories together, one of them read further than the other | In the order of time, up to where both are read | |
-| T5 | In the browser, unfold a section in a past memo, choose one of its entries, and hide it | Its entries and its body come and go; only the body of the entry is marked | |
-| T6 | In the browser, press the row of the present | The present shows, and can be edited | |
-| T7 | In the browser, edit while the list is open | A new entry shows, or the last one grows, without `POST /history` | |
-| T8 | In the detail view, unfold a section | As in the memo | |
-| T9 | `pnpm lint`, `pnpm test`, `pnpm test:lint-plugins`, `pnpm test:e2e` | All pass | |
+| T1 | Read a history at any point of a scenario, then add the rest event by event | The same entries as reading it at the end | Pass (step 1, `History.spec.ts`) |
+| T2 | With a list open, edit as this client and as another | The entries appear without a request | Pass (step 2, `HistoryFeed.spec.ts`) |
+| T3 | Go offline, edit elsewhere, and come back; add a text block elsewhere | The list has all of it | Pass (step 2, `HistoryFeed.spec.ts`) |
+| T4 | Put two histories together, one of them read further than the other | In the order of time, up to where both are read | Pass (step 3, `mergeHistories.spec.ts`) |
+| T5 | In the browser, unfold a section in a past memo, choose one of its entries, and hide it | Its entries and its body come and go; only the body of the entry is marked | Pass (step 4, `history.e2e.ts`) |
+| T6 | In the browser, press the row of the present | The present shows, and can be edited | Pass (step 4, `history.e2e.ts`) |
+| T7 | In the browser, edit while the list is open | A new entry shows, or the last one grows, without `POST /history` | Pass (step 4, `history.e2e.ts`). A text block that is new to the client may cost one request, as its state comes in place of its events |
+| T8 | In the detail view, unfold a section | As in the memo | Pass (step 4, `history.e2e.ts`) |
+| T9 | `pnpm lint`, `pnpm test`, `pnpm test:lint-plugins`, `pnpm test:e2e` | All pass | Pass (step 5): 487 unit, 59 plugin and 70 browser tests. `gets every event once it recovers` of `durableObjects.spec.ts`, which this leaves alone, ran out of time once beside the browser tests, and passed without them |
 
 ## Pending Checks
 
