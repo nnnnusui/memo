@@ -147,6 +147,7 @@ What each term of this project means, and the text it is shown with on screen. A
 | Status-only | | Shown in the text only for a status, and not part of it | |
 | Block toolbar | ブロックの操作 | The toolbar on a block that holds the focus, on how it stands in its body or for restoring it from a diff | `BlockToolbar` |
 | Bubble menu | 選択範囲の操作 | The toolbar over a selection | |
+| Focus tree | | Which part of the page holds the focus, where a popover belongs to the part that opens it | `createFocusTree` |
 | Annotate panel | | The choices for annotating a selection | |
 | Detail view | | All there is of one referent | `ReferentDetail` |
 | Relation map | 関係性マップ | The relation edges of a workspace as a graph | |

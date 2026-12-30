@@ -6,8 +6,7 @@ Remaining work: what comes next, in its order, then the rest grouped by area: fe
 
 Each has a plan and a pull request of its own.
 
-1. Reaching the popovers from the keyboard: the toolbars of a block and of a section, such as for adding a text before it, and what restores from a diff. Decide the key that moves the focus into the nearest open one, such as Alt or Alt+F10, and that Escape brings it back.
-2. The present and a past body side by side, switched to in the history column, with the same blocks and lines level with each other as they are scrolled.
+1. The present and a past body side by side, switched to in the history column, with the same blocks and lines level with each other as they are scrolled.
 
 ## Feature
 
@@ -28,6 +27,8 @@ Each has a plan and a pull request of its own.
 
 ## UX
 
+- Reaching from the keyboard what shows by pointing at a text being edited, such as the details of an annotation or the actions on a rejected edit.
+- Keeping a place for the focus once a restored text or block takes away what held it.
 - Switching between a view mode and an edit mode.
 - Undo and redo through the model in the editable view, whose browser undo is off.
 
