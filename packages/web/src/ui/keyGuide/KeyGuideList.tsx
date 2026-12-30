@@ -13,7 +13,7 @@ const Guides = (p: { guides: readonly Guide[] }) => (
         {(guide) => (
           <li class="flex items-center gap-2">
             <span class="w-20 flex justify-end gap-0.5">
-              <For each={guide().trigger.split("+")}>
+              <For each={guide().trigger.split(/\+|(?=\/)|(?<=\/)/)}>
                 {(key) => (
                   <kbd class={cn(
                     "min-w-5",

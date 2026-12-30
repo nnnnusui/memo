@@ -1,6 +1,7 @@
-import { createContext, createSignal, omit, type ParentProps } from "solid-js";
+import { createContext, createEffect, createSignal, omit, type ParentProps } from "solid-js";
 
 import { chainDomEventHandler } from "@/web/fn/chainDomEventHandler";
+import { bindKeys } from "@/web/ui/keyGuide";
 import { Polymorphic, type PolymorphicAs, type PolymorphicProps } from "@/web/ui/render/Polymorphic";
 
 import { nextItem } from "./nextItem";
@@ -23,7 +24,9 @@ export const Root = <As extends PolymorphicAs = "div">(p: PolymorphicProps<As, P
   const wrappedProps = omit(p, "as", "orientation");
   const items = new Set<RovingItem>();
   const [active, setActive] = createSignal<RovingItem | undefined>(undefined, { ownedWrite: true });
-  const [focused, setFocused] = createSignal(false, { ownedWrite: true });
+  /** The element of the group, while it has the focus itself. */
+  const [group, setGroup] = createSignal<HTMLElement | undefined>(undefined, { ownedWrite: true });
+  const focused = () => group() !== undefined;
   const orientation = () => p.orientation ?? "horizontal";
 
   /** Those that can be used, in the order of the page. */
@@ -40,24 +43,30 @@ export const Root = <As extends PolymorphicAs = "div">(p: PolymorphicProps<As, P
   };
 
   const onFocus = chainDomEventHandler((event: FocusEvent) => {
-    if (event.target !== event.currentTarget) return;
-    setFocused(true);
+    const { target } = event;
+    if (target !== event.currentTarget || !(target instanceof HTMLElement)) return;
+    setGroup(() => target);
     settle();
   }, [() => wrappedProps.onFocus]);
-  const onBlur = chainDomEventHandler(() => setFocused(false), [() => wrappedProps.onBlur]);
-  const onKeyDown = chainDomEventHandler((event: KeyboardEvent) => {
-    if (event.target !== event.currentTarget || event.ctrlKey || event.altKey || event.metaKey) return;
-    if (event.key === "Enter" || event.key === " ") {
-      // One held since before the group had the focus clicks nothing.
-      if (!event.repeat) settle()?.element.click();
-    } else {
-      const next = nextItem(usable(), active(), event.key, orientation());
-      if (!next) return;
-      setActive(() => next);
-    }
-    event.preventDefault();
-    event.stopPropagation();
-  }, [() => wrappedProps.onKeyDown]);
+  const onBlur = chainDomEventHandler(() => setGroup(undefined), [() => wrappedProps.onBlur]);
+  createEffect(() => ({ element: group(), along: orientation() }), ({ element, along }) => element && bindKeys(element, [
+    {
+      trigger: along === "horizontal" ? "←→" : "↑↓",
+      guide: () => (usable().length > 1 ? "項目を選ぶ" : undefined),
+      run: (event) => {
+        const next = nextItem(usable(), active(), event.key, along);
+        if (next) setActive(() => next);
+      },
+    },
+    {
+      trigger: "Enter/Space",
+      guide: () => (usable().length > 0 ? "選んだ項目を実行" : undefined),
+      run: (event) => {
+        // One held since before the group had the focus clicks nothing.
+        if (!event.repeat) settle()?.element.click();
+      },
+    },
+  ]));
 
   return (
     <RovingFocusContext
@@ -82,7 +91,6 @@ export const Root = <As extends PolymorphicAs = "div">(p: PolymorphicProps<As, P
         aria-activedescendant={focused() ? active()?.element.id : undefined}
         onFocus={onFocus}
         onBlur={onBlur}
-        onKeyDown={onKeyDown}
       />
     </RovingFocusContext>
   );

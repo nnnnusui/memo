@@ -19,6 +19,11 @@ describe("matches", () => {
     expect(matches("Ctrl+.", event("."))).toBe(false);
   });
 
+  it("takes any of the keys that do the same", () => {
+    expect(["Enter", " "].map((key) => matches("Enter/Space", event(key)))).toEqual([true, true]);
+    expect(["ArrowLeft", "ArrowUp"].map((key) => matches("←→", event(key)))).toEqual([true, false]);
+  });
+
   it("takes no key for what only the browser acts on", () => {
     expect(matches("Shift+←→", event("ArrowLeft", { shiftKey: true }))).toBe(false);
   });

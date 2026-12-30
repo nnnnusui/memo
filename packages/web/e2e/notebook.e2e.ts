@@ -462,7 +462,7 @@ test("the guides tell what the keys do at the caret, and follow the focus into a
 
   // The text is under the pointer, and no longer edited.
   await page.keyboard.press("Control+.");
-  await expect(guides).toHaveText(["Tab元の位置に戻る", "ShiftTab元の位置に戻る", "Esc元の位置に戻る", "クリック編集する"]);
+  await expect(guides).toHaveText(["Tab元の位置に戻る", "ShiftTab元の位置に戻る", "Esc元の位置に戻る", "←→項目を選ぶ", "Enter/Space選んだ項目を実行", "クリック編集する"]);
 
   await page.keyboard.press("Escape");
   await selectText(n.editor, "Event");
@@ -514,4 +514,17 @@ test("the guides tell of Backspace only in an empty text", async ({ page }) => {
   await expect(remove).toHaveText("Backspace空のブロックを削除");
   await page.keyboard.type("字");
   await expect(remove).toHaveCount(0);
+});
+
+test("the end of a text scrolls clear of the list of guides", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 400 });
+  const n = notebook(page);
+  await n.editor.click();
+  await page.keyboard.press("ControlOrMeta+End");
+  for (let line = 0; line < 12; line++) await page.keyboard.press("Enter");
+  await n.editor.hover();
+  await page.mouse.wheel(0, 5000);
+  const bottomOf = async () => (await n.memo.boundingBox().then((box) => box!.y + box!.height));
+  const list = await page.getByRole("region", { name: "操作ガイド" }).boundingBox();
+  await expect.poll(bottomOf).toBeLessThanOrEqual(Math.max(list!.y, 200) + 1);
 });
