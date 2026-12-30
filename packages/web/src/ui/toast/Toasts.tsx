@@ -5,6 +5,7 @@ import { cn } from "@/web/fn/cn";
 import { Icon } from "@/web/ui/icon";
 import { Scroll } from "@/web/ui/scroll";
 import { notificationIcon } from "@/web/ui/icon/names";
+import popIn from "@/web/ui/popIn.module.css";
 
 /** From when the last toast arrives or they are left. */
 const toastMs = 8000;
@@ -44,16 +45,7 @@ type Shown = Toast & { id: number };
  * element folded and spread, and a press on it that spreads the stack still reaches it.
  */
 const ToastItem = (props: { toast: Shown; folded: boolean }) => (
-  <li
-    class={cn(
-      "relative w-56",
-      "p-2",
-      "data-[folded]:hidden",
-      surface,
-      "motion-safe:animate-pop-in",
-      "flex flex-col gap-0.5",
-      "text-[0.625rem] text-main",
-    )}
+  <li class={cn("relative w-56 p-2 data-[folded]:hidden", surface, popIn.popIn, "flex flex-col gap-0.5 text-[0.625rem] text-main")}
     role="status"
     data-folded={props.folded}
   >

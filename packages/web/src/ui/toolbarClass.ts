@@ -1,3 +1,5 @@
+import popIn from "./popIn.module.css";
+
 /** Of a `RovingFocus`, whose items show only which one is active. */
 export const focusedGroupClass = "outline-0 outline-main focus:outline-2 focus:outline-offset-1";
 
@@ -11,7 +13,8 @@ export const toolbarClass = [
 /** Inverted colors and a short pop-in have it noticed when it appears over the text. */
 export const selectionToolbarClass = [
   focusedGroupClass,
-  "bg-main shadow-lg shadow-black/50 rounded-lg motion-safe:animate-pop-in",
+  "bg-main shadow-lg shadow-black/50 rounded-lg",
+  popIn.popIn,
   "flex items-center gap-0.5",
   "text-[var(--color-base)]",
   "data-[side=bottom]:[--pop-in-from:-4px]",
