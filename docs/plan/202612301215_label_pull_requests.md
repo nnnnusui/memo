@@ -18,7 +18,7 @@ GitHub orders the labels of an item by the letters of their names, whatever emoj
 ## Steps
 
 1. [x] The labels that commits lead to, and the script that gives them.
-2. [ ] The workflow that runs it.
+2. [x] The workflow that runs it.
 3. [ ] The label of what `plan-branch` makes.
 4. [ ] The labels on GitHub, and on the pull requests and issues there are.
 
