@@ -3,6 +3,7 @@ import { createSignal, type ParentProps } from "solid-js";
 
 import { placeAboveStart } from "@/web/fn/place";
 import { Popover } from "@/web/ui/popover";
+import { toolbarClass } from "@/web/ui/toolbarClass";
 
 /** Tells a block from one inside it. */
 const blockAttribute = "data-block";
@@ -16,15 +17,13 @@ const inOwnBlock = (block: HTMLElement, target: EventTarget | null): boolean =>
  * at a time. Pressing in it keeps the focus and the caret where they are. `focusable` is for a block with nothing of
  * its own to focus, such as an embed.
  * @example
- *   <BlockToolbar enabled toolbarClass={structureToolbarClass} actions={<button type="button">見出し</button>}><TextChunkView ... /></BlockToolbar>
+ *   <BlockToolbar enabled actions={<button type="button">見出し</button>}><TextChunkView ... /></BlockToolbar>
  */
 export const BlockToolbar = (p: ParentProps<{
   actions: JSX.Element;
   /** Whether the toolbar may show, such as while the body is written. */
   enabled: boolean;
   focusable?: boolean;
-  /** By what the actions are on: `structureToolbarClass` or `contentToolbarClass`. */
-  toolbarClass: string;
   class?: string;
 }> & Record<`data-${string}`, string | number | undefined>) => {
   const [focused, setFocused] = createSignal(false, { ownedWrite: true });
@@ -57,7 +56,7 @@ export const BlockToolbar = (p: ParentProps<{
         {p.children}
       </div>
       <Popover.Content
-        class={p.toolbarClass}
+        class={toolbarClass}
         anchor={anchor()}
         place={placeAboveStart}
         gap={4}

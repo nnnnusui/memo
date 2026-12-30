@@ -145,9 +145,8 @@ What each term of this project means, and the text it is shown with on screen. A
 | Text mark | | An annotation as shown on the text | |
 | Edit status | | Whether the client's own edit is pending or rejected, shown in the text | |
 | Status-only | | Shown in the text only for a status, and not part of it | |
-| Structure toolbar | ブロックの操作 | The toolbar on how a block stands in its body | `structureToolbarClass` |
-| Content toolbar | | A toolbar on content itself, such as a selection or what a diff shows as removed | `contentToolbarClass` |
-| Bubble menu | | The toolbar over a selection | |
+| Block toolbar | ブロックの操作 | The toolbar on a block that holds the focus, on how it stands in its body or for restoring it from a diff | `BlockToolbar` |
+| Bubble menu | 選択範囲の操作 | The toolbar over a selection | |
 | Annotate panel | | The choices for annotating a selection | |
 | Detail view | | All there is of one referent | `ReferentDetail` |
 | Relation map | 関係性マップ | The relation edges of a workspace as a graph | |

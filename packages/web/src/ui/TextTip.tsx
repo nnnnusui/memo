@@ -2,10 +2,8 @@ import type { JSX } from "@solidjs/web";
 import { createSignal, onCleanup, Show, type ParentProps } from "solid-js";
 
 import { cn } from "@/web/fn/cn";
-import { placeAboveEnd } from "@/web/fn/place";
 
 import { Popover } from "./popover";
-import { contentToolbarClass } from "./toolbarClass";
 
 /** Lets the pointer move between the text and the tooltip. */
 const leaveDelayMs = 150;
@@ -16,8 +14,7 @@ const leaveDelayMs = 150;
  * leaves, as it does to a select's options.
  *
  * `pinnable={false}` is for text being edited, where a click places the caret and keys edit: the text then takes no
- * focus, clicks or keys of its own. `compact` is for a tooltip of icon buttons that fill it. `toolbar`, by the name it is
- * given, is for actions on the text itself, and looks as the one on a selection does.
+ * focus, clicks or keys of its own. `compact` is for a tooltip of icon buttons that fill it.
  * @example
  *   <TextTip tip={<p>Building state from a sequence of events.</p>}>Event Sourcing</TextTip>
  */
@@ -28,7 +25,6 @@ export const TextTip = (p: ParentProps<{
   state?: string | undefined;
   pinnable?: boolean;
   compact?: boolean;
-  toolbar?: string;
 }>) => {
   const pinnable = () => p.pinnable ?? true;
   const [pinned, setPinned] = createSignal(false, { ownedWrite: true });
@@ -95,48 +91,30 @@ export const TextTip = (p: ParentProps<{
       >
         {p.children}
       </span>
-      <Show when={p.toolbar}
-        fallback={(
-          <Popover.Content
-            class={cn(
-              "select-text cursor-text",
-              "max-w-80",
-              "data-[compact]:p-0 px-2 py-1 bg-base shadow-xl border border-main/30 rounded",
-              "data-[compact]:rounded-lg",
-              "data-[compact]:overflow-hidden",
-              "text-sm text-main",
-            )}
-            data-compact={p.compact}
-            anchor={anchor()}
-            gap={p.compact ? 4 : 6}
-            takeFocus={false}
-            role="tooltip"
-            {...held}
-          >
-            <Show when={!p.compact}>
-              <Popover.Arrow class={cn(
-                "bg-base data-[side=bottom]:border-l data-[side=bottom]:border-t data-[side=top]:border-r",
-                "data-[side=top]:border-b border-main/30",
-              )} />
-            </Show>
-            {p.tip}
-          </Popover.Content>
+      <Popover.Content
+        class={cn(
+          "select-text cursor-text",
+          "max-w-80",
+          "data-[compact]:p-0 px-2 py-1 bg-base shadow-xl border border-main/30 rounded",
+          "data-[compact]:rounded-lg",
+          "data-[compact]:overflow-hidden",
+          "text-sm text-main",
         )}
+        data-compact={p.compact}
+        anchor={anchor()}
+        gap={p.compact ? 4 : 6}
+        takeFocus={false}
+        role="tooltip"
+        {...held}
       >
-        {(label) => (
-          <Popover.Content class={contentToolbarClass}
-            anchor={anchor()}
-            place={placeAboveEnd}
-            gap={6}
-            takeFocus={false}
-            role="toolbar"
-            aria-label={label()}
-            {...held}
-          >
-            {p.tip}
-          </Popover.Content>
-        )}
-      </Show>
+        <Show when={!p.compact}>
+          <Popover.Arrow class={cn(
+            "bg-base data-[side=bottom]:border-l data-[side=bottom]:border-t data-[side=top]:border-r",
+            "data-[side=top]:border-b border-main/30",
+          )} />
+        </Show>
+        {p.tip}
+      </Popover.Content>
     </Popover>
   );
 };

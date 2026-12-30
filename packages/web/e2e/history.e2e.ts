@@ -400,14 +400,14 @@ test("what an entry removed comes back from the diff, and is offered only while 
   /** Selects a block by its rail. */
   const select = (block: Locator) => block.click({ position: { x: 1, y: 3 } });
   const [removedBlock, removedSection] = [past.nth(1), memo.getByTestId("past-section")];
-  const lookOf = (toolbar: Locator) => toolbar.evaluate((element) => getComputedStyle(element).backgroundColor);
+  const colorOf = (popover: Locator) => popover.evaluate((element) => getComputedStyle(element).backgroundColor);
   await expect(removed).toHaveText("買い物");
   await expect(restore("ブロック")).toHaveCount(0);
   await select(removedBlock);
   await expect(restore("ブロック")).toBeVisible();
-  const look = await lookOf(page.getByRole("toolbar", { name: "ブロックの操作" }));
+  const color = await colorOf(page.getByRole("toolbar", { name: "ブロックの操作" }));
   await removed.hover();
-  expect(await lookOf(page.getByRole("toolbar", { name: "削除されたテキストの操作" }))).toBe(look);
+  expect(await colorOf(page.getByRole("tooltip").filter({ has: restore("テキスト") }))).toBe(color);
 
   await page.getByRole("button", { name: "メモ帳の編集を終える" }).click();
   await select(removedBlock);
