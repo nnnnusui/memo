@@ -422,11 +422,11 @@ test("what an entry removed comes back from the diff, and is offered only while 
   await page.getByRole("button", { name: "メモ帳を編集" }).click();
 
   await removedBlock.focus();
-  await page.keyboard.press("Alt+F10");
+  await page.keyboard.press("Control+.");
   await expect(restore("ブロック")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(removedBlock).toBeFocused();
-  await page.keyboard.press("Alt+F10");
+  await page.keyboard.press("Control+.");
   await page.keyboard.press("Enter");
   await expect(restore("ブロック")).toHaveCount(0);
   await select(removedSection);
@@ -434,7 +434,7 @@ test("what an entry removed comes back from the diff, and is offered only while 
   await expect(restore("セクション")).toHaveCount(0);
   await removed.locator("..").focus();
   await page.keyboard.press("Enter");
-  await page.keyboard.press("Alt+F10");
+  await page.keyboard.press("Control+.");
   await expect(restore("テキスト")).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(restore("テキスト")).toHaveCount(0);
