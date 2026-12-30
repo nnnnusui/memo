@@ -1,9 +1,12 @@
 /** `files` are the paths that the commit changed. */
 export type Commit = { message: string; files: readonly string[] };
 
-/** Named by a prefix of `.gitmessage`, but for the feature, whose commits have none. GitHub shows the emoji. */
+/**
+ * Named by a prefix of `.gitmessage`, but for the feature, whose commits have none. GitHub shows the emoji, and orders
+ * the labels by name, where `- ` comes first.
+ */
 export const labels = {
-  feature: ":sparkles:",
+  feature: "- :sparkles:",
   design: ":lipstick:",
   refactor: ":recycle:",
   test: ":test_tube:",
@@ -44,8 +47,8 @@ const isDocument = (file: string): boolean => file.endsWith(".md");
  * other files is told. Documents are told only where there is nothing else, as every feature brings some.
  * @example
  *   // A feature changed a.ts and b.ts
- *   labelsOf([feature, { message: ":lipstick: …", files: ["a.ts"] }]); // [":sparkles:"]
- *   labelsOf([feature, { message: ":lipstick: …", files: ["a.ts", "c.ts"] }]); // [":sparkles:", ":lipstick:"]
+ *   labelsOf([feature, { message: ":lipstick: …", files: ["a.ts"] }]); // ["- :sparkles:"]
+ *   labelsOf([feature, { message: ":lipstick: …", files: ["a.ts", "c.ts"] }]); // ["- :sparkles:", ":lipstick:"]
  */
 export const labelsOf = (commits: readonly Commit[]): Label[] => {
   const labeled = commits.map((commit) => ({ label: labelOf(commit), files: commit.files }));

@@ -11,9 +11,8 @@ Have the lists of pull requests and issues tell at a glance what each is about, 
 - **Documents are told only where there is nothing else,** as every branch brings some.
 - **A pull request gives its labels to the issues that it closes,** as the words to search for are in the issue. There they are only added, and never taken off.
 - **The script is apart from the workflow,** so that it is tested, and run by hand for a pull request that is merged already.
-- **`plan-branch` gives the label `🤖plan` itself,** as nearly every commit names an AI. The skill is changed in its source, and installed from there.
-
-GitHub orders the labels of an item by the letters of their names, whatever emoji and signs are in them, and has no setting for it. The order wanted, the agent first and then the feature, is given up for names without text.
+- **`plan-branch` gives the label `- :robot:plan` itself,** as nearly every commit names an AI. The skill is changed in its source, and installed from there.
+- **The labels of the agent and of the feature begin with `- `,** as GitHub orders the labels of an item by their names and has no setting for it. The agent comes first, then the feature, then the others.
 
 ## Steps
 
