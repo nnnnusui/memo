@@ -25,7 +25,9 @@ import { useHistoryScope, type ChosenEntry } from "./HistoryScope";
 import { RequestNote } from "./RequestNote";
 import { IconButton } from "../IconButton";
 import { iconButtonClass } from "../iconButtonClass";
-import { hideIcon, showChangesIcon } from "../icon/names";
+import { hideIcon } from "../icon/names";
+
+const textButtonClass = "px-2 py-0.5 border border-dim/40 rounded text-xs text-dim hover:text-main";
 
 type PastProps = {
   session: ClientSession;
@@ -259,13 +261,14 @@ export const PastBodyView = (props: Omit<PastProps, "marked">) => {
         role="status"
       >
         {momentOf(new Date(props.entry.ended))} 時点の本文
-        <IconButton class={iconButtonClass}
-          icon={showChangesIcon}
-          label="変更箇所を表示"
+        <button class={cn(textButtonClass, "aria-pressed:border-link/60 aria-pressed:text-link")}
+          type="button"
           aria-pressed={marked() ? "true" : "false"}
-          onApply={() => setMarked(!marked())}
-        />
-        <button class="px-2 py-0.5 border border-dim/40 rounded text-xs text-dim hover:text-main"
+          onClick={() => setMarked(!marked())}
+        >
+          差分を表示
+        </button>
+        <button class={textButtonClass}
           type="button"
           onClick={() => history.choose(undefined)}
         >

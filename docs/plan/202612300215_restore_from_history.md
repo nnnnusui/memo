@@ -43,7 +43,7 @@ restored all the same, once a command brings one.
 
 ## Steps
 
-1. [ ] The button 「差分を表示」.
+1. [x] The button 「差分を表示」.
 2. [ ] The commands that restore text, a referent and a link.
 3. [ ] The links that a text chunk ever had, in the history and in a past body, in memory and on Durable Objects.
 4. [ ] The open history follows the links, and an entry tells of them.
@@ -64,7 +64,7 @@ restored all the same, once a command brings one.
 | T7 | In the browser, choose an entry that annotated a text, then one that deleted the annotation | Marked as added, then as removed, and told in words | |
 | T8 | In the browser, restore removed text, a removed block, a removed section and a removed annotation | Each is back in the present, and is no longer offered | |
 | T9 | In the browser, show an entry while the body is only read | Nothing is offered to restore | |
-| T10 | In the browser, press 「差分を表示」 | The marks hide and show | |
+| T10 | In the browser, press 「差分を表示」 | The marks hide and show | Pass (`history.e2e.ts`) |
 | T11 | `pnpm lint`, `pnpm test`, `pnpm test:lint-plugins`, `pnpm test:e2e` | All pass | |
 
 ## Pending Checks

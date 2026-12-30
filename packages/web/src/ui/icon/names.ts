@@ -40,8 +40,6 @@ export const headingIcon = "lucide:heading";
 
 export const takeOutIcon = "lucide:unlink";
 
-export const showChangesIcon = "lucide:diff";
-
 export const hideIcon = "mdi:eye-off-outline";
 
 export const showOlderIcon = "mdi:chevron-down";
