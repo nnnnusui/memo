@@ -34,7 +34,3 @@ Show which keys and presses do something right now, collected from where the foc
 | 5 | Put the caret in an empty text that Backspace removes | Backspace is told | Passed |
 | 6 | Go into a toolbar by Ctrl+. | The arrow keys along it, and the keys that act on the item chosen, are told | Passed |
 | 7 | Scroll a text longer than the page to its end | Its end is clear of the list | Passed |
-
-## Pending Checks
-
-- Whether the fade-in of the key at the toolbar fits: hold Ctrl in a text and on a selection.
