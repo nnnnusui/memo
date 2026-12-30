@@ -44,7 +44,7 @@ restored all the same, once a command brings one.
 ## Steps
 
 1. [x] The button 「差分を表示」.
-2. [ ] The commands that restore text, a referent and a link.
+2. [x] The commands that restore text, a referent and a link.
 3. [ ] The links that a text chunk ever had, in the history and in a past body, in memory and on Durable Objects.
 4. [ ] The open history follows the links, and an entry tells of them.
 5. [ ] The annotations of a past body, and the marks on those added and removed.
@@ -55,9 +55,9 @@ restored all the same, once a command brings one.
 
 | ID | Procedure | Expected | Result |
 | --- | --- | --- | --- |
-| T1 | Restore removed characters among some that are visible or moved out | Only the removed ones come back, in their places | |
-| T2 | Restore a deleted referent and a deleted link, and one that is not deleted | They are as before; refused | |
-| T3 | Restore as an actor who may not write there | Refused | |
+| T1 | Restore removed characters among some that are visible or moved out | Only the removed ones come back, in their places | Pass (`Placement.spec.ts`) |
+| T2 | Restore a deleted referent and a deleted link, and one that is not deleted | They are as before; refused | Pass (core specs) |
+| T3 | Restore as an actor who may not write there | Refused | Pass (core specs) |
 | T4 | Annotate, delete the annotation, then read the history and the body at each time, on both servers | An entry covers the link; the annotation is there only in between | |
 | T5 | Read as an actor who may not read the link | It is left out | |
 | T6 | Annotate and delete an annotation while the history is open | The entries are those that the server answers | |

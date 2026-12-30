@@ -22,8 +22,8 @@ export type TextChunkState = {
   lineStyles: Readonly<Record<string, LineStyle>>;
 };
 
-/** `notVisible`: a line is styled by a visible character only. */
-export type TextChunkError = PlacementError | { kind: "emptyText" } | { kind: "notVisible" } | { kind: "notStyled" };
+/** `notVisible`: a line is styled by a visible character only. `notRemoved`: there is nothing to restore. */
+export type TextChunkError = PlacementError | { kind: "emptyText" } | { kind: "notVisible" } | { kind: "notStyled" } | { kind: "notRemoved" };
 
 /** For a change that `handle` has validated, so it cannot fail here. */
 const applied = (state: TextChunkState, result: PlacementResult): TextChunkState => {
@@ -47,6 +47,7 @@ const Absent = DomainEntity.on<undefined>()(({ apply }) => ({
 
 type WritePayload = { piece: Piece; after: CharRef | null };
 type RangePayload = { from: CharRef; to: CharRef };
+type RestorePayload = { spans: Span[] };
 type MovePayload = { from: CharRef; to: CharRef; after: CharRef | null };
 type BeginMoveOutPayload = { moveId: MoveId; from: CharRef; to: CharRef; target: TextChunkId; after: CharRef | null };
 type MoveOutBegunPayload = {
@@ -77,6 +78,8 @@ const Present = DomainEntity.on<TextChunkState>()(({ apply }) => ({
     applied(state, Placement.insertAfter(state.placement, event.payload.after, [Piece.span(event.payload.piece)]))),
   rangeRemoved: apply<RangePayload>(({ state, event }) =>
     applied(state, Placement.remove(state.placement, event.payload.from, event.payload.to))),
+  rangeRestored: apply<RestorePayload>(({ state, event }) =>
+    ({ ...state, placement: Placement.restore(state.placement, event.payload.spans) })),
   rangeMoved: apply<MovePayload>(({ state, event }) =>
     applied(state, Placement.move(state.placement, event.payload.from, event.payload.to, event.payload.after))),
   // A record that starts a cross-chunk move; the source text stays until `rangeMovedOut`.
@@ -111,6 +114,13 @@ const Present = DomainEntity.on<TextChunkState>()(({ apply }) => ({
     const result = Placement.remove(state.placement, command.payload.from, command.payload.to);
     if (!result.ok) return result;
     return { ok: true, events: [{ kind: "rangeRemoved", payload: command.payload }] };
+  }),
+
+  /** Characters that are not removed are passed over, as others may have restored a part. */
+  restoreRange: define.handle<RestorePayload, ["rangeRestored"]>()<TextChunkError>(({ state, command }) => {
+    const spans = Placement.removedSpansIn(state.placement, command.payload.spans);
+    if (spans.length === 0) return { ok: false, error: { kind: "notRemoved" } };
+    return { ok: true, events: [{ kind: "rangeRestored", payload: { spans } }] };
   }),
 
   moveRange: define.handle<MovePayload, ["rangeMoved"]>()<TextChunkError>(({ state, command }) => {

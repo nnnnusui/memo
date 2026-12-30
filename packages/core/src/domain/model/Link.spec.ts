@@ -40,6 +40,13 @@ describe("Link", () => {
     expect(run(deleted, "relabel", { relation: father })).toEqual({ error: { kind: "deleted" } });
   });
 
+  it("is as before once a deletion is taken back, and only then", () => {
+    const state = create({ relation: father }).state;
+    const deleted = run(state, "delete", {}).state;
+    expect(run(deleted, "restore", {}).state).toEqual(state);
+    expect(run(state, "restore", {})).toEqual({ error: { kind: "notDeleted" } });
+  });
+
   it("refuses a self link except for inverseOf, so a symmetric relation is its own inverse", () => {
     expect(create({ target: referent("a"), relation: father })).toEqual({ error: { kind: "selfLink" } });
     const sibling = create({ kind: LinkKind.inverseOf, source: referent("sibling"), target: referent("sibling") }).state;

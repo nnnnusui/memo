@@ -49,6 +49,17 @@ describe("Placement", () => {
     expect(render(next)).toBe("Hello!");
   });
 
+  it("restores only what is removed of the ranges, in its place", () => {
+    const target = TextChunkId.generate();
+    const removed = unwrap(Placement.remove(base, at(hello, 2), at(hello, 6)));
+    const written = unwrap(Placement.insertAfter(removed, at(hello, 4), [Piece.span(piece("!"))]));
+    const movedOut = Placement.setState(written, [{ piece: hello.id, start: 9, end: 11 }], { kind: "movedOut", to: target });
+    const restored = Placement.restore(movedOut, [{ piece: hello.id, start: 3, end: 11 }]);
+    expect(render(restored)).toBe("Helo! wor");
+    expect(Placement.removedSpansIn(movedOut, [{ piece: hello.id, start: 3, end: 11 }]).map(({ start, end }) => [start, end])).toEqual([[3, 5], [5, 7]]);
+    expect(Placement.removedSpansIn(restored, [{ piece: hello.id, start: 3, end: 11 }])).toEqual([]);
+  });
+
   it("merges neighboring ranges of the same piece in the same state", () => {
     const removed = unwrap(Placement.remove(base, at(hello, 2), at(hello, 3)));
     const again = unwrap(Placement.remove(removed, at(hello, 4), at(hello, 4)));

@@ -55,11 +55,19 @@ describe("DiscoveryIndex", () => {
     expect(index.answer({ kind: "linksLabeled", relation: "father" })).toEqual([]);
   });
 
-  it("lists the referents of a workspace, without comments, and drops deleted ones", () => {
+  it("lists the referents of a workspace, without comments, and drops deleted ones until they are restored", () => {
     const index = sample();
     expect(index.answer({ kind: "referentsOf", workspace: "w" })).toEqual(["r"]);
     index.apply(event("referent:r", "deleted", {}));
     expect(index.answer({ kind: "referentsOf", workspace: "w" })).toEqual([]);
+    index.apply(event("referent:r", "restored", {}));
+    expect(index.answer({ kind: "referentsOf", workspace: "w" })).toEqual(["r"]);
+  });
+
+  it("finds a deleted link again once it is restored", () => {
+    const index = sample();
+    index.apply(event("link:n", "restored", {}));
+    expect(index.answer({ kind: "linksOfChunk", chunk: "s" })).toEqual(["l", "n"]);
   });
 
   it("lists a comment among the referents of the workspace once it is promoted to a topic", () => {

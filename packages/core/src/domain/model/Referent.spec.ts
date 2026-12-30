@@ -57,12 +57,14 @@ describe("Referent", () => {
     expect(run(topic, "markAsRelation", {}).state).toMatchObject({ asRelation: true });
   });
 
-  it("takes no command once deleted", () => {
+  it("takes no command once deleted but the one that takes it back", () => {
     const deleted = run(created(ReferentKind.comment), "delete", {}).state;
     expect(deleted).toMatchObject({ kind: ReferentKind.comment, deleted: true });
     expect(run(deleted, "promote", { parent: workspace })).toEqual({ unsupported: "promote" });
     expect(run(deleted, "rename", { label: "健" })).toEqual({ unsupported: "rename" });
     expect(run(deleted, "delete", {})).toEqual({ unsupported: "delete" });
+    expect(run(deleted, "restore", {}).state).toEqual(created(ReferentKind.comment));
+    expect(run(created(ReferentKind.comment), "restore", {})).toEqual({ unsupported: "restore" });
   });
 
   it("names a referent by an optional label, which can be taken off but not left blank", () => {

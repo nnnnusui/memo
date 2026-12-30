@@ -85,13 +85,14 @@ export const createDiscoveryIndex = (): DiscoveryIndex => {
       case "link.resourced":
       case "link.retargeted":
       case "link.relabeled":
-      case "link.deleted": {
+      case "link.deleted":
+      case "link.restored": {
         const link = links.get(id);
         if (!link) break;
         if (event.kind === "resourced") link.source = payload.source as LinkEnd;
         if (event.kind === "retargeted") link.target = payload.target as LinkEnd;
         if (event.kind === "relabeled") link.relation = payload.relation as string | undefined;
-        if (event.kind === "deleted") link.deleted = true;
+        if (event.kind === "deleted" || event.kind === "restored") link.deleted = event.kind === "deleted";
         break;
       }
       case "referent.created": {
@@ -110,6 +111,11 @@ export const createDiscoveryIndex = (): DiscoveryIndex => {
       case "referent.deleted": {
         const workspace = referentParents.get(id);
         if (workspace) referentsOf.get(workspace)?.delete(id);
+        break;
+      }
+      case "referent.restored": {
+        const workspace = referentParents.get(id);
+        if (workspace) add(referentsOf, workspace, id);
         break;
       }
       case "access.created":
