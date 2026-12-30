@@ -1,5 +1,5 @@
 /** Of a `RovingFocus`, whose items show only which one is active. */
-export const focusedGroupClass = "outline-0 outline-link focus:outline-2 focus:outline-offset-1";
+export const focusedGroupClass = "outline-0 outline-main focus:outline-2 focus:outline-offset-1";
 
 export const toolbarClass = [
   focusedGroupClass,
