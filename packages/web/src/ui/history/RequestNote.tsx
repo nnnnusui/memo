@@ -1,10 +1,9 @@
 import { Match, Switch } from "solid-js";
 
 import { cn } from "@/web/fn/cn";
+import type { RequestStatus } from "@/web/sync/HistoryFeed";
 
 export const historyButtonClass = "self-start px-2 py-0.5 border border-dim/40 rounded text-xs text-dim hover:text-main";
-
-export type RequestStatus = "loading" | "failed" | "unreadable" | "read";
 
 /** Shows nothing once it was read. `what` is what is asked for, such as 履歴. */
 export const RequestNote = (props: { status: RequestStatus; what: string; onRetry: () => void; class?: string }) => (

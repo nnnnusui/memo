@@ -14,11 +14,10 @@ import { OperationNote, useOperation, type Operation } from "../operation";
 import { ReadFailureNote } from "../ReadFailure";
 import { useAggregate, useDetails } from "../subscription";
 import { TextChunkView } from "../TextChunkView";
-import { BodyHistory } from "../history/BodyHistory";
-import { useHistory, type HistoryState } from "../history/HistoryColumn";
+import { useHistoryScope } from "../history/HistoryScope";
 import { PastBodyView } from "../history/PastBodyView";
 import { BlockToolbar } from "./BlockToolbar";
-import { blockRowClass, bodyClass, headingDepth, sectionClass, textBlockClass } from "./BodyLayout";
+import { blockRowClass, bodyClass, headingDepth, repeatedSection, sectionClass, textBlockClass } from "./BodyLayout";
 import { StyleRef } from "@/core/domain/model/Vocabulary";
 
 const controlClass = "px-1.5 py-0.5 border border-dim/40 rounded text-xs text-dim hover:text-main";
@@ -221,7 +220,7 @@ const EmbedActions = (props: BlockProps & { history: boolean; onHistory: () => v
  */
 function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" }> }) {
   const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
-  const history = useHistory(() => props.block.referent);
+  const history = useHistoryScope();
   const cycle = () => props.ancestors.includes(props.block.referent);
   useAggregate(() => (cycle() ? undefined : { kind: "referent", id: props.block.referent }));
   const state = createMemo(() => {
@@ -233,29 +232,20 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
       enabled
       focusable
       data-testid="embed-block"
-      actions={<EmbedActions {...props} history={history.open()} onHistory={history.toggle} />}
+      actions={<EmbedActions {...props} history={history.has(props.block.referent)} onHistory={() => history.toggle(props.block.referent)} />}
     >
       <section class={blockRowClass}
         aria-label={(changeCount(), Referents.nameOfId(props.session, props.block.referent)) ?? "セクション"}
       >
-        <Show when={history.inPlace()}>
-          <BodyHistory class="cursor-auto col-start-2 font-normal"
-            session={props.session}
-            referent={props.block.referent}
-            chosen={history.chosen()}
-            onChoose={history.choose}
-          />
-        </Show>
         <Switch>
           <Match when={cycle()}>
-            <p class="col-start-2 text-sm text-dim">このセクションはすでに上に表示されているため、ここには表示しません</p>
+            <p class="col-start-2 text-sm text-dim">{repeatedSection}</p>
           </Match>
           <Match when={state()?.deleted}>
             <p class="col-start-2 text-sm text-dim">削除されたセクション</p>
           </Match>
           <Match when={state()}>
             <BodyInHistory session={props.session}
-              history={history}
               referent={props.block.referent}
               depth={props.depth + 1}
               ancestors={props.ancestors}
@@ -282,12 +272,15 @@ type BodyProps = {
   onOpen: (referent: ReferentId) => void;
 };
 
-/** The body as it is, or as it was after an entry of its history while that is chosen. */
-export const BodyInHistory = (props: BodyProps & { history: HistoryState }) => (
-  <Show when={props.history.chosen()} fallback={<BodyView {...props} />}>
-    {(entry) => <PastBodyView {...props} entry={entry()} onLeave={() => props.history.choose(undefined)} />}
-  </Show>
-);
+/** The body as it is, or as it was after the entry chosen in the list that its history is in. */
+export const BodyInHistory = (props: BodyProps) => {
+  const history = useHistoryScope();
+  return (
+    <Show when={history.has(props.referent) ? history.chosen() : undefined} fallback={<BodyView {...props} />}>
+      {(entry) => <PastBodyView {...props} entry={entry()} />}
+    </Show>
+  );
+};
 
 /**
  * `depth` sizes the headings. `ancestors` are the referents whose bodies show this one, outermost first, for stopping a

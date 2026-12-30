@@ -24,7 +24,7 @@ const setup = () => {
       .filter((each) => each.stream === stream && each.revision < revision).reverse().slice(0, 2),
   });
   return {
-    hidden, history,
+    events, hidden, history,
     write: (chunk: string, at: number, actor?: Actor) => add(chunkOf(chunk), "textWritten", {}, at, actor),
     addText: (chunk: string, at: number) =>
       add(document, "blockAdded", { block: { id: uuidOf(`block ${chunk}`), kind: "text", chunk: uuidOf(chunk) }, after: null }, at),
@@ -113,5 +113,44 @@ describe("the history of a body", () => {
       { stream: document, from: 1, to: 3 },
       { stream: chunkOf("a"), from: 1, to: 1 },
     ]);
+  });
+
+  it("is the same when it is read at any point and the later events are added one by one", async () => {
+    const t = setup();
+    t.addText("a", 0);
+    t.addText("b", 1);
+    for (let at = 2; at < 60; at += at % 7 === 0 ? 13 : 1) {
+      t.write(at % 3 === 0 ? "a" : "b", at, [alice, alice, bob, Actor.system][at % 4]);
+    }
+    const whole = (await t.history()).entries;
+    const all = [...t.events];
+    for (let read = 0; read <= all.length; read++) {
+      t.events.splice(0, Infinity, ...all.slice(0, read));
+      let { entries } = await t.history();
+      for (const event of all.slice(read)) entries = History.extend(entries, event)!;
+      expect(entries).toEqual(whole);
+    }
+  });
+
+  it("is to be read again for an event of someone else that is not the latest", async () => {
+    const t = setup();
+    t.addText("a", 0);
+    t.write("a", 5);
+    const [first, second] = t.events.splice(-2);
+    const latest = History.extend([], second!)!;
+    expect(History.extend(latest, { ...first!, metadata: { ...first!.metadata, actor: bob } })).toBeUndefined();
+  });
+
+  it("tells the latest revision that a page covers of each stream, also of one with no event in it", async () => {
+    const t = setup();
+    t.addText("a", 0);
+    t.addText("quiet", 1);
+    t.write("quiet", 2);
+    t.write("quiet", 3);
+    for (const at of [20, 40]) t.write("a", at);
+    const page = await t.history(1);
+    expect(page.entries).toHaveLength(1);
+    expect(Object.fromEntries(History.covered(page))).toEqual({ [document]: 2, [chunkOf("a")]: 2, [chunkOf("quiet")]: 2 });
+    expect(History.covered(await t.history())).toEqual(History.covered(page));
   });
 });
