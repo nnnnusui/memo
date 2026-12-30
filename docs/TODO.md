@@ -27,7 +27,9 @@ Each has a plan and a pull request of its own. None is chosen yet.
 
 - Reaching from the keyboard what shows by pointing at a text being edited, such as the details of an annotation or the actions on a rejected edit.
 - Keeping a place for the focus once a restored text or block takes away what held it.
-- Guiding the key bindings while Ctrl is held, at least where text is entered: the key swaying at the toolbar that Ctrl+. leads into next, drawn by [`NextKeyHint`](../packages/web/src/ui/NextKeyHint.tsx) and in no toolbar yet, and the details of the bindings at the bottom right of the memo. Shown all the time, the key was too noisy beside the text ([plan](plan/202612301522_done_layer_the_focus.md)).
+- Guiding the rest of the keys: the arrow keys and Enter in a toolbar, Escape where it closes, and those of the resize handles and the relation map, each once its handler is a [key binding](Glossary.md#screen).
+- Letting users find out that holding Ctrl shows the guides.
+- The list of guides on the prototype page, which has only the key at the toolbar.
 - Switching between a view mode and an edit mode.
 - Undo and redo through the model in the editable view, whose browser undo is off.
 
