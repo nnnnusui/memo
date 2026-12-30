@@ -264,7 +264,7 @@ The build of `@/web` is a static shell that chooses its page in the browser: the
 - **What a diff shows as removed is restored as itself,** not as a copy, so its annotations show again and the history goes on telling of the same characters. Restoring is an edit of the present like any other: it is offered at the removal, takes back nothing else that the entry changed, and only while what was removed is still gone and has a place in the present.
 - **Being read-only is a context,** which a part inside may replace by its own: the means of editing are not drawn, rather than disabled.
 - **A button shows an icon where one tells what it does,** with its name as the tooltip. It shows text where an icon would mislead, as one for going back to the present would pass for restoring a past body, or where two choices would look alike.
-- **A toolbar looks by what it acts on.** One on the structure, which is how a block stands in its body, has the colors of the page: making it a heading, adding beside it, taking it out. One on the content itself has them inverted: annotating a selection, or restoring a text, a block, a section or an annotation.
+- **Only the toolbar on a selection has inverted colors.** Every other popover has the colors of the page, those on a rejected edit and on what a diff shows as removed included. The thinking is in the [design notes](DesignNotes.md#how-much-a-popover-may-stand-out).
 - **What a tooltip or a panel needs is read while it is open.** What the client kept shows at once, and is marked while it is refreshed.
 - **The parts in `ui` that know nothing of the project** carry no style but placement, and are composed through `as`.
 
