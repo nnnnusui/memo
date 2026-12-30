@@ -293,6 +293,20 @@ test("a button whose icon cannot be loaded shows its name", async ({ page }) => 
   await expect(map).toHaveText("関係性マップ");
 });
 
+test("a press on another text right after typing moves the focus and the caret there", async ({ page }) => {
+  const n = notebook(page);
+  await n.editor.click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type("追記");
+  await n.title.click();
+  await expect(n.title).toBeFocused();
+  await expectText(n.editor, /追記$/);
+  await page.keyboard.press("End");
+  await page.keyboard.type("！");
+  await expectText(n.title, /！$/);
+  await expect(n.title).toBeFocused();
+});
+
 test("Ctrl+. leads from a text into the toolbar of its block, the arrow keys along it, and Escape or Tab back to the caret", async ({ page }) => {
   const n = notebook(page);
   const toolbar = await toolbarOf(page, n.memo.getByTestId("text-block").last());

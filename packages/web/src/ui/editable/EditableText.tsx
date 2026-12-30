@@ -133,9 +133,10 @@ export function EditableText(props: {
       setShown(next);
       const target = element;
       mount(() => {
-        if (!restore) return;
-        // Selecting takes the focus, also from a toolbar that it has moved into since.
         const active = document.activeElement;
+        // The body has the focus while it moves by a press on another text, which selecting would take it back from.
+        if (!restore || active === document.body) return;
+        // Selecting takes the focus, also from a toolbar that it has moved into since.
         DomText.select(target, restore);
         if (active instanceof HTMLElement && active !== document.activeElement) active.focus();
       });
