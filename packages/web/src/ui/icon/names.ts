@@ -28,13 +28,13 @@ export const relationMapIcon = "lucide:waypoints";
 
 export const historyIcon = "mdi:history";
 
-export const accessIcon = "mdi:shield-account-outline";
+export const accessIcon = "fa7-solid:user-cog";
 
-export const addMemoIcon = "mdi:note-plus-outline";
+export const addMemoIcon = "entypo:new-message";
 
-export const addTextIcon = "mdi:text-box-plus-outline";
+export const addTextIcon = "andrsrxn:cursor-text";
 
-export const addSectionIcon = "mdi:card-plus-outline";
+export const addSectionIcon = "andrsrxn:text-insert-image-up";
 
 export const headingIcon = "lucide:heading";
 
