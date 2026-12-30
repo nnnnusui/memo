@@ -4,6 +4,7 @@ import { createContext, createEffect, createSignal, omit, Show, useContext, type
 import { cn } from "@/web/fn/cn";
 import { placeBeside, placeNear, type PlaceRect, type Placement } from "@/web/fn/place";
 import type { Size } from "@/web/type/Size";
+import { createFocusScope, FocusScopeProvider } from "@/web/ui/focus";
 
 import { usePopoverContext } from "./Root";
 
@@ -48,11 +49,11 @@ const Dialog = (p: ContentProps & { anchor: PopoverAnchor }) => {
   const wrappedProps = omit(p, "class", "anchor", "children", "gap", "axis", "place", "takeFocus");
   const popover = usePopoverContext();
   const [placement, setPlacement] = createSignal<Placement>();
-  let dialog: HTMLDialogElement | undefined;
+  const [dialog, setDialog] = createSignal<HTMLDialogElement | undefined>(undefined, { ownedWrite: true });
+  const scope = createFocusScope("popover", dialog);
 
-  createEffect(() => p.anchor, (anchor) => {
-    if (!dialog) return;
-    const element = dialog;
+  createEffect(() => ({ anchor: p.anchor, element: dialog() }), ({ anchor, element }) => {
+    if (!element) return;
     const placer = p.place ?? (p.axis === "horizontal" ? placeBeside : placeNear);
     const place = () => setPlacement(placer(
       anchor.getBoundingClientRect(),
@@ -103,7 +104,7 @@ const Dialog = (p: ContentProps & { anchor: PopoverAnchor }) => {
   return (
     // Not scrolled itself, so that Popover.Arrow can stick out of it.
     <dialog {...wrappedProps}
-      ref={(element) => (dialog = element)}
+      ref={(element) => setDialog(() => element)}
       id={popover.contentId}
       class={cn("fixed inset-auto z-[1000] m-0 p-0 overflow-visible", p.class)}
       style={{
@@ -111,9 +112,13 @@ const Dialog = (p: ContentProps & { anchor: PopoverAnchor }) => {
         top: `${placement()?.y ?? 0}px`,
         visibility: placement() ? "visible" : "hidden",
       }}
+      data-popover=""
+      data-take-focus={p.takeFocus ?? true ? "" : undefined}
       data-side={placement()?.side}
     >
-      <PlacementContext value={placement}>{p.children}</PlacementContext>
+      <FocusScopeProvider scope={scope}>
+        <PlacementContext value={placement}>{p.children}</PlacementContext>
+      </FocusScopeProvider>
     </dialog>
   );
 };

@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { For } from "solid-js";
+import { For, onSettled } from "solid-js";
 import { expect, fireEvent, screen, waitFor } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 
@@ -7,6 +7,7 @@ import { BlockToolbar } from "./document/BlockToolbar";
 import { EditableText } from "./editable/EditableText";
 import { sampleShown } from "./editable/sampleShown";
 import { textBoxClass, TextRuns } from "./editable/TextRuns";
+import { createFocusTree, FocusTreeContext } from "./focus";
 import { RestoreButton } from "./history/RestoreButton";
 import { addSectionIcon, addTextIcon, headingIcon } from "./icon/names";
 import { EditMode } from "./EditScope";
@@ -99,6 +100,21 @@ const popovers: readonly { name: string; view: () => JSX.Element }[] = [
   },
 ];
 
+/** Has a tree of its own with the focus kept in the first element, as the page has one focus for all. */
+const Focused = (p: { children: JSX.Element }) => {
+  const tree = createFocusTree<HTMLElement>();
+  let holder: HTMLElement | undefined;
+  onSettled(() => {
+    const first = holder?.firstElementChild;
+    if (first instanceof HTMLElement) tree.moveTo(first);
+  });
+  return (
+    <FocusTreeContext value={tree}>
+      <div ref={(element) => (holder = element)}>{p.children}</div>
+    </FocusTreeContext>
+  );
+};
+
 // On a page of documents `play` does not run, so the popovers would be closed.
 export default { tags: ["!autodocs"] } satisfies Meta;
 
@@ -109,7 +125,7 @@ export const AllOpen: StoryObj = {
         {({ name, view }) => (
           <div class="grid items-baseline grid-cols-[14rem_1fr]">
             <dt class="text-sm text-dim">{name}</dt>
-            <dd>{view()}</dd>
+            <dd><Focused>{view()}</Focused></dd>
           </div>
         )}
       </For>
@@ -118,7 +134,6 @@ export const AllOpen: StoryObj = {
   play: async ({ canvas, canvasElement }) => {
     // A real pointer or focus would leave one popover as it opens the next.
     for (const text of canvasElement.querySelectorAll("[data-pinnable], [aria-expanded]")) await fireEvent.pointerEnter(text);
-    for (const block of canvasElement.querySelectorAll("[data-block]")) await fireEvent.focusIn(block);
     const text = await canvas.findByTestId("editable-text");
     const range = document.createRange();
     await waitFor(() => expect(text.firstChild).not.toBeNull());

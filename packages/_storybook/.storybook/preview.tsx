@@ -1,9 +1,12 @@
 import { themes } from "storybook/theming";
-import type { Preview } from "storybook-solidjs-vite";
+import { createJSXDecorator, type Preview } from "storybook-solidjs-vite";
+
+import { FocusProvider } from "@/web/ui/focus";
 
 import "./preview.css";
 
 export default {
+  decorators: [createJSXDecorator((Story) => <FocusProvider><Story /></FocusProvider>)],
   tags: ["autodocs"],
   parameters: {
     // The page has one theme, which the styles of the web give.

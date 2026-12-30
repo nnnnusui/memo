@@ -1,0 +1,91 @@
+import { createSignal } from "solid-js";
+
+/**
+ * - `region`: a part of the page that has popovers of its own, such as a block.
+ * - `popover`: what opens beside a part of the page.
+ * - `group`: has no element, and holds the focus while a scope in it does.
+ */
+export type FocusScopeKind = "region" | "popover" | "group";
+
+/** `parent` is what it belongs to, wherever its element is on the page. */
+export type FocusScope = { readonly kind: FocusScopeKind; readonly parent: FocusScope | undefined };
+
+/** Of an element, what the tree reads. */
+type Node<E> = { readonly parentElement: E | null };
+
+const pathOf = (scope: FocusScope | undefined): FocusScope[] => (scope ? [scope, ...pathOf(scope.parent)] : []);
+
+const regionOf = (scope: FocusScope | undefined): FocusScope | undefined => pathOf(scope).find(({ kind }) => kind === "region");
+
+/**
+ * Where the focus is in the structure of the parts rather than of the page: a popover is at the end of the page, but in
+ * the part that opens it. It is told of the focus by `moveTo`, and reads none by itself.
+ * @example
+ *   const tree = createFocusTree<HTMLElement>();
+ *   const block: FocusScope = { kind: "region", parent: undefined };
+ *   const toolbar: FocusScope = { kind: "popover", parent: block };
+ *   tree.attach(block, blockElement);
+ *   tree.attach(toolbar, toolbarElement);
+ *   tree.moveTo(toolbarElement);
+ *   tree.region() === block; // true
+ */
+export const createFocusTree = <E extends Node<E>>() => {
+  /** In the order attached. */
+  const elements = new Map<FocusScope, E>();
+  // Beside the signal, as a signal gives a value just written only after the next flush.
+  let now: FocusScope | undefined;
+  const [current, setCurrent] = createSignal<FocusScope | undefined>(undefined, { ownedWrite: true });
+  let origin: E | undefined;
+
+  const set = (scope: FocusScope | undefined) => {
+    now = scope;
+    setCurrent(() => scope);
+  };
+
+  const scopeOf = (element: E): FocusScope | undefined => {
+    const scopes = new Map([...elements].map(([scope, own]) => [own, scope]));
+    for (let each: E | null = element; each; each = each.parentElement) {
+      const scope = scopes.get(each);
+      if (scope) return scope;
+    }
+    return undefined;
+  };
+
+  return {
+    /** Returns the release. */
+    attach: (scope: FocusScope, element: E) => {
+      elements.set(scope, element);
+      return () => {
+        elements.delete(scope);
+        if (now === scope) set(undefined);
+      };
+    },
+    /** `null` when nothing has the focus. */
+    moveTo: (element: E | null) => {
+      const scope = element ? scopeOf(element) : undefined;
+      if (element && !pathOf(scope).some(({ kind }) => kind === "popover")) origin = element;
+      set(scope);
+    },
+    /** The innermost region that the focus is in, or in a popover of. */
+    region: () => regionOf(current()),
+    /** Whether the focus is in `scope`, or in what belongs to it. */
+    within: (scope: FocusScope) => pathOf(current()).includes(scope),
+    /** The popover that has the focus now. */
+    popover: () => {
+      const scope = pathOf(now).find(({ kind }) => kind === "popover");
+      return scope && elements.get(scope);
+    },
+    /** The open popovers, those of the region with the focus first, then of the one around it; the latest first in each. */
+    popovers: (): E[] => {
+      const regions = [...pathOf(regionOf(now)), undefined];
+      const distance = (scope: FocusScope) => regions.findIndex((region) => region === undefined || pathOf(scope).includes(region));
+      return [...elements].filter(([{ kind }]) => kind === "popover").reverse()
+        .sort(([a], [b]) => distance(a) - distance(b))
+        .map(([, element]) => element);
+    },
+    /** What had the focus last outside every popover. */
+    origin: () => origin,
+  };
+};
+
+export type FocusTree = ReturnType<typeof createFocusTree<HTMLElement>>;

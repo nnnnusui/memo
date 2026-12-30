@@ -133,7 +133,11 @@ export function EditableText(props: {
       setShown(next);
       const target = element;
       mount(() => {
-        if (restore) DomText.select(target, restore);
+        if (!restore) return;
+        // Selecting takes the focus, also from a toolbar that it has moved into since.
+        const active = document.activeElement;
+        DomText.select(target, restore);
+        if (active instanceof HTMLElement && active !== document.activeElement) active.focus();
       });
       if (pendingAnnotation) {
         const { start, end } = pendingAnnotation;
