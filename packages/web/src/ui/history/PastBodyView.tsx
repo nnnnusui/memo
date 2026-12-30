@@ -30,7 +30,6 @@ import { RequestNote } from "./RequestNote";
 import { RestoreButton } from "./RestoreButton";
 import { IconButton } from "../IconButton";
 import { iconButtonClass } from "../iconButtonClass";
-import { contentToolbarClass } from "../toolbarClass";
 import { hideIcon } from "../icon/names";
 
 const textButtonClass = "px-2 py-0.5 border border-dim/40 rounded text-xs text-dim hover:text-main";
@@ -146,7 +145,6 @@ const PastBlock = (props: ParentProps<{ part: PartProps; class: string }> & Reco
       data-restorable={restorable() ? "" : undefined}
       enabled={restorable()}
       focusable={restorable()}
-      toolbarClass={contentToolbarClass}
       actions={(
         <RestoreButton steps={steps()}
           operation={props.part.operation}
@@ -183,8 +181,8 @@ const PastText = (props: PartProps & { block: Extract<Block, { kind: "text" }> }
         <div class="flex items-center gap-2 text-xs text-dim">
           {note()[1]}
           <Show when={!readOnly() && stepsOfMark(mark).length > 0}>
-            <span class={cn(contentToolbarClass, "ml-auto")}>
-              <RestoreButton steps={stepsOfMark(mark)} operation={props.operation} label="注釈を元に戻す" />
+            <span class="ml-auto">
+              <RestoreButton steps={stepsOfMark(mark)} operation={props.operation} label="注釈を元に戻す" small />
             </span>
           </Show>
         </div>

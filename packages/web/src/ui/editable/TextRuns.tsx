@@ -120,7 +120,7 @@ const RunText = (p: { text: string; status: RunStatus | undefined }) => (
   </Show>
 );
 
-/** The toolbar of a text that a diff tells to be removed. `offered` says whether there is one. */
+/** What restores a text that a diff tells to be removed. `offered` says whether there is one. */
 export type RemovedActions = { offered: (removed: RemovedText) => boolean; content: (removed: RemovedText) => JSX.Element };
 
 const StatusOnlyView = (p: { item: StatusOnly | RemovedText; actions: StatusActions; removedActions: RemovedActions | undefined }) => {
@@ -131,7 +131,7 @@ const StatusOnlyView = (p: { item: StatusOnly | RemovedText; actions: StatusActi
   );
   const removed = () => (
     <Show when={p.removedActions?.offered(item() as RemovedText) ? p.removedActions : undefined} fallback={text()}>
-      {(removedActions) => <TextTip tip={removedActions().content(item() as RemovedText)} toolbar="削除されたテキストの操作">{text()}</TextTip>}
+      {(removedActions) => <TextTip tip={removedActions().content(item() as RemovedText)} compact>{text()}</TextTip>}
     </Show>
   );
   return (

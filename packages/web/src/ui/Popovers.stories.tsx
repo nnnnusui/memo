@@ -14,7 +14,6 @@ import { IconButton } from "./IconButton";
 import { iconButtonClass } from "./iconButtonClass";
 import type { Operation } from "./operation";
 import { TextTip } from "./TextTip";
-import { contentToolbarClass, structureToolbarClass } from "./toolbarClass";
 
 const noOperation: Operation = { send: () => {}, status: () => undefined };
 const sentence = "朝は晴れていて、昼から雨が降り、夜には星が見えた。";
@@ -48,7 +47,6 @@ const popovers: readonly { name: string; view: () => JSX.Element }[] = [
       <BlockToolbar class="pl-2 border-l-2 border-accent outline-none"
         enabled
         focusable
-        toolbarClass={contentToolbarClass}
         actions={<RestoreButton steps={[]} operation={noOperation} label="ブロックを元に戻す" />}
       >
         <p class={textBoxClass}>{sentence}</p>
@@ -65,7 +63,6 @@ const popovers: readonly { name: string; view: () => JSX.Element }[] = [
       <BlockToolbar class="outline-none"
         enabled
         focusable
-        toolbarClass={structureToolbarClass}
         actions={(
           <>
             <IconButton class={iconButtonClass}
@@ -128,7 +125,7 @@ export const AllOpen: StoryObj = {
     range.selectNodeContents(text);
     document.getSelection()?.removeAllRanges();
     document.getSelection()?.addRange(range);
-    await waitFor(() => expect(screen.getAllByRole("toolbar")).toHaveLength(5));
-    await expect(screen.getAllByRole("tooltip")).toHaveLength(2);
+    await waitFor(() => expect(screen.getAllByRole("toolbar")).toHaveLength(4));
+    await expect(screen.getAllByRole("tooltip")).toHaveLength(3);
   },
 };
