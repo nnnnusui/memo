@@ -3,6 +3,7 @@ import { createSignal, Match, onSettled, Switch } from "solid-js";
 import { Notebook } from "@/web/page/Notebook";
 import { initLogging } from "@/web/logger";
 import { Prototype } from "@/web/page/Prototype";
+import { FocusProvider } from "@/web/ui/focus";
 import "./App.css";
 
 /** `#/prototype` works on a development build of the server only. */
@@ -25,9 +26,11 @@ export default function App() {
     return () => window.removeEventListener("hashchange", update);
   });
   return (
-    <Switch>
-      <Match when={page() === "notebook"}><Notebook /></Match>
-      <Match when={page() === "prototype"}><Prototype /></Match>
-    </Switch>
+    <FocusProvider>
+      <Switch>
+        <Match when={page() === "notebook"}><Notebook /></Match>
+        <Match when={page() === "prototype"}><Prototype /></Match>
+      </Switch>
+    </FocusProvider>
   );
 }

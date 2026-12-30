@@ -3,6 +3,7 @@ import { createSignal, onCleanup, Show, type ParentProps } from "solid-js";
 
 import { cn } from "@/web/fn/cn";
 
+import { createFocusScope, FocusScopeProvider, useFocusTree } from "./focus";
 import { Popover } from "./popover";
 
 /** Lets the pointer move between the text and the tooltip. */
@@ -29,8 +30,9 @@ export const TextTip = (p: ParentProps<{
   const pinnable = () => p.pinnable ?? true;
   const [pinned, setPinned] = createSignal(false, { ownedWrite: true });
   const [hovered, setHovered] = createSignal(false, { ownedWrite: true });
-  const [focused, setFocused] = createSignal(false, { ownedWrite: true });
-  const open = () => pinned() || hovered() || focused();
+  const focus = useFocusTree();
+  const scope = createFocusScope("group");
+  const open = () => pinned() || hovered() || focus.within(scope);
   const [anchor, setAnchor] = createSignal<HTMLElement | undefined>(undefined, { ownedWrite: true });
   let leaveTimer: ReturnType<typeof setTimeout> | undefined;
   const enter = () => {
@@ -43,15 +45,9 @@ export const TextTip = (p: ParentProps<{
   };
   onCleanup(() => clearTimeout(leaveTimer));
   const toggle = () => setPinned(!pinned());
-  /** Keep what is shown open while it is in use. */
   const held = {
     onPointerEnter: enter,
     onPointerLeave: leave,
-    onFocusIn: () => setFocused(true),
-    onFocusOut: (event: FocusEvent) => {
-      const next = event.relatedTarget;
-      if (!(next instanceof Node && event.currentTarget instanceof Node && event.currentTarget.contains(next))) setFocused(false);
-    },
   };
 
   return (
@@ -63,7 +59,6 @@ export const TextTip = (p: ParentProps<{
         clearTimeout(leaveTimer);
         setPinned(false);
         setHovered(false);
-        setFocused(false);
       }}
     >
       <span
@@ -91,30 +86,32 @@ export const TextTip = (p: ParentProps<{
       >
         {p.children}
       </span>
-      <Popover.Content
-        class={cn(
-          "select-text cursor-text",
-          "max-w-80",
-          "data-[compact]:p-0 px-2 py-1 bg-base shadow-xl border border-main/30 rounded",
-          "data-[compact]:rounded-lg",
-          "data-[compact]:overflow-hidden",
-          "text-sm text-main",
-        )}
-        data-compact={p.compact}
-        anchor={anchor()}
-        gap={p.compact ? 4 : 6}
-        takeFocus={false}
-        role="tooltip"
-        {...held}
-      >
-        <Show when={!p.compact}>
-          <Popover.Arrow class={cn(
-            "bg-base data-[side=bottom]:border-l data-[side=bottom]:border-t data-[side=top]:border-r",
-            "data-[side=top]:border-b border-main/30",
-          )} />
-        </Show>
-        {p.tip}
-      </Popover.Content>
+      <FocusScopeProvider scope={scope}>
+        <Popover.Content
+          class={cn(
+            "select-text cursor-text",
+            "max-w-80",
+            "data-[compact]:p-0 px-2 py-1 bg-base shadow-xl border border-main/30 rounded",
+            "data-[compact]:rounded-lg",
+            "data-[compact]:overflow-hidden",
+            "text-sm text-main",
+          )}
+          data-compact={p.compact}
+          anchor={anchor()}
+          gap={p.compact ? 4 : 6}
+          takeFocus={false}
+          role="tooltip"
+          {...held}
+        >
+          <Show when={!p.compact}>
+            <Popover.Arrow class={cn(
+              "bg-base data-[side=bottom]:border-l data-[side=bottom]:border-t data-[side=top]:border-r",
+              "data-[side=top]:border-b border-main/30",
+            )} />
+          </Show>
+          {p.tip}
+        </Popover.Content>
+      </FocusScopeProvider>
     </Popover>
   );
 };

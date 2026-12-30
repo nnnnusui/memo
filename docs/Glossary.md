@@ -146,7 +146,11 @@ What each term of this project means, and the text it is shown with on screen. A
 | Edit status | | Whether the client's own edit is pending or rejected, shown in the text | |
 | Status-only | | Shown in the text only for a status, and not part of it | |
 | Block toolbar | ブロックの操作 | The toolbar on a block that holds the focus, on how it stands in its body or for restoring it from a diff | `BlockToolbar` |
+| Section toolbar | セクションの操作 | The block toolbar of a section, which holds the focus while anything in it does | `BlockToolbar` |
+| Rail | | The vertical line on the left of a section, or of a block that a diff shows as added or removed | `Rail` |
 | Bubble menu | 選択範囲の操作 | The toolbar over a selection | |
+| Focus tree | | Which part of the page holds the focus, where a popover belongs to the part that opens it | `createFocusTree` |
+| Roving focus | | A group of controls that is one stop of Tab, in which the arrow keys choose the active one | `RovingFocus` |
 | Annotate panel | | The choices for annotating a selection | |
 | Detail view | | All there is of one referent | `ReferentDetail` |
 | Relation map | 関係性マップ | The relation edges of a workspace as a graph | |

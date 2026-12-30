@@ -52,23 +52,48 @@ export const placeAboveEnd = (
   return { x, y: clamp(y, size.height, viewport.height), side, arrowX };
 };
 
-/**
- * Like a toolbar over the top left corner of a block: above the anchor, or inside it below its top edge when there is
- * no room; aligned to its left edge, where the arrow points, and clamped as by `placeNear`.
- */
-export const placeAboveStart = (
+/** A `DOMRect` keeps its edges on its prototype, which spreading would leave out. */
+export const withEdges = ({ left, top, right, bottom }: PlaceRect, edges: Partial<PlaceRect>): PlaceRect =>
+  ({ left, top, right, bottom, ...edges });
+
+/** Over a top corner of a block: above the anchor, or inside it below its top edge when there is no room. */
+const placeAboveCorner = (
+  corner: "left" | "right",
   anchor: PlaceRect,
   size: Size,
   viewport: Size,
-  { gap = 4, margin = 8, arrowInset = 12 }: { gap?: number; margin?: number; arrowInset?: number } = {},
+  { gap = 4, margin = 8, arrowInset = 12 }: { gap?: number; margin?: number; arrowInset?: number },
 ): Placement & { side: "top" | "bottom" } => {
   const clamp = (value: number, length: number, limit: number) =>
     Math.max(margin, Math.min(value, limit - length - margin));
   const side = size.height <= anchor.top - gap - margin ? "top" : "bottom";
   const y = side === "top" ? anchor.top - gap - size.height : anchor.top + gap;
-  const x = clamp(anchor.left, size.width, viewport.width);
-  const arrowX = Math.max(arrowInset, Math.min(anchor.left - x, size.width - arrowInset));
+  const x = clamp(corner === "left" ? anchor.left : anchor.right - size.width, size.width, viewport.width);
+  const arrowX = Math.max(arrowInset, Math.min(anchor[corner] - x, size.width - arrowInset));
   return { x, y: clamp(y, size.height, viewport.height), side, arrowX };
+};
+
+type PlaceAboveCorner = (
+  anchor: PlaceRect,
+  size: Size,
+  viewport: Size,
+  options?: { gap?: number; margin?: number; arrowInset?: number },
+) => Placement & { side: "top" | "bottom" };
+
+/**
+ * Like a toolbar over the top left corner of a block: above the anchor, or inside it below its top edge when there is
+ * no room; aligned to its left edge, where the arrow points, and clamped as by `placeNear`.
+ */
+export const placeAboveStart: PlaceAboveCorner = (anchor, size, viewport, options = {}) =>
+  placeAboveCorner("left", anchor, size, viewport, options);
+
+/**
+ * As `placeAboveStart`, but with its right edge at `x`, so that it is beside what starts there; aligned to the right edge
+ * of the anchor when there is no room left of `x`.
+ */
+export const placeAboveBefore = (x: number, ...[anchor, size, viewport, options = {}]: Parameters<PlaceAboveCorner>) => {
+  const fits = x - size.width >= (options.margin ?? 8);
+  return placeAboveCorner("right", fits ? withEdges(anchor, { right: x }) : anchor, size, viewport, options);
 };
 
 /** As `placeNear`, but to the right of the anchor, or to its left, and centered on it vertically. */

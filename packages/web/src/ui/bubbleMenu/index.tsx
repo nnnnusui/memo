@@ -13,7 +13,7 @@ export { useBubbleMenu, type BubbleSelection } from "./Root";
  *   <BubbleMenu>
  *     <Polymorphic as={[BubbleMenu.Target, "p"]}>{text}</Polymorphic>
  *     <BubbleMenu.Content aria-label="選択範囲の操作" class="rounded bg-base shadow">
- *       <BubbleMenu.Item aria-label="注釈を付ける" onApply={(selection) => annotate(selection.start, selection.end)}>
+ *       <BubbleMenu.Item value="annotate" aria-label="注釈を付ける" onApply={(selection) => annotate(selection.start, selection.end)}>
  *         <Icon icon="mdi:comment-plus-outline" />
  *       </BubbleMenu.Item>
  *     </BubbleMenu.Content>

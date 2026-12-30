@@ -1,0 +1,13 @@
+/* A floating element appearing: faded and grown in, from a little toward the element it is placed next to. */
+@media (prefers-reduced-motion: no-preference) {
+  .popIn {
+    animation: pop-in 0.125s ease-out;
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--pop-in-from, 4px)) scale(0.96);
+  }
+}

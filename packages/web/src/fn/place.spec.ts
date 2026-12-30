@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { placeAboveEnd, placeAboveStart, placeBeside, placeNear, spotlightClipPath } from "./place";
+import { placeAboveBefore, placeAboveEnd, placeAboveStart, placeBeside, placeNear, spotlightClipPath } from "./place";
 
 const viewport = { width: 800, height: 600 };
 const size = { width: 200, height: 100 };
@@ -14,6 +14,16 @@ describe("placeAboveStart", () => {
 
   it("places inside the anchor's top edge when there is no room above, clamped into the viewport", () => {
     expect(placeAboveStart(rect(700, 50), size, viewport)).toEqual({ x: 592, y: 54, side: "bottom", arrowX: 108 });
+  });
+});
+
+describe("placeAboveBefore", () => {
+  it("places above the anchor, with its right edge at the given place", () => {
+    expect(placeAboveBefore(310, rect(300, 300, 400), size, viewport)).toEqual({ x: 110, y: 196, side: "top", arrowX: 188 });
+  });
+
+  it("aligns to the right edge of the anchor when there is no room before the given place", () => {
+    expect(placeAboveBefore(110, rect(100, 300, 400), size, viewport)).toEqual({ x: 300, y: 196, side: "top", arrowX: 188 });
   });
 });
 

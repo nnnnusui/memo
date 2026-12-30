@@ -1,0 +1,124 @@
+import { createSignal } from "solid-js";
+
+/**
+ * - `region`: a part of the page that has popovers of its own, such as a block.
+ * - `container`: a region that holds regions, such as a section.
+ * - `popover`: what opens beside a part of the page.
+ * - `group`: has no element, and holds the focus while a scope in it does.
+ */
+export type FocusScopeKind = "region" | "container" | "popover" | "group";
+
+/** `parent` is what it belongs to, wherever its element is on the page. */
+export type FocusScope = { readonly kind: FocusScopeKind; readonly parent: FocusScope | undefined };
+
+/** Of an element, what the tree reads. */
+type Node<E> = { readonly parentElement: E | null };
+
+const pathOf = (scope: FocusScope | undefined): FocusScope[] => (scope ? [scope, ...pathOf(scope.parent)] : []);
+
+const isRegion = ({ kind }: FocusScope) => kind === "region" || kind === "container";
+
+const regionOf = (scope: FocusScope | undefined): FocusScope | undefined => pathOf(scope).find(isRegion);
+
+/**
+ * Where the focus is in the structure of the parts rather than of the page: a popover is at the end of the page, but in
+ * the part that opens it. It is told of the focus by `moveTo`, and reads none by itself.
+ * @example
+ *   const tree = createFocusTree<HTMLElement>();
+ *   const block: FocusScope = { kind: "region", parent: undefined };
+ *   const toolbar: FocusScope = { kind: "popover", parent: block };
+ *   tree.attach(block, blockElement);
+ *   tree.attach(toolbar, toolbarElement);
+ *   tree.moveTo(toolbarElement);
+ *   tree.holds(block); // true
+ */
+export const createFocusTree = <E extends Node<E>>() => {
+  /** In the order attached. */
+  const elements = new Map<FocusScope, E>();
+  // Beside the signal, as a signal gives a value just written only after the next flush.
+  let now: FocusScope | undefined;
+  const [current, setCurrent] = createSignal<FocusScope | undefined>(undefined, { ownedWrite: true });
+  /** Changes with `elements`. */
+  const [attached, setAttached] = createSignal(0, { ownedWrite: true });
+  let origin: E | undefined;
+  /** The region that the focus is in, or came from into a popover of it or of a region around it. */
+  let homeNow: FocusScope | undefined;
+  const [home, setHome] = createSignal<FocusScope | undefined>(undefined, { ownedWrite: true });
+
+  const goHome = (region: FocusScope | undefined) => {
+    homeNow = region;
+    setHome(() => region);
+  };
+
+  const set = (scope: FocusScope | undefined) => {
+    now = scope;
+    setCurrent(() => scope);
+  };
+
+  const scopeOf = (element: E): FocusScope | undefined => {
+    const scopes = new Map([...elements].map(([scope, own]) => [own, scope]));
+    for (let each: E | null = element; each; each = each.parentElement) {
+      const scope = scopes.get(each);
+      if (scope) return scope;
+    }
+    return undefined;
+  };
+
+  const popoverNow = () => pathOf(now).find(({ kind }) => kind === "popover");
+
+  return {
+    /** Returns the release. */
+    attach: (scope: FocusScope, element: E) => {
+      elements.set(scope, element);
+      setAttached((count) => count + 1);
+      return () => {
+        elements.delete(scope);
+        setAttached((count) => count + 1);
+        if (now === scope) set(undefined);
+      };
+    },
+    /** `null` when nothing has the focus. */
+    moveTo: (element: E | null) => {
+      const scope = element ? scopeOf(element) : undefined;
+      const popover = pathOf(scope).find(({ kind }) => kind === "popover");
+      const region = regionOf(scope);
+      if (element && !popover) origin = element;
+      if (!popover || (region && !pathOf(homeNow).includes(region))) goHome(region);
+      set(scope);
+    },
+    /**
+     * Whether the focus is in the region, or came from there into a popover of it or of a region around it: moving from
+     * a text into the toolbar of its section leaves the text holding it.
+     */
+    holds: (region: FocusScope) => pathOf(home()).includes(region),
+    /** The innermost container that the focus is in, or in a popover of. */
+    container: () => pathOf(current()).find(({ kind }) => kind === "container"),
+    /** Whether the focus is in `scope`, or in what belongs to it. */
+    within: (scope: FocusScope) => pathOf(current()).includes(scope),
+    /** The popover that has the focus now. */
+    popover: () => {
+      const scope = popoverNow();
+      return scope && elements.get(scope);
+    },
+    /**
+     * The one that comes after the popover that has the focus, or else the first: of the open ones that `canEnter`,
+     * those of the innermost region that holds the focus first, then of the one around it; the latest first in each.
+     * After the last is the first again.
+     */
+    nextPopover: (canEnter: (popover: E) => boolean): { scope: FocusScope; element: E } | undefined => {
+      // What it is made of is not signals, so these have it followed.
+      void [attached(), home(), current()];
+      const regions = [...pathOf(homeNow).filter(isRegion), undefined];
+      const distance = (scope: FocusScope) => regions.findIndex((region) => region === undefined || pathOf(scope).includes(region));
+      const popovers = [...elements].filter(([{ kind }, element]) => kind === "popover" && canEnter(element)).reverse()
+        .sort(([a], [b]) => distance(a) - distance(b));
+      const now = popoverNow();
+      const [scope, element] = popovers[(now ? popovers.findIndex(([each]) => each === now) + 1 : 0) % popovers.length] ?? [];
+      return scope && element && { scope, element };
+    },
+    /** What had the focus last outside every popover. */
+    origin: () => origin,
+  };
+};
+
+export type FocusTree = ReturnType<typeof createFocusTree<HTMLElement>>;

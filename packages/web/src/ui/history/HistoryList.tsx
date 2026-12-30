@@ -9,6 +9,7 @@ import { createHistoryFeed, type HistoryFeed } from "@/web/sync/HistoryFeed";
 
 import { IconButton } from "../IconButton";
 import { iconButtonClass } from "../iconButtonClass";
+import { RovingFocus } from "../rovingFocus";
 import { historyIcon, showOlderIcon } from "../icon/names";
 import { useAggregates } from "../subscription";
 import { describeEntry } from "./describeEntry";
@@ -17,7 +18,9 @@ import { mergeHistories, type HistoryRow } from "./mergeHistories";
 import { RequestNote } from "./RequestNote";
 
 export const HistoryToggle = (props: { open: boolean; onToggle: () => void; disabled?: boolean }) => (
-  <IconButton class={iconButtonClass}
+  <RovingFocus.Item class={iconButtonClass}
+    value="history"
+    as={IconButton}
     icon={historyIcon}
     label="履歴"
     aria-expanded={props.open ? "true" : "false"}
