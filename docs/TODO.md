@@ -16,7 +16,7 @@ Remaining work, grouped by area: features, UX, infrastructure, and the server.
 - Web UI beyond the prototype: tags, and moving text.
 - Documents: embedding an existing section elsewhere, moving blocks, and setting the kind of a line from the UI; editing across blocks, as recorded in the requirements' open questions.
 - Read models: backlinks, the tag hierarchy, search.
-- Readable history: a diff between any two entries, marks on what a diff tells to have moved, named versions, and the annotations of a past body as they were then.
+- Readable history: a diff between any two entries, marks on what a diff tells to have moved, and named versions.
 - Crediting the text that a cross-chunk move places to who moved it, before the UI for moving text.
 
 ## UX
@@ -54,5 +54,6 @@ Put off for now. The configuration it leads to is in [Architecture](ARCHITECTURE
 - A cache of a workspace's `Access` in the Aggregate DOs, invalidated as the Fanout DOs are, when every command of the workspace reading it is too much for its DO.
 - Read models that cross the tree, such as full-text search, in D1, built by walking down from the workspaces.
 - Snapshots at older revisions, when folding a long stream from its start holds up a past body.
+- The changes of links kept with the text chunk that they are on, when asking each link holds up the history of a text with many annotations.
 - A Realtime DO per workspace in place of one per connection, when a popular Fanout DO pushes to too many.
 - Moving old events from a DO to R2, by its alarm.

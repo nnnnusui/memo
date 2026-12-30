@@ -23,7 +23,7 @@ of the marks by what it shows. This goes on from [Show what an entry changed](20
 
 - **What was removed comes back as itself, under its ID,** rather than as a copy: its annotations show again, and the
   history tells of the same characters. Text, a referent and a link each get a command that takes the removal back.
-- **It is an edit of the present,** and an entry of its own. The past body stays as it is, and nothing else that the
+- **It is an edit of the present,** in the history like any other. The past body stays as it is, and nothing else that the
   entry changed is taken back.
 - **What can be restored is offered at the removal that the diff shows:** in a tooltip on removed text and on a removed
   annotation, and by a button on a removed block. It is offered only while it is still gone from the present and has a
@@ -49,7 +49,7 @@ restored all the same, once a command brings one.
 4. [x] The open history follows the links, and an entry tells of them.
 5. [x] The annotations of a past body, and the marks on those added and removed.
 6. [x] Restoring text, blocks, sections and annotations from the diff.
-7. [ ] The glossary, the architecture, the requirements and the TODO.
+7. [x] The glossary, the architecture, the requirements and the TODO.
 
 ## Test Cases
 
@@ -65,7 +65,7 @@ restored all the same, once a command brings one.
 | T8 | In the browser, restore removed text, a removed block, a removed section and a removed annotation | Each is back in the present, and is no longer offered | Pass (`history.e2e.ts`) |
 | T9 | In the browser, show an entry while the body is only read | Nothing is offered to restore | Pass (`history.e2e.ts`) |
 | T10 | In the browser, press 「差分を表示」 | The marks hide and show | Pass (`history.e2e.ts`) |
-| T11 | `pnpm lint`, `pnpm test`, `pnpm test:lint-plugins`, `pnpm test:e2e` | All pass | |
+| T11 | `pnpm lint`, `pnpm test`, `pnpm test:lint-plugins`, `pnpm test:e2e` | All pass | Pass (510 specs, 59 of the lint plugin, 73 browser tests) |
 
 ## Pending Checks
 

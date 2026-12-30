@@ -66,10 +66,11 @@ What each term of this project means, and the text it is shown with on screen. A
 | Effect | A command that the system sends because an event was stored | |
 | Flow | The commands of one operation of a user, submitted together | |
 | Snapshot | The state of a stream at a revision, kept to load it sooner | |
-| History (of a body) | The changes of a document and of every text chunk it holds or held, as entries | |
+| History (of a body) | The changes of a document, of every text chunk it holds or held, and of the annotations on them, as entries | |
 | Entry (of a history) | Changes that one actor made to a body without a long pause or another actor's change in between | `HistoryEntry` |
-| Past body | A body as it was at a point in time | `PastBody` |
-| Diff (of an entry) | What an entry changed, between the past bodies right before and after it | `BlockDiff`, `TextDiff` |
+| Past body | A body as it was at a point in time, with its annotations | `PastBody` |
+| Diff (of an entry) | What an entry changed, between the past bodies right before and after it | `BlockDiff`, `TextDiff`, `AnnotationDiff` |
+| Restoring | Bringing what was removed back to the present, under its own ID | `Restoring` |
 
 ## Server
 

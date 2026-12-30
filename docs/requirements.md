@@ -28,6 +28,7 @@ This document tells what the product has to do and what is still open. How it do
 | Annotate with a new topic | The same start, then register a new topic labeled with the span |
 | Add a comment | The same start, then write a comment |
 | Write a memo | Add a memo to the notebook and write its text, annotated like any other, with sections in it |
+| Take back a removal | Choose an entry of the history, see what it removed, and restore a text, a block, a section or an annotation of it |
 | Promote a referent | Make a comment a topic, or let a topic be used as a relation too, or no longer: a relation in use lists its uses, to be removed first |
 | Glance at a referent | Hover an annotated span: its label, a summary, and its relations, those with the referent whose details hold the span first, to be changed there |
 | Read and edit a referent | Open it: label, aliases, details, mentions, relations and related referents. The details are edited in place like any text |
@@ -54,7 +55,7 @@ What is not built yet, with the direction it is to take.
 - **Text being typed** is synced to other viewers as an ephemeral message, lossy and last-writer-wins like a cursor position, apart from events. It is anchored at a character, so that it stays valid however late it is committed.
 - **Offline editing** is a longer queue of pending commands, which the server handles against the state it then has.
 - **The size of the event store** is addressed by snapshots and by moving old events to cold storage, never by rewriting stored events, which would break what refers to one.
-- **Readable history** is a read model of one body, open to whoever may read it: events grouped into edit sessions by author and time gap, over all the text chunks of the body, with diffs between them, and named versions as events of their own. An embedded section has a history of its own.
+- **Readable history** is a read model of one body, open to whoever may read it: events grouped into edit sessions by author and time gap, over all the text chunks of the body and the annotations on them, with diffs between them, and named versions as events of their own. An embedded section has a history of its own.
 - **Search, the tag hierarchy and timelines** are read models built from events.
 - **Styles of text** are links whose target is a style. A mark that should grow when text is typed at its boundary, as bold does in most editors, is extended by the client in the same commit.
 - **The same text in two places** is a link to be rendered, not a second placement.

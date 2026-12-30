@@ -220,7 +220,7 @@ It builds copies of the streams from the events it is sent, and answers every re
 - **An open history grows on the client,** by the rule by which the server joins events into entries, as the events of a body that is shown reach the client anyway. It is read again only when some did not, such as when the state of a text came in place of its events.
 - **An entry joins neighbors in time alone,** so that entries do not overlap, and the body before and after each is well defined. An event of the system belongs to the change before it, as that led to it.
 - **A past body is named by a time,** for the same want of a common revision, and each stream is folded up to it from its start, as only the latest state is kept.
-- **Who may read a body may read its history,** each text chunk deciding on its own. What was removed already reaches them with the pieces.
+- **Who may read a body may read its history,** each text chunk and each annotation deciding on its own. What was removed already reaches them with the pieces.
 - **Who may read is decided again whenever a grant or an assignment changes,** not only on subscribing: a reader who lost access is told to forget the stream, and one who regained it is sent it again.
 
 ## Access Control
@@ -259,8 +259,9 @@ The build of `@/web` is a static shell that chooses its page in the browser: the
 - **Typing becomes a command only when it is committed,** on a pause, on blur or as the caret moves, and never during IME composition. The browser edits freely until then, and changes from elsewhere wait.
 - **What only shows a status is in the text but not part of it,** so an edit can be shown where it is without being edited or read as text.
 - **Annotating changes links, not text,** so it is offered while the text is only read.
-- **A past body takes the place of the body whose history it is chosen from,** and nothing around it changes. A section in it is masked, as its changes are not in that history and its text would seem to be what an entry led to, until its own history is put in the list too. Every body whose history is there shows as of the time of the entry chosen, but only the one that the entry is of has its changes marked. It carries the annotations of the present, on the characters that show in both.
+- **A past body takes the place of the body whose history it is chosen from,** and nothing around it changes. A section in it is masked, as its changes are not in that history and its text would seem to be what an entry led to, until its own history is put in the list too. Every body whose history is there shows as of the time of the entry chosen, but only the one that the entry is of has its changes marked. What a tooltip in it tells of a referent is that of the present.
 - **A diff compares characters by their IDs,** and shows what was removed where its placement still has it, so it tells what was done, and no algorithm guesses it from two texts. The client makes it of two past bodies.
+- **What a diff shows as removed is restored as itself,** not as a copy, so its annotations show again and the history goes on telling of the same characters. Restoring is an edit of the present like any other: it is offered at the removal, takes back nothing else that the entry changed, and only while what was removed is still gone and has a place in the present.
 - **Being read-only is a context,** which a part inside may replace by its own: the means of editing are not drawn, rather than disabled.
 - **A button shows an icon where one tells what it does,** with its name as the tooltip. It shows text where an icon would mislead, as one for going back to the present would pass for restoring a past body, or where two choices would look alike.
 - **What a tooltip or a panel needs is read while it is open.** What the client kept shows at once, and is marked while it is refreshed.
@@ -307,7 +308,7 @@ Another ID has DOs of the same kinds, so what is sent there goes through that ID
 | Projection DO | Projection DOs of the IDs it refers to | References | Until accepted |
 | Projection DO | Projection DO of the `Access` | The grants, to decide who may read | Answered |
 | Projection DO | Aggregate DO | The events again, to rebuild a state of another version, or for a history; a state at a time, for a past body | Answered |
-| Projection DO | Projection DOs of the text chunks of a document | Their events, for a history, and their states at a time, for a past body | Answered |
+| Projection DO | Projection DOs of the text chunks of a document and of the links on them | Which links a text chunk ever had; their events, for a history, and their states at a time, for a past body | Answered |
 | Fanout DO | Projection DOs of its ID and of the `Access` | That it watches them | Answered |
 | Projection DO | Fanout DOs that watch it | A change of the assignment or the grants | Until accepted |
 | Realtime DO | User DO | A socket opened or closed | Answered |
