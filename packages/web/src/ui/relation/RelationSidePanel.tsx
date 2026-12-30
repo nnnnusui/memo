@@ -12,9 +12,9 @@ import { useRelationFocus } from "./RelationFocus";
 import { RelationMap } from "./RelationMap";
 import { RelationProperties } from "./RelationProperties";
 import { useRelationGraph } from "./useRelationGraph";
-import { cn } from "@/web/fn/cn";
 import { IconButton } from "../IconButton";
-import { iconButtonClass } from "../iconButtonClass";
+import { Button } from "@/web/ui/Button";
+import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 import { closeIcon } from "../icon/names";
 
 export function RelationSidePanel(props: {
@@ -45,7 +45,8 @@ export function RelationSidePanel(props: {
     >
       <header class="flex items-center gap-2">
         <h3 class="font-bold text-sm">「{label(props.referent)}」の関係</h3>
-        <IconButton class={cn(iconButtonClass, "ml-auto")}
+        <IconButton class="ml-auto"
+          as={[StyleIconButton, Button]}
           icon={closeIcon}
           label="閉じる"
           onApply={() => focus.close()}

@@ -2,7 +2,7 @@ import type { JSX } from "@solidjs/web";
 import { createSignal, Show } from "solid-js";
 
 import { IconButton } from "../IconButton";
-import { iconButtonClass } from "../iconButtonClass";
+import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 import { Popover } from "../popover";
 
 /** `label` names the button and the popover. The button shows `icon`, or `button` without one. */
@@ -26,8 +26,7 @@ export function HeaderMenu(props: { label: string; icon?: string; button?: JSX.E
         )}
       >
         {(icon) => (
-          <IconButton class={iconButtonClass}
-            as="button"
+          <IconButton as={[StyleIconButton, "button"]}
             ref={(element: HTMLElement) => setAnchor(() => element)}
             type="button"
             icon={icon()}

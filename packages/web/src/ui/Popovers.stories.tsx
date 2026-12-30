@@ -12,7 +12,7 @@ import { RestoreButton } from "./history/RestoreButton";
 import { addSectionIcon, addTextIcon, headingIcon } from "./icon/names";
 import { EditMode } from "./EditScope";
 import { IconButton } from "./IconButton";
-import { iconButtonClass } from "./iconButtonClass";
+import { StyleIconButton } from "./style/StyleIconButton";
 import type { Operation } from "./operation";
 import { KeyGuideContext } from "./keyGuide";
 import { RovingFocus } from "./rovingFocus";
@@ -67,23 +67,20 @@ const popovers: readonly { name: string; view: () => JSX.Element }[] = [
         enabled
         actions={(
           <>
-            <RovingFocus.Item class={iconButtonClass}
+            <RovingFocus.Item as={[StyleIconButton, IconButton]}
               value="heading"
-              as={IconButton}
               icon={headingIcon}
               label="見出し"
               onApply={() => {}}
             />
-            <RovingFocus.Item class={iconButtonClass}
+            <RovingFocus.Item as={[StyleIconButton, IconButton]}
               value="addText"
-              as={IconButton}
               icon={addTextIcon}
               label="直前にテキストを追加"
               onApply={() => {}}
             />
-            <RovingFocus.Item class={iconButtonClass}
+            <RovingFocus.Item as={[StyleIconButton, IconButton]}
               value="addSection"
-              as={IconButton}
               icon={addSectionIcon}
               label="直前にセクションを追加"
               onApply={() => {}}

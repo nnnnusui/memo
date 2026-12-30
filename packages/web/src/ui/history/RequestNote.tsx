@@ -3,7 +3,8 @@ import { Match, Switch } from "solid-js";
 import { cn } from "@/web/fn/cn";
 import type { RequestStatus } from "@/web/sync/HistoryFeed";
 import { IconButton } from "../IconButton";
-import { iconButtonClass } from "../iconButtonClass";
+import { Button } from "@/web/ui/Button";
+import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 import { resendIcon } from "../icon/names";
 
 /** Shows nothing once it was read. `what` is what is asked for, such as 履歴. */
@@ -20,7 +21,7 @@ export const RequestNote = (props: { status: RequestStatus; what: string; onRetr
         role="alert"
       >
         {props.what}を読み込めません
-        <IconButton class={iconButtonClass}
+        <IconButton as={[StyleIconButton, Button]}
           icon={resendIcon}
           label="再読み込み"
           onApply={() => props.onRetry()}

@@ -1,7 +1,6 @@
 import { Show, type ParentProps } from "solid-js";
 
 import type { ReferentId } from "@/core/domain/id";
-import { cn } from "@/web/fn/cn";
 import { createChangeCount } from "@/web/fn/createChangeCount";
 import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
@@ -9,7 +8,8 @@ import type { ClientSession } from "@/web/sync/ClientSession";
 import { Resizable } from "../render/Resizable";
 import { Scroll } from "../scroll";
 import { IconButton } from "../IconButton";
-import { iconButtonClass } from "../iconButtonClass";
+import { Button } from "@/web/ui/Button";
+import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 import { closeIcon, compareIcon } from "../icon/names";
 import { HistoryList } from "./HistoryList";
 import { HistoryScopeContext, type HistoryScope } from "./HistoryScope";
@@ -34,13 +34,14 @@ export function HistorySplit(props: ParentProps<{ session: ClientSession; memo: 
             <header class="flex items-center gap-2">
               <h2 class="shrink-0 font-bold text-sm text-dim">履歴</h2>
               <span class="min-w-0 truncate text-sm">{name()}</span>
-              <IconButton class={cn(iconButtonClass, "ml-auto")}
+              <IconButton class="ml-auto"
+                as={[StyleIconButton, Button]}
                 icon={compareIcon}
                 label="現在と並べて表示"
                 aria-pressed={props.scope.comparing() ? "true" : "false"}
                 onApply={() => props.scope.setComparing(!props.scope.comparing())}
               />
-              <IconButton class={iconButtonClass}
+              <IconButton as={[StyleIconButton, Button]}
                 icon={closeIcon}
                 label="閉じる"
                 onApply={() => props.scope.close()}

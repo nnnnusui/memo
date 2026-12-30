@@ -5,7 +5,8 @@ import { describeBrowser } from "@/web/sync/describeBrowser";
 
 import { HeaderMenu } from "./HeaderMenu";
 import { IconButton } from "../IconButton";
-import { iconButtonClass } from "../iconButtonClass";
+import { Button } from "@/web/ui/Button";
+import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 import { copyIcon } from "../icon/names";
 
 const button = "self-center px-2 py-0.5 border border-dim/40 rounded text-sm text-dim hover:text-main whitespace-nowrap";
@@ -25,7 +26,7 @@ export function AccountMenu(props: { account: Account; user: User; onSignOut: ()
               <code class="select-all text-xs"
                 data-testid="user-id"
               >{props.user.id}</code>
-              <IconButton class={iconButtonClass}
+              <IconButton as={[StyleIconButton, Button]}
                 icon={copyIcon}
                 label="コピー"
                 onApply={() => void navigator.clipboard.writeText(props.user.id)}

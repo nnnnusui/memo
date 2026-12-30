@@ -34,7 +34,8 @@ import { useHistoryScope, type ChosenEntry } from "./HistoryScope";
 import { RequestNote } from "./RequestNote";
 import { RestoreButton } from "./RestoreButton";
 import { IconButton } from "../IconButton";
-import { iconButtonClass } from "../iconButtonClass";
+import { Button } from "@/web/ui/Button";
+import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 import { hideIcon } from "../icon/names";
 
 const textButtonClass = "px-2 py-0.5 border border-dim/40 rounded text-xs text-dim hover:text-main";
@@ -300,7 +301,8 @@ const PastSection = (props: PartProps & { parent: ReferentId }) => {
           </Match>
           <Match when={history.has(props.referent)}>
             <div class={blockRowClass}>
-              <IconButton class={cn(iconButtonClass, "justify-self-end col-start-2")}
+              <IconButton class="justify-self-end col-start-2"
+                as={[StyleIconButton, Button]}
                 icon={hideIcon}
                 label="セクションを隠す"
                 aria-expanded="true"

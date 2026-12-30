@@ -15,7 +15,8 @@ import { useAggregates, useWatch } from "./subscription";
 import { cn } from "@/web/fn/cn";
 import { ButtonMutation } from "@/web/ui/ButtonMutation";
 import { IconButton } from "./IconButton";
-import { iconButtonClass } from "./iconButtonClass";
+import { Button } from "@/web/ui/Button";
+import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 import { closeIcon } from "./icon/names";
 
 const button = "rounded border border-link/60 px-2 py-0.5 text-sm text-link hover:bg-link/10";
@@ -79,7 +80,8 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
     >
       <header class="flex items-center gap-2">
         <h3 class="font-bold text-sm">「{props.span.text}」に注釈を付ける</h3>
-        <IconButton class={cn(iconButtonClass, "ml-auto")}
+        <IconButton class="ml-auto"
+          as={[StyleIconButton, Button]}
           icon={closeIcon}
           label="閉じる"
           onApply={() => props.onDone()}

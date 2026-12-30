@@ -29,9 +29,9 @@ import { HistoryList, HistoryToggle } from "./history/HistoryList";
 import { createHistoryScope, HistoryScopeContext } from "./history/HistoryScope";
 import { useAggregate, useAggregates, useDetails, useWatch } from "./subscription";
 import { LinkKind, ReferentKind } from "@/core/domain/model/Vocabulary";
-import { cn } from "@/web/fn/cn";
 import { IconButton } from "./IconButton";
-import { iconButtonClass } from "./iconButtonClass";
+import { Button } from "@/web/ui/Button";
+import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 import { addIcon, closeIcon, showBesideIcon } from "./icon/names";
 
 const Mention = (props: { session: ClientSession; link: LinkState }) => {
@@ -120,8 +120,7 @@ const AddRelation = (props: {
       <Show when={relation()}>
         <ReferentSearch referents={others()} label="関係の相手を検索">
           {(object) => (
-            <IconButton class={iconButtonClass}
-              as={ButtonMutation}
+            <IconButton as={[StyleIconButton, ButtonMutation]}
               icon={addIcon}
               label="追加"
               onApply={() => add(object.id)}
@@ -263,7 +262,8 @@ function DetailBody(props: {
                 data-testid="referent-kind"
               >{kindLabel(current())}</span>
               <Promote session={props.session} referent={current()} />
-              <IconButton class={cn(iconButtonClass, "ml-auto")}
+              <IconButton class="ml-auto"
+                as={[StyleIconButton, Button]}
                 icon={closeIcon}
                 label="閉じる"
                 onApply={() => props.onClose()}
@@ -312,7 +312,7 @@ function DetailBody(props: {
         <section>
           <div class="mb-1 flex items-center gap-2">
             <h4 class="font-bold text-sm text-dim">関係</h4>
-            <IconButton class={iconButtonClass}
+            <IconButton as={[StyleIconButton, Button]}
               icon={showBesideIcon}
               label="横に表示"
               onApply={() => focus.focus(props.referent)}

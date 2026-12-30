@@ -9,7 +9,7 @@ import { useAggregates } from "../subscription";
 import { HeaderMenu } from "./HeaderMenu";
 import { cn } from "@/web/fn/cn";
 import { IconButton } from "../IconButton";
-import { iconButtonClass } from "../iconButtonClass";
+import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 import { addIcon } from "../icon/names";
 
 /** The button names the workspace shown. */
@@ -67,8 +67,7 @@ export function WorkspaceMenu(props: {
               value={name()}
               onInput={(event) => setName(event.currentTarget.value)}
             />
-            <IconButton class={iconButtonClass}
-              as="button"
+            <IconButton as={[StyleIconButton, "button"]}
               type="submit"
               icon={addIcon}
               label="作成"

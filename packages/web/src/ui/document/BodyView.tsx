@@ -24,7 +24,7 @@ import { BodyGrid, Railed } from "./Rails";
 import { StyleRef } from "@/core/domain/model/Vocabulary";
 import { HistoryToggle } from "../history/HistoryList";
 import { IconButton } from "../IconButton";
-import { iconButtonClass } from "../iconButtonClass";
+import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 import { RovingFocus } from "../rovingFocus";
 import { focusedGroupClass } from "../toolbarClass";
 import { addSectionIcon, addTextIcon, headingIcon, takeOutIcon } from "../icon/names";
@@ -92,16 +92,14 @@ const AddBefore = (p: { document: DocumentId; previous: BlockId | null; operatio
   const add = () => addBlock(focus, p.operation, p.document, p.previous);
   return (
     <>
-      <RovingFocus.Item class={iconButtonClass}
+      <RovingFocus.Item as={[StyleIconButton, IconButton, ButtonMutation]}
         value="addText"
-        as={[IconButton, ButtonMutation]}
         icon={addTextIcon}
         label="直前にテキストを追加"
         onApply={() => add().text()}
       />
-      <RovingFocus.Item class={iconButtonClass}
+      <RovingFocus.Item as={[StyleIconButton, IconButton, ButtonMutation]}
         value="addSection"
-        as={[IconButton, ButtonMutation]}
         icon={addSectionIcon}
         label="直前にセクションを追加"
         onApply={() => add().section()}
@@ -118,16 +116,14 @@ const AddAtEnd = (p: { document: DocumentId; last: BlockId | null; operation: Op
       role="toolbar"
       aria-label="末尾に追加"
     >
-      <RovingFocus.Item class={iconButtonClass}
+      <RovingFocus.Item as={[StyleIconButton, IconButton, ButtonMutation]}
         value="addText"
-        as={[IconButton, ButtonMutation]}
         icon={addTextIcon}
         label="テキストを追加"
         onApply={() => add().text()}
       />
-      <RovingFocus.Item class={iconButtonClass}
+      <RovingFocus.Item as={[StyleIconButton, IconButton, ButtonMutation]}
         value="addSection"
-        as={[IconButton, ButtonMutation]}
         icon={addSectionIcon}
         label="セクションを追加"
         onApply={() => add().section()}
@@ -202,9 +198,8 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
       actions={(
         <>
           <Show when={props.first || heading()}>
-            <RovingFocus.Item class={iconButtonClass}
+            <RovingFocus.Item as={[StyleIconButton, IconButton, ButtonMutation]}
               value="heading"
-              as={[IconButton, ButtonMutation]}
               icon={headingIcon}
               label="見出し"
               aria-pressed={heading() ? "true" : "false"}
@@ -243,9 +238,8 @@ const EmbedActions = (props: BlockProps & { history: boolean; onHistory: () => v
     <>
       <HistoryToggle open={props.history} onToggle={props.onHistory} />
       <Show when={!readOnly()}>
-        <RovingFocus.Item class={iconButtonClass}
+        <RovingFocus.Item as={[StyleIconButton, IconButton, ButtonMutation]}
           value="takeOut"
-          as={[IconButton, ButtonMutation]}
           icon={takeOutIcon}
           label="セクションを外す"
           onApply={() => props.operation.send([Annotate.removeBlock(props.document, props.block.id)])}

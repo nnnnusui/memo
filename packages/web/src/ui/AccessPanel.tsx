@@ -12,9 +12,9 @@ import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
 import { useAggregates } from "./subscription";
-import { cn } from "@/web/fn/cn";
 import { IconButton } from "./IconButton";
-import { iconButtonClass } from "./iconButtonClass";
+import { Button } from "@/web/ui/Button";
+import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 import { closeIcon, grantIcon, revokeIcon } from "./icon/names";
 
 const button = "whitespace-nowrap rounded border border-link/60 px-2 py-0.5 text-sm text-link hover:bg-link/10 disabled:opacity-40";
@@ -80,7 +80,8 @@ export function AccessPanel(props: {
     >
       <header class="flex items-center gap-2">
         <h3 class="font-bold text-sm">権限設定</h3>
-        <IconButton class={cn(iconButtonClass, "ml-auto")}
+        <IconButton class="ml-auto"
+          as={[StyleIconButton, Button]}
           icon={closeIcon}
           label="閉じる"
           onApply={() => props.onClose()}
@@ -201,7 +202,7 @@ function AssignedAccess(props: { session: ClientSession; assigned: Assigned; me:
                       </td>
                       <td>
                         <Show when={owner() && current().grants[name] !== undefined}>
-                          <IconButton class={iconButtonClass}
+                          <IconButton as={[StyleIconButton, Button]}
                             icon={revokeIcon}
                             label={`revoke ${name}`}
                             title="権限を外す"
@@ -233,8 +234,7 @@ function AssignedAccess(props: { session: ClientSession; assigned: Assigned; me:
                 >
                   <For each={Role.all}>{(option) => <option value={option} selected={option === role()}>{option}</option>}</For>
                 </select>
-                <IconButton class={iconButtonClass}
-                  as="button"
+                <IconButton as={[StyleIconButton, "button"]}
                   type="submit"
                   icon={grantIcon}
                   label="付与"

@@ -8,7 +8,8 @@ import type { ClientSession } from "@/web/sync/ClientSession";
 import { createHistoryFeed, type HistoryFeed } from "@/web/sync/HistoryFeed";
 
 import { IconButton } from "../IconButton";
-import { iconButtonClass } from "../iconButtonClass";
+import { Button } from "@/web/ui/Button";
+import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 import { RovingFocus } from "../rovingFocus";
 import { historyIcon, showOlderIcon } from "../icon/names";
 import { useAggregates } from "../subscription";
@@ -18,9 +19,8 @@ import { mergeHistories, type HistoryRow } from "./mergeHistories";
 import { RequestNote } from "./RequestNote";
 
 export const HistoryToggle = (props: { open: boolean; onToggle: () => void; disabled?: boolean }) => (
-  <RovingFocus.Item class={iconButtonClass}
+  <RovingFocus.Item as={[StyleIconButton, IconButton]}
     value="history"
-    as={IconButton}
     icon={historyIcon}
     label="履歴"
     aria-expanded={props.open ? "true" : "false"}
@@ -132,7 +132,8 @@ export function HistoryList(props: { session: ClientSession; root: ReferentId; c
         <Switch>
           <Match when={merged().next}>
             {(next) => (
-              <IconButton class={cn(iconButtonClass, "self-center")}
+              <IconButton class="self-center"
+                as={[StyleIconButton, Button]}
                 icon={showOlderIcon}
                 label="以前の履歴を表示"
                 onApply={() => feeds().find(({ referent }) => referent === next())?.feed.more()}
