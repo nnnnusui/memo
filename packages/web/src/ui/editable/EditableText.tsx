@@ -1,5 +1,5 @@
 import { render, type JSX } from "@solidjs/web";
-import { createEffect, createSignal, getOwner, runWithOwner, Show, type Accessor } from "solid-js";
+import { createEffect, createSignal, getOwner, onSettled, runWithOwner, Show, type Accessor } from "solid-js";
 
 import { cn } from "@/web/fn/cn";
 import { useReadOnly } from "@/web/fn/context/ReadOnly";
@@ -7,6 +7,7 @@ import type { TextMark } from "@/web/notes/Referents";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 import type { LineStyle } from "@/core/domain/editing/TextChunk";
 import { BubbleMenu } from "@/web/ui/bubbleMenu";
+import { bindKeys } from "@/web/ui/keyGuide";
 import { Icon } from "@/web/ui/icon";
 import { annotateIcon, editDoneIcon, editIcon } from "@/web/ui/icon/names";
 import { editToggleLabel, useEditMode } from "@/web/ui/EditScope";
@@ -172,14 +173,29 @@ export function EditableText(props: {
     if (read) commit();
   });
 
-  const backspace = (event: KeyboardEvent) => {
-    if (!props.onBackspaceEmpty || !element || composing || event.isComposing || readOnly()) return;
-    if (DomText.readText(element) !== "") return;
-    event.preventDefault();
-    if (event.repeat) return;
-    commit();
-    props.onBackspaceEmpty();
-  };
+  onSettled(() => {
+    const target = element;
+    if (!target) return;
+    const removable = () => props.onBackspaceEmpty && !composing && !readOnly() && DomText.readText(target) === "";
+    const mayExtend = () => {
+      const selection = document.getSelection();
+      return mayAnnotate() && shown().chars.length > 0 && selection?.isCollapsed === true && target.contains(selection.anchorNode);
+    };
+    return bindKeys(target, [
+      { trigger: "クリック", guide: () => (readOnly() || document.activeElement === target ? undefined : "編集する") },
+      { trigger: "Enter", guide: () => (readOnly() ? undefined : "改行") },
+      { trigger: "Shift+←→", guide: () => (mayExtend() ? "選択して操作を開く" : undefined) },
+      {
+        trigger: "Backspace",
+        guide: () => (removable() ? "空のブロックを削除" : undefined),
+        run: (event) => {
+          if (event.repeat) return;
+          commit();
+          props.onBackspaceEmpty?.();
+        },
+      },
+    ]);
+  });
 
   const scheduleCommit = () => {
     clearTimeout(timer);
@@ -231,7 +247,6 @@ export function EditableText(props: {
         onKeyDown={(event: KeyboardEvent) => {
           if (!own(event)) return;
           if (navigationKeys.has(event.key)) commit();
-          else if (event.key === "Backspace") backspace(event);
         }}
         onBlur={commit}
       />

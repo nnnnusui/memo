@@ -27,6 +27,7 @@ import { RelationSidePanel } from "../relation/RelationSidePanel";
 import { Resizable, type ResizeEvent } from "../render/Resizable";
 import { mayWrite, useRole } from "../role";
 import { Icon } from "../icon";
+import { KeyGuideList } from "../keyGuide/KeyGuideList";
 import { useId } from "../id";
 import { usePersistence } from "../layout";
 import { accessIcon, addMemoIcon, closeLeftIcon, openLeftIcon, relationMapIcon } from "../icon/names";
@@ -162,7 +163,7 @@ export function NotebookView(props: { session: ClientSession; workspace: Workspa
                 ),
               }}
             </ListsColumn>
-            <main class="flex-1 min-w-0 flex">
+            <main class="flex-1 relative min-w-0 flex">
               <Show when={memo()} fallback={<p class="p-4 text-sm text-dim">メモを選んでください</p>}>
                 {(current) => (
                   <HistorySplit session={props.session} memo={current()} scope={history}>
@@ -172,6 +173,8 @@ export function NotebookView(props: { session: ClientSession; workspace: Workspa
                   </HistorySplit>
                 )}
               </Show>
+              {/* Above the button of the notifications. */}
+              <KeyGuideList class="absolute right-4 bottom-16 z-10" />
             </main>
             <SideColumn session={props.session} workspace={props.workspace} side={side()} onOpen={open} onClose={() => setSide(undefined)} />
           </div>

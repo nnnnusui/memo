@@ -2,6 +2,7 @@ import { createMemo, omit, Show, type ParentProps } from "solid-js";
 
 import { cn } from "@/web/fn/cn";
 import { placeAboveEnd } from "@/web/fn/place";
+import { NextKeyHint } from "@/web/ui/NextKeyHint";
 import { Popover, type PopoverAnchor } from "@/web/ui/popover";
 import { RovingFocus } from "@/web/ui/rovingFocus";
 
@@ -51,6 +52,7 @@ export const Content = (p: ParentProps<{ class?: string; "aria-label": string; g
         onMouseDown={(event: MouseEvent) => event.preventDefault()}
       >
         <Show when={menu.selection}>{p.children}</Show>
+        <NextKeyHint />
       </RovingFocus>
     </Popover>
   );

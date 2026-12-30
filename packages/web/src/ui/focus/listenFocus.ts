@@ -1,3 +1,4 @@
+import { bindKeys } from "../keyGuide";
 import { createCaret } from "./createCaret";
 import type { FocusTree } from "./createFocusTree";
 import { canEnter, partsOf } from "./partsOf";
@@ -27,36 +28,29 @@ export const listenFocus = (tree: FocusTree): (() => void) => {
     return true;
   };
 
-  const leaveByTab = (backwards: boolean): boolean => {
+  const back = "元の位置に戻る";
+  const canGoBack = () => tree.origin()?.isConnected === true;
+
+  /** Whether Tab leaves the popover that has the focus. */
+  const atEnd = (end: "first" | "last"): boolean => {
     const popover = tree.popover();
-    const active = document.activeElement;
-    if (!popover || !(active instanceof HTMLElement)) return false;
-    return active === partsOf(popover).at(backwards ? 0 : -1) && goBack();
+    return popover !== undefined && canGoBack() && document.activeElement === partsOf(popover).at(end === "first" ? 0 : -1);
   };
 
-  const enterNext = (): boolean => {
+  const guideNext = (): string | undefined => {
+    const next = tree.nextPopover(canEnter);
+    return next && !tree.within(next.scope) ? `${next.element.getAttribute("aria-label") ?? "開いている表示"}へ` : undefined;
+  };
+  const enterNext = () => {
     const next = tree.nextPopover(canEnter);
     if (next) partsOf(next.element)[0]?.focus();
-    return next !== undefined;
   };
 
-  const handle = (event: KeyboardEvent): boolean => {
-    if (event.isComposing) return false;
-    if (event.key === "." && event.ctrlKey && !event.altKey && !event.metaKey) return enterNext();
-    if (event.key === "Tab" && !event.ctrlKey && !event.altKey && !event.metaKey) return leaveByTab(event.shiftKey);
-    if (event.key === "Escape") {
-      const popover = tree.popover();
-      return popover !== undefined && !popover.hasAttribute("data-take-focus") && goBack();
-    }
-    return false;
+  const guideEscape = (): string | undefined => {
+    const popover = tree.popover();
+    return popover && !popover.hasAttribute("data-take-focus") && canGoBack() ? back : undefined;
   };
 
-  // On the window, so that Escape is handled before an open popover hears it on the document and closes.
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (!handle(event)) return;
-    event.preventDefault();
-    event.stopPropagation();
-  };
   const onFocusIn = (event: FocusEvent) => {
     if (event.target instanceof HTMLElement) tree.moveTo(event.target);
   };
@@ -74,12 +68,23 @@ export const listenFocus = (tree: FocusTree): (() => void) => {
     const origin = tree.origin();
     if (origin) caret.keepIn(origin);
   };
-  window.addEventListener("keydown", onKeyDown, true);
+  // On the window, so that Escape is handled before an open popover hears it on the document and closes.
+  const releaseKeys = bindKeys(window, [
+    { trigger: "Ctrl+.", guide: guideNext, run: enterNext },
+    { trigger: "Tab", guide: () => (atEnd("last") ? back : undefined), run: () => goBack() },
+    { trigger: "Shift+Tab", guide: () => (atEnd("first") ? back : undefined), run: () => goBack() },
+    { trigger: "Esc", guide: guideEscape, run: () => goBack() },
+  ], { capture: true });
+  const releaseTab = bindKeys(window, [
+    { trigger: "Tab", guide: () => "次の項目へ" },
+    { trigger: "Shift+Tab", guide: () => "前の項目へ" },
+  ]);
   document.addEventListener("selectionchange", onSelectionChange);
   document.addEventListener("focusin", onFocusIn);
   document.addEventListener("focusout", onFocusOut);
   return () => {
-    window.removeEventListener("keydown", onKeyDown, true);
+    releaseKeys();
+    releaseTab();
     document.removeEventListener("selectionchange", onSelectionChange);
     document.removeEventListener("focusin", onFocusIn);
     document.removeEventListener("focusout", onFocusOut);

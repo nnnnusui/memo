@@ -152,6 +152,8 @@ What each term of this project means, and the text it is shown with on screen. A
 | Bubble menu | 選択範囲の操作 | The toolbar over a selection | |
 | Focus tree | | Which part of the page holds the focus, where a popover belongs to the part that opens it | `createFocusTree` |
 | Roving focus | | A group of controls that is one stop of Tab, in which the arrow keys choose the active one | `RovingFocus` |
+| Key binding | | What a part of the page does on a key, told by its guide | `bindKeys` |
+| Key guide | 操作ガイド | What a key, or a press where the pointer is, does right now, in a few words | `KeyGuide`, `KeyGuideList` |
 | Annotate panel | | The choices for annotating a selection | |
 | Detail view | | All there is of one referent | `ReferentDetail` |
 | Relation map | 関係性マップ | The relation edges of a workspace as a graph | |
