@@ -1,12 +1,17 @@
+/** Of a `RovingFocus`, whose items show only which one is active. */
+export const focusedGroupClass = "outline-0 outline-link focus:outline-2 focus:outline-offset-1";
+
 export const toolbarClass = [
-  "p-0.5 bg-base shadow-lg shadow-black/50 border border-main/30 rounded-lg outline-none",
+  focusedGroupClass,
+  "p-0.5 bg-base shadow-lg shadow-black/50 border border-main/30 rounded-lg",
   "flex items-center gap-0.5",
   "font-normal text-xs text-main",
 ].join(" ");
 
 /** Inverted colors and a short pop-in have it noticed when it appears over the text. */
 export const selectionToolbarClass = [
-  "bg-main shadow-lg shadow-black/50 rounded-lg outline-none motion-safe:animate-pop-in",
+  focusedGroupClass,
+  "bg-main shadow-lg shadow-black/50 rounded-lg motion-safe:animate-pop-in",
   "flex items-center gap-0.5",
   "text-[var(--color-base)]",
   "data-[side=bottom]:[--pop-in-from:-4px]",

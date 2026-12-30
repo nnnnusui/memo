@@ -5,6 +5,7 @@ import { ButtonMutation } from "@/web/ui/ButtonMutation";
 import { Icon } from "@/web/ui/icon";
 import { discardIcon, resendIcon } from "@/web/ui/icon/names";
 import { RovingFocus } from "@/web/ui/rovingFocus";
+import { focusedGroupClass } from "@/web/ui/toolbarClass";
 
 export type StatusActions = {
   resend: (rejection: string) => void;
@@ -21,7 +22,7 @@ export const smallButton = "data-[small]:p-0.5 data-[small]:rounded disabled:opa
  * note.
  */
 export const RejectionActions = (p: { rejection: RejectedEdit; actions: StatusActions; label?: string; small?: boolean }) => (
-  <RovingFocus class="outline-none flex data-[small]:gap-0.5 text-base/none data-[small]:text-xs/none"
+  <RovingFocus class={cn(focusedGroupClass, "rounded flex data-[small]:gap-0.5 text-base/none data-[small]:text-xs/none")}
     as="span"
     role="toolbar"
     data-small={p.small}
