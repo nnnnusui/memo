@@ -9,6 +9,7 @@ import { IconButton } from "../IconButton";
 import { Button } from "@/web/ui/Button";
 import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 import { editIcon } from "../icon/names";
+import { StyleLinkButton } from "@/web/ui/style/StyleLinkButton";
 
 export type RelationChoice = { kind: "existing"; id: ReferentId; label: string } | { kind: "new"; label: string };
 
@@ -22,7 +23,6 @@ export const resolveChoice = (choice: RelationChoice, workspace: WorkspaceId): {
   return Annotate.newRelation(choice.label, workspace);
 };
 
-const chip = "px-2 py-0.5 rounded border border-link/50 text-sm text-link hover:bg-link/10";
 
 /** Offers a new relation labeled with the text when none is labeled so. */
 export function RelationPicker(props: {
@@ -59,21 +59,19 @@ export function RelationPicker(props: {
             <div class="flex flex-wrap gap-1">
               <For each={offered()}>
                 {(relation) => (
-                  <button class={chip}
-                    type="button"
+                  <StyleLinkButton type="button"
                     onClick={() => props.onChange({ kind: "existing", id: relation.id, label: Referents.nameOf(relation) })}
                   >
                     {Referents.nameOf(relation)}
-                  </button>
+                  </StyleLinkButton>
                 )}
               </For>
               <Show when={isNew()}>
-                <button class={chip}
-                  type="button"
+                <StyleLinkButton type="button"
                   onClick={() => props.onChange({ kind: "new", label: text().trim() })}
                 >
                   新しい関係「{text().trim()}」
-                </button>
+                </StyleLinkButton>
               </Show>
             </div>
           </>

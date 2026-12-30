@@ -23,7 +23,7 @@ copies of one look become one.
 ## Steps
 
 1. [x] The icon button.
-2. [ ] The bordered buttons and the select.
+2. [x] The bordered buttons and the select.
 3. [ ] The toolbars, the focused group, and the small buttons on a rejected edit.
 4. [ ] The rows of a body, the box of a text, and the rows of the history.
 5. [ ] The architecture.

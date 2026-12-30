@@ -37,8 +37,8 @@ import { IconButton } from "../IconButton";
 import { Button } from "@/web/ui/Button";
 import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 import { hideIcon } from "../icon/names";
+import { StyleDimButton } from "@/web/ui/style/StyleDimButton";
 
-const textButtonClass = "px-2 py-0.5 border border-dim/40 rounded text-xs text-dim hover:text-main";
 
 type PastProps = {
   session: ClientSession;
@@ -428,19 +428,19 @@ export const PastBar = (props: { entry: ChosenEntry; marked: boolean; onMark: (m
         role="status"
       >
         {momentOf(new Date(props.entry.ended))} 時点の本文
-        <button class={cn(textButtonClass, "aria-pressed:border-link/60 aria-pressed:text-link")}
+        <StyleDimButton class="aria-pressed:border-link/60 text-xs aria-pressed:text-link"
           type="button"
           aria-pressed={props.marked ? "true" : "false"}
           onClick={() => props.onMark(!props.marked)}
         >
           差分を表示
-        </button>
-        <button class={textButtonClass}
+        </StyleDimButton>
+        <StyleDimButton class="text-xs"
           type="button"
           onClick={() => history.choose(undefined)}
         >
           最新に戻る
-        </button>
+        </StyleDimButton>
       </p>
   );
 };

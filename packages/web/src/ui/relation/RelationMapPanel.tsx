@@ -14,8 +14,8 @@ import { IconButton } from "../IconButton";
 import { Button } from "@/web/ui/Button";
 import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 import { closeIcon } from "../icon/names";
+import { StyleSelect } from "@/web/ui/style/StyleSelect";
 
-const select = "px-1 bg-base border border-dim/40 rounded";
 
 export function RelationMapPanel(props: {
   session: ClientSession;
@@ -92,13 +92,12 @@ export function RelationMapPanel(props: {
       <div class="flex flex-wrap items-center gap-3 text-sm">
         <label class="flex items-center gap-1">
           中心
-          <select class={select}
-            aria-label="中心"
+          <StyleSelect aria-label="中心"
             onChange={(event) => setCenter((event.currentTarget.value || undefined) as ReferentId | undefined)}
           >
             <option value="">(すべて)</option>
             <For each={people()}>{(referent) => <option value={referent.id}>{Referents.nameOf(referent)}</option>}</For>
-          </select>
+          </StyleSelect>
         </label>
         <Show when={center()}>
           <label class="flex items-center gap-1">
@@ -115,15 +114,14 @@ export function RelationMapPanel(props: {
         </Show>
         <label class="flex items-center gap-1">
           配置
-          <select class={select}
-            aria-label="配置"
+          <StyleSelect aria-label="配置"
             onChange={(event) => setUpward((event.currentTarget.value || undefined) as ReferentId | undefined)}
           >
             <option value="">自動 (力学)</option>
             <For each={graph.relations()}>
               {(relation) => <option value={relation.id}>階層: 「{Referents.nameOf(relation)}」を上に</option>}
             </For>
-          </select>
+          </StyleSelect>
         </label>
         <label class="flex items-center gap-1">
           <input

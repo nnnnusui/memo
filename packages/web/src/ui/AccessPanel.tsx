@@ -16,9 +16,9 @@ import { IconButton } from "./IconButton";
 import { Button } from "@/web/ui/Button";
 import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 import { closeIcon, grantIcon, revokeIcon } from "./icon/names";
+import { StyleLinkButton } from "@/web/ui/style/StyleLinkButton";
+import { StyleSelect } from "@/web/ui/style/StyleSelect";
 
-const button = "whitespace-nowrap rounded border border-link/60 px-2 py-0.5 text-sm text-link hover:bg-link/10 disabled:opacity-40";
-const select = "rounded border border-dim/40 bg-base px-1 disabled:opacity-60";
 
 const groupLabels: Readonly<Record<Group, string>> = { everyone: "全員（未ログインも）", signedIn: "ログイン済みユーザー" };
 
@@ -135,12 +135,12 @@ function AssignedAccess(props: { session: ClientSession; assigned: Assigned; me:
           <div class="flex flex-wrap items-center gap-2 text-sm text-dim">
             ワークスペースと同じ権限を使っています
             <Show when={owner()}>
-              <button class={button}
+              <StyleLinkButton class="whitespace-nowrap"
                 type="button"
                 onClick={() => props.me && props.session.submitFlow(Grants.separate(props.session, props.assigned.id, props.me))}
               >
                 ここで個別に設定する
-              </button>
+              </StyleLinkButton>
             </Show>
           </div>
         )}
@@ -161,8 +161,7 @@ function AssignedAccess(props: { session: ClientSession; assigned: Assigned; me:
                     <tr>
                       <td class="pr-3 whitespace-nowrap">{groupLabels[group]}</td>
                       <td class="pr-3">
-                        <select class={select}
-                          aria-label={`role of ${group}`}
+                        <StyleSelect aria-label={`role of ${group}`}
                           disabled={!owner()}
                           onChange={(event) => {
                             grantGroup(group, event.currentTarget.value);
@@ -173,7 +172,7 @@ function AssignedAccess(props: { session: ClientSession; assigned: Assigned; me:
                           <For each={groupRoles}>
                             {(option) => <option value={option} selected={option === current().groups[group]}>{option}</option>}
                           </For>
-                        </select>
+                        </StyleSelect>
                       </td>
                       <td />
                     </tr>
@@ -184,8 +183,7 @@ function AssignedAccess(props: { session: ClientSession; assigned: Assigned; me:
                     <tr>
                       <td class="pr-3 whitespace-nowrap">{name}{name === props.me ? "（自分）" : ""}</td>
                       <td class="pr-3">
-                        <select class={select}
-                          aria-label={`role of ${name}`}
+                        <StyleSelect aria-label={`role of ${name}`}
                           disabled={!owner()}
                           onChange={(event) => {
                             grant(name, event.currentTarget.value as Role);
@@ -198,7 +196,7 @@ function AssignedAccess(props: { session: ClientSession; assigned: Assigned; me:
                           <For each={Role.all}>
                             {(option) => <option value={option} selected={option === current().grants[name]}>{option}</option>}
                           </For>
-                        </select>
+                        </StyleSelect>
                       </td>
                       <td>
                         <Show when={owner() && current().grants[name] !== undefined}>
@@ -228,12 +226,11 @@ function AssignedAccess(props: { session: ClientSession; assigned: Assigned; me:
                   value={user()}
                   onInput={(event) => setUser(event.currentTarget.value)}
                 />
-                <select class={select}
-                  aria-label="付与する権限"
+                <StyleSelect aria-label="付与する権限"
                   onChange={(event) => setRole(event.currentTarget.value as Role)}
                 >
                   <For each={Role.all}>{(option) => <option value={option} selected={option === role()}>{option}</option>}</For>
-                </select>
+                </StyleSelect>
                 <IconButton as={[StyleIconButton, "button"]}
                   type="submit"
                   icon={grantIcon}

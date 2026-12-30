@@ -18,8 +18,8 @@ import { IconButton } from "./IconButton";
 import { Button } from "@/web/ui/Button";
 import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 import { closeIcon } from "./icon/names";
+import { StyleLinkButton } from "@/web/ui/style/StyleLinkButton";
 
-const button = "rounded border border-link/60 px-2 py-0.5 text-sm text-link hover:bg-link/10";
 
 /** `onDone` is called once the commands are submitted, or when the panel is closed. */
 export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpan; onDone: () => void }) {
@@ -106,7 +106,7 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
             <Show
               when={!sameText(referent.label ?? "") && aliasOf(referent.aliases) === undefined}
               fallback={(
-                <ButtonMutation class={button}
+                <ButtonMutation as={StyleLinkButton}
                   onApply={() => submitLink(
                     (relating) => Annotate.toExisting(props.span, referent.id, aliasOf(referent.aliases), relating),
                     referent.id,
@@ -116,12 +116,12 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
                 </ButtonMutation>
               )}
             >
-              <ButtonMutation class={button}
+              <ButtonMutation as={StyleLinkButton}
                 onApply={() => submitLink((relating) => Annotate.toExisting(props.span, referent.id, undefined, relating), referent.id)}
               >
                 関連付ける
               </ButtonMutation>
-              <ButtonMutation class={button}
+              <ButtonMutation as={StyleLinkButton}
                 onApply={() => submitLink(
                   (relating) => Annotate.toExisting(props.span, referent.id, { add: props.span.text }, relating),
                   referent.id,
@@ -137,7 +137,7 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
       <section class="flex flex-col gap-1">
         <h4 class="text-xs text-dim">新しいトピックとして登録する</h4>
         <div>
-          <ButtonMutation class={button}
+          <ButtonMutation as={StyleLinkButton}
             disabled={place() === undefined}
             onApply={() => {
               const current = place();
@@ -163,7 +163,7 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
           onInput={(event) => setComment(event.currentTarget.value)}
         />
         <div>
-          <ButtonMutation class={button}
+          <ButtonMutation as={StyleLinkButton}
             disabled={comment().trim() === "" || place() === undefined}
             onApply={() => {
               const current = place();

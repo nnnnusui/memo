@@ -33,6 +33,7 @@ import { IconButton } from "./IconButton";
 import { Button } from "@/web/ui/Button";
 import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 import { addIcon, closeIcon, showBesideIcon } from "./icon/names";
+import { StyleLinkButton } from "@/web/ui/style/StyleLinkButton";
 
 const Mention = (props: { session: ClientSession; link: LinkState }) => {
   const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
@@ -151,11 +152,11 @@ const Promote = (props: { session: ClientSession; referent: ReferentState }) => 
   const operation = useOperation(props.session);
   const send = (step: Step) => operation.send([step]);
   const readOnly = useReadOnly();
-  const button = "px-2 py-0.5 border border-link/60 rounded text-xs text-link hover:bg-link/10 disabled:opacity-50";
   return (
     <>
       <Show when={!readOnly() && props.referent.kind === ReferentKind.comment}>
-        <ButtonMutation class={button}
+        <ButtonMutation class="text-xs"
+          as={StyleLinkButton}
           disabled={workspace() === undefined}
           title="ワークスペースのトピックとして扱えるようにする"
           onApply={() => {
@@ -167,7 +168,8 @@ const Promote = (props: { session: ClientSession; referent: ReferentState }) => 
         </ButtonMutation>
       </Show>
       <Show when={!readOnly() && props.referent.kind === ReferentKind.topic && !isRelation(props.referent)}>
-        <ButtonMutation class={button}
+        <ButtonMutation class="text-xs"
+          as={StyleLinkButton}
           title="関係のラベルとしても使えるようにする"
           onApply={() => send(Annotate.markAsRelation(props.referent.id))}
         >
