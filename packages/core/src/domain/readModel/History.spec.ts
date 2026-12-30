@@ -11,10 +11,13 @@ const [alice, bob] = [Actor.user("alice"), Actor.user("bob")];
 const document = `document:${uuidOf("d")}`;
 const chunkOf = (name: string) => `textChunk:${uuidOf(name)}`;
 
+const linkOf = (name: string) => `link:${uuidOf(name)}`;
+
 /** Reads two events at a time. The times given are in minutes. */
 const setup = () => {
   const events: StoredEvent[] = [];
   const hidden = new Set<string>();
+  const links = new Map<string, string[]>();
   const add = (stream: string, kind: string, payload: unknown, at: number, actor = alice) => {
     events.push(event(stream, kind, payload, actor, at * 60_000));
   };
@@ -22,9 +25,15 @@ const setup = () => {
     document: DocumentId.from(uuidOf("d")), before, limit,
     read: async (stream, revision = Infinity) => (hidden.has(stream) ? [] : events)
       .filter((each) => each.stream === stream && each.revision < revision).reverse().slice(0, 2),
+    linksEverOf: async (chunk) => links.get(chunk) ?? [],
   });
   return {
     events, hidden, history,
+    /** `kind` is that of an event of a link on `chunk`. */
+    annotate: (chunk: string, link: string, kind: "created" | "deleted", at: number, actor?: Actor) => {
+      links.set(uuidOf(chunk), [...new Set([...links.get(uuidOf(chunk)) ?? [], uuidOf(link)])]);
+      add(linkOf(link), kind, {}, at, actor);
+    },
     write: (chunk: string, at: number, actor?: Actor) => add(chunkOf(chunk), "textWritten", {}, at, actor),
     addText: (chunk: string, at: number) =>
       add(document, "blockAdded", { block: { id: uuidOf(`block ${chunk}`), kind: "text", chunk: uuidOf(chunk) }, after: null }, at),
@@ -113,6 +122,21 @@ describe("the history of a body", () => {
       { stream: document, from: 1, to: 3 },
       { stream: chunkOf("a"), from: 1, to: 1 },
     ]);
+  });
+
+  it("has the changes of the links on its texts, but of those that cannot be read", async () => {
+    const t = setup();
+    t.addText("a", 0);
+    t.addText("b", 0);
+    t.annotate("a", "l", "created", 30);
+    t.annotate("b", "l", "deleted", 60, bob);
+    t.annotate("a", "hidden", "created", 90);
+    t.hidden.add(linkOf("hidden"));
+    const first = await t.history(1);
+    expect(first.entries.map(({ changes }) => changes)).toEqual([[{ stream: linkOf("l"), from: 2, to: 2 }]]);
+    const rest = await t.history(10, first.next);
+    expect(briefly(rest.entries)).toEqual(["alice 30-30", "alice 0-0"]);
+    expect(rest.entries[0]!.changes).toEqual([{ stream: linkOf("l"), from: 1, to: 1 }]);
   });
 
   it("is the same when it is read at any point and the later events are added one by one", async () => {

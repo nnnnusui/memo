@@ -33,6 +33,17 @@ type Message
   = | { kind: "refer"; to: string; record: ReferenceRecord }
     | { kind: "reconsider"; to: string; watched: string };
 
+/**
+ * The states that `events` leave behind. Those of a link in between count too, so that a text chunk is told of a link
+ * that is deleted by the time it hears of it.
+ */
+const passedStates = (target: Target, held: Loaded, events: readonly StoredEvent[]): unknown[] => {
+  if (target.kind !== "link") return [held.state];
+  const passed = [held];
+  for (const event of events.slice(0, -1)) passed.push(Loaded.fold(aggregates.link, passed.at(-1)!, [event]));
+  return passed.map(({ state }) => state);
+};
+
 /** How many of the latest commands of a stream are named with its state. */
 const namedCommands = 64;
 
@@ -120,7 +131,12 @@ export class ProjectionDO extends DurableObject<Env> implements ProjectionRpc {
           ? aggregateOf(this.env, id).eventsBefore(stream, before)
           : projectionOf(this.env, id).eventsBefore(stream, before, actor);
       },
+      linksEverOf: (chunk) => projectionOf(this.env, chunk).linksEverOf(chunk, actor),
     });
+  }
+
+  async linksEverOf(chunk: string, actor: Actor): Promise<string[]> {
+    return (await this.readable({ kind: "textChunk", id: chunk }, actor)) ? this.references.ever("linksOfChunk") : [];
   }
 
   async eventsBefore(stream: string, before: number | undefined, actor: Actor): Promise<StoredEvent[]> {
@@ -134,6 +150,7 @@ export class ProjectionDO extends DurableObject<Env> implements ProjectionRpc {
       read: (target, at) => (target.id === request.document
         ? this.pastState(target, at, actor)
         : projectionOf(this.env, target.id).pastState(target, at, actor)),
+      linksEverOf: (chunk) => projectionOf(this.env, chunk).linksEverOf(chunk, actor),
     });
   }
 
@@ -196,7 +213,7 @@ export class ProjectionDO extends DurableObject<Env> implements ProjectionRpc {
     const { id } = target;
     const { revision } = loaded.facts;
     const after = referencesOf(target, loaded.state);
-    const gone = referencesOf(target, held.state)
+    const gone = passedStates(target, held, events).flatMap((state) => referencesOf(target, state))
       .filter((before) => !after.some(({ query, to }) => query === before.query && to === before.to));
     for (const [references, present] of [[after, true], [gone, false]] as const) {
       for (const { to, ...reference } of references) this.putReference(to, { ...reference, id, revision, present });

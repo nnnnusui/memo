@@ -64,6 +64,14 @@ describe("DiscoveryIndex", () => {
     expect(index.answer({ kind: "referentsOf", workspace: "w" })).toEqual(["r"]);
   });
 
+  it("still tells of the links that a text chunk had before they were deleted or put elsewhere", () => {
+    const index = sample();
+    index.apply(event("link:l", "resourced", { source: { kind: "referent", id: "r" } }));
+    expect(index.answer({ kind: "linksOfChunk", chunk: "s" })).toEqual([]);
+    expect(index.linksEverOf("s")).toEqual(["l", "n"]);
+    expect(index.linksEverOf("unknown")).toEqual([]);
+  });
+
   it("finds a deleted link again once it is restored", () => {
     const index = sample();
     index.apply(event("link:n", "restored", {}));

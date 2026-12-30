@@ -73,6 +73,8 @@ export type ProjectionRpc = {
   readTopic: (topic: Topic, actor: Actor) => Promise<TopicRead>;
   /** `document` is this ID. `undefined` when `actor` may not read it. */
   history: (request: HistoryRequest, actor: Actor) => Promise<HistoryPage | undefined>;
+  /** `chunk` is this ID. The links whose text source is or ever was in it. None when `actor` may not read it. */
+  linksEverOf: (chunk: string, actor: Actor) => Promise<string[]>;
   /** None when `actor` may not read `stream`. */
   eventsBefore: (stream: string, before: number | undefined, actor: Actor) => Promise<StoredEvent[]>;
   /** As `history`. */

@@ -39,9 +39,12 @@ export const subjectOf = (query: DiscoveryQuery): string => {
 export type DiscoveryIndex = {
   apply: (event: StoredEvent) => void;
   answer: (query: DiscoveryQuery) => string[];
+  /** What `linksOfChunk` answers or ever answered, those deleted since included. */
+  linksEverOf: (chunk: string) => string[];
 };
 
-type LinkEntry = { source: LinkEnd; target: LinkEnd; relation: string | undefined; deleted: boolean };
+/** `starts` are the pieces that its text source starts in or ever did. */
+type LinkEntry = { starts: Set<string>; source: LinkEnd; target: LinkEnd; relation: string | undefined; deleted: boolean };
 
 const isOfWorkspace = (access: string): boolean => DerivedId.sourceOf(access) !== undefined;
 
@@ -50,6 +53,8 @@ const add = (map: Map<string, Set<string>>, key: string, value: string) => {
   set.add(value);
   map.set(key, set);
 };
+
+const startsOf = (source: LinkEnd): string[] => (source.kind === "text" ? [source.start.piece] : []);
 
 /**
  * A placed piece stays indexed under its text chunk after the text is removed or moved out: a reader renders only what
@@ -76,6 +81,7 @@ export const createDiscoveryIndex = (): DiscoveryIndex => {
         break;
       case "link.created":
         links.set(id, {
+          starts: new Set(startsOf(payload.source as LinkEnd)),
           source: payload.source as LinkEnd,
           target: payload.target as LinkEnd,
           relation: payload.relation as string | undefined,
@@ -89,7 +95,10 @@ export const createDiscoveryIndex = (): DiscoveryIndex => {
       case "link.restored": {
         const link = links.get(id);
         if (!link) break;
-        if (event.kind === "resourced") link.source = payload.source as LinkEnd;
+        if (event.kind === "resourced") {
+          link.source = payload.source as LinkEnd;
+          for (const piece of startsOf(link.source)) link.starts.add(piece);
+        }
         if (event.kind === "retargeted") link.target = payload.target as LinkEnd;
         if (event.kind === "relabeled") link.relation = payload.relation as string | undefined;
         if (event.kind === "deleted" || event.kind === "restored") link.deleted = event.kind === "deleted";
@@ -153,5 +162,10 @@ export const createDiscoveryIndex = (): DiscoveryIndex => {
     }
   };
 
-  return { apply, answer };
+  const linksEverOf = (chunk: string): string[] => {
+    const pieces = piecesOfChunk.get(chunk);
+    return pieces ? [...links].filter(([, { starts }]) => [...starts].some((piece) => pieces.has(piece))).map(([id]) => id) : [];
+  };
+
+  return { apply, answer, linksEverOf };
 };

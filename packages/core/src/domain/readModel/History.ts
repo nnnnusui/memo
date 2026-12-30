@@ -23,6 +23,9 @@ export type HistoryPage = { entries: readonly HistoryEntry[]; next?: HistoryCurs
  */
 export type ReadBefore = (stream: string, before: number | undefined) => Promise<readonly StoredEvent[]>;
 
+/** The links whose text source is or ever was in `chunk`. None when the reader may not read `chunk`. */
+export type LinksEverOf = (chunk: string) => Promise<readonly string[]>;
+
 /** In milliseconds. */
 const longestPause = 10 * 60 * 1000;
 
@@ -102,11 +105,11 @@ const readAll = async (read: ReadBefore, stream: string): Promise<StoredEvent[]>
 };
 
 /** Those that a block of the document holds or ever held. */
-const chunkStreamsOf = (events: readonly StoredEvent[]): string[] => {
+const chunksOf = (events: readonly StoredEvent[]): string[] => {
   const chunks = events.flatMap(({ kind, payload }) => {
     if (kind !== "blockAdded") return [];
     const { block } = payload as { block: Block };
-    return block.kind === "text" ? [streamOf({ kind: "textChunk", id: block.chunk })] : [];
+    return block.kind === "text" ? [block.chunk] : [];
   });
   return [...new Set(chunks)];
 };
@@ -116,11 +119,23 @@ const chunkStreamsOf = (events: readonly StoredEvent[]): string[] => {
  * joined by neighbors alone, so where a page starts does not change them. A stream that `read` gives nothing of, as the
  * reader may not read it, is left out.
  */
-const page = async (p: { document: DocumentId; before?: HistoryCursor | undefined; limit: number; read: ReadBefore }): Promise<HistoryPage> => {
+const page = async (p: {
+  document: DocumentId;
+  before?: HistoryCursor | undefined;
+  limit: number;
+  read: ReadBefore;
+  linksEverOf: LinksEverOf;
+}): Promise<HistoryPage> => {
   const documentStream = streamOf({ kind: "document", id: p.document });
-  const documentEvents = await readAll(p.read, documentStream);
+  const chunks = chunksOf(await readAll(p.read, documentStream));
+  const links = new Set((await Promise.all(chunks.map(p.linksEverOf))).flat());
+  const streams = [
+    documentStream,
+    ...chunks.map((id) => streamOf({ kind: "textChunk", id })),
+    ...[...links].map((id) => streamOf({ kind: "link", id })),
+  ];
   const next: Record<string, number> = {};
-  const sources = [documentStream, ...chunkStreamsOf(documentEvents)].flatMap((stream) => {
+  const sources = streams.flatMap((stream) => {
     const before = p.before?.[stream];
     if (p.before && before === undefined) return [];
     if (before !== undefined) next[stream] = before;

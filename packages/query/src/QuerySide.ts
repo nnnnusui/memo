@@ -29,6 +29,8 @@ export const createQuerySide = (): QuerySide => {
     access: async (id) => copies.state({ kind: "access", id }) as AccessState | undefined,
   };
   const hub = createSubscriptionHub({ copies, canRead: (actor, target) => canRead(load, actor, target) });
+  const linksEverOf = (actor: Actor) => async (chunk: string) =>
+    ((await canRead(load, actor, { kind: "textChunk", id: chunk })) ? hub.linksEverOf(chunk) : []);
   return {
     receive: async (events) => {
       const added = copies.add(events);
@@ -41,6 +43,7 @@ export const createQuerySide = (): QuerySide => {
       return History.page({
         ...request,
         read: async (stream, before) => ((await readable(stream)) ? copies.readBefore(stream, before) : []),
+        linksEverOf: linksEverOf(actor),
       });
     },
     pastBody: (request, actor) => PastBody.read({
@@ -48,6 +51,7 @@ export const createQuerySide = (): QuerySide => {
       read: async (target, at) => ((await canRead(load, actor, target))
         ? PastBody.stateOf({ target, events: copies.read(streamOf(target), 0), at, textOf: copies.pieceText })
         : undefined),
+      linksEverOf: linksEverOf(actor),
     }),
   };
 };
