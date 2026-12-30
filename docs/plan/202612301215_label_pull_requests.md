@@ -17,7 +17,7 @@ GitHub orders the labels of an item by the letters of their names, whatever emoj
 
 ## Steps
 
-1. [ ] The labels that commits lead to, and the script that gives them.
+1. [x] The labels that commits lead to, and the script that gives them.
 2. [ ] The workflow that runs it.
 3. [ ] The label of what `plan-branch` makes.
 4. [ ] The labels on GitHub, and on the pull requests and issues there are.
@@ -26,12 +26,12 @@ GitHub orders the labels of an item by the letters of their names, whatever emoj
 
 | ID | Procedure | Expected | Result |
 | --- | --- | --- | --- |
-| T1 | Give commits with a feature and other work, on the same files and on others | Only the work on other files is told beside the feature | |
-| T2 | Give commits of documents, alone and beside others | Told only alone | |
+| T1 | Give commits with a feature and other work, on the same files and on others | Only the work on other files is told beside the feature | Pass (step 1, by the specs) |
+| T2 | Give commits of documents, alone and beside others | Told only alone | Pass (step 1, by the specs) |
 | T3 | Run the script for each merged pull request | Each and its issue have the labels, and the issue keeps those it had | |
 | T4 | Run the script for one of them again | Nothing changes | |
 | T5 | Search the pull requests and the issues by a label | They are found | |
-| T6 | `pnpm lint`, `pnpm test` | All pass | |
+| T6 | `pnpm lint`, `pnpm test` | All pass | Pass (step 1, 514 specs) |
 
 The workflow is checked by the pull request of this plan, which it labels as it is opened.
 
