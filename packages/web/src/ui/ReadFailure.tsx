@@ -8,7 +8,7 @@ import type { ClientSession } from "@/web/sync/ClientSession";
 import { Button } from "./Button";
 import { Icon } from "./icon";
 import { discardIcon, resendIcon } from "./icon/names";
-import { smallButton } from "./RejectionActions";
+import { StyleActionButton } from "./style/StyleActionButton";
 import { useToasts } from "./toast/Toasts";
 
 const message = "最新の内容を読み込めません";
@@ -18,7 +18,8 @@ const ReadFailureActions = (props: { session: ClientSession; topics: () => Itera
     role="toolbar"
     aria-label="読み込みの失敗"
   >
-    <Button class={cn(smallButton, "focus-visible:bg-main/15 hover:bg-main/15 text-accent")}
+    <Button class="text-accent"
+      as={StyleActionButton}
       data-small
       aria-label="再読み込み"
       title="再読み込み"
@@ -26,7 +27,8 @@ const ReadFailureActions = (props: { session: ClientSession; topics: () => Itera
     >
       <Icon icon={resendIcon} />
     </Button>
-    <Button class={cn(smallButton, "focus-visible:bg-main/15 hover:bg-main/15 text-dim hover:text-main")}
+    <Button class="text-dim hover:text-main"
+      as={StyleActionButton}
       data-small
       aria-label="閉じる"
       title="閉じる"

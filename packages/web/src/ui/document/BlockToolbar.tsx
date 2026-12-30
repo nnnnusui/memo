@@ -1,13 +1,12 @@
 import type { JSX } from "@solidjs/web";
 import { createEffect, createSignal, untrack, type ParentProps } from "solid-js";
 
-import { cn } from "@/web/fn/cn";
 import { placeAboveBefore, placeAboveStart, withEdges } from "@/web/fn/place";
 import { createFocusScope, FocusScopeProvider, useFocusTree } from "@/web/ui/focus";
 import { NextKeyHint } from "@/web/ui/NextKeyHint";
 import { Popover, type Placer } from "@/web/ui/popover";
 import { RovingFocus } from "@/web/ui/rovingFocus";
-import { toolbarClass } from "@/web/ui/toolbarClass";
+import { StyleToolbar } from "@/web/ui/style/StyleToolbar";
 
 import { gutterOf, railEndOf } from "./Rails";
 
@@ -60,9 +59,8 @@ export const BlockToolbar = (p: ParentProps<{
         >
           {p.children}
         </div>
-        <RovingFocus
-          class={cn(toolbarClass, "data-[outer]:pointer-events-none data-[outer]:opacity-0")}
-          as={Popover.Content}
+        <RovingFocus class="data-[outer]:pointer-events-none data-[outer]:opacity-0"
+          as={[StyleToolbar, Popover.Content]}
           data-outer={p.section && focus.container() !== scope ? "" : undefined}
           anchor={anchor()}
           place={(...args) => {

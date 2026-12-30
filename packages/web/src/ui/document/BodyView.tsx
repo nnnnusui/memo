@@ -26,7 +26,7 @@ import { HistoryToggle } from "../history/HistoryList";
 import { IconButton } from "../IconButton";
 import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 import { RovingFocus } from "../rovingFocus";
-import { focusedGroupClass } from "../toolbarClass";
+import { StyleFocusedGroup } from "../style/StyleFocusedGroup";
 import { addSectionIcon, addTextIcon, headingIcon, takeOutIcon } from "../icon/names";
 
 type BlockProps = {
@@ -112,7 +112,8 @@ const AddAtEnd = (p: { document: DocumentId; last: BlockId | null; operation: Op
   const focus = useFocusRequest();
   const add = () => addBlock(focus, p.operation, p.document, p.last);
   return (
-    <RovingFocus class={cn(focusedGroupClass, "justify-self-start col-start-2 rounded flex gap-1")}
+    <RovingFocus class="justify-self-start col-start-2 rounded flex gap-1"
+      as={StyleFocusedGroup}
       role="toolbar"
       aria-label="末尾に追加"
     >

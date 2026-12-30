@@ -13,7 +13,8 @@ import { annotateIcon, editDoneIcon, editIcon } from "@/web/ui/icon/names";
 import { editToggleLabel, useEditMode } from "@/web/ui/EditScope";
 import { Polymorphic } from "@/web/ui/render/Polymorphic";
 import type { StatusActions } from "@/web/ui/RejectionActions";
-import { selectionToolbarButtonClass, selectionToolbarClass } from "@/web/ui/toolbarClass";
+import { StyleSelectionToolbar } from "@/web/ui/style/StyleSelectionToolbar";
+import { StyleSelectionToolbarButton } from "@/web/ui/style/StyleSelectionToolbarButton";
 
 import { DomText, type TextSelectionOffsets } from "./domText";
 import { noLineStyles, noStatus, textBoxClass, TextRuns, type Shown, type ShownStatus } from "./TextRuns";
@@ -251,10 +252,10 @@ export function EditableText(props: {
         onBlur={commit}
       />
       <Show when={mayAnnotate()}>
-      <BubbleMenu.Content class={selectionToolbarClass}
+      <BubbleMenu.Content as={StyleSelectionToolbar}
         aria-label="選択範囲の操作"
       >
-        <BubbleMenu.Item class={selectionToolbarButtonClass}
+        <BubbleMenu.Item as={StyleSelectionToolbarButton}
           value="annotate"
           aria-label="注釈を付ける"
           title="注釈を付ける"
@@ -268,7 +269,7 @@ export function EditableText(props: {
         </BubbleMenu.Item>
         <Show when={mode?.writable() ? mode : undefined}>
           {(current) => (
-            <BubbleMenu.Item class={selectionToolbarButtonClass}
+            <BubbleMenu.Item as={StyleSelectionToolbarButton}
               value="edit"
               aria-label={editToggleLabel(current())}
               title={current().editing() ? "編集を終える" : "編集する"}
