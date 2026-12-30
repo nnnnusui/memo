@@ -283,3 +283,12 @@ test("the sizes of the columns and the share of the memos are restored when the 
   await n.topics.getByRole("button", { name: "太郎" }).click();
   await expect.poll(sizes).toEqual(before);
 });
+
+test("a button whose icon cannot be loaded shows its name", async ({ page }) => {
+  const map = page.getByRole("banner").getByRole("button", { name: "関係性マップ" });
+  await expect(map.locator("svg")).toBeVisible();
+  await expect(map).toHaveText("");
+  await page.route("https://api.iconify.design/**", (route) => route.abort());
+  await page.reload();
+  await expect(map).toHaveText("関係性マップ");
+});

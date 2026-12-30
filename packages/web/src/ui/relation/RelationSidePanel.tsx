@@ -12,6 +12,10 @@ import { useRelationFocus } from "./RelationFocus";
 import { RelationMap } from "./RelationMap";
 import { RelationProperties } from "./RelationProperties";
 import { useRelationGraph } from "./useRelationGraph";
+import { cn } from "@/web/fn/cn";
+import { IconButton } from "../IconButton";
+import { iconButtonClass } from "../iconButtonClass";
+import { closeIcon } from "../icon/names";
 
 export function RelationSidePanel(props: {
   session: ClientSession;
@@ -41,12 +45,11 @@ export function RelationSidePanel(props: {
     >
       <header class="flex items-center gap-2">
         <h3 class="font-bold text-sm">「{label(props.referent)}」の関係</h3>
-        <button class="ml-auto text-sm text-dim hover:text-main"
-          type="button"
-          onClick={() => focus.close()}
-        >
-          閉じる
-        </button>
+        <IconButton class={cn(iconButtonClass, "ml-auto")}
+          icon={closeIcon}
+          label="閉じる"
+          onApply={() => focus.close()}
+        />
       </header>
       <RelationMap
         edges={edges()}

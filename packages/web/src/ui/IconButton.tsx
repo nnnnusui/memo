@@ -24,7 +24,7 @@ export const IconButton = <const As extends PolymorphicAs = typeof Button>(p: Po
       aria-label={p.label}
       title={p.title ?? p.label}
     >
-      <span class="min-w-[1em] min-h-[1em] inline-flex justify-center items-center">
+      <span class="min-w-[1em] min-h-[1em] flex justify-center items-center">
         <Icon icon={p.icon} fallback={<span class="whitespace-nowrap text-xs">{p.label}</span>} />
       </span>
     </Polymorphic>

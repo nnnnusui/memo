@@ -10,6 +10,10 @@ import type { ClientSession } from "@/web/sync/ClientSession";
 import { RelationMap, type MapLayout } from "./RelationMap";
 import { useRelationGraph } from "./useRelationGraph";
 import { ReferentKind } from "@/core/domain/model/Vocabulary";
+import { cn } from "@/web/fn/cn";
+import { IconButton } from "../IconButton";
+import { iconButtonClass } from "../iconButtonClass";
+import { closeIcon } from "../icon/names";
 
 const select = "px-1 bg-base border border-dim/40 rounded";
 
@@ -63,12 +67,11 @@ export function RelationMapPanel(props: {
     >
       <header class="flex items-center gap-2">
         <h3 class="font-bold">関係性マップ</h3>
-        <button class="ml-auto text-sm text-dim hover:text-main"
-          type="button"
-          onClick={() => props.onClose()}
-        >
-          閉じる
-        </button>
+        <IconButton class={cn(iconButtonClass, "ml-auto")}
+          icon={closeIcon}
+          label="閉じる"
+          onApply={() => props.onClose()}
+        />
       </header>
       <fieldset class="flex flex-wrap items-center gap-2 text-sm">
         <legend class="mb-1 text-xs text-dim">描く関係 (下位の関係を含む。選ばなければすべて)</legend>

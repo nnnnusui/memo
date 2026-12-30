@@ -5,6 +5,9 @@ import type { ReferentState } from "@/core/domain/model/Referent";
 import { Referents } from "@/web/notes/Referents";
 import { Annotate, type Step } from "@/web/notes/Annotate";
 import { Relations } from "@/web/notes/Relations";
+import { IconButton } from "../IconButton";
+import { iconButtonClass } from "../iconButtonClass";
+import { editIcon } from "../icon/names";
 
 export type RelationChoice = { kind: "existing"; id: ReferentId; label: string } | { kind: "new"; label: string };
 
@@ -82,15 +85,14 @@ export function RelationPicker(props: {
             >
               {chosen().label}{chosen().kind === "new" ? " (新規)" : ""}
             </span>
-            <button class="text-dim hover:text-main"
-              type="button"
-              onClick={() => {
+            <IconButton class={iconButtonClass}
+              icon={editIcon}
+              label="選び直す"
+              onApply={() => {
                 setText("");
                 props.onChange(undefined);
               }}
-            >
-              選び直す
-            </button>
+            />
           </div>
         )}
       </Show>

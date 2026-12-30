@@ -22,7 +22,10 @@ import { useAggregate } from "../subscription";
 import { useTextMarks } from "../useTextMarks";
 import { momentOf } from "./describeEntry";
 import { useHistoryScope, type ChosenEntry } from "./HistoryScope";
-import { historyButtonClass, RequestNote } from "./RequestNote";
+import { RequestNote } from "./RequestNote";
+import { IconButton } from "../IconButton";
+import { iconButtonClass } from "../iconButtonClass";
+import { hideIcon, showChangesIcon } from "../icon/names";
 
 type PastProps = {
   session: ClientSession;
@@ -143,13 +146,12 @@ const PastSection = (props: PastProps & { row: Row }) => {
         </Match>
         <Match when={history.has(props.referent)}>
           <div class={blockRowClass}>
-            <button class={cn(historyButtonClass, "justify-self-end col-start-2")}
-              type="button"
+            <IconButton class={cn(iconButtonClass, "justify-self-end col-start-2")}
+              icon={hideIcon}
+              label="セクションを隠す"
               aria-expanded="true"
-              onClick={toggle}
-            >
-              セクションを隠す
-            </button>
+              onApply={toggle}
+            />
             <PastBlocks {...props} depth={props.depth + 1} />
           </div>
         </Match>
@@ -257,14 +259,13 @@ export const PastBodyView = (props: Omit<PastProps, "marked">) => {
         role="status"
       >
         {momentOf(new Date(props.entry.ended))} 時点の本文
-        <button class={cn(historyButtonClass, "aria-pressed:border-link/60 aria-pressed:text-link")}
-          type="button"
+        <IconButton class={iconButtonClass}
+          icon={showChangesIcon}
+          label="変更箇所を表示"
           aria-pressed={marked() ? "true" : "false"}
-          onClick={() => setMarked(!marked())}
-        >
-          変更箇所を表示
-        </button>
-        <button class={historyButtonClass}
+          onApply={() => setMarked(!marked())}
+        />
+        <button class="px-2 py-0.5 border border-dim/40 rounded text-xs text-dim hover:text-main"
           type="button"
           onClick={() => history.choose(undefined)}
         >

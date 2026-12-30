@@ -19,9 +19,10 @@ import { PastBodyView } from "../history/PastBodyView";
 import { BlockToolbar } from "./BlockToolbar";
 import { blockRowClass, bodyClass, headingDepth, repeatedSection, sectionClass, textBlockClass } from "./BodyLayout";
 import { StyleRef } from "@/core/domain/model/Vocabulary";
-
-const controlClass = "px-1.5 py-0.5 border border-dim/40 rounded text-xs text-dim hover:text-main";
-const actionClass = "px-2 py-1 rounded-md hover:bg-main/10 focus-visible:bg-main/10 whitespace-nowrap";
+import { HistoryToggle } from "../history/HistoryList";
+import { IconButton } from "../IconButton";
+import { iconButtonClass } from "../iconButtonClass";
+import { addSectionIcon, addTextIcon, headingIcon, takeOutIcon } from "../icon/names";
 
 type BlockProps = {
   session: ClientSession;
@@ -86,12 +87,18 @@ const AddBefore = (p: { document: DocumentId; previous: BlockId | null; operatio
   const add = () => addBlock(focus, p.operation, p.document, p.previous);
   return (
     <>
-      <ButtonMutation class={actionClass}
+      <IconButton class={iconButtonClass}
+        as={ButtonMutation}
+        icon={addTextIcon}
+        label="直前にテキストを追加"
         onApply={() => add().text()}
-      >直前にテキストを追加</ButtonMutation>
-      <ButtonMutation class={actionClass}
+      />
+      <IconButton class={iconButtonClass}
+        as={ButtonMutation}
+        icon={addSectionIcon}
+        label="直前にセクションを追加"
         onApply={() => add().section()}
-      >直前にセクションを追加</ButtonMutation>
+      />
     </>
   );
 };
@@ -101,12 +108,18 @@ const AddAtEnd = (p: { document: DocumentId; last: BlockId | null; operation: Op
   const add = () => addBlock(focus, p.operation, p.document, p.last);
   return (
     <div class="col-start-2 flex gap-1">
-      <ButtonMutation class={controlClass}
+      <IconButton class={iconButtonClass}
+        as={ButtonMutation}
+        icon={addTextIcon}
+        label="テキストを追加"
         onApply={() => add().text()}
-      >テキストを追加</ButtonMutation>
-      <ButtonMutation class={controlClass}
+      />
+      <IconButton class={iconButtonClass}
+        as={ButtonMutation}
+        icon={addSectionIcon}
+        label="セクションを追加"
         onApply={() => add().section()}
-      >セクションを追加</ButtonMutation>
+      />
     </div>
   );
 };
@@ -162,13 +175,14 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
       actions={(
         <>
           <Show when={props.first || heading()}>
-            <ButtonMutation class={cn(actionClass, "aria-pressed:bg-link/20 aria-pressed:text-link")}
+            <IconButton class={iconButtonClass}
+              as={ButtonMutation}
+              icon={headingIcon}
+              label="見出し"
               aria-pressed={heading() ? "true" : "false"}
               onApply={() =>
                 props.operation.send([Annotate.styleBlock(props.document, props.block.id, heading() ? null : StyleRef.system("heading"))])}
-            >
-              見出し
-            </ButtonMutation>
+            />
           </Show>
           <Show when={!heading()}>
             <AddBefore document={props.document} previous={props.previous} operation={props.operation} />
@@ -195,19 +209,14 @@ const EmbedActions = (props: BlockProps & { history: boolean; onHistory: () => v
   const readOnly = useReadOnly();
   return (
     <>
-      <button class={cn(actionClass, "aria-expanded:bg-link/20 aria-expanded:text-link")}
-        type="button"
-        aria-expanded={props.history ? "true" : "false"}
-        onClick={() => props.onHistory()}
-      >
-        履歴
-      </button>
+      <HistoryToggle open={props.history} onToggle={props.onHistory} />
       <Show when={!readOnly()}>
-        <ButtonMutation class={actionClass}
+        <IconButton class={iconButtonClass}
+          as={ButtonMutation}
+          icon={takeOutIcon}
+          label="セクションを外す"
           onApply={() => props.operation.send([Annotate.removeBlock(props.document, props.block.id)])}
-        >
-          セクションを外す
-        </ButtonMutation>
+        />
         <AddBefore document={props.document} previous={props.previous} operation={props.operation} />
       </Show>
     </>

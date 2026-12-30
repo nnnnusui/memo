@@ -12,6 +12,10 @@ import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
 import { useAggregates } from "./subscription";
+import { cn } from "@/web/fn/cn";
+import { IconButton } from "./IconButton";
+import { iconButtonClass } from "./iconButtonClass";
+import { closeIcon, grantIcon, revokeIcon } from "./icon/names";
 
 const button = "whitespace-nowrap rounded border border-link/60 px-2 py-0.5 text-sm text-link hover:bg-link/10 disabled:opacity-40";
 const select = "rounded border border-dim/40 bg-base px-1 disabled:opacity-60";
@@ -76,12 +80,11 @@ export function AccessPanel(props: {
     >
       <header class="flex items-center gap-2">
         <h3 class="font-bold text-sm">権限設定</h3>
-        <button class="ml-auto text-sm text-dim hover:text-main"
-          type="button"
-          onClick={() => props.onClose()}
-        >
-          閉じる
-        </button>
+        <IconButton class={cn(iconButtonClass, "ml-auto")}
+          icon={closeIcon}
+          label="閉じる"
+          onApply={() => props.onClose()}
+        />
       </header>
       {/* Keyed by ID, since the list is built anew on each change: a half-filled grant must survive it. */}
       <For each={assigned()} keyed={(it) => it.id}>
@@ -198,13 +201,12 @@ function AssignedAccess(props: { session: ClientSession; assigned: Assigned; me:
                       </td>
                       <td>
                         <Show when={owner() && current().grants[name] !== undefined}>
-                          <button class={button}
-                            type="button"
-                            aria-label={`revoke ${name}`}
-                            onClick={() => submit("revoke", { user: name })}
-                          >
-                            外す
-                          </button>
+                          <IconButton class={iconButtonClass}
+                            icon={revokeIcon}
+                            label={`revoke ${name}`}
+                            title="権限を外す"
+                            onApply={() => submit("revoke", { user: name })}
+                          />
                         </Show>
                       </td>
                     </tr>
@@ -231,9 +233,12 @@ function AssignedAccess(props: { session: ClientSession; assigned: Assigned; me:
                 >
                   <For each={Role.all}>{(option) => <option value={option} selected={option === role()}>{option}</option>}</For>
                 </select>
-                <button class={button}
+                <IconButton class={iconButtonClass}
+                  as="button"
                   type="submit"
-                >付与</button>
+                  icon={grantIcon}
+                  label="付与"
+                />
               </form>
             </Show>
           </>

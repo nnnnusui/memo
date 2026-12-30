@@ -12,7 +12,7 @@ import { shownThrough, type ClientSession } from "@/web/sync/ClientSession";
 
 import { describeRejection } from "./describeRejection";
 import { Icon } from "@/web/ui/icon";
-import { addIcon, openDetailIcon, refreshingIcon } from "@/web/ui/icon/names";
+import { addIcon, closeIcon, openDetailIcon, refreshingIcon } from "@/web/ui/icon/names";
 import { RejectionActions, type StatusActions } from "./RejectionActions";
 import { RelationPicker, resolveChoice, type RelationChoice } from "./relation/RelationPicker";
 import { StatedRelationEdit } from "./relation/StatedRelationEdit";
@@ -23,6 +23,8 @@ import { Editable, EditScope } from "./EditScope";
 import { mayWrite, useRole } from "./role";
 import { useAggregates, useDetails } from "./subscription";
 import { ReferentKind } from "@/core/domain/model/Vocabulary";
+import { IconButton } from "./IconButton";
+import { iconButtonClass } from "./iconButtonClass";
 
 /** Besides those with the subject of its mark. */
 const tipRelations = 5;
@@ -53,18 +55,18 @@ const AddPairRelation = (props: {
     <div class="flex flex-col gap-1">
       <RelationPicker relations={props.graph.relations()} value={relation()} onChange={setRelation} label="追加する関係" />
       <div class="flex gap-1">
-        <ButtonMutation class="px-2 py-0.5 hover:bg-link/10 disabled:opacity-50 border border-link/60 rounded text-xs text-link"
+        <IconButton class={iconButtonClass}
+          as={ButtonMutation}
+          icon={addIcon}
+          label="追加"
           disabled={relation() === undefined}
           onApply={add}
-        >
-          追加
-        </ButtonMutation>
-        <button class="px-2 py-0.5 text-xs text-dim hover:text-main"
-          type="button"
-          onClick={() => props.onDone()}
-        >
-          やめる
-        </button>
+        />
+        <IconButton class={iconButtonClass}
+          icon={closeIcon}
+          label="やめる"
+          onApply={() => props.onDone()}
+        />
       </div>
     </div>
   );

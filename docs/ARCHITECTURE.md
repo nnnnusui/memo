@@ -262,6 +262,7 @@ The build of `@/web` is a static shell that chooses its page in the browser: the
 - **A past body takes the place of the body whose history it is chosen from,** and nothing around it changes. A section in it is masked, as its changes are not in that history and its text would seem to be what an entry led to, until its own history is put in the list too. Every body whose history is there shows as of the time of the entry chosen, but only the one that the entry is of has its changes marked. It carries the annotations of the present, on the characters that show in both.
 - **A diff compares characters by their IDs,** and shows what was removed where its placement still has it, so it tells what was done, and no algorithm guesses it from two texts. The client makes it of two past bodies.
 - **Being read-only is a context,** which a part inside may replace by its own: the means of editing are not drawn, rather than disabled.
+- **A button shows an icon where one tells what it does,** with its name as the tooltip. It shows text where an icon would mislead, as one for going back to the present would pass for restoring a past body, or where two choices would look alike.
 - **What a tooltip or a panel needs is read while it is open.** What the client kept shows at once, and is marked while it is refreshed.
 - **The parts in `ui` that know nothing of the project** carry no style but placement, and are composed through `as`.
 

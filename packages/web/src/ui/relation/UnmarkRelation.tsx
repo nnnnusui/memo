@@ -15,6 +15,9 @@ import type { ClientSession } from "@/web/sync/ClientSession";
 import { OperationNote, useOperation } from "../operation";
 import { useAggregates, useWatch } from "../subscription";
 import { LinkKind } from "@/core/domain/model/Vocabulary";
+import { IconButton } from "../IconButton";
+import { iconButtonClass } from "../iconButtonClass";
+import { removeIcon } from "../icon/names";
 
 const button = "px-2 py-0.5 border border-link/60 rounded text-xs text-link hover:bg-link/10 disabled:opacity-50";
 
@@ -60,11 +63,12 @@ export const UnmarkRelation = (props: { session: ClientSession; relation: Refere
   const Item = (item: { link: LinkState; text: string; remove: (link: LinkId) => Step }) => (
     <li class="flex items-center gap-2">
       <span>{item.text}</span>
-      <ButtonMutation class="ml-auto px-1 text-xs text-dim hover:text-accent"
+      <IconButton class={cn(iconButtonClass, "ml-auto hover:text-accent")}
+        as={ButtonMutation}
+        icon={removeIcon}
+        label="削除"
         onApply={() => removal.send([item.remove(item.link.id)])}
-      >
-        削除
-      </ButtonMutation>
+      />
     </li>
   );
 
