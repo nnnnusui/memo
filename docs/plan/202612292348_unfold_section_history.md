@@ -34,7 +34,7 @@ that list, and keep the list up to date while it is open. This opens up what
 2. [x] Let the client session tell what arrives, and keep a history up to date with it.
 3. [x] Put the histories of several bodies in one list.
 4. [x] The list with the present first, sections unfolded in the past body, and the detail view.
-5. [ ] The glossary, the architecture, the requirements and the TODO.
+5. [x] The glossary, the architecture, the requirements and the TODO.
 
 ## Test Cases
 
