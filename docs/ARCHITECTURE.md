@@ -266,6 +266,8 @@ The build of `@/web` is a static shell that chooses its page in the browser: the
 - **A button shows an icon where one tells what it does,** with its name as the tooltip. It shows text where an icon would mislead, as one for going back to the present would pass for restoring a past body, or where two choices would look alike.
 - **Only the toolbar on a selection has inverted colors.** Every other popover has the colors of the page, those on a rejected edit and on what a diff shows as removed included. The thinking is in the [design notes](DesignNotes.md#how-much-a-popover-may-stand-out).
 - **Ctrl+. leads into the popovers, and Escape or Tab past their end back to the caret,** since they open beside the text while the focus stays in it, but are at the end of the page. Escape leaves the popover open there, as closing the toolbar of a selection clears the selection.
+- **Ctrl+. goes from the inside out:** the toolbar of a selection, that of the text, that of its section, then those of the sections around it. Only the toolbar of the nearest section shows, and the others once the focus is in them, as each level would cover more of the text.
+- **The rails tell which sections the focus is in,** the nearest by its own color. They pile up from the text to the left by how many are nested inside, so that the innermost is always beside the text. A rail is selected by a press but is no stop of Tab, as Ctrl+. leads to what it offers.
 - **What a tooltip or a panel needs is read while it is open.** What the client kept shows at once, and is marked while it is refreshed.
 - **The parts in `ui` that know nothing of the project** carry no style but placement, and are composed through `as`.
 

@@ -16,16 +16,24 @@ Split what handles the focus into layers that each part can share, and show in t
 
 ## Steps
 
-1. [ ] `RovingFocus`, and the parts made of it.
-2. [ ] The sections in the focus tree: the rails, the toolbars and their order.
-3. [ ] The rails from right to left.
-4. [ ] The glossary and the architecture.
+1. [x] `RovingFocus`, and the parts made of it.
+2. [x] The sections in the focus tree: the rails, the toolbars and their order.
+3. [x] The rails from right to left.
+4. [x] The glossary and the architecture.
 5. [ ] **Critical:** candidates that show the key in a toolbar, for the user to choose from before they are committed.
 
 ## Test Cases
 
 | ID | Procedure | Expected | Result |
 | --- | --- | --- | --- |
+| 1 | Press Ctrl+. in a text, the arrow keys, then Escape, Tab or Shift+Tab | The toolbar is one stop of Tab, the arrow keys choose its active item, and the caret is back where it was | Passed |
+| 2 | Press Ctrl+. repeatedly from a selection, and from a text in a section that is in another | The toolbars of the selection, the text, its section and the one around it get the focus in turn | Passed |
+| 3 | Focus a text in a section that is in another | The rail of the nearest is blue, that of the outer white, and only the toolbar of the nearest shows | Passed |
+| 4 | Nest a section, beside one that is not nested | The innermost rails line up beside the text, and the outer one is to their left | Passed |
+| 5 | Go past a section by Tab | No rail is a stop, and the buttons at the end of a body are one | Passed |
+| 6 | Press a rail | Its section is selected | Passed |
+| 7 | Hide a section of a past body, and compare the rails of what an entry added | The rail covers nothing, and those of a block and a section line up | Passed |
+| 8 | Type in a text, then press another at once | The focus and the caret are in the one pressed | Passed |
 
 ## Pending Checks
 
