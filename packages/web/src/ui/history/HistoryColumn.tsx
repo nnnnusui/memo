@@ -7,6 +7,7 @@ import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
 import { Resizable } from "../render/Resizable";
+import { Scroll } from "../scroll";
 import { IconButton } from "../IconButton";
 import { iconButtonClass } from "../iconButtonClass";
 import { closeIcon, compareIcon } from "../icon/names";
@@ -52,8 +53,15 @@ export function HistorySplit(props: ParentProps<{ session: ClientSession; memo: 
           </div>
         </Resizable>
       </Show>
-      {/* The end of the text scrolls clear of the list of guides over it, up to the middle of the page. */}
-      <div class="flex-1 min-w-0 p-4 pb-[50vh] overflow-y-auto">{props.children}</div>
+      <Scroll class="flex-1 relative min-w-0">
+        {/* The end of the text scrolls clear of the list of guides over it, up to the middle of the page. */}
+        <Scroll.Viewport class="h-full p-4 pb-[50vh]">
+          {props.children}
+        </Scroll.Viewport>
+        <Scroll.Track class="absolute top-0 right-1 bottom-0 w-1.5">
+          <Scroll.Thumb class="bg-main/30 hover:bg-main/50 rounded-full" />
+        </Scroll.Track>
+      </Scroll>
     </HistoryScopeContext>
   );
 }

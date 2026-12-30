@@ -522,8 +522,12 @@ test("the end of a text scrolls clear of the list of guides", async ({ page }) =
   await n.editor.click();
   await page.keyboard.press("ControlOrMeta+End");
   for (let line = 0; line < 12; line++) await page.keyboard.press("Enter");
-  await n.editor.hover();
-  await page.mouse.wheel(0, 5000);
+  // By the thumb, pulled to the end.
+  const thumb = page.getByRole("main").locator("[data-scroll-thumb]");
+  await thumb.hover();
+  await page.mouse.down();
+  await page.mouse.move(990, 390);
+  await page.mouse.up();
   const bottomOf = async () => (await n.memo.boundingBox().then((box) => box!.y + box!.height));
   const list = await page.getByRole("region", { name: "操作ガイド" }).boundingBox();
   await expect.poll(bottomOf).toBeLessThanOrEqual(Math.max(list!.y, 200) + 1);
