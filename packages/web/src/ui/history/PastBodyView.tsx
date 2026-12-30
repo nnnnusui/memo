@@ -1,8 +1,9 @@
 import { createEffect, createMemo, createSignal, For, Match, omit, onCleanup, Show, Switch, type ParentProps } from "solid-js";
 
 import type { TextChunkState } from "@/core/domain/editing/TextChunk";
-import { Details, type BlockId, type PieceId, type ReferentId } from "@/core/domain/id";
-import type { Block } from "@/core/domain/model/Document";
+import { Details, type BlockId, type DocumentId, type PieceId, type ReferentId, type TextChunkId } from "@/core/domain/id";
+import type { Block, DocumentState } from "@/core/domain/model/Document";
+import type { LinkState } from "@/core/domain/model/Link";
 import { StyleRef } from "@/core/domain/model/Vocabulary";
 import { BlockDiff, type BlockChange } from "@/core/domain/readModel/BlockDiff";
 import type { PastBody } from "@/core/domain/readModel/PastBody";
@@ -15,10 +16,12 @@ import { Referents, type AnnotationChange, type TextMark } from "@/web/notes/Ref
 import { Restoring } from "@/web/notes/Restoring";
 import type { ClientSession } from "@/web/sync/ClientSession";
 import type { RequestStatus } from "@/web/sync/HistoryFeed";
+import { SameLines } from "@/web/text/SameLines";
 import { TextDiff, type RemovedText } from "@/web/text/TextDiff";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 
 import { BlockToolbar } from "../document/BlockToolbar";
+import { blockLevelKey } from "../levelColumns";
 import { blockRowClass, headingDepth, railedClass, repeatedSection, textBlockClass } from "../document/BodyLayout";
 import { BodyGrid, Railed } from "../document/Rails";
 import { noStatus, textBoxClass, TextRuns, type RemovedActions } from "../editable/TextRuns";
@@ -26,6 +29,7 @@ import { OperationNote, useOperation, type Operation } from "../operation";
 import { ReferentTip } from "../ReferentTip";
 import { useAggregate, useAggregates } from "../subscription";
 import { momentOf } from "./describeEntry";
+import { useComparison } from "./Comparison";
 import { useHistoryScope, type ChosenEntry } from "./HistoryScope";
 import { RequestNote } from "./RequestNote";
 import { RestoreButton } from "./RestoreButton";
@@ -46,7 +50,10 @@ type PastProps = {
   onOpen: (referent: ReferentId) => void;
 };
 
-/** `previous` are the blocks shown before it. `diff` and `restyled`, whether the style of a line changed, are of its text while the changes are marked. */
+/**
+ * `previous` are the blocks shown before it. `diff` and `restyled`, whether the style of a line changed, are of its text
+ * while the changes are marked. `lines` are those of the present that its lines are the same as, in a comparison.
+ */
 type Row = BlockChange & {
   previous: readonly BlockId[];
   chars: readonly VisibleChar[];
@@ -54,6 +61,7 @@ type Row = BlockChange & {
   text: TextChunkState | undefined;
   diff: TextDiff | undefined;
   restyled: boolean;
+  lines?: ReadonlyMap<string, string> | undefined;
 };
 
 const rowOf = (each: BlockChange, previous: readonly BlockId[], after: PastBody, before: PastBody | undefined): Row => {
@@ -86,6 +94,59 @@ const compare = (after: PastBody, before: PastBody | undefined) => {
   const same = !reordered && rows.every(({ change, styled, diff, restyled, marks }) =>
     change === "kept" && !styled && !restyled && marks.every((mark) => mark.change === undefined) && (!diff || TextDiff.isEmpty(diff)));
   return { rows, reordered, same: before !== undefined && same };
+};
+
+type Present = {
+  blocks: readonly Block[];
+  /** `null` once it was deleted, and `undefined` while it is not known. */
+  linkOf: (link: LinkState) => LinkState | null | undefined;
+  textOf: (chunk: TextChunkId) => TextChunkState | undefined;
+  pieceText: (piece: PieceId) => string | undefined;
+};
+
+/** `undefined` while the document is not known. */
+const presentOf = (session: ClientSession, document: DocumentId): Present | undefined => {
+  const state = session.view({ kind: "document", id: document }) as DocumentState | undefined;
+  return state && {
+    blocks: state.blocks,
+    linkOf: ({ id }) => {
+      const link = session.view({ kind: "link", id }) as LinkState | undefined;
+      return link?.deleted ? null : link;
+    },
+    textOf: (chunk) => session.view({ kind: "textChunk", id: chunk }) as TextChunkState | undefined,
+    pieceText: session.pieceText,
+  };
+};
+
+/** Of a block of the past in a comparison: removed when it is gone from the present, and with the text that it had either way. */
+const comparedRowOf = (block: Block, previous: readonly BlockId[], past: PastBody, present: Present, marked: boolean): Row => {
+  const now = present.blocks.find(({ id }) => id === block.id);
+  const kept = { block, change: marked && !now ? "removed" : "kept", styled: false, previous } as const;
+  if (block.kind === "embed") return { ...kept, chars: [], marks: [], text: undefined, diff: undefined, restyled: false };
+  const text = past.chunks[block.chunk];
+  const current = now && present.textOf(block.chunk);
+  const pieceText = (piece: PieceId) => past.pieces[piece] ?? present.pieceText(piece);
+  const chars = text ? VisibleText.of(text.placement, pieceText) : [];
+  const marks = AnnotationDiff.marksOf({ before: undefined, after: past.links, chars });
+  // Known to be gone, or known as it is.
+  const comparable = marked && text && (!now || current);
+  return {
+    ...kept,
+    styled: marked && now?.kind === "text" && !sameStyle(block.style, now.style),
+    text,
+    chars,
+    marks: marked ? AnnotationDiff.against(marks, present.linkOf, "removed") : marks,
+    diff: comparable ? TextDiff.onBefore({ before: text.placement, after: current?.placement, pieceText }) : undefined,
+    restyled: marked && text !== undefined && current !== undefined && !sameLineStyles(text, current),
+    lines: current && SameLines.of(chars, VisibleText.of(current.placement, pieceText)),
+  };
+};
+
+const sameStyle = (a: StyleRef | undefined, b: StyleRef | undefined) => (a && StyleRef.key(a)) === (b && StyleRef.key(b));
+
+const compareWithPresent = (past: PastBody, present: Present, marked: boolean) => {
+  const rows = past.blocks.map((block, index) => comparedRowOf(block, past.blocks.slice(0, index).map(({ id }) => id), past, present, marked));
+  return { rows, reordered: marked && BlockDiff.of(past.blocks, present.blocks).reordered, same: false };
 };
 
 const annotationNotes: readonly (readonly [AnnotationChange, string])[] = [
@@ -127,6 +188,7 @@ type PartProps = PastProps & { row: Row; operation: Operation };
 const PastBlock = (props: ParentProps<{ part: PartProps; class: string }> & Record<`data-${string}`, string | number | undefined>) => {
   const changeCount = createChangeCount((listener) => props.part.session.subscribe(listener));
   const readOnly = useReadOnly();
+  const comparison = useComparison();
   const steps = createMemo(() => {
     changeCount();
     const { session, referent, row: { change, block, previous, text } } = props.part;
@@ -136,6 +198,7 @@ const PastBlock = (props: ParentProps<{ part: PartProps; class: string }> & Reco
   const restorable = () => steps().length > 0;
   return (
     <BlockToolbar {...omit(props, "part", "class", "children")}
+      data-level-key={comparison ? blockLevelKey(props.part.row.block.id) : undefined}
       class={cn(props.class, restorableClass)}
       data-restorable={restorable() ? "" : undefined}
       enabled={restorable()}
@@ -162,10 +225,11 @@ const PastBlock = (props: ParentProps<{ part: PartProps; class: string }> & Reco
 const PastText = (props: PartProps & { block: Extract<Block, { kind: "text" }> }) => {
   const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   const readOnly = useReadOnly();
-  // What can be restored depends on the present.
+  const comparison = useComparison();
+  // What can be restored depends on the present, and so does what differs from it.
   useAggregates(() => [
     { kind: "textChunk", id: props.block.chunk },
-    ...props.row.marks.filter(({ change }) => change === "removed").map(({ link }) => ({ kind: "link", id: link.id })),
+    ...props.row.marks.filter(({ change }) => comparison || change === "removed").map(({ link }) => ({ kind: "link", id: link.id })),
   ]);
   const place = () => ({ document: Details.of(props.referent), chunk: props.block.chunk });
   const stepsOfText = ({ spans }: RemovedText) => (changeCount(), Restoring.text(props.session, { ...place(), spans }));
@@ -201,7 +265,7 @@ const PastText = (props: PartProps & { block: Extract<Block, { kind: "text" }> }
         {(text) => (
           <div class={cn("col-start-2", textBoxClass)}>
             <TextRuns
-              shown={{ chars: props.row.chars, marks: props.row.marks, status: props.row.diff ?? noStatus, lineStyles: text().lineStyles }}
+              shown={{ chars: props.row.chars, marks: props.row.marks, status: props.row.diff ?? noStatus, lineStyles: text().lineStyles, levelOf: comparison ? (line) => props.row.lines?.get(line) : undefined }}
               tip={(own) => <ReferentTip session={props.session} chunk={props.block.chunk} marks={own()} note={noteOf} onOpen={props.onOpen} />}
               removedActions={removedActions}
             />
@@ -272,12 +336,14 @@ const PastBlocks = (props: PastProps) => {
   });
 
   const operation = useOperation(props.session);
+  const comparison = useComparison();
+  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   useAggregate(() => ({ kind: "document", id: Details.of(props.referent) }));
 
   const request = () => ({
     document: Details.of(props.referent),
     at: props.entry.ended,
-    since: props.entry.referent === props.referent && props.marked ? props.entry.began : undefined,
+    since: !comparison && props.entry.referent === props.referent && props.marked ? props.entry.began : undefined,
   });
   const load = async ({ document, at, since }: ReturnType<typeof request>) => {
     const own = ++asked;
@@ -298,8 +364,12 @@ const PastBlocks = (props: PastProps) => {
   createEffect(request, (wanted) => void load(wanted));
   const compared = createMemo(() => {
     const { after, before } = read();
-    return after && compare(after, before);
+    if (!after || !comparison) return after && compare(after, before);
+    changeCount();
+    const present = presentOf(props.session, Details.of(props.referent));
+    return present ? compareWithPresent(after, present, props.marked) : compare(after, undefined);
   });
+  createEffect(() => read().after, (body) => (body ? comparison?.keep(Details.of(props.referent), body) : undefined));
 
   return (
     <BodyGrid class="aria-busy:opacity-60"
@@ -348,19 +418,18 @@ const PastBlocks = (props: PastProps) => {
   );
 };
 
-export const PastBodyView = (props: Omit<PastProps, "marked">) => {
+/** Tells of what time the body is. */
+export const PastBar = (props: { entry: ChosenEntry; marked: boolean; onMark: (marked: boolean) => void }) => {
   const history = useHistoryScope();
-  const [marked, setMarked] = createSignal(true);
   return (
-    <>
       <p class="col-start-2 px-2 py-1 bg-link/10 rounded flex flex-wrap items-center gap-2 font-normal text-sm"
         role="status"
       >
         {momentOf(new Date(props.entry.ended))} 時点の本文
         <button class={cn(textButtonClass, "aria-pressed:border-link/60 aria-pressed:text-link")}
           type="button"
-          aria-pressed={marked() ? "true" : "false"}
-          onClick={() => setMarked(!marked())}
+          aria-pressed={props.marked ? "true" : "false"}
+          onClick={() => props.onMark(!props.marked)}
         >
           差分を表示
         </button>
@@ -371,7 +440,17 @@ export const PastBodyView = (props: Omit<PastProps, "marked">) => {
           最新に戻る
         </button>
       </p>
-      <PastBlocks {...props} marked={marked()} />
+  );
+};
+
+/** A comparison has its own bar over both of its columns. */
+export const PastBodyView = (props: Omit<PastProps, "marked">) => {
+  const comparison = useComparison();
+  const [marked, setMarked] = createSignal(true);
+  return (
+    <>
+      <Show when={!comparison}><PastBar entry={props.entry} marked={marked()} onMark={setMarked} /></Show>
+      <PastBlocks {...props} marked={comparison ? comparison.marked() : marked()} />
     </>
   );
 };

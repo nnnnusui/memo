@@ -28,6 +28,8 @@ export const relationMapIcon = "lucide:waypoints";
 
 export const historyIcon = "mdi:history";
 
+export const compareIcon = "lucide:columns-2";
+
 export const accessIcon = "fa7-solid:user-cog";
 
 export const addMemoIcon = "entypo:new-message";

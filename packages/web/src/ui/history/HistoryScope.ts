@@ -17,6 +17,9 @@ export type HistoryScope = {
   /** The bodies in the list show as of this entry. `undefined` for the present. */
   chosen: () => ChosenEntry | undefined;
   choose: (entry: ChosenEntry | undefined) => void;
+  /** Whether an entry shows beside the present rather than in its place. */
+  comparing: () => boolean;
+  setComparing: (comparing: boolean) => void;
 };
 
 export const HistoryScopeContext = createContext<HistoryScope>();
@@ -28,6 +31,7 @@ type Shown = { root: ReferentId; bodies: readonly ReferentId[]; chosen?: ChosenE
 /** `root` is the outermost body, if there is one yet. A list that is open goes on to the next one. */
 export const createHistoryScope = (root: () => ReferentId | undefined): HistoryScope => {
   const [stored, setStored] = createSignal<Shown>();
+  const [comparing, setComparing] = createSignal(false);
   const shown = createMemo((): Shown | undefined => {
     const current = stored();
     const id = root();
@@ -50,5 +54,7 @@ export const createHistoryScope = (root: () => ReferentId | undefined): HistoryS
     },
     chosen: () => shown()?.chosen,
     choose: (chosen) => show({ bodies: bodies(), chosen }),
+    comparing,
+    setComparing: (next) => setComparing(next),
   };
 };

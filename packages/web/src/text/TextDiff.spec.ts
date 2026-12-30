@@ -57,6 +57,16 @@ describe("what differs between two states of a text", () => {
     expect(briefly(start, undefined)).toBe("[-abc]");
   });
 
+  it("tells on the text before what is gone since, with all that was removed together", () => {
+    const written = done(Placement.insertAfter(start, at(abc, 0), [Piece.span(x)]));
+    const after = done(Placement.remove(written, at(x, 0), at(abc, 1)));
+    const { chars, statusOnly } = TextDiff.onBefore({ before: written, after, pieceText });
+    expect(chars.map((char) => (char?.kind === "gone" ? char.removed.text : undefined))).toEqual([undefined, "xb", "xb", undefined]);
+    expect(statusOnly).toEqual([]);
+    expect(TextDiff.onBefore({ before: start, after: written, pieceText }).chars).toEqual([undefined, undefined, undefined]);
+    expect(TextDiff.onBefore({ before: start, after: undefined, pieceText }).chars).toHaveLength(3);
+  });
+
   it("tells that characters changed their order", () => {
     expect(briefly(start, done(Placement.move(start, at(abc, 0), at(abc, 0), at(abc, 2))))).toBe("bca moved");
   });

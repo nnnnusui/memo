@@ -3,16 +3,20 @@ import { createMemo, createSignal, Show } from "solid-js";
 import { PieceId, type ReferentId, type TextChunkId } from "@/core/domain/id";
 import { createChangeCount } from "@/web/fn/createChangeCount";
 import type { SelectedSpan } from "@/web/notes/Annotate";
+import { AnnotationDiff } from "@/web/notes/AnnotationDiff";
 import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
 import type { TextChunkState } from "@/core/domain/editing/TextChunk";
+import type { PastBody } from "@/core/domain/readModel/PastBody";
 import { EditStatus } from "@/web/text/EditStatus";
+import { TextDiff } from "@/web/text/TextDiff";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 
 import { AnnotatePanel } from "./AnnotatePanel";
 import { ReferentTip } from "./ReferentTip";
 import { describeRejection } from "./describeRejection";
 import { EditableText } from "./editable/EditableText";
+import type { ShownStatus } from "./editable/TextRuns";
 import { ReadFailureNote } from "./ReadFailure";
 import type { StatusActions } from "./RejectionActions";
 import { useAggregate } from "./subscription";
@@ -32,6 +36,10 @@ export function TextChunkView(props: {
   placeholder?: string | undefined;
   /** Called when Backspace is pressed, not held, in the empty text. A space or a line break counts as a character. */
   onBackspaceEmpty?: () => void;
+  /** Whether its lines are to be level with those of another column. */
+  leveled?: boolean;
+  /** The body that a comparison is with, for marking what came since. */
+  since?: PastBody | undefined;
 }) {
   const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   const [span, setSpan] = createSignal<SelectedSpan>();
@@ -57,6 +65,27 @@ export function TextChunkView(props: {
       rejectionOf: (id) => props.session.rejectionOf(id),
     });
   });
+  const added = createMemo(() => {
+    changeCount();
+    const state = props.session.view({ kind: "textChunk", id: props.chunk }) as TextChunkState | undefined;
+    if (!props.since || !state) return undefined;
+    return TextDiff.of({
+      before: props.since.chunks[props.chunk]?.placement,
+      after: state.placement,
+      pieceText: props.session.pieceText,
+    }).chars;
+  });
+  /** That of an edit under way comes before what came since. */
+  const shownStatus = createMemo((): ShownStatus | undefined => {
+    const [own, since] = [status(), added()];
+    return own && since ? { chars: since.map((char, index) => own.chars[index] ?? char), statusOnly: own.statusOnly } : own;
+  });
+  const shownMarks = createMemo(() => {
+    const { since } = props;
+    if (!since) return marks();
+    const links = new Map(since.links.map((link) => [link.id, link]));
+    return AnnotationDiff.against(marks(), ({ id }) => links.get(id) ?? null, "added");
+  });
   const actions: StatusActions = {
     resend: (id) => props.session.resend(id),
     discard: (id) => props.session.discard(id),
@@ -80,8 +109,9 @@ export function TextChunkView(props: {
     <div class="flex flex-col gap-2">
       <EditableText
         chars={chars()}
-        marks={marks()}
-        status={status()}
+        marks={shownMarks()}
+        status={shownStatus()}
+        levelOf={props.leveled ? (line) => line : undefined}
         lineStyles={lineStyles()}
         placeholder={props.placeholder}
         actions={actions}

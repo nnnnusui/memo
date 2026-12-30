@@ -9,7 +9,7 @@ import type { ClientSession } from "@/web/sync/ClientSession";
 import { Resizable } from "../render/Resizable";
 import { IconButton } from "../IconButton";
 import { iconButtonClass } from "../iconButtonClass";
-import { closeIcon } from "../icon/names";
+import { closeIcon, compareIcon } from "../icon/names";
 import { HistoryList } from "./HistoryList";
 import { HistoryScopeContext, type HistoryScope } from "./HistoryScope";
 
@@ -34,6 +34,12 @@ export function HistorySplit(props: ParentProps<{ session: ClientSession; memo: 
               <h2 class="shrink-0 font-bold text-sm text-dim">履歴</h2>
               <span class="min-w-0 truncate text-sm">{name()}</span>
               <IconButton class={cn(iconButtonClass, "ml-auto")}
+                icon={compareIcon}
+                label="現在と並べて表示"
+                aria-pressed={props.scope.comparing() ? "true" : "false"}
+                onApply={() => props.scope.setComparing(!props.scope.comparing())}
+              />
+              <IconButton class={iconButtonClass}
                 icon={closeIcon}
                 label="閉じる"
                 onApply={() => props.scope.close()}

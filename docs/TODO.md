@@ -4,9 +4,7 @@ Remaining work: what comes next, in its order, then the rest grouped by area: fe
 
 ## Next
 
-Each has a plan and a pull request of its own.
-
-1. The present and a past body side by side, switched to in the history column, with the same blocks and lines level with each other as they are scrolled.
+Each has a plan and a pull request of its own. None is chosen yet.
 
 ## Feature
 

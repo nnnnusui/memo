@@ -69,7 +69,8 @@ What each term of this project means, and the text it is shown with on screen. A
 | History (of a body) | The changes of a document, of every text chunk it holds or held, and of the annotations on them, as entries | |
 | Entry (of a history) | Changes that one actor made to a body without a long pause or another actor's change in between | `HistoryEntry` |
 | Past body | A body as it was at a point in time, with its annotations | `PastBody` |
-| Diff (of an entry) | What an entry changed, between the past bodies right before and after it | `BlockDiff`, `TextDiff`, `AnnotationDiff` |
+| Diff | What tells two past bodies apart, or a past body from the present: of an entry, what it changed between the past bodies right before and after it | `BlockDiff`, `TextDiff`, `AnnotationDiff` |
+| Comparison | A past body and the present body side by side, with what is the same in both level with each other | `BodyComparison` |
 | Restoring | Bringing what was removed back to the present, under its own ID | `Restoring` |
 
 ## Server

@@ -2,7 +2,7 @@ import { expect, type Locator, type Page, type Request } from "@playwright/test"
 
 import { signIn } from "./signIn";
 import { samplesStored, test } from "./test";
-import { annotate, expectText } from "./text";
+import { annotate, expectText, select } from "./text";
 
 /** The column beside the memo, and the button of the header that opens it. `present` is the row before the entries. */
 const historyOf = (page: Page) => {
@@ -454,4 +454,182 @@ test("what an entry removed comes back from the diff, and is offered only while 
   await page.getByRole("button", { name: "買い物に行く" }).click();
   await expect(text).toHaveText(["買い物に行く", "牛乳", "店"]);
   await expect(text.first().locator("[aria-expanded]")).toHaveText("行く");
+});
+
+/** The memo beside its past: as it was when it had three lines and a section, with the entry of that time chosen. */
+const compared = async (page: Page) => {
+  const memo = await newMemo(page);
+  const text = memo.getByTestId("editable-text");
+  await write(page, text.first(), "朝の光\n昼の雨\n夜の星");
+  await memo.getByRole("button", { name: "テキストを追加", exact: true }).click();
+  await write(page, text.nth(1), "消える段落");
+  await memo.getByRole("button", { name: "セクションを追加", exact: true }).click();
+  await write(page, memo.getByTestId("embed-block").getByTestId("editable-text"), "節の本文");
+  const then = await momentBetween(page);
+
+  // The middle line goes, and two come before the last one.
+  await select(text.first(), 4, 8);
+  await page.keyboard.type("霧\n風\n");
+  await text.first().blur();
+  await expect(memo.locator("s, [data-status=pending]")).toHaveCount(0);
+  await memo.getByTestId("text-block").first().click();
+  await text.nth(1).click();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.press("Backspace");
+  await expectText(text.nth(1), /^$/);
+  await page.keyboard.press("Backspace");
+  await expect(text).toHaveCount(2);
+  await tellEntries(page, [then]);
+  const { toggle, entries } = historyOf(page);
+  await toggle.click();
+  await entries.first().getByRole("button").click();
+  await page.getByRole("button", { name: "現在と並べて表示" }).click();
+  const [past, present] = [page.getByRole("region", { name: "過去の本文" }), page.getByRole("region", { name: "現在の本文" })];
+  await expect(past.getByTestId("past-text")).toHaveCount(2);
+  return { memo, past, present, text: present.getByTestId("editable-text").first() };
+};
+
+/** Where the characters of `text` are drawn. */
+const topOf = (column: Locator, text: string) => column.evaluate((element, wanted) => {
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+    const at = node.data.indexOf(wanted);
+    if (at === -1) continue;
+    const range = document.createRange();
+    range.setStart(node, at);
+    range.setEnd(node, at + 1);
+    return range.getBoundingClientRect().top;
+  }
+  throw new Error(`${wanted} is not drawn`);
+}, text);
+
+const expectLevel = (past: Locator, present: Locator, text: string) =>
+  expect.poll(async () => Math.abs(await topOf(past, text) - await topOf(present, text)), { message: text }).toBeLessThan(1);
+
+test("a past body beside the present has the same lines and blocks level, and marks what differs in each", async ({ page }) => {
+  const { past, present } = await compared(page);
+  await expect(past.locator("del")).toHaveText([/^昼の雨/, "消える段落"]);
+  await expect(present.locator("ins")).toHaveText([/^霧/, /^風/]);
+  for (const line of ["朝の光", "夜の星"]) await expectLevel(past, present, line);
+  const [masked, section] = [past.getByTestId("past-section"), present.getByTestId("embed-block")];
+  const y = async (locator: Locator) => (await locator.boundingBox())!.y;
+  await expect.poll(async () => Math.abs(await y(masked) - await y(section))).toBeLessThan(1);
+  expect(await topOf(present, "風") - await topOf(present, "霧")).toBeLessThan(40);
+
+  await masked.getByRole("button", { expanded: false }).click();
+  await expectLevel(past, present, "節の本文");
+
+  await page.getByRole("button", { name: "差分を表示" }).click();
+  await expect(page.locator("ins, del, [data-change]")).toHaveCount(0);
+  await expectLevel(past, present, "夜の星");
+
+  await page.setViewportSize({ width: 900, height: 700 });
+  await expectLevel(past, present, "夜の星");
+  await page.getByRole("button", { name: "現在と並べて表示" }).click();
+  await expect(present).toHaveCount(0);
+  await expect(page.getByTestId("past-text").first()).toBeVisible();
+});
+
+test("the present is edited beside its past, which stays level, and gets back what was removed", async ({ page }) => {
+  const { past, present, text } = await compared(page);
+  await expectLevel(past, present, "夜の星");
+  await select(text, 4);
+  await page.keyboard.type("雲\n雪\n");
+  await expectText(text, /^朝の光\n雲\n雪\n霧\n風\n夜の星$/);
+  await expect(present.locator("ins")).toHaveText([/^雲/, /^雪/, /^霧/, /^風/]);
+  await expectLevel(past, present, "夜の星");
+
+  // The caret and Backspace meet the text alone, also where there is space above a line.
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.type("北");
+  await expectText(text, /\n北風\n夜の星$/);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Backspace");
+  await expectText(text, /\n北風夜の星$/);
+  await page.keyboard.press("Enter");
+  await expectText(text, /\n北風\n夜の星$/);
+
+  await past.locator("del").first().hover();
+  await page.getByRole("button", { name: "テキストを元に戻す" }).click();
+  await expect(past.locator("del")).toHaveText(["消える段落"]);
+  await expectText(text, /昼の雨/);
+  await expectLevel(past, present, "昼の雨");
+  await past.getByTestId("past-text").nth(1).click({ position: { x: 1, y: 3 } });
+  await page.getByRole("button", { name: "ブロックを元に戻す" }).click();
+  await expect(present.getByTestId("editable-text")).toHaveCount(3);
+  await expectLevel(past, present, "消える段落");
+});
+
+test("beside the present, an annotation that came since is marked on it, and the past of a section alone is in the present of the rest", async ({ page }) => {
+  const memo = await newMemo(page);
+  const text = memo.getByTestId("editable-text");
+  await write(page, text.first(), "買い物に行く");
+  await memo.getByRole("button", { name: "セクションを追加", exact: true }).click();
+  const section = memo.getByTestId("embed-block");
+  await write(page, section.getByTestId("editable-text"), "店");
+  const then = await momentBetween(page);
+  await write(page, section.getByTestId("editable-text"), "近くの");
+  await annotateAsTopic(page, text.first(), "行く");
+  await tellEntries(page, [then]);
+  const { toggle, entries, present: latest } = historyOf(page);
+  await toggle.click();
+  await page.getByRole("button", { name: "現在と並べて表示" }).click();
+  const [past, present] = [page.getByRole("region", { name: "過去の本文" }), page.getByRole("region", { name: "現在の本文" })];
+  // There is nothing to compare the present with yet.
+  await expect(present).toHaveCount(0);
+  await entries.first().getByRole("button").click();
+  await expect(present.locator('[data-state="added"]')).toHaveText("行く");
+  await expect(past.locator("[data-state]")).toHaveCount(0);
+  await latest.click();
+  await expect(present).toHaveCount(0);
+  await expect(text.first()).toBeEditable();
+
+  await toggle.click();
+  await toggleHistoryOf(page, section);
+  await entries.first().getByRole("button").click();
+  await expect(past.getByTestId("past-text")).toHaveText(["店"]);
+  await expect(past.getByTestId("editable-text")).toHaveText(["買い物に行く"]);
+  await expect(past.getByTestId("editable-text")).toHaveAttribute("contenteditable", "false");
+  await expect(present.getByTestId("editable-text").first()).toBeEditable();
+  await expect(present.locator("ins")).toHaveText(["近くの"]);
+  await expectLevel(past, present, "店");
+});
+
+test("the space that a removed line leaves beside its past is no part of the text that is edited", async ({ page }) => {
+  const memo = await newMemo(page);
+  const editor = memo.getByTestId("editable-text").first();
+  await write(page, editor, "朝の光\n昼の雨\n夜の星\n次の朝");
+  const then = await momentBetween(page);
+  await select(editor, 4, 8);
+  await page.keyboard.press("Backspace");
+  await editor.blur();
+  await expect(memo.locator("s, [data-status=pending]")).toHaveCount(0);
+  await tellEntries(page, [then]);
+  const { toggle, entries } = historyOf(page);
+  await toggle.click();
+  await entries.first().getByRole("button").click();
+  await page.getByRole("button", { name: "現在と並べて表示" }).click();
+  const [past, present] = [page.getByRole("region", { name: "過去の本文" }), page.getByRole("region", { name: "現在の本文" })];
+  const text = present.getByTestId("editable-text");
+  await expect(past.locator("del")).toHaveText(/^昼の雨/);
+  for (const line of ["朝の光", "夜の星", "次の朝"]) await expectLevel(past, present, line);
+  expect(await topOf(present, "夜の星") - await topOf(present, "朝の光")).toBeGreaterThan(40);
+
+  await select(text, 9);
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Home");
+  await page.keyboard.type("深");
+  await expectText(text, /^朝の光\n深夜の星\n次の朝$/);
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("End");
+  await page.keyboard.type("り");
+  await expectText(text, /^朝の光り\n深夜の星\n次の朝$/);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Backspace");
+  await expectText(text, /^朝の光り深夜の星\n次の朝$/);
+  await expectLevel(past, present, "次の朝");
 });
