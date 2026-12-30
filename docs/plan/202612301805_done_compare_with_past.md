@@ -16,15 +16,18 @@ Let a past body be read next to the present one, with what is the same level wit
 
 ## Steps
 
-1. [ ] What to level with what, and by how much space.
-2. [ ] What differs, told on the text of the past and on that of the present.
-3. [ ] The columns, their button, and the space in them.
-4. [ ] The tests in the browser.
-5. [ ] The glossary, the architecture, the requirements and the TODO.
+1. [x] What to level with what, and by how much space.
+2. [x] What differs, told on the text of the past and on that of the present.
+3. [x] The columns, their button, and the space in them.
+4. [x] The tests in the browser.
+5. [x] The glossary, the architecture, the requirements and the TODO.
 
 ## Test Cases
 
 | ID | Procedure | Expected | Result |
 | --- | --- | --- | --- |
-
-## Pending Checks
+| 1 | Choose an entry and show it beside the present | Lines and blocks that are the same are level, and the marks tell what each column lacks | Passed |
+| 2 | Edit the present beside its past, then restore from the past what was removed | The columns stay level, and the text is back in the present | Passed |
+| 3 | Annotate a text after the entry, and compare the history of a section alone | The annotation is marked on the right, and the rest of the left is the present, only to be read | Passed |
+| 4 | Edit at the space left by a removed line | The caret and the text read are as if there were no space | Passed |
+| 5 | Type in a text of 250 lines, about 15,000 characters, beside its past, on a production build | No frame takes longer than about 0.15 s | Passed: 0.14 s at most as a draft is committed |
