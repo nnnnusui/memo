@@ -52,8 +52,8 @@ export function HistorySplit(props: ParentProps<{ session: ClientSession; memo: 
           </div>
         </Resizable>
       </Show>
-      {/* The end of a long text scrolls clear of the list of guides over it. */}
-      <div class="flex-1 min-w-0 p-4 pb-56 overflow-y-auto">{props.children}</div>
+      {/* The end of the text scrolls clear of the list of guides over it, up to the middle of the page. */}
+      <div class="flex-1 min-w-0 p-4 pb-[50vh] overflow-y-auto">{props.children}</div>
     </HistoryScopeContext>
   );
 }
