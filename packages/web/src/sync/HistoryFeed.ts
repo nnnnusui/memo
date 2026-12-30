@@ -47,12 +47,20 @@ export const createHistoryFeed = (p: {
   let waiting: Arrival[] = [];
   let closed = false;
 
-  const held = new Map<string, () => void>([[streamOf(document), session.retain(document)]]);
-  const retainTexts = () => {
+  const held = new Map<string, () => void>();
+  const watched = new Map<string, () => void>();
+  const hold = (target: Target) => {
+    if (!held.has(streamOf(target))) held.set(streamOf(target), session.retain(target));
+  };
+  /** A text chunk and a link stay held once they are gone, as their changes stay in the history. */
+  const holdParts = () => {
     const blocks = (session.view(document) as DocumentState | undefined)?.blocks ?? [];
     for (const id of Blocks.chunksOf(blocks)) {
-      const target: Target = { kind: "textChunk", id };
-      if (!held.has(streamOf(target))) held.set(streamOf(target), session.retain(target));
+      hold({ kind: "textChunk", id });
+      if (!watched.has(id)) watched.set(id, session.watch({ kind: "linksOfChunk", chunk: id }));
+    }
+    for (const chunk of watched.keys()) {
+      for (const id of session.answer({ kind: "linksOfChunk", chunk }) ?? []) hold({ kind: "link", id });
     }
   };
 
@@ -108,12 +116,13 @@ export const createHistoryFeed = (p: {
   };
 
   const stops = [
-    session.subscribe(retainTexts),
+    session.subscribe(holdParts),
     session.onArrival((arrival) => {
       if (held.has(arrival.stream)) take(arrival);
     }),
   ];
-  retainTexts();
+  hold(document);
+  holdParts();
   void read("latest");
 
   return {
@@ -124,7 +133,7 @@ export const createHistoryFeed = (p: {
     retry: () => void read(failed ?? "latest"),
     close: () => {
       closed = true;
-      for (const stop of [...stops, ...held.values()]) stop();
+      for (const stop of [...stops, ...held.values(), ...watched.values()]) stop();
     },
   };
 };
