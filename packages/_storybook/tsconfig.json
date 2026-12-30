@@ -1,0 +1,19 @@
+{
+  "extends": "../../tsconfig.dev.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node", "vite/client"],
+    "jsx": "preserve",
+    "jsxImportSource": "@solidjs/web",
+    "isolatedModules": true,
+    "paths": {
+      // The stories are in other packages, which do not install Storybook.
+      "storybook/test": ["./node_modules/storybook/dist/test/index.d.ts"],
+      "storybook-solidjs-vite": ["./node_modules/storybook-solidjs-vite"],
+      "@/web/*": ["../web/src/*/index.ts", "../web/src/*"],
+      "@/shared/*": ["../shared/src/*/index.ts", "../shared/src/*"],
+      "@/core/*": ["../core/src/*/index.ts", "../core/src/*"]
+    }
+  },
+  "include": ["*.ts", ".storybook/**/*", "../web/src/**/*.stories.tsx"]
+}
