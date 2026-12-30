@@ -56,9 +56,9 @@ A case that needs what you cannot operate, such as a client or a device, goes to
 
 The issue gives the plan's overview and links to it; the pull request gathers its commits for review. Use `gh`.
 
-Both get the label `🤖plan`, by `--label`, so that they are told from those that the user writes. Create it first if `gh label list` does not have it: `gh label create "🤖plan" --color ededed --description "Made by an AI agent with the plan-branch skill"`.
+Both get the label `- :robot:plan`, by `--label`, so that they are told from those that the user writes. Create it first if `gh label list` does not have it: `gh label create --color ededed --description "Made by an AI agent with the /plan-branch skill" -- "- :robot:plan"`.
 
-1. **Issue**: `gh issue create --label "🤖plan"` with a title that states the change as a sentence, and this body, the plan linked at the branch's last commit (`git rev-parse HEAD`) so the link outlives later moves:
+1. **Issue**: `gh issue create --label "- :robot:plan"` with a title that states the change as a sentence, and this body, the plan linked at the branch's last commit (`git rev-parse HEAD`) so the link outlives later moves:
 
    ```markdown
    ## Overview
@@ -76,6 +76,6 @@ Both get the label `🤖plan`, by `--label`, so that they are told from those th
 
 2. **Branch**: rename it to `#<issue_id>-<plan_name>` (`git branch -m`; quote it in the shell, as `#` starts a comment).
 3. **Push**: `git push -u origin "#<issue_id>-<plan_name>"`.
-4. **Pull request**: `gh pr create --base main --label "🤖plan"` with the title `#<issue_id> <plan_name>` and the body `close #<issue_id>` only.
+4. **Pull request**: `gh pr create --base main --label "- :robot:plan"` with the title `#<issue_id> <plan_name>` and the body `close #<issue_id>` only.
 
 Never merge the pull request: the user reviews and merges it.
