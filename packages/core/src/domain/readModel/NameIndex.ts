@@ -96,7 +96,7 @@ export const createNameIndex = (): NameIndex => {
           const { derivedName: _old, ...rest } = entry;
           referents.set(id, payload.name === null ? rest : { ...rest, derivedName: payload.name as string });
         }
-        if (event.kind === "deleted") referents.set(id, { ...entry, deleted: true });
+        if (event.kind === "deleted" || event.kind === "restored") referents.set(id, { ...entry, deleted: event.kind === "deleted" });
         return [];
       }
       default:

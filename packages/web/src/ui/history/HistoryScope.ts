@@ -25,24 +25,30 @@ export const useHistoryScope = (): HistoryScope => useContext(HistoryScopeContex
 
 type Shown = { root: ReferentId; bodies: readonly ReferentId[]; chosen?: ChosenEntry | undefined };
 
-/** `root` is the outermost body. A list that is open goes on to the next one. */
-export const createHistoryScope = (root: () => ReferentId): HistoryScope => {
+/** `root` is the outermost body, if there is one yet. A list that is open goes on to the next one. */
+export const createHistoryScope = (root: () => ReferentId | undefined): HistoryScope => {
   const [stored, setStored] = createSignal<Shown>();
   const shown = createMemo((): Shown | undefined => {
     const current = stored();
-    return current && (current.root === root() ? current : { root: root(), bodies: [root()] });
+    const id = root();
+    if (!current || id === undefined) return undefined;
+    return current.root === id ? current : { root: id, bodies: [id] };
   });
   const bodies = createMemo(() => shown()?.bodies ?? []);
   const has = (referent: ReferentId) => bodies().includes(referent);
   const close = () => setStored(undefined);
+  const show = (next: Omit<Shown, "root">) => {
+    const id = root();
+    if (id !== undefined) setStored({ root: id, ...next });
+  };
   return {
     bodies, has, close,
     toggle: (referent) => {
       const rest = bodies().filter((id) => id !== referent);
       if (has(referent) && (referent === root() || rest.length === 0)) close();
-      else setStored({ root: root(), bodies: has(referent) ? rest : [...rest, referent], chosen: shown()?.chosen });
+      else show({ bodies: has(referent) ? rest : [...rest, referent], chosen: shown()?.chosen });
     },
     chosen: () => shown()?.chosen,
-    choose: (chosen) => setStored({ root: root(), bodies: bodies(), chosen }),
+    choose: (chosen) => show({ bodies: bodies(), chosen }),
   };
 };

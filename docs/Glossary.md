@@ -66,10 +66,11 @@ What each term of this project means, and the text it is shown with on screen. A
 | Effect | A command that the system sends because an event was stored | |
 | Flow | The commands of one operation of a user, submitted together | |
 | Snapshot | The state of a stream at a revision, kept to load it sooner | |
-| History (of a body) | The changes of a document and of every text chunk it holds or held, as entries | |
+| History (of a body) | The changes of a document, of every text chunk it holds or held, and of the annotations on them, as entries | |
 | Entry (of a history) | Changes that one actor made to a body without a long pause or another actor's change in between | `HistoryEntry` |
-| Past body | A body as it was at a point in time | `PastBody` |
-| Diff (of an entry) | What an entry changed, between the past bodies right before and after it | `BlockDiff`, `TextDiff` |
+| Past body | A body as it was at a point in time, with its annotations | `PastBody` |
+| Diff (of an entry) | What an entry changed, between the past bodies right before and after it | `BlockDiff`, `TextDiff`, `AnnotationDiff` |
+| Restoring | Bringing what was removed back to the present, under its own ID | `Restoring` |
 
 ## Server
 
@@ -144,13 +145,15 @@ What each term of this project means, and the text it is shown with on screen. A
 | Text mark | | An annotation as shown on the text | |
 | Edit status | | Whether the client's own edit is pending or rejected, shown in the text | |
 | Status-only | | Shown in the text only for a status, and not part of it | |
+| Structure toolbar | ブロックの操作 | The toolbar on how a block stands in its body | `structureToolbarClass` |
+| Content toolbar | | A toolbar on content itself, such as a selection or what a diff shows as removed | `contentToolbarClass` |
 | Bubble menu | | The toolbar over a selection | |
 | Annotate panel | | The choices for annotating a selection | |
 | Detail view | | All there is of one referent | `ReferentDetail` |
 | Relation map | 関係性マップ | The relation edges of a workspace as a graph | |
 | Side panel | 関係 | The relations of the referent in focus | `RelationSidePanel` |
 | History column | 履歴 | The histories of the memo shown, of sections in it, or of both, on the left of the memo | `HistorySplit` |
-| Access panel | | The roles on a workspace and a document | |
+| Access panel | 権限設定 | The roles on a workspace and a document | |
 | Toast | | A notice at the edge of the screen | |
 | Read-only mode | 閲覧モード | A part shown without the means of editing it | `ReadOnly` |
 | Edit scope | | A part read by default and edited on its own | |

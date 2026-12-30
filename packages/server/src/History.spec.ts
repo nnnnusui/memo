@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { AccessId, WorkspaceAccess } from "@/core/authz/Access";
-import { BlockId, Details, PieceId, ReferentId, TextChunkId, WorkspaceId, type DocumentId } from "@/core/domain/id";
+import { BlockId, Details, LinkId, PieceId, ReferentId, TextChunkId, WorkspaceId, type DocumentId } from "@/core/domain/id";
 import type { HistoryPage } from "@/core/domain/readModel/History";
 import type { PastBody } from "@/core/domain/readModel/PastBody";
 import { Actor } from "@/shared/core/es/Actor";
@@ -40,14 +40,17 @@ const setup = async () => {
     await run(alice, { kind: "document", id: document.id }, "addBlock", { block, after: null });
     return chunk;
   };
-  const write = (actor: Actor, chunk: Target) =>
-    run(actor, chunk, "writeText", { piece: { id: PieceId.generate(), text: "ES" }, after: null });
+  const write = async (actor: Actor, chunk: Target) => {
+    const piece = PieceId.generate();
+    await run(actor, chunk, "writeText", { piece: { id: piece, text: "ES" }, after: null });
+    return piece;
+  };
 
   await run(alice, workspace, "create", { id: workspace.id, name: "Learning" });
   await run(alice, { kind: "access", id: WorkspaceAccess.of(workspace.id) }, "grant", { user: "bob", role: "editor" });
   const memo = await newBody("memo", workspace);
   const s = await newText(memo.document);
-  await write(alice, s);
+  const piece = await write(alice, s);
   const section = await newBody("section", memo.document);
   await run(alice, memo.document, "addBlock", { block: { id: BlockId.generate(), kind: "embed", referent: section.referent }, after: null });
   await write(alice, await newText(section.document));
@@ -72,8 +75,37 @@ const setup = async () => {
     const shown = past.chunks[block.chunk]?.placement.map(({ span }) => past.pieces[span.piece]!.slice(span.start, span.end)).join("");
     return `${names.get(block.chunk)} ${shown?.length ?? "?"}`;
   });
-  return { document: memo.document.id, s, briefly, outline };
+  return { document: memo.document.id, s, piece, workspace, briefly, outline };
 };
+
+/**
+ * Alice annotates the text of a memo, by the link `open` and by `shut`, which she gives an access that bob does not
+ * hold, then deletes `open`.
+ */
+const annotated = async () => {
+  const { document, s, piece, workspace } = await setup();
+  const annotate = async () => {
+    const [topic, link] = [ReferentId.generate(), LinkId.generate()];
+    const source = { kind: "text", chunk: s.id, start: { piece, offset: 0 }, end: { piece, offset: 1 } };
+    await run(alice, { kind: "referent", id: topic }, "create", { id: topic, kind: "topic", label: "ES", parent: workspace });
+    await run(alice, { kind: "link", id: link }, "create", { id: link, kind: "refersTo", source, target: { kind: "referent", id: topic } });
+    return link;
+  };
+  const before = Date.now();
+  await nextMoment();
+  const shut = await annotate();
+  const apart = { kind: "access", id: AccessId.generate() };
+  await run(alice, apart, "create", { workspace: workspace.id, owner: "alice" });
+  await run(alice, { kind: "assignment", id: shut }, "assign", { access: apart.id });
+  const open = await annotate();
+  const during = Date.now();
+  await nextMoment();
+  await run(alice, { kind: "link", id: open }, "delete", {});
+  return { document, open, shut, times: [before, during, Date.now()] };
+};
+
+const linkChanges = (page: HistoryPage | undefined) =>
+  page?.entries.flatMap(({ changes }) => changes).filter(({ stream }) => stream.startsWith("link:"));
 
 const all = ["alice: memo 4-4, t 1-2", "bob: s 3-3", "alice: memo 1-3, s 1-2"];
 
@@ -105,5 +137,21 @@ describe("the history that the server in memory answers", () => {
     const { document, outline } = await setup();
     expect(outline(await server.pastBody({ document, at: Date.now() }, bob))).toEqual(["t ?", ...past[0]!.slice(1)]);
     expect(await server.pastBody({ document, at: Date.now() }, carol)).toBeUndefined();
+  });
+
+  it("has the annotations on its texts, each while it was there and only for who may read it", async () => {
+    const { document, open, shut, times } = await annotated();
+    const read = async (actor: Actor) => {
+      const bodies = await Promise.all(times.map((at) => server.pastBody({ document, at }, actor)));
+      return {
+        links: bodies.map((past) => past!.links.map(({ id }) => id)),
+        changes: linkChanges(await server.history({ document, limit: 10 }, actor)),
+      };
+    };
+    const ofOpen = { stream: `link:${open}`, from: 1, to: 2 };
+    expect(await read(bob)).toEqual({ links: [[], [open], []], changes: [ofOpen] });
+    const { links, changes } = await read(alice);
+    expect(links).toEqual([[], expect.arrayContaining([open, shut]), [shut]]);
+    expect(changes).toEqual([ofOpen, { stream: `link:${shut}`, from: 1, to: 1 }]);
   });
 });

@@ -35,6 +35,15 @@ describe("what differs between two states of a text", () => {
     expect(TextDiff.isEmpty(TextDiff.of({ before: start, after, pieceText }))).toBe(false);
   });
 
+  it("tells where the text removed is from, also when it is of several pieces", () => {
+    const written = done(Placement.insertAfter(start, at(abc, 0), [Piece.span(x)]));
+    const after = done(Placement.remove(written, at(abc, 0), at(abc, 1)));
+    const [removed] = TextDiff.of({ before: written, after, pieceText }).statusOnly;
+    expect(removed).toMatchObject({ text: "axb", spans: [
+      { piece: abc.id, start: 0, end: 1 }, { piece: x.id, start: 0, end: 1 }, { piece: abc.id, start: 1, end: 2 },
+    ] });
+  });
+
   it("leaves out what was written and removed in between, and what was removed before", () => {
     const written = done(Placement.insertAfter(start, at(abc, 2), [Piece.span(x)]));
     const removed = done(Placement.remove(written, at(x, 0), at(x, 0)));

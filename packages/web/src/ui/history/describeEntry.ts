@@ -19,10 +19,12 @@ const when = (began: Date, ended: Date): string => {
 };
 
 const what = (changes: HistoryEntry["changes"]): string => {
-  const texts = changes.filter(({ stream }) => targetOf(stream).kind === "textChunk").length;
+  const count = (kind: string) => changes.filter(({ stream }) => targetOf(stream).kind === kind).length;
+  const [texts, links, documents] = [count("textChunk"), count("link"), count("document")];
   return [
     ...(texts > 0 ? [`テキスト ${texts} か所`] : []),
-    ...(texts < changes.length ? ["ブロックの構成"] : []),
+    ...(links > 0 ? [`注釈 ${links} か所`] : []),
+    ...(documents > 0 ? ["ブロックの構成"] : []),
   ].join("、");
 };
 

@@ -2,8 +2,9 @@ import { Match, Switch } from "solid-js";
 
 import { cn } from "@/web/fn/cn";
 import type { RequestStatus } from "@/web/sync/HistoryFeed";
-
-export const historyButtonClass = "self-start px-2 py-0.5 border border-dim/40 rounded text-xs text-dim hover:text-main";
+import { IconButton } from "../IconButton";
+import { iconButtonClass } from "../iconButtonClass";
+import { resendIcon } from "../icon/names";
 
 /** Shows nothing once it was read. `what` is what is asked for, such as 履歴. */
 export const RequestNote = (props: { status: RequestStatus; what: string; onRetry: () => void; class?: string }) => (
@@ -19,12 +20,11 @@ export const RequestNote = (props: { status: RequestStatus; what: string; onRetr
         role="alert"
       >
         {props.what}を読み込めません
-        <button class={historyButtonClass}
-          type="button"
-          onClick={() => props.onRetry()}
-        >
-          再読み込み
-        </button>
+        <IconButton class={iconButtonClass}
+          icon={resendIcon}
+          label="再読み込み"
+          onApply={() => props.onRetry()}
+        />
       </p>
     </Match>
   </Switch>

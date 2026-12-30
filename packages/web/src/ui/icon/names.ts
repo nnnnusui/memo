@@ -21,3 +21,35 @@ export const editDoneIcon = "mdi:check";
 export const closeLeftIcon = "lucide:panel-left-close";
 
 export const openLeftIcon = "lucide:panel-left-open";
+
+export const closeIcon = "mdi:close";
+
+export const relationMapIcon = "lucide:waypoints";
+
+export const historyIcon = "mdi:history";
+
+export const accessIcon = "fa7-solid:user-cog";
+
+export const addMemoIcon = "entypo:new-message";
+
+export const addTextIcon = "andrsrxn:cursor-text";
+
+export const addSectionIcon = "andrsrxn:text-insert-image-up";
+
+export const headingIcon = "lucide:heading";
+
+export const takeOutIcon = "lucide:unlink";
+
+export const restoreIcon = "mdi:undo";
+
+export const hideIcon = "mdi:eye-off-outline";
+
+export const showOlderIcon = "mdi:chevron-down";
+
+export const showBesideIcon = "lucide:panel-right-open";
+
+export const copyIcon = "mdi:content-copy";
+
+export const grantIcon = "mdi:account-plus-outline";
+
+export const revokeIcon = "mdi:account-remove-outline";

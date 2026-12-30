@@ -32,7 +32,7 @@ export type LinkState = {
 };
 
 /** `relationMismatch`: a link of kind `relation` without a relation, or one of another kind with one. */
-export type LinkError = { kind: "deleted" } | { kind: "selfLink" } | { kind: "relationMismatch" };
+export type LinkError = { kind: "deleted" } | { kind: "notDeleted" } | { kind: "selfLink" } | { kind: "relationMismatch" };
 
 type CreatePayload = { id: LinkId; kind: LinkKind; source: LinkEnd; target: LinkEnd; relation?: ReferentId };
 
@@ -61,6 +61,7 @@ const Present = DomainEntity.on<LinkState>()(({ apply }) => ({
   resourced: apply<{ source: LinkEnd }>(({ state, event }) => ({ ...state, source: event.payload.source })),
   relabeled: apply<{ relation: ReferentId }>(({ state, event }) => ({ ...state, relation: event.payload.relation })),
   deleted: apply<Record<string, never>>(({ state }) => ({ ...state, deleted: true })),
+  restored: apply<Record<string, never>>(({ state }) => ({ ...state, deleted: false })),
 }))((define) => ({
   retarget: define.handle<{ target: LinkEnd }, ["retargeted"]>()<LinkError>(({ state, command }) => {
     if (state.deleted) return { ok: false, error: { kind: "deleted" } };
@@ -81,6 +82,10 @@ const Present = DomainEntity.on<LinkState>()(({ apply }) => ({
     state.deleted
       ? { ok: false, error: { kind: "deleted" } }
       : { ok: true, events: [{ kind: "deleted", payload: {} }] }),
+  restore: define.handle<Record<string, never>, ["restored"]>()<LinkError>(({ state }) =>
+    state.deleted
+      ? { ok: true, events: [{ kind: "restored", payload: {} }] }
+      : { ok: false, error: { kind: "notDeleted" } }),
 }));
 
 export const Link = DomainEntity.combine({

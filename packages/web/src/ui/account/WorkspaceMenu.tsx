@@ -8,6 +8,9 @@ import type { ClientSession } from "@/web/sync/ClientSession";
 import { useAggregates } from "../subscription";
 import { HeaderMenu } from "./HeaderMenu";
 import { cn } from "@/web/fn/cn";
+import { IconButton } from "../IconButton";
+import { iconButtonClass } from "../iconButtonClass";
+import { addIcon } from "../icon/names";
 
 /** The button names the workspace shown. */
 export function WorkspaceMenu(props: {
@@ -64,9 +67,12 @@ export function WorkspaceMenu(props: {
               value={name()}
               onInput={(event) => setName(event.currentTarget.value)}
             />
-            <button class="px-2 py-0.5 border border-dim/40 rounded text-dim hover:text-main"
+            <IconButton class={iconButtonClass}
+              as="button"
               type="submit"
-            >作成</button>
+              icon={addIcon}
+              label="作成"
+            />
           </form>
         </div>
       )}

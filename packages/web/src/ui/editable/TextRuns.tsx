@@ -3,7 +3,7 @@ import { For, Match, onSettled, Show, Switch, type Accessor, type ParentProps } 
 
 import type { LineStyle } from "@/core/domain/editing/TextChunk";
 import { StyleRef } from "@/core/domain/model/Vocabulary";
-import type { TextMark } from "@/web/notes/Referents";
+import type { AnnotationChange, TextMark } from "@/web/notes/Referents";
 import type { CharStatus, EditStatus, RejectedEdit, StatusOnly } from "@/web/text/EditStatus";
 import type { AddedChar, RemovedText, TextDiff } from "@/web/text/TextDiff";
 import { LineMarks, type LineMark } from "@/web/text/LineMarks";
@@ -25,7 +25,7 @@ const statusKeyOf = (status: RunStatus | undefined): string =>
   status === undefined ? "" : status.kind === "rejected" ? `rejected:${status.rejection.id}` : status.kind;
 
 const keyOf = (marks: readonly TextMark[], status: RunStatus | undefined): string =>
-  `${marks.map((mark) => mark.link.id).join("\n")}|${statusKeyOf(status)}`;
+  `${marks.map((mark) => `${mark.link.id}:${mark.change ?? ""}`).join("\n")}|${statusKeyOf(status)}`;
 
 /** A mark whose ends are not both visible, or are out of order after a move, is left out. */
 const itemsOf = (
@@ -69,11 +69,15 @@ const markClass = [
   "rounded-sm bg-link/20 underline decoration-link underline-offset-4",
   "data-[state=pending]:bg-link/10 data-[state=pending]:decoration-dotted",
   "data-[state=rejected]:bg-accent/15 data-[state=rejected]:decoration-accent data-[state=rejected]:decoration-wavy",
+  "data-[state=added]:bg-added/25 data-[state=added]:decoration-added",
+  "data-[state=changed]:bg-added/25 data-[state=changed]:decoration-added data-[state=changed]:decoration-dashed",
+  "data-[state=removed]:bg-accent/15 data-[state=removed]:decoration-accent data-[state=removed]:decoration-dashed",
 ].join(" ");
 
-const markStatusOf = (marks: readonly TextMark[]): "rejected" | "pending" | undefined => {
+const markStateOf = (marks: readonly TextMark[]): "rejected" | "pending" | AnnotationChange | undefined => {
   if (marks.some((mark) => mark.status?.kind === "rejected")) return "rejected";
-  return marks.some((mark) => mark.status?.kind === "pending") ? "pending" : undefined;
+  if (marks.some((mark) => mark.status?.kind === "pending")) return "pending";
+  return (["removed", "added", "changed"] as const).find((change) => marks.some((mark) => mark.change === change));
 };
 const pendingClass = [
   "data-[status=pending]:opacity-60 data-[status=pending]:underline data-[status=pending]:decoration-dotted",
@@ -116,9 +120,20 @@ const RunText = (p: { text: string; status: RunStatus | undefined }) => (
   </Show>
 );
 
-const StatusOnlyView = (p: { item: StatusOnly | RemovedText; actions: StatusActions }) => {
+/** The toolbar of a text that a diff tells to be removed. `offered` says whether there is one. */
+export type RemovedActions = { offered: (removed: RemovedText) => boolean; content: (removed: RemovedText) => JSX.Element };
+
+const StatusOnlyView = (p: { item: StatusOnly | RemovedText; actions: StatusActions; removedActions: RemovedActions | undefined }) => {
   const attributes = { [statusOnlyAttribute]: "", contenteditable: "false" } as const;
   const item = () => p.item;
+  const text = () => (
+    <del {...attributes} class="bg-accent/25 rounded-sm no-underline">{withLineBreaks(item().text)}</del>
+  );
+  const removed = () => (
+    <Show when={p.removedActions?.offered(item() as RemovedText) ? p.removedActions : undefined} fallback={text()}>
+      {(removedActions) => <TextTip tip={removedActions().content(item() as RemovedText)} toolbar="削除されたテキストの操作">{text()}</TextTip>}
+    </Show>
+  );
   return (
     <Show
       when={item().kind === "rejectedWrite" ? item() as Extract<StatusOnly, { kind: "rejectedWrite" }> : undefined}
@@ -126,7 +141,7 @@ const StatusOnlyView = (p: { item: StatusOnly | RemovedText; actions: StatusActi
         <Show when={item().kind === "removed"}
           fallback={<s {...attributes} class="select-none text-dim" title="削除を送信中">{item().text}</s>}
         >
-          <del {...attributes} class="bg-accent/15 rounded-sm text-dim line-through decoration-accent">{withLineBreaks(item().text)}</del>
+          {removed()}
         </Show>
       )}
     >
@@ -175,6 +190,7 @@ export const textBoxClass = "min-h-12 p-2 leading-relaxed whitespace-pre-wrap";
 export const TextRuns = (p: {
   shown: Shown;
   tip: (marks: Accessor<readonly TextMark[]>) => JSX.Element;
+  removedActions?: RemovedActions;
   actions?: StatusActions | undefined;
   onDrawn?: () => void;
 }) => {
@@ -191,7 +207,7 @@ export const TextRuns = (p: {
             fallback={(
               <Show
                 when={item().kind === "line" ? item() as Extract<Item, { kind: "line" }> : undefined}
-                fallback={<StatusOnlyView item={(item() as Extract<Item, { kind: "statusOnly" }>).item} actions={actions()} />}
+                fallback={<StatusOnlyView item={(item() as Extract<Item, { kind: "statusOnly" }>).item} actions={actions()} removedActions={p.removedActions} />}
               >
                 {(line) => <LineMarkView mark={line().mark} />}
               </Show>
@@ -219,7 +235,7 @@ export const TextRuns = (p: {
                   </Match>
                   <Match when={marked()}>
                     <TextTip class={markClass}
-                      state={markStatusOf(run().marks)}
+                      state={markStateOf(run().marks)}
                       tip={p.tip(() => run().marks)}
                       pinnable={false}
                     >

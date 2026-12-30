@@ -1,4 +1,4 @@
-import { createDiscoveryIndex, type DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
+import { createDiscoveryIndex, type DiscoveryIndex, type DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
 import type { Span } from "@/core/domain/model/Piece";
 import type { Connection, ServerMessage } from "@/core/app/common/Connection";
 import type { AssignmentState } from "@/core/authz/Assignment";
@@ -11,6 +11,7 @@ import type { StreamCopies } from "./StreamCopies";
 export type SubscriptionHub = {
   connect: (actor: Actor, deliver: (message: ServerMessage) => void) => Connection;
   refresh: (added: readonly StoredEvent[]) => void;
+  linksEverOf: DiscoveryIndex["linksEverOf"];
 };
 
 const answerKind = (query: DiscoveryQuery): string => {
@@ -137,5 +138,5 @@ export const createSubscriptionHub = (p: {
     };
   };
 
-  return { connect, refresh: refreshAll };
+  return { connect, refresh: refreshAll, linksEverOf: discovery.linksEverOf };
 };

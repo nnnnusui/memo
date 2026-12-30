@@ -144,8 +144,12 @@ const Section = DomainEntity.on<SectionState>()(() => ({ ...common<SectionState>
     (state.parent.id === command.payload.document ? emit("deleted", {}) : { ok: false, error: { kind: "notPart" } })),
 }));
 
-/** Kept so that what pointed at it can tell. */
-const Deleted = DomainEntity.on<ReferentState>()(() => ({}))(() => ({}));
+/** Kept so that what pointed at it can tell, and to be restored. */
+const Deleted = DomainEntity.on<ReferentState>()(({ apply }) => ({
+  restored: apply<Empty>(({ state }) => ({ ...state, deleted: false })),
+}))((define) => ({
+  restore: define.handle<Empty, ["restored"]>()<ReferentError>(() => emit("restored", {})),
+}));
 
 export const Referent = DomainEntity.combine({
   parts: { absent: Absent, topic: Topic, relation: RelationPart, comment: Comment, memo: Memo, section: Section, deleted: Deleted },

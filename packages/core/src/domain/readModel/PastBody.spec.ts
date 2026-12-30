@@ -18,19 +18,22 @@ const placeOf = (piece: string, start: number, end: number) => ({ piece: uuidOf(
 const setup = () => {
   const events: StoredEvent[] = [];
   const hidden = new Set<string>();
+  const links = new Map<string, string[]>();
   const add = (at: number, stream: string, kind: string, payload: unknown) => {
     events.push(event(stream, kind, payload, undefined, at));
   };
   const textOf = (piece: PieceId) => nameOf(piece);
+  const read = (at: number) => PastBody.read({
+    document: DocumentId.from(uuidOf("d")), at,
+    read: async (target, time) => {
+      const own = events.filter(({ stream }) => targetOf(stream).id === target.id);
+      return hidden.has(nameOf(target.id)) ? undefined : PastBody.stateOf({ target, events: own, at: time, textOf });
+    },
+    linksEverOf: async (chunk) => links.get(nameOf(chunk)) ?? [],
+  });
   /** Such as `a: ES`, a heading as `# a: ES`, or `a?` for a text chunk that is missing. */
   const body = async (at: number) => {
-    const past = await PastBody.read({
-      document: DocumentId.from(uuidOf("d")), at,
-      read: async (target, time) => {
-        const own = events.filter(({ stream }) => targetOf(stream).id === target.id);
-        return hidden.has(nameOf(target.id)) ? undefined : PastBody.stateOf({ target, events: own, at: time, textOf });
-      },
-    });
+    const past = await read(at);
     return past?.blocks.map((block) => {
       if (block.kind === "embed") return `embed ${nameOf(block.referent)}`;
       const state = past.chunks[block.chunk];
@@ -41,6 +44,13 @@ const setup = () => {
   };
   return {
     add, body, hidden,
+    linksAt: async (at: number) => (await read(at))?.links.map(({ id }) => nameOf(id)),
+    annotate: (at: number, chunk: string, link: string) => {
+      const place = { piece: uuidOf("ES"), offset: 0 };
+      const source = { kind: "text", chunk: uuidOf(chunk), start: place, end: place };
+      links.set(chunk, [...links.get(chunk) ?? [], uuidOf(link)]);
+      add(at, `link:${uuidOf(link)}`, "created", { id: uuidOf(link), kind: "refersTo", source, target: { kind: "referent", id: uuidOf("r") } });
+    },
     addText: (at: number, chunk: string, after: string | null = null) => {
       add(at, chunkOf(chunk), "created", { id: uuidOf(chunk), document: uuidOf("d") });
       const block = { id: uuidOf(`block ${chunk}`), kind: "text", chunk: uuidOf(chunk) };
@@ -92,6 +102,19 @@ describe("a past body", () => {
     t.add(3, chunkOf("a"), "rangeMovedOut", { ...move, target: uuidOf("b") });
     expect(await t.body(2)).toEqual(["a: ES", "b: "]);
     expect(await t.body(3)).toEqual(["a: E", "b: S"]);
+  });
+
+  it("has the links of its time on its texts, but those that the reader may not read", async () => {
+    const t = setup();
+    t.add(1, document, "created", { id: uuidOf("d") });
+    t.addText(1, "a");
+    t.write(1, "a", "ES");
+    t.annotate(2, "a", "l");
+    t.annotate(3, "a", "m");
+    t.add(4, `link:${uuidOf("l")}`, "deleted", {});
+    expect(await Promise.all([1, 2, 3, 4].map(t.linksAt))).toEqual([[], ["l"], ["l", "m"], ["m"]]);
+    t.hidden.add("m");
+    expect(await t.linksAt(3)).toEqual(["l"]);
   });
 
   it("misses a text chunk that the reader may not read, and is not there when they may not read the document", async () => {

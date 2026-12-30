@@ -14,6 +14,9 @@ import { RelationPicker, resolveChoice, type RelationChoice } from "./relation/R
 import { useAggregates, useWatch } from "./subscription";
 import { cn } from "@/web/fn/cn";
 import { ButtonMutation } from "@/web/ui/ButtonMutation";
+import { IconButton } from "./IconButton";
+import { iconButtonClass } from "./iconButtonClass";
+import { closeIcon } from "./icon/names";
 
 const button = "rounded border border-link/60 px-2 py-0.5 text-sm text-link hover:bg-link/10";
 
@@ -76,12 +79,11 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
     >
       <header class="flex items-center gap-2">
         <h3 class="font-bold text-sm">「{props.span.text}」に注釈を付ける</h3>
-        <button class="ml-auto text-sm text-dim hover:text-main"
-          type="button"
-          onClick={() => props.onDone()}
-        >
-          閉じる
-        </button>
+        <IconButton class={cn(iconButtonClass, "ml-auto")}
+          icon={closeIcon}
+          label="閉じる"
+          onApply={() => props.onDone()}
+        />
       </header>
 
       <section class="flex flex-col gap-1">

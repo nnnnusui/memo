@@ -48,6 +48,9 @@ export const createReferenceTable = ({ sql }: DurableObjectStorage) => {
     inPieces: (query: Kind, pieces: ReadonlySet<string>): ReferenceRecord[] =>
       sql.exec<Row>("SELECT id, revision, present, piece FROM reference_records WHERE query = ? AND piece IS NOT NULL", query)
         .toArray().map((row) => recordOf(query, row)).filter(({ piece }) => pieces.has(piece!)),
+    /** The IDs of all its records, those not present included. */
+    ever: (query: Kind): string[] =>
+      sql.exec<{ id: string }>("SELECT id FROM reference_records WHERE query = ? ORDER BY rowid", query).toArray().map((row) => row.id),
     answer: (query: Kind): { ids: string[]; version: number } => ({
       ids: sql.exec<{ id: string }>("SELECT id FROM reference_records WHERE query = ? AND present = 1 ORDER BY rowid", query)
         .toArray().map((row) => row.id),

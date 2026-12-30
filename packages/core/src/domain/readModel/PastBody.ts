@@ -7,14 +7,20 @@ import { Placement } from "../editing/Placement";
 import type { TextChunkState } from "../editing/TextChunk";
 import type { DocumentId, PieceId } from "../id";
 import { Blocks, type Block, type DocumentState } from "../model/Document";
+import type { LinkState } from "../model/Link";
+import type { LinksEverOf } from "./History";
 
 type PieceTexts = Readonly<Record<string, string>>;
 
-/** `chunks` misses those that the reader may not read. `pieces` has the text that shows. */
+/**
+ * `chunks` and `links`, those whose text source is in a text chunk of the body, miss those that the reader may not
+ * read. `pieces` has the text that shows.
+ */
 export type PastBody = {
   blocks: readonly Block[];
   chunks: Readonly<Record<string, TextChunkState>>;
   pieces: PieceTexts;
+  links: readonly LinkState[];
 };
 
 /** `state` is missing when the stream had not begun. */
@@ -45,16 +51,29 @@ const stateOf = (p: {
 };
 
 /** `undefined` when the reader may not read the document. */
-const read = async (p: { document: DocumentId; at: number; read: ReadPast }): Promise<PastBody | undefined> => {
+const read = async (p: { document: DocumentId; at: number; read: ReadPast; linksEverOf: LinksEverOf }): Promise<PastBody | undefined> => {
   const document = await p.read({ kind: "document", id: p.document }, p.at);
   if (!document) return undefined;
   const blocks = (document.state as DocumentState | undefined)?.blocks ?? [];
-  const texts = await Promise.all(Blocks.chunksOf(blocks).map(async (id) => ({ id, past: await p.read({ kind: "textChunk", id }, p.at) })));
+  const chunks = Blocks.chunksOf(blocks);
+  const readLinks = async (): Promise<LinkState[]> => {
+    const ids = new Set((await Promise.all(chunks.map(p.linksEverOf))).flat());
+    const links = await Promise.all([...ids].map((id) => p.read({ kind: "link", id }, p.at)));
+    return links.flatMap((past) => {
+      const link = past?.state as LinkState | undefined;
+      return link && !link.deleted ? [link] : [];
+    });
+  };
+  const [texts, links] = await Promise.all([
+    Promise.all(chunks.map(async (id) => ({ id, past: await p.read({ kind: "textChunk", id }, p.at) }))),
+    readLinks(),
+  ]);
   const known = texts.flatMap(({ id, past }) => (past?.state === undefined ? [] : [{ id, state: past.state as TextChunkState, pieces: past.pieces }]));
   return {
     blocks,
     chunks: Object.fromEntries(known.map(({ id, state }) => [id, state])),
     pieces: Object.assign({}, ...known.map(({ pieces }) => pieces)) as PieceTexts,
+    links,
   };
 };
 

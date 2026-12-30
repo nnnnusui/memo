@@ -1,12 +1,13 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page, type Request } from "@playwright/test";
 
 import { signIn } from "./signIn";
 import { samplesStored, test } from "./test";
+import { annotate, expectText } from "./text";
 
-/** The column beside the memo, and the button of the memo that opens it. `present` is the row before the entries. */
+/** The column beside the memo, and the button of the header that opens it. `present` is the row before the entries. */
 const historyOf = (page: Page) => {
   const list = page.getByRole("main").getByRole("region", { name: "履歴" });
-  const toggle = page.getByRole("article", { name: "メモ" }).getByRole("button", { name: "履歴" });
+  const toggle = page.getByRole("banner").getByRole("button", { name: "履歴" });
   const present = list.getByRole("button", { name: "最新の状態" });
   return { toggle, list, present, entries: list.getByRole("listitem").filter({ hasNotText: "最新の状態" }) };
 };
@@ -208,7 +209,7 @@ test("a section in a past memo is masked until it is pressed, which adds its his
   await expect(ofSection).toHaveCount(0);
 });
 
-test("the text of then has the annotations of now, and a failed read is told in its place until a retry succeeds", async ({ page }) => {
+test("the text of then has its annotations, and a failed read is told in its place until a retry succeeds", async ({ page }) => {
   const memo = await newMemo(page);
   await page.getByRole("button", { name: "Learning notes" }).click();
   const mark = (of: Locator) => of.locator("[aria-expanded]").filter({ hasText: /^Event Sourcing$/ }).first();
@@ -289,8 +290,9 @@ test("an entry marks what it added, removed and changed, until the marks are tur
   expect(await railOf(changed.nth(0))).toEqual(await railOf(changed.nth(1)));
   await expect(memo.locator("ins")).toHaveText(["明日の", "卵"]);
   await expect(memo.locator("del")).toHaveText(["買"]);
+  await expect(memo.locator("del")).toHaveCSS("text-decoration-line", "none");
   await expect(past.nth(1)).toHaveText("牛乳");
-  const marks = memo.getByRole("button", { name: "変更箇所を表示" });
+  const marks = memo.getByRole("button", { name: "差分を表示" });
   await marks.click();
   await expect(memo.locator("ins, del")).toHaveCount(0);
   await expect(changed).toHaveCount(0);
@@ -303,4 +305,142 @@ test("an entry marks what it added, removed and changed, until the marks are tur
   await entries.nth(0).getByRole("button").click();
   await expect(memo.getByText("この編集の前後で本文に違いはありません")).toBeVisible();
   await expect(memo.locator("ins, del")).toHaveCount(0);
+});
+
+/** Annotates `text` as a new topic of its name. Answers the ID of the link. */
+const annotateAsTopic = async (page: Page, editor: Locator, text: string): Promise<string> => {
+  const linkOf = (request: Request) =>
+    (request.url().endsWith("/api/command") ? request.postDataJSON() as { target: { kind: string; id: string } } : undefined)?.target;
+  const sent = page.waitForRequest((request) => linkOf(request)?.kind === "link");
+  await annotate(page, editor, text);
+  await page.getByRole("group", { name: "注釈" }).getByRole("button", { name: "を登録" }).click();
+  const link = linkOf(await sent)!.id;
+  await expect(editor.locator('[data-state="pending"]')).toHaveCount(0);
+  return link;
+};
+
+/** By a command alone, as nothing on the page does it. */
+const deleteAnnotation = async (page: Page, id: string) => {
+  const metadata = { id: crypto.randomUUID(), timestamp: Date.now() };
+  const answer = await page.request.post("/api/command", {
+    data: { target: { kind: "link", id }, command: { kind: "delete", payload: {}, metadata } },
+  });
+  expect(await answer.json()).toMatchObject({ ok: true });
+};
+
+test("an entry marks the annotations that it added and removed, and tells them in words", async ({ page }) => {
+  const memo = await newMemo(page);
+  const text = memo.getByTestId("editable-text").first();
+  await write(page, text, "買い物に行く");
+  const written = await momentBetween(page);
+  const link = await annotateAsTopic(page, text, "買い物");
+  const annotated = await momentBetween(page);
+  await deleteAnnotation(page, link);
+  await expect(text.locator("[aria-expanded]")).toHaveCount(0);
+  const deleted = await momentBetween(page);
+  const { toggle, entries } = historyOf(page);
+  await toggle.click();
+  await expect(entries.first()).toHaveText(/注釈 1 か所/);
+  await toggle.click();
+  await tellEntries(page, [[annotated, deleted], [written, annotated]]);
+  await toggle.click();
+  const mark = memo.getByTestId("past-text").locator("[aria-expanded]");
+
+  await entries.nth(1).getByRole("button").click();
+  await expect(mark).toHaveText("買い物");
+  await expect(mark).toHaveAttribute("data-state", "added");
+  await expect(memo.getByText("注釈を追加", { exact: true })).toBeVisible();
+  await expect(memo.locator("ins, del")).toHaveCount(0);
+  await mark.hover();
+  await expect(page.getByRole("tooltip")).toContainText("買い物");
+
+  await entries.nth(0).getByRole("button").click();
+  await expect(mark).toHaveAttribute("data-state", "removed");
+  await expect(memo.getByText("注釈を削除", { exact: true })).toBeVisible();
+  await memo.getByRole("button", { name: "差分を表示" }).click();
+  await expect(memo.getByTestId("past-text")).toHaveText("買い物に行く");
+  await expect(mark).toHaveCount(0);
+});
+
+test("what an entry removed comes back from the diff, and is offered only while it is gone and the memo is edited", async ({ page }) => {
+  const memo = await newMemo(page);
+  const [text, past] = [memo.getByTestId("editable-text"), memo.getByTestId("past-text")];
+  await write(page, text.first(), "買い物に行く");
+  const link = await annotateAsTopic(page, text.first(), "行く");
+  await memo.getByRole("button", { name: "テキストを追加", exact: true }).click();
+  await write(page, text.nth(1), "牛乳");
+  await memo.getByRole("button", { name: "セクションを追加", exact: true }).click();
+  const section = memo.getByTestId("embed-block");
+  await write(page, section.getByTestId("editable-text"), "店");
+  const written = await momentBetween(page);
+
+  await text.first().click();
+  await page.keyboard.press("Home");
+  for (let count = 0; count < 3; count++) await page.keyboard.press("Delete");
+  await text.first().blur();
+  await expect(memo.locator("s")).toHaveCount(0);
+  await text.nth(1).click();
+  await page.keyboard.press("End");
+  for (let count = 0; count < 2; count++) await page.keyboard.press("Backspace");
+  await expectText(text.nth(1), /^$/);
+  await page.keyboard.press("Backspace");
+  await section.click({ position: { x: 3, y: 3 } });
+  await page.getByRole("toolbar", { name: "ブロックの操作" }).getByRole("button", { name: "セクションを外す" }).click();
+  await deleteAnnotation(page, link);
+  await expect(text).toHaveCount(1);
+  await expect(text.locator("[aria-expanded]")).toHaveCount(0);
+  await tellEntries(page, [[written, await momentBetween(page)]]);
+  const { toggle, entries } = historyOf(page);
+  await toggle.click();
+  await entries.first().getByRole("button").click();
+
+  const restore = (what: string) => page.getByRole("button", { name: `${what}を元に戻す` });
+  const removed = past.first().locator("del");
+  const mark = past.first().locator('[data-state="removed"]');
+  /** Selects a block by its rail. */
+  const select = (block: Locator) => block.click({ position: { x: 1, y: 3 } });
+  const [removedBlock, removedSection] = [past.nth(1), memo.getByTestId("past-section")];
+  const lookOf = (toolbar: Locator) => toolbar.evaluate((element) => getComputedStyle(element).backgroundColor);
+  await expect(removed).toHaveText("買い物");
+  await expect(restore("ブロック")).toHaveCount(0);
+  await select(removedBlock);
+  await expect(restore("ブロック")).toBeVisible();
+  const look = await lookOf(page.getByRole("toolbar", { name: "ブロックの操作" }));
+  await removed.hover();
+  expect(await lookOf(page.getByRole("toolbar", { name: "削除されたテキストの操作" }))).toBe(look);
+
+  await page.getByRole("button", { name: "メモ帳の編集を終える" }).click();
+  await select(removedBlock);
+  await expect(restore("ブロック")).toHaveCount(0);
+  await select(removedSection);
+  await expect(restore("セクション")).toHaveCount(0);
+  await removed.hover();
+  await mark.hover();
+  await expect(page.getByRole("tooltip")).toContainText("注釈を削除");
+  await expect(restore("テキスト")).toHaveCount(0);
+  await expect(restore("注釈")).toHaveCount(0);
+  await page.getByRole("button", { name: "メモ帳を編集" }).click();
+
+  await select(removedBlock);
+  await restore("ブロック").click();
+  await expect(restore("ブロック")).toHaveCount(0);
+  await select(removedSection);
+  await restore("セクション").click();
+  await expect(restore("セクション")).toHaveCount(0);
+  await removed.hover();
+  await restore("テキスト").click();
+  await expect(restore("テキスト")).toHaveCount(0);
+  await mark.hover();
+  await restore("注釈").click();
+  await expect(restore("注釈")).toHaveCount(0);
+  await expect(removed).toHaveText("買い物");
+
+  await memo.getByRole("button", { name: "最新に戻る" }).click();
+  await expect(text).toHaveText(["買い物に行く", "牛乳", "店"]);
+  await expect(text.first().locator("[aria-expanded]")).toHaveText("行く");
+  await expect(memo.getByRole("alert")).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", { name: "買い物に行く" }).click();
+  await expect(text).toHaveText(["買い物に行く", "牛乳", "店"]);
+  await expect(text.first().locator("[aria-expanded]")).toHaveText("行く");
 });

@@ -15,6 +15,8 @@ describe("the description of a history entry", () => {
       .toEqual({ who: "自分", when: "2026/12/28 14:02", what: "テキスト 2 か所、ブロックの構成" });
     expect(describeEntry({ actor: Actor.user("bob"), ...times, changes: [change("document:d")] }, alice))
       .toMatchObject({ who: "bob", what: "ブロックの構成" });
+    expect(describeEntry({ actor: alice, ...times, changes: [change("link:l"), change("textChunk:a")] }, alice))
+      .toMatchObject({ what: "テキスト 1 か所、注釈 1 か所" });
     expect(describeEntry({ ...times, changes: [change("textChunk:a")] }, alice)).toMatchObject({ who: "システム" });
   });
 

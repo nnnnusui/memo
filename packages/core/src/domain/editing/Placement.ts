@@ -193,6 +193,16 @@ const setState = (placement: Placement, spans: readonly Span[], state: EntryStat
   return normalize(next);
 };
 
+/** The parts of `spans` that are removed, rather than visible, moved out or not in placement. */
+const removedSpansIn = (placement: Placement, spans: readonly Span[]): Span[] =>
+  placement.filter((entry) => entry.state.kind === "removed").flatMap((entry) =>
+    spans.filter((span) => overlaps(entry.span, span)).map((span) => (
+      { piece: span.piece, start: Math.max(entry.span.start, span.start), end: Math.min(entry.span.end, span.end) })));
+
+/** Of `spans`, only the removed parts. */
+const restore = (placement: Placement, spans: readonly Span[]): Placement =>
+  setState(placement, removedSpansIn(placement, spans), visible);
+
 const visibleSpans = (placement: Placement): Span[] =>
   placement.filter((entry) => entry.state.kind === "visible").map((entry) => entry.span);
 
@@ -240,6 +250,8 @@ export const Placement = {
   remove,
   move,
   setState,
+  restore,
+  removedSpansIn,
   check,
   isVisible,
   trail,

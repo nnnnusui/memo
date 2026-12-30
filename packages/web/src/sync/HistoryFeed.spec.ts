@@ -1,13 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { PieceId, type DocumentId, type TextChunkId } from "@/core/domain/id";
+import { PieceId, ReferentId, type DocumentId, type TextChunkId } from "@/core/domain/id";
 import { startLocalServer } from "@/server/LocalServer";
 import { Actor } from "@/shared/core/es/Actor";
+import type { Target } from "@/shared/core/es/runtime/Command";
 import { Annotate } from "@/web/notes/Annotate";
 
 import { connectClient, type ClientSession } from "./ClientSession";
 import { createHistoryFeed, historyPageSize, type HistoryFeed } from "./HistoryFeed";
 import { seedNote } from "./seed";
+
+const annotate = (session: ClientSession, chunk: TextChunkId, piece: PieceId, referent: ReferentId): Target => {
+  const place = { piece, offset: 0 };
+  const step = Annotate.toExisting({ chunk, start: place, end: place, text: "E" }, referent)[0]!;
+  session.submitFlow([step]);
+  return step.target;
+};
 
 const settle = (ms = 20) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -70,6 +78,33 @@ describe("the feed of a history", () => {
     await settle(60);
     expect(feed.entries()).toEqual(await whole());
     expect(feed.entries()[0]!.changes.map(({ stream }) => stream)).toContain(`textChunk:${added.chunk}`);
+  });
+
+  it("has the annotations that this client and others add and delete, on a text that was there or came later", async () => {
+    const { document, chunk, a, b, open, whole } = await setup();
+    const piece = PieceId.generate();
+    a.submit({ kind: "textChunk", id: chunk }, "writeText", { piece: { id: piece, text: "ES" }, after: null });
+    await settle();
+    const feed = await open();
+    const links: Target[] = [];
+    for (const session of [a, b]) {
+      links.push(annotate(session, chunk, piece, ReferentId.generate()));
+      await settle(60);
+    }
+    for (const link of links) b.submit(link, "delete", {});
+    await settle(60);
+    expect(feed.entries()).toEqual(await whole());
+    const streams = feed.entries().flatMap(({ changes }) => changes.map(({ stream }) => stream));
+    expect(streams).toEqual(expect.arrayContaining(links.map(({ id }) => `link:${id}`)));
+
+    const added = Annotate.newTextBlock(document, null);
+    a.submitFlow(added.steps);
+    const later = PieceId.generate();
+    a.submit({ kind: "textChunk", id: added.chunk }, "writeText", { piece: { id: later, text: "ES" }, after: null });
+    const link = annotate(a, added.chunk, later, ReferentId.generate());
+    await settle(60);
+    expect(feed.entries()).toEqual(await whole());
+    expect(feed.entries()[0]!.changes.map(({ stream }) => stream)).toContain(`link:${link.id}`);
   });
 
   it("tells that it could not be read, and has what was missed once it is online again", async () => {

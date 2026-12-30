@@ -29,6 +29,10 @@ import { HistoryList, HistoryToggle } from "./history/HistoryList";
 import { createHistoryScope, HistoryScopeContext } from "./history/HistoryScope";
 import { useAggregate, useAggregates, useDetails, useWatch } from "./subscription";
 import { LinkKind, ReferentKind } from "@/core/domain/model/Vocabulary";
+import { cn } from "@/web/fn/cn";
+import { IconButton } from "./IconButton";
+import { iconButtonClass } from "./iconButtonClass";
+import { addIcon, closeIcon, showBesideIcon } from "./icon/names";
 
 const Mention = (props: { session: ClientSession; link: LinkState }) => {
   const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
@@ -116,11 +120,12 @@ const AddRelation = (props: {
       <Show when={relation()}>
         <ReferentSearch referents={others()} label="関係の相手を検索">
           {(object) => (
-            <ButtonMutation class="px-2 py-0.5 hover:bg-link/10 border border-link/60 rounded text-sm text-link"
+            <IconButton class={iconButtonClass}
+              as={ButtonMutation}
+              icon={addIcon}
+              label="追加"
               onApply={() => add(object.id)}
-            >
-              追加
-            </ButtonMutation>
+            />
           )}
         </ReferentSearch>
       </Show>
@@ -251,19 +256,18 @@ function DetailBody(props: {
       <Show when={referent()} fallback={<p class="text-sm text-dim">この参照先は見つかりません</p>}>
         {(current) => (
           <>
-            <header class="flex flex-wrap items-baseline gap-2">
+            <header class="flex flex-wrap items-center gap-2">
               <h3 class="font-bold">{Referents.nameOf(current())}</h3>
-              <EditToggle class="self-center" />
+              <EditToggle />
               <span class="text-xs text-dim"
                 data-testid="referent-kind"
               >{kindLabel(current())}</span>
               <Promote session={props.session} referent={current()} />
-              <button class="ml-auto text-sm text-dim hover:text-main"
-                type="button"
-                onClick={() => props.onClose()}
-              >
-                閉じる
-              </button>
+              <IconButton class={cn(iconButtonClass, "ml-auto")}
+                icon={closeIcon}
+                label="閉じる"
+                onApply={() => props.onClose()}
+              />
             </header>
 
             <Show when={Object.values(current().aliases).length > 0}>
@@ -308,12 +312,11 @@ function DetailBody(props: {
         <section>
           <div class="mb-1 flex items-center gap-2">
             <h4 class="font-bold text-sm text-dim">関係</h4>
-            <button class="px-2 py-0.5 border border-dim/40 rounded text-xs text-dim hover:text-main"
-              type="button"
-              onClick={() => focus.focus(props.referent)}
-            >
-              横に表示
-            </button>
+            <IconButton class={iconButtonClass}
+              icon={showBesideIcon}
+              label="横に表示"
+              onApply={() => focus.focus(props.referent)}
+            />
           </div>
           <ul class="flex flex-col gap-1 text-sm"
             data-testid="referent-relations"
