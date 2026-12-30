@@ -3,10 +3,10 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { signIn } from "./signIn";
 import { samplesStored, test } from "./test";
 
-/** The column beside the memo, and the button of the memo that opens it. `present` is the row before the entries. */
+/** The column beside the memo, and the button of the header that opens it. `present` is the row before the entries. */
 const historyOf = (page: Page) => {
   const list = page.getByRole("main").getByRole("region", { name: "履歴" });
-  const toggle = page.getByRole("article", { name: "メモ" }).getByRole("button", { name: "履歴" });
+  const toggle = page.getByRole("banner").getByRole("button", { name: "履歴" });
   const present = list.getByRole("button", { name: "最新の状態" });
   return { toggle, list, present, entries: list.getByRole("listitem").filter({ hasNotText: "最新の状態" }) };
 };

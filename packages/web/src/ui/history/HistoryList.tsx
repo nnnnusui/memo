@@ -7,20 +7,23 @@ import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
 import { createHistoryFeed, type HistoryFeed } from "@/web/sync/HistoryFeed";
 
+import { IconButton } from "../IconButton";
+import { iconButtonClass } from "../iconButtonClass";
+import { historyIcon, showOlderIcon } from "../icon/names";
 import { useAggregates } from "../subscription";
 import { describeEntry } from "./describeEntry";
 import { useHistoryScope } from "./HistoryScope";
 import { mergeHistories, type HistoryRow } from "./mergeHistories";
-import { historyButtonClass, RequestNote } from "./RequestNote";
+import { RequestNote } from "./RequestNote";
 
-export const HistoryToggle = (props: { open: boolean; onToggle: () => void; class?: string }) => (
-  <button class={cn(historyButtonClass, "aria-expanded:text-main", props.class)}
-    type="button"
+export const HistoryToggle = (props: { open: boolean; onToggle: () => void; disabled?: boolean }) => (
+  <IconButton class={iconButtonClass}
+    icon={historyIcon}
+    label="履歴"
     aria-expanded={props.open ? "true" : "false"}
-    onClick={() => props.onToggle()}
-  >
-    履歴
-  </button>
+    disabled={props.disabled}
+    onApply={() => props.onToggle()}
+  />
 );
 
 const rowClass = [
@@ -125,12 +128,11 @@ export function HistoryList(props: { session: ClientSession; root: ReferentId; c
         <Switch>
           <Match when={merged().next}>
             {(next) => (
-              <button class={historyButtonClass}
-                type="button"
-                onClick={() => feeds().find(({ referent }) => referent === next())?.feed.more()}
-              >
-                以前の履歴を表示
-              </button>
+              <IconButton class={cn(iconButtonClass, "self-center")}
+                icon={showOlderIcon}
+                label="以前の履歴を表示"
+                onApply={() => feeds().find(({ referent }) => referent === next())?.feed.more()}
+              />
             )}
           </Match>
           <Match when={merged().rows.length === 0}>

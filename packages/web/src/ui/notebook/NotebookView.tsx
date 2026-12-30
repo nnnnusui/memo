@@ -15,6 +15,10 @@ import { HeaderMenu } from "../account/HeaderMenu";
 import { ButtonMutation } from "../ButtonMutation";
 import { EditMode, EditToggle } from "../EditScope";
 import { HistorySplit } from "../history/HistoryColumn";
+import { HistoryToggle } from "../history/HistoryList";
+import { createHistoryScope } from "../history/HistoryScope";
+import { IconButton } from "../IconButton";
+import { iconButtonClass } from "../iconButtonClass";
 import { OperationNote, useOperation } from "../operation";
 import { ReferentDetail } from "../ReferentDetail";
 import { RelationFocusProvider, useRelationFocus } from "../relation/RelationFocus";
@@ -25,7 +29,7 @@ import { mayWrite, useRole } from "../role";
 import { Icon } from "../icon";
 import { useId } from "../id";
 import { usePersistence } from "../layout";
-import { closeLeftIcon, openLeftIcon } from "../icon/names";
+import { accessIcon, addMemoIcon, closeLeftIcon, openLeftIcon, relationMapIcon } from "../icon/names";
 import { Scroll } from "../scroll";
 import { useAggregates, useWatch } from "../subscription";
 import { useRejectionToasts } from "../toast/RejectionToasts";
@@ -51,6 +55,11 @@ export function NotebookView(props: { session: ClientSession; workspace: Workspa
   // The first one known stays, though another may arrive before it in the list.
   const first = createMemo((held: ReferentId | undefined) => held ?? memos()[0]?.id);
   const memo = () => opened() ?? first();
+  const history = createHistoryScope(memo);
+  const historyOpen = () => {
+    const id = memo();
+    return id !== undefined && history.has(id);
+  };
   const [side, setSide] = createSignal<Side>();
   // Whether the left column shows; closed, it is hidden rather than removed, so it keeps its width and its share.
   const [lists, setLists] = createSignal(true);
@@ -88,16 +97,24 @@ export function NotebookView(props: { session: ClientSession; workspace: Workspa
               <h1 class="font-bold text-lg">memo</h1>
             </div>
             <EditToggle class="p-1 text-base/none" />
-            <button class="px-2 py-0.5 border border-dim/40 rounded text-sm text-dim hover:text-main"
-              type="button"
-              aria-expanded={side()?.kind === "map" ? "true" : "false"}
-              onClick={() => setSide(side()?.kind === "map" ? undefined : { kind: "map" })}
-            >
-              関係性マップ
-            </button>
-            <HeaderMenu label="共有" button="共有">
-              {(close) => <AccessPanel session={props.session} workspace={props.workspace} onClose={close} />}
-            </HeaderMenu>
+            <div class="flex items-center gap-1">
+              <IconButton class={iconButtonClass}
+                icon={relationMapIcon}
+                label="関係性マップ"
+                aria-expanded={side()?.kind === "map" ? "true" : "false"}
+                onApply={() => setSide(side()?.kind === "map" ? undefined : { kind: "map" })}
+              />
+              <HistoryToggle open={historyOpen()}
+                disabled={memo() === undefined}
+                onToggle={() => {
+                  const id = memo();
+                  if (id) history.toggle(id);
+                }}
+              />
+              <HeaderMenu label="権限設定" icon={accessIcon}>
+                {(close) => <AccessPanel session={props.session} workspace={props.workspace} onClose={close} />}
+              </HeaderMenu>
+            </div>
             <div class="ml-auto flex items-center gap-3">
               <Show when={import.meta.env.DEV}>
                 <a class="text-sm text-link hover:underline"
@@ -114,11 +131,12 @@ export function NotebookView(props: { session: ClientSession; workspace: Workspa
                   <>
                     <div class="flex items-center gap-2">
                       <h2 class="font-bold text-sm text-dim">メモ</h2>
-                      <ButtonMutation class="ml-auto px-2 py-0.5 border border-dim/40 rounded text-xs text-dim hover:text-main"
+                      <IconButton class={cn(iconButtonClass, "ml-auto")}
+                        as={ButtonMutation}
+                        icon={addMemoIcon}
+                        label="新しいメモ"
                         onApply={addMemo}
-                      >
-                        新しいメモ
-                      </ButtonMutation>
+                      />
                       <button class="p-1 text-base/none text-dim hover:text-main"
                         type="button"
                         aria-label="メモとトピックを閉じる"
@@ -147,7 +165,7 @@ export function NotebookView(props: { session: ClientSession; workspace: Workspa
             <main class="flex-1 min-w-0 flex">
               <Show when={memo()} fallback={<p class="p-4 text-sm text-dim">メモを選んでください</p>}>
                 {(current) => (
-                  <HistorySplit session={props.session} memo={current()}>
+                  <HistorySplit session={props.session} memo={current()} scope={history}>
                     <Show when={current()} keyed>
                       {(id) => <MemoEditor session={props.session} memo={id} onOpen={open} />}
                     </Show>

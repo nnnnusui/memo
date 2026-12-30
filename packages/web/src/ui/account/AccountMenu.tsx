@@ -17,7 +17,7 @@ export function AccountMenu(props: { account: Account; user: User; onSignOut: ()
         <div class="flex flex-col gap-4">
           <section class="flex flex-col gap-1">
             <h2 class="font-bold">{props.user.name || "名前なし"}</h2>
-            <p class="text-xs text-dim">ワークスペースを共有してもらうには、この ID を相手に伝えてください</p>
+            <p class="text-xs text-dim">ワークスペースの権限を付与してもらうには、この ID を相手に伝えてください</p>
             <div class="flex items-center gap-2">
               <code class="select-all text-xs"
                 data-testid="user-id"

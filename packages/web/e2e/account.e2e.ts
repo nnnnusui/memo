@@ -71,7 +71,7 @@ test("a workspace shared with a user joins their list, and leaves it when the ro
   await workspaces.getByRole("textbox").fill("共有ノート");
   await workspaces.getByRole("button", { name: "作成" }).click();
   await expect(page.getByRole("button", { name: "ワークスペース", exact: true })).toHaveText("共有ノート");
-  const sharing = await menuOf(page, "共有");
+  const sharing = await menuOf(page, "権限設定");
   await sharing.getByRole("textbox", { name: "付与するユーザー" }).fill(id);
   await sharing.getByRole("button", { name: "付与" }).click();
 
