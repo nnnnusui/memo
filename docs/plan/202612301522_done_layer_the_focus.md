@@ -14,6 +14,7 @@ Split what handles the focus into layers that each part can share, and show in t
 - **A rail is no stop of Tab,** and is still selected by a press. A removed block of a diff stays one, as nothing else in it leads to its toolbar.
 - **Each rail is left of the one around it,** so that the outermost line up beside the text.
 - **A group that has the focus is outlined by what uses it,** as its items show only which one is active.
+- **No toolbar shows the key yet.** Attached to a toolbar it does not fit one of a single button, inside one it takes room, and swaying all the time it is too noisy. Showing it while Ctrl is held is [a task of its own](../TODO.md#ux).
 
 ## Steps
 
@@ -21,7 +22,8 @@ Split what handles the focus into layers that each part can share, and show in t
 2. [x] The sections in the focus tree: the rails, the toolbars and their order.
 3. [x] The rails side by side.
 4. [x] The glossary and the architecture.
-5. [ ] **Critical:** candidates that show the key outside the toolbar that it leads into next, attached to it or swaying, for the user to choose from before they are committed.
+5. [x] **Critical:** candidates that show the key at the toolbar that it leads into next, for the user to choose from before they are committed. The swaying one is kept, but in no toolbar.
+6. [x] The animations in the CSS modules of what they are for.
 
 ## Test Cases
 
@@ -35,7 +37,3 @@ Split what handles the focus into layers that each part can share, and show in t
 | 6 | Press a rail | Its section is selected | Passed |
 | 7 | Hide a section of a past body, and compare the rails of what an entry added | The rail covers nothing, and those of a block and a section line up | Passed |
 | 8 | Type in a text, then press another at once | The focus and the caret are in the one pressed | Passed |
-
-## Pending Checks
-
-- How a toolbar shows that Ctrl+. leads into it.

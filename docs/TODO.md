@@ -29,6 +29,7 @@ Each has a plan and a pull request of its own.
 
 - Reaching from the keyboard what shows by pointing at a text being edited, such as the details of an annotation or the actions on a rejected edit.
 - Keeping a place for the focus once a restored text or block takes away what held it.
+- Guiding the key bindings while Ctrl is held, at least where text is entered: the key swaying at the toolbar that Ctrl+. leads into next, drawn by [`NextKeyHint`](../packages/web/src/ui/NextKeyHint.tsx) and in no toolbar yet, and the details of the bindings at the bottom right of the memo. Shown all the time, the key was too noisy beside the text ([plan](plan/202612301522_done_layer_the_focus.md)).
 - Switching between a view mode and an edit mode.
 - Undo and redo through the model in the editable view, whose browser undo is off.
 
