@@ -3,7 +3,7 @@ import { createContext, createMemo, For, Match, onSettled, Show, Switch, useCont
 import type { Block, DocumentState } from "@/core/domain/model/Document";
 import { Details, type BlockId, type DocumentId, type ReferentId, type TextChunkId } from "@/core/domain/id";
 import { cn } from "@/web/fn/cn";
-import { useReadOnly } from "@/web/fn/context/ReadOnly";
+import { ReadOnly, useReadOnly } from "@/web/fn/context/ReadOnly";
 import { createChangeCount } from "@/web/fn/createChangeCount";
 import { Annotate } from "@/web/notes/Annotate";
 import { Referents } from "@/web/notes/Referents";
@@ -14,8 +14,10 @@ import { OperationNote, useOperation, type Operation } from "../operation";
 import { ReadFailureNote } from "../ReadFailure";
 import { useAggregate, useDetails } from "../subscription";
 import { TextChunkView } from "../TextChunkView";
+import { useComparison } from "../history/Comparison";
 import { useHistoryScope } from "../history/HistoryScope";
 import { PastBodyView } from "../history/PastBodyView";
+import { blockLevelKey } from "../levelColumns";
 import { BlockToolbar } from "./BlockToolbar";
 import { blockRowClass, headingDepth, railedClass, repeatedSection, textBlockClass } from "./BodyLayout";
 import { BodyGrid, Railed } from "./Rails";
@@ -134,6 +136,19 @@ const AddAtEnd = (p: { document: DocumentId; last: BlockId | null; operation: Op
   );
 };
 
+/** What a comparison tells of a block of the present. */
+const useCompared = (props: Pick<BlockProps, "document" | "block">) => {
+  const comparison = useComparison();
+  const since = () => (comparison?.side === "present" && comparison.marked() ? comparison.pastOf(props.document) : undefined);
+  return {
+    leveled: comparison !== null,
+    /** The body that it is compared with, while the differences are marked. */
+    since,
+    change: () => (since()?.blocks.every(({ id }) => id !== props.block.id) ? "added" : undefined),
+    level: () => (comparison ? blockLevelKey(props.block.id) : undefined),
+  };
+};
+
 /** The outermost body is where the focus moves within from a removed block. */
 const bodyRootAttribute = "data-body-root";
 
@@ -161,6 +176,7 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
   const readOnly = useReadOnly();
   const heading = () => StyleRef.is(props.block.style, "heading");
   const focus = useFocusRequest();
+  const compared = useCompared(props);
   let content: HTMLElement | undefined;
   // Taken after a frame and only by a block on the page, as the body of a section just added is first built while its
   // view is on the way and then built again, the first build never attached.
@@ -176,7 +192,8 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
     props.operation.send([Annotate.removeBlock(props.document, props.block.id)]);
   };
   return (
-    <BlockToolbar class={textBlockClass}
+    <BlockToolbar class={cn(textBlockClass, "relative")}
+      data-level-key={compared.level()}
       enabled={!readOnly()}
       data-block-style={props.block.style && StyleRef.key(props.block.style)}
       data-heading={heading() ? "" : undefined}
@@ -201,16 +218,20 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
         </>
       )}
     >
-      <div class="col-start-2 flex flex-col"
-        ref={(element: HTMLElement) => (content = element)}
-      >
-        <TextChunkView session={props.session}
-          chunk={props.block.chunk}
-          placeholder={heading() ? "見出し" : undefined}
-          onOpen={props.onOpen}
-          onBackspaceEmpty={remove}
-        />
-      </div>
+      <Railed shown={compared.change() !== undefined} change={compared.change()}>
+        <div class="col-start-2 flex flex-col"
+          ref={(element: HTMLElement) => (content = element)}
+        >
+          <TextChunkView session={props.session}
+            chunk={props.block.chunk}
+            placeholder={heading() ? "見出し" : undefined}
+            leveled={compared.leveled}
+            since={compared.since()}
+            onOpen={props.onOpen}
+            onBackspaceEmpty={remove}
+          />
+        </div>
+      </Railed>
     </BlockToolbar>
   );
 }
@@ -242,6 +263,7 @@ const EmbedActions = (props: BlockProps & { history: boolean; onHistory: () => v
 function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" }> }) {
   const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   const history = useHistoryScope();
+  const compared = useCompared(props);
   const cycle = () => props.ancestors.includes(props.block.referent);
   useAggregate(() => (cycle() ? undefined : { kind: "referent", id: props.block.referent }));
   const state = createMemo(() => {
@@ -250,13 +272,14 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
   });
   return (
     <BlockToolbar class={cn(railedClass, "cursor-pointer")}
+      data-level-key={compared.level()}
       enabled
       focusable="press"
       section
       data-testid="embed-block"
       actions={<EmbedActions {...props} history={history.has(props.block.referent)} onHistory={() => history.toggle(props.block.referent)} />}
     >
-      <Railed shown>
+      <Railed shown change={compared.change()}>
         <section class={blockRowClass}
           aria-label={(changeCount(), Referents.nameOfId(props.session, props.block.referent)) ?? "セクション"}
         >
@@ -288,7 +311,7 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
   );
 }
 
-type BodyProps = {
+export type BodyProps = {
   session: ClientSession;
   referent: ReferentId;
   depth: number;
@@ -296,12 +319,28 @@ type BodyProps = {
   onOpen: (referent: ReferentId) => void;
 };
 
-/** The body as it is, or as it was after the entry chosen in the list that its history is in. */
+/**
+ * The body as it is, or as it was after the entry chosen in the list that its history is in. Beside the present, that
+ * column has the first alone, and the present in the other is only read.
+ */
 export const BodyInHistory = (props: BodyProps) => {
   const history = useHistoryScope();
+  const comparison = useComparison();
+  const entry = () => (comparison?.side !== "present" && history.has(props.referent) ? history.chosen() : undefined);
+  const readOnly = useReadOnly();
   return (
-    <Show when={history.has(props.referent) ? history.chosen() : undefined} fallback={<BodyView {...props} />}>
-      {(entry) => <PastBodyView {...props} entry={entry()} />}
+    <Show when={entry()}
+      fallback={(
+        <ReadOnly value={() => comparison?.side === "past" || readOnly()}>
+          <BodyView {...props} />
+        </ReadOnly>
+      )}
+    >
+      {(chosen) => (
+        <ReadOnly value={() => (comparison ?? { readOnly }).readOnly()}>
+          <PastBodyView {...props} entry={chosen()} />
+        </ReadOnly>
+      )}
     </Show>
   );
 };
