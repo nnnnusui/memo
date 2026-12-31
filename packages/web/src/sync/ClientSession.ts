@@ -200,7 +200,7 @@ export const connectClient = (
     }
   };
 
-  // Requests other than commands, sent in order, each after the latency, and held while offline.
+  // Requests other than commands, sent in order, all that wait at once after the latency, and held while offline.
   const requests: (() => void)[] = [];
   let requesting = false;
   const request = (send: () => void) => {
@@ -214,7 +214,7 @@ export const connectClient = (
       while (online && requests.length > 0) {
         await wait(latency);
         if (!online) break;
-        requests.shift()!();
+        for (const send of requests.splice(0)) send();
       }
     } finally {
       requesting = false;

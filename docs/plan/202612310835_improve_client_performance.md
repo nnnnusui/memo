@@ -28,7 +28,7 @@ Of `pnpm test:perf page`, on the machine of the findings.
 
 Each is measured before and after, and is a commit of its own.
 
-1. [ ] Send the waiting requests at once in `ClientSession`. The largest gain by far, for one line.
+1. [x] Send the waiting requests at once in `ClientSession`. The largest gain by far, for one line.
 2. [ ] Find characters by their IDs through an index in `Referents.marks`, and in the other loops over `VisibleText.indexOf`.
 3. [ ] Skip `EditStatus.of` where no command is pending or rejected.
 4. [ ] Join the notices of what arrives, and measure whether components have to follow streams of their own.
