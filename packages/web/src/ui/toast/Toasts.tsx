@@ -101,8 +101,7 @@ export const ToastProvider = (props: ParentProps) => {
   const close = (id: number) => {
     // The focus moves to the stack first, so that the stack stays spread as the toast pressed in goes.
     if (stack?.contains(document.activeElement)) stack.focus();
-    const rest = toasts().filter((toast) => toast.id !== id);
-    setToasts(rest);
+    const rest = setToasts((current) => current.filter((toast) => toast.id !== id));
     if (rest.length === 0) putAway();
   };
   const value: Toasts = {

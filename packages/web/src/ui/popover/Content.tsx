@@ -54,14 +54,19 @@ const Dialog = (p: ContentProps & { anchor: PopoverAnchor }) => {
   const [dialog, setDialog] = createSignal<HTMLDialogElement | undefined>(undefined, { ownedWrite: true });
   const scope = createFocusScope("popover", dialog);
 
-  createEffect(() => ({ anchor: p.anchor, element: dialog() }), ({ anchor, element }) => {
+  createEffect(() => ({
+    anchor: p.anchor,
+    element: dialog(),
+    placer: p.place ?? (p.axis === "horizontal" ? placeBeside : placeNear),
+    gap: p.gap,
+    takeFocus: p.takeFocus ?? true,
+  }), ({ anchor, element, placer, gap, takeFocus }) => {
     if (!element) return;
-    const placer = p.place ?? (p.axis === "horizontal" ? placeBeside : placeNear);
     const place = () => setPlacement(placer(
       anchor.getBoundingClientRect(),
       { width: element.offsetWidth, height: element.offsetHeight },
       { width: window.innerWidth, height: window.innerHeight },
-      p.gap === undefined ? {} : { gap: p.gap },
+      gap === undefined ? {} : { gap },
     ));
     let frame = 0;
     const schedule = () => {
@@ -83,7 +88,7 @@ const Dialog = (p: ContentProps & { anchor: PopoverAnchor }) => {
     };
     // The `open` attribute shows the dialog as `show()` does, without its focusing steps.
     if (!element.open) {
-      if (p.takeFocus ?? true) element.show();
+      if (takeFocus) element.show();
       else element.setAttribute("open", "");
     }
     place();
