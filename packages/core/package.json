@@ -10,6 +10,6 @@
   },
   "dependencies": {
     "@/shared": "workspace:*",
-    "typia": "15.5.0"
+    "typia": "15.7.0"
   }
 }

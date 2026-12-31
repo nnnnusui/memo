@@ -17,7 +17,7 @@
     "@/core": "workspace:*",
     "@/shared": "workspace:*",
     "oauth4webapi": "3.8.9",
-    "typia": "15.5.0"
+    "typia": "15.7.0"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.2.3",
