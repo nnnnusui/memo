@@ -1,5 +1,5 @@
-import { render, type JSX } from "@solidjs/web";
-import { createEffect, createSignal, getOwner, onSettled, runWithOwner, Show, type Accessor } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { createEffect, createSignal, onSettled, Show, type Accessor } from "solid-js";
 
 import { cn } from "@/web/fn/cn";
 import { useReadOnly } from "@/web/fn/context/ReadOnly";
@@ -75,7 +75,8 @@ export function EditableText(props: {
   onBackspaceEmpty?: (() => void) | undefined;
 }) {
   let element: HTMLElement | undefined;
-  let dispose: (() => void) | undefined;
+  /** As the element was drawn last. `undefined` until it is. */
+  let drawn: readonly VisibleChar[] | undefined;
   /** The characters that the draft started from; `null` while the draft is clean. */
   let base: readonly VisibleChar[] | null = null;
   /** Whether the element still holds a committed draft, which the next sync replaces by the model's text. */
@@ -85,28 +86,17 @@ export function EditableText(props: {
   let composing = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const [shown, setShown] = createSignal<Shown>({ chars: [], marks: [], status: noStatus, lineStyles: noLineStyles });
+  /** A new one draws the text anew. */
+  const [drawing, setDrawing] = createSignal<{ onDrawn: () => void }>();
   const [resync, setResync] = createSignal(0);
   // Whether a draft is being typed, which hides the placeholder before the draft is committed.
   const [drafting, setDrafting] = createSignal(false);
   const placeholder = () =>
-    (props.placeholder !== undefined && !drafting() && shown().chars.length === 0 ? props.placeholder : undefined);
+    (props.placeholder !== undefined && !drafting() && props.chars.length === 0 ? props.placeholder : undefined);
   const readOnly = useReadOnly();
   const mode = useEditMode();
   // Annotating changes the text's links rather than the text, so it is offered whenever the user may write.
   const mayAnnotate = () => (mode ? mode.writable() : !readOnly());
-
-  const owner = getOwner();
-  /**
-   * In a root of their own, which clears what the browser added on disposal. The root belongs to this component, which
-   * disposes it with itself, since it is made in an effect, which has no owner.
-   */
-  const mount = (onDrawn: () => void = () => {}) => {
-    const target = element;
-    if (!target) return;
-    dispose?.();
-    dispose = runWithOwner(owner, () =>
-      render(() => <TextRuns shown={shown()} tip={props.tip} actions={props.actions} editable onDrawn={onDrawn} />, target));
-  };
 
   const annotate = (chars: readonly VisibleChar[], start: number, end: number) => {
     const from = chars[start];
@@ -127,24 +117,28 @@ export function EditableText(props: {
       if (!element || base !== null) return;
       const next = { chars, marks, status, lineStyles, levelOf };
       const selection = DomText.selectionOf(element);
-      if (!committed && !selection && dispose) {
+      const before = drawn;
+      drawn = chars;
+      if (!committed && !selection && before) {
         setShown(next);
         return;
       }
       // A committed draft is the text the model now has, so its offsets stay; otherwise the selection follows the
       // characters it was after.
-      const restore = selection && !committed ? carry(selection, shown().chars, chars) : selection;
+      const restore = selection && !committed ? carry(selection, before ?? [], chars) : selection;
       committed = false;
       setShown(next);
       const target = element;
-      mount(() => {
+      // Drawing anew removes only what was drawn, not what the browser added.
+      target.textContent = "";
+      setDrawing({ onDrawn: () => {
         const active = document.activeElement;
         // The body has the focus while it moves by a press on another text, which selecting would take it back from.
         if (!restore || active === document.body) return;
         // Selecting takes the focus, also from a toolbar that it has moved into since.
         DomText.select(target, restore);
         if (active instanceof HTMLElement && active !== document.activeElement) active.focus();
-      });
+      } });
       if (pendingAnnotation) {
         const { start, end } = pendingAnnotation;
         pendingAnnotation = undefined;
@@ -228,7 +222,7 @@ export function EditableText(props: {
         }}
         onInput={(event: Event) => {
           if (!own(event)) return;
-          base ??= shown().chars;
+          base ??= drawn ?? [];
           setDrafting(true);
           if (!composing) scheduleCommit();
         }}
@@ -251,7 +245,11 @@ export function EditableText(props: {
           if (navigationKeys.has(event.key)) commit();
         }}
         onBlur={commit}
-      />
+      >
+        <Show when={drawing()} keyed>
+          {({ onDrawn }) => <TextRuns shown={shown()} tip={props.tip} actions={props.actions} editable onDrawn={onDrawn} />}
+        </Show>
+      </Polymorphic>
       <Show when={mayAnnotate()}>
       <BubbleMenu.Content
         class={cn(

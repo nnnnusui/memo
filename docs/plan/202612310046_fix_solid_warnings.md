@@ -31,7 +31,7 @@ The development build of Solid tells of reads that do not update, work done twic
 2. [x] The states that effects pass on.
 3. [x] The rows of relations.
 4. [x] The summary of a tooltip.
-5. [ ] The drawing of an edited text.
+5. [x] The drawing of an edited text.
 
 ## Test Cases
 
