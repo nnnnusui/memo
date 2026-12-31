@@ -21,6 +21,35 @@ const of = (placement: Placement, pieceText: (id: PieceId) => string | undefined
 const indexOf = (chars: readonly VisibleChar[], ref: CharRef): number =>
   chars.findIndex((char) => sameRef(char.ref, ref));
 
+type Run = { offset: number; length: number; at: number };
+
+/**
+ * As `indexOf`, for looking up many characters of the same `chars`.
+ * @example
+ *   const indexOf = VisibleText.indexIn(chars);
+ *   links.map((link) => indexOf(link.source.start));
+ */
+const indexIn = (chars: readonly VisibleChar[]): ((ref: CharRef) => number) => {
+  const runs = new Map<PieceId, Run[]>();
+  let piece: PieceId | undefined;
+  let run: Run | undefined;
+  for (const [at, { ref }] of chars.entries()) {
+    if (run && ref.piece === piece && ref.offset === run.offset + run.length) {
+      run.length += 1;
+      continue;
+    }
+    piece = ref.piece;
+    run = { offset: ref.offset, length: 1, at };
+    const known = runs.get(piece);
+    if (known) known.push(run);
+    else runs.set(piece, [run]);
+  }
+  return (ref) => {
+    const found = runs.get(ref.piece)?.find(({ offset, length }) => ref.offset >= offset && ref.offset < offset + length);
+    return found ? found.at + ref.offset - found.offset : -1;
+  };
+};
+
 /** In the order they are to be sent. */
 export type EditCommand
   = | { kind: "removeRange"; payload: { from: CharRef; to: CharRef } }
@@ -58,4 +87,4 @@ const diff = (base: readonly VisibleChar[], next: string, newPieceId: () => Piec
   return commands;
 };
 
-export const VisibleText = { of, indexOf, diff };
+export const VisibleText = { of, indexOf, indexIn, diff };

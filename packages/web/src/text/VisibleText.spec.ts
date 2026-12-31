@@ -66,4 +66,14 @@ describe("VisibleText.diff", () => {
     const { chars } = setup("abc");
     expect(VisibleText.indexOf(chars, chars[2]!.ref)).toBe(2);
   });
+
+  it("finds the same through an index, also in a piece that another splits and parts of which are removed", () => {
+    const { chars } = setup("abcdef");
+    const other = setup("XY").chars;
+    const shown = [...chars.slice(0, 2), ...other, ...chars.slice(3)];
+    const indexOf = VisibleText.indexIn(shown);
+    const all = [...chars, ...other].map(({ ref }) => ref);
+    expect(all.map(indexOf)).toEqual([0, 1, -1, 4, 5, 6, 2, 3]);
+    expect(all.map(indexOf)).toEqual(all.map((ref) => VisibleText.indexOf(shown, ref)));
+  });
 });

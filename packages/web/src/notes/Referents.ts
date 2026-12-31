@@ -221,15 +221,17 @@ const marks = (
   links: readonly LinkState[],
   list: readonly VisibleChar[],
   statusOf: (link: LinkState) => MarkStatus | undefined = () => undefined,
-): TextMark[] =>
-  links.flatMap((link) => {
+): TextMark[] => {
+  const indexOf = VisibleText.indexIn(list);
+  return links.flatMap((link) => {
     if (link.source.kind !== "text") return [];
-    const start = VisibleText.indexOf(list, link.source.start);
-    const end = VisibleText.indexOf(list, link.source.end);
+    const start = indexOf(link.source.start);
+    const end = indexOf(link.source.end);
     if (start === -1 && end === -1) return [];
     const referent = link.target.kind === "referent" ? link.target.id : undefined;
     return [{ link, start, end, referent, status: statusOf(link) }];
   });
+};
 
 export const Referents = {
   get, referentsOf, linksOf, chars, placeChain, placeOf, referentChain, workspaceOf, nameOf, nameOfId, textOfChunks, summarize, candidates, search,
