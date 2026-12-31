@@ -119,7 +119,7 @@ export function EditableText(props: {
 
   const inTooltip = () => focus.within(scope) && focus.popover()?.getAttribute("role") === "tooltip";
 
-  /** While Ctrl is held by itself in a text being edited. */
+  /** For Ctrl going down in a text being edited. */
   const summonAtCaret = () => {
     if (element && !readOnly() && document.activeElement === element) setSummoned(() => element && tipAtCaret(element));
   };
@@ -158,7 +158,7 @@ export function EditableText(props: {
         DomText.select(target, restore);
         if (active instanceof HTMLElement && active !== document.activeElement) active.focus();
         // The marked text that was summoned is drawn anew too.
-        if (keyGuide?.ctrlHeld()) summonAtCaret();
+        if (keyGuide?.ctrlDown()) summonAtCaret();
       } });
       if (pendingAnnotation) {
         const { start, end } = pendingAnnotation;
@@ -227,8 +227,8 @@ export function EditableText(props: {
     ]);
   });
 
-  createEffect(() => keyGuide?.ctrlHeld() === true, (held) => {
-    if (held) summonAtCaret();
+  createEffect(() => keyGuide?.ctrlDown() === true, (down) => {
+    if (down) summonAtCaret();
     else if (!readOnly()) dismiss();
   });
   createEffect(() => [readOnly(), focus.holds(scope)], dismiss);

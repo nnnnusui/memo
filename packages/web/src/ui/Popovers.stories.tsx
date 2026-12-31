@@ -153,7 +153,7 @@ export const AllOpen: StoryObj = {
 export const NextKey: StoryObj = {
   render: () => (
     <div class="p-12">
-      <KeyGuideContext value={{ ctrlHeld: () => true, atFocus: () => [], atPointer: () => [] }}>
+      <KeyGuideContext value={{ ctrlDown: () => true, ctrlHeld: () => true, atFocus: () => [], atPointer: () => [] }}>
       <Focused>
         <BlockToolbar class="outline-none"
           enabled

@@ -421,9 +421,8 @@ test("Ctrl+. goes on from a text to its section and the one around it, whose rai
   await expect(focusedToolbar).toHaveCSS("outline-style", "solid");
   await expect(focusedToolbar).toHaveCSS("outline-width", "2px");
   await expect.poll(async () => Math.abs(await endOf(focusedToolbar) - await xOf(outer))).toBeLessThanOrEqual(2);
+  // From the last, back to the text.
   await page.keyboard.press("Control+.");
-  await expect(page.getByRole("toolbar", { name: "ブロックの操作" })).toBeFocused();
-  await page.keyboard.press("Escape");
   await expect(text).toBeFocused();
 
   // A press on the rail of a section selects it, also beside what is nested in it.
@@ -462,7 +461,7 @@ test("the guides tell what the keys do at the caret, and follow the focus into a
 
   // The text is under the pointer, and no longer edited.
   await page.keyboard.press("Control+.");
-  await expect(guides).toHaveText(["Tab元の位置に戻る", "ShiftTab元の位置に戻る", "Esc元の位置に戻る", "←→項目を選ぶ", "Enter/Space選んだ項目を実行", "クリック編集する"]);
+  await expect(guides).toHaveText(["Ctrl.元の位置に戻る", "Tab元の位置に戻る", "ShiftTab元の位置に戻る", "Esc元の位置に戻る", "←→項目を選ぶ", "Enter/Space選んだ項目を実行", "クリック編集する"]);
 
   await page.keyboard.press("Escape");
   await selectText(n.editor, "Event");
@@ -548,6 +547,28 @@ test("holding Ctrl with the caret in or at an end of an annotation shows its too
     await page.keyboard.up("Control");
     await expect(tipOf(page)).toHaveCount(0);
   }
+  await select(n.editor, 3);
+  // Timed in the page, as the test itself may be slow.
+  await page.evaluate(() => {
+    const times = { down: 0, shown: 0 };
+    (window as unknown as { times: typeof times }).times = times;
+    window.addEventListener("keydown", () => (times.down ||= performance.now()), { capture: true, once: true });
+    new MutationObserver(() => {
+      if (document.querySelector("[role=tooltip]")) times.shown ||= performance.now();
+    }).observe(document.body, { subtree: true, childList: true });
+  });
+  await page.keyboard.down("Control");
+  await expect(tipOf(page)).toBeVisible();
+  const waited = await page.evaluate(() => {
+    const { times } = window as unknown as { times: { down: number; shown: number } };
+    return times.shown - times.down;
+  });
+  // Less than the key at a toolbar waits for.
+  expect(waited).toBeLessThan(400);
+  await page.keyboard.press("c");
+  await expect(tipOf(page)).toHaveCount(0);
+  await page.keyboard.up("Control");
+
   await select(n.editor, 15);
   await page.keyboard.down("Control");
   await expect(page.getByRole("toolbar", { name: "ブロックの操作" }).getByTestId("next-key-hint")).toBeVisible();
@@ -574,6 +595,11 @@ test("Ctrl+. leads from an annotated text just typed in into its tooltip, then o
   await page.keyboard.press("Control+.");
   await expect(page.getByRole("toolbar", { name: "ブロックの操作" })).toBeFocused();
   await expect(tipOf(page)).toHaveCount(0);
+  await expect(guidesOf(page).first()).toHaveText("Ctrl.元の位置に戻る");
+  await page.keyboard.press("Control+.");
+  await expect(n.editor).toBeFocused();
+  await page.keyboard.type("?");
+  await expectText(n.editor, /^Events!\? Sourcing/);
 });
 
 test("an annotation is removed by the keyboard alone, which leaves the caret in the text", async ({ page }) => {

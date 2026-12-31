@@ -122,7 +122,7 @@ export const createFocusTree = <E extends Node<E>>() => {
     /**
      * The one that comes after the popover that has the focus, or else the first: of the open ones that `canEnter`,
      * those of the innermost region that holds the focus first, then of the one around it; the latest first in each.
-     * After the last is the first again.
+     * `undefined` after the last.
      */
     nextPopover: (canEnter: (popover: E) => boolean): { scope: FocusScope; element: E } | undefined => {
       // What it is made of is not signals, so these have it followed.
@@ -132,7 +132,7 @@ export const createFocusTree = <E extends Node<E>>() => {
       const popovers = [...elements].filter(([{ kind }, element]) => kind === "popover" && canEnter(element)).reverse()
         .sort(([a], [b]) => distance(a) - distance(b));
       const now = popoverNow();
-      const [scope, element] = popovers[(now ? popovers.findIndex(([each]) => each === now) + 1 : 0) % popovers.length] ?? [];
+      const [scope, element] = popovers[now ? popovers.findIndex(([each]) => each === now) + 1 : 0] ?? [];
       return scope && element && { scope, element };
     },
     /** What had the focus last outside every popover. */

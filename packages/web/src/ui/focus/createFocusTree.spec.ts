@@ -77,14 +77,14 @@ describe("createFocusTree", () => {
     expect(tree.within(group)).toBe(true);
   });
 
-  it("leads from the innermost popover outwards and round again, the latest first, past those that cannot be entered", () => {
+  it("leads from the innermost popover outwards, the latest first, past those that cannot be entered", () => {
     const { tree, sectionPart, sectionToolbar, blockToolbar, menu, text, moveTo } = setup();
     const next = (canEnter: (popover: Part) => boolean = () => true) => tree.nextPopover(canEnter)?.element.name;
     moveTo(text);
     expect(next()).toBe("menu");
     expect(next((popover) => popover !== menu)).toBe("block toolbar");
     expect(next(() => false)).toBeUndefined();
-    for (const [popover, name] of [[menu, "block toolbar"], [blockToolbar, "section toolbar"], [sectionToolbar, "menu"]] as const) {
+    for (const [popover, name] of [[menu, "block toolbar"], [blockToolbar, "section toolbar"], [sectionToolbar, undefined]] as const) {
       moveTo(popover);
       expect(next()).toBe(name);
     }

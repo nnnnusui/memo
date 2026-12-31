@@ -6,7 +6,9 @@ import { keyTriggers, pointerTriggers } from "./triggers";
 export { bindKeys } from "./bindKeys";
 
 export type KeyGuide = {
-  /** Whether Ctrl is held by itself. */
+  /** Whether Ctrl is down with no other key since but the one of Ctrl+. */
+  ctrlDown: () => boolean;
+  /** Whether Ctrl is held by itself for a moment. */
   ctrlHeld: () => boolean;
   /** Of what the keys do from where the focus is. */
   atFocus: () => readonly Guide[];
@@ -49,8 +51,31 @@ const listenHold = (onChange: (held: boolean) => void): (() => void) => {
   };
 };
 
+/** Calls `onChange` as Ctrl goes down, and as it is let go or another key than that of Ctrl+. follows. Returns the release. */
+const listenDown = (onChange: (down: boolean) => void): (() => void) => {
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Control") {
+      if (!event.repeat && !event.isComposing) onChange(true);
+    } else if (event.key !== ".") onChange(false);
+  };
+  const onKeyUp = (event: KeyboardEvent) => {
+    if (event.key === "Control") onChange(false);
+  };
+  const release = () => onChange(false);
+  window.addEventListener("keydown", onKeyDown, true);
+  window.addEventListener("keyup", onKeyUp, true);
+  // The key let go in another window is not heard.
+  window.addEventListener("blur", release);
+  return () => {
+    window.removeEventListener("keydown", onKeyDown, true);
+    window.removeEventListener("keyup", onKeyUp, true);
+    window.removeEventListener("blur", release);
+  };
+};
+
 /** Collects the guides of the page, at most once a frame as the focus, the selection and the pointer move. */
 export const KeyGuideProvider = (p: ParentProps) => {
+  const [ctrlDown, setCtrlDown] = createSignal(false);
   const [ctrlHeld, setCtrlHeld] = createSignal(false);
   /**
    * Where to ask from, anew for each move, as the conditions of the bindings may read more than signals. `undefined`
@@ -73,14 +98,16 @@ export const KeyGuideProvider = (p: ParentProps) => {
       move();
     };
     move();
-    const release = listenHold((held) => setCtrlHeld(held));
+    const releaseDown = listenDown((down) => setCtrlDown(down));
+    const releaseHold = listenHold((held) => setCtrlHeld(held));
     document.addEventListener("focusin", move);
     document.addEventListener("focusout", move);
     document.addEventListener("selectionchange", move);
     document.addEventListener("pointerover", onPointerOver);
     return () => {
       cancelAnimationFrame(frame);
-      release();
+      releaseDown();
+      releaseHold();
       document.removeEventListener("focusin", move);
       document.removeEventListener("focusout", move);
       document.removeEventListener("selectionchange", move);
@@ -97,5 +124,5 @@ export const KeyGuideProvider = (p: ParentProps) => {
     return !target ? [] : pointerTriggers.flatMap((trigger) => askGuides(target, trigger));
   });
 
-  return <KeyGuideContext value={{ ctrlHeld, atFocus, atPointer }}>{p.children}</KeyGuideContext>;
+  return <KeyGuideContext value={{ ctrlDown, ctrlHeld, atFocus, atPointer }}>{p.children}</KeyGuideContext>;
 };
