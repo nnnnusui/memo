@@ -47,7 +47,8 @@ const of = (p: {
   rejectionOf: (command: string) => RejectedEdit | undefined;
 }): EditStatus => {
   const top = p.layers.at(-1)?.state as TextChunkState | undefined;
-  if (!top) return { chars: p.chars.map(() => undefined), statusOnly: [] };
+  // The confirmed layer alone has no edits to tell of.
+  if (!top || p.layers.length === 1) return { chars: p.chars.map(() => undefined), statusOnly: [] };
   const parts = Layers.partsOf(p.layers, visibleKeys);
   const indexOf = new Map(p.chars.map((char, index) => [charKey(char.ref), index]));
   const status: (CharStatus | undefined)[] = p.chars.map(() => undefined);

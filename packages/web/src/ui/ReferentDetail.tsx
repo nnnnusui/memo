@@ -5,7 +5,6 @@ import type { LinkState } from "@/core/domain/model/Link";
 import { RelationGraph, type RelationEdge } from "@/core/domain/readModel/RelationGraph";
 import { isRelation, type ReferentState } from "@/core/domain/model/Referent";
 import type { Target } from "@/shared/core/es/runtime/Command";
-import { createChangeCount } from "@/web/fn/createChangeCount";
 import { Annotate, type Step } from "@/web/notes/Annotate";
 import { Referents } from "@/web/notes/Referents";
 import { Relations } from "@/web/notes/Relations";
@@ -36,11 +35,9 @@ import { addIcon, closeIcon, showBesideIcon } from "./icon/names";
 import { StyleLinkButton } from "@/web/ui/style/StyleLinkButton";
 
 const Mention = (props: { session: ClientSession; link: LinkState }) => {
-  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
-  const chunkIds = createMemo(() => (changeCount(), Referents.mentionTrail(props.session, props.link)));
+  const chunkIds = createMemo(() => Referents.mentionTrail(props.session, props.link));
   useAggregates(() => chunkIds().map((id): Target => ({ kind: "textChunk", id })));
   const text = createMemo(() => {
-    changeCount();
     return Referents.mentionText(props.session, props.link, chunkIds());
   });
   return <li>「{text() ?? "(表示されていない範囲)"}」</li>;
@@ -53,8 +50,7 @@ const RelationItem = (props: {
   graph: RelationGraphReader;
   onOpen: (referent: ReferentId) => void;
 }) => {
-  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
-  const label = (id: ReferentId) => (changeCount(), Referents.nameOfId(props.session, id) ?? "(missing)");
+  const label = (id: ReferentId) => Referents.nameOfId(props.session, id) ?? "(missing)";
   const object = () => (
     <button class="text-link hover:underline"
       type="button"
@@ -77,7 +73,7 @@ const RelationItem = (props: {
         when={props.edge.kind === "stated" ? props.edge : undefined}
         fallback={(
           <>
-            <span>-({(changeCount(), Relations.edgeLabelOf(props.session, props.edge))})-&gt; <span class="text-xs text-dim">(導出)</span></span>
+            <span>-({Relations.edgeLabelOf(props.session, props.edge)})-&gt; <span class="text-xs text-dim">(導出)</span></span>
             {object()}
           </>
         )}
@@ -145,10 +141,9 @@ const kindLabel = (referent: ReferentState): string => {
  * result is predicted.
  */
 const Promote = (props: { session: ClientSession; referent: ReferentState }) => {
-  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   // The streams up to the workspace of a comment, so that it knows where the comment goes.
-  useAggregates(() => (changeCount(), Referents.referentChain(props.session, props.referent.id)));
-  const workspace = createMemo(() => (changeCount(), Referents.workspaceOf(props.session, props.referent.id)));
+  useAggregates(() => Referents.referentChain(props.session, props.referent.id));
+  const workspace = createMemo(() => Referents.workspaceOf(props.session, props.referent.id));
   const operation = useOperation(props.session);
   const send = (step: Step) => operation.send([step]);
   const readOnly = useReadOnly();
@@ -197,9 +192,7 @@ export function ReferentDetail(props: {
   onOpen: (referent: ReferentId) => void;
   onClose: () => void;
 }) {
-  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   const role = useRole(() => props.session, () => {
-    changeCount();
     const above = Referents.referentChain(props.session, props.referent).slice(1).map((target) => target.id);
     const workspace = Referents.workspaceOf(props.session, props.referent);
     return [props.referent, ...above, ...(workspace ? [workspace] : [])];
@@ -217,16 +210,15 @@ function DetailBody(props: {
   onOpen: (referent: ReferentId) => void;
   onClose: () => void;
 }) {
-  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   useAggregate(() => ({ kind: "referent", id: props.referent }));
-  const referent = createMemo(() => (changeCount(), Referents.get(props.session, props.referent)));
+  const referent = createMemo(() => Referents.get(props.session, props.referent));
   const details = useDetails(() => props.referent);
   const outgoingIds = useWatch(() => ({ kind: "linksFrom", id: props.referent }));
   useAggregates(() => (outgoingIds() ?? []).map((id): Target => ({ kind: "link", id })));
-  const outgoing = createMemo(() => (changeCount(), Referents.linksOf(props.session, outgoingIds() ?? [])));
+  const outgoing = createMemo(() => Referents.linksOf(props.session, outgoingIds() ?? []));
   const incomingIds = useWatch(() => ({ kind: "linksTo", id: props.referent }));
   useAggregates(() => (incomingIds() ?? []).map((id): Target => ({ kind: "link", id })));
-  const incoming = createMemo(() => (changeCount(), Referents.linksOf(props.session, incomingIds() ?? [])));
+  const incoming = createMemo(() => Referents.linksOf(props.session, incomingIds() ?? []));
   const mentions = createMemo(() => incoming().filter(Referents.isMention));
   const relations = createMemo(() =>
     Referents.related(props.referent, [...outgoing(), ...incoming()]).filter((relation) => !isRelational(relation.link)));
@@ -243,7 +235,6 @@ function DetailBody(props: {
   const edges = createMemo(() => Relations.edgesOf(props.referent, graph.edges()));
   useAggregates(() => relations().map((relation): Target => ({ kind: "referent", id: relation.other })));
   const related = createMemo(() => {
-    changeCount();
     return relations().map((relation) => ({
       ...relation,
       label: Referents.nameOfId(props.session, relation.other) ?? "(missing)",

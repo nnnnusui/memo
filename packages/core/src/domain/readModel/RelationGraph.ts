@@ -125,6 +125,17 @@ const statedEdges = (sources: RelationSources): StatedEdge[] => {
   });
 };
 
+/** The edges from the first to the second. */
+const statedBetween = (stated: readonly StatedEdge[]): ((subject: ReferentId, object: ReferentId) => readonly StatedEdge[]) => {
+  const bySubject = new Map<ReferentId, Map<ReferentId, StatedEdge[]>>();
+  for (const edge of stated) {
+    const byObject = bySubject.get(edge.subject) ?? new Map<ReferentId, StatedEdge[]>();
+    bySubject.set(edge.subject, byObject);
+    push(byObject, edge.object, edge);
+  }
+  return (subject, object) => bySubject.get(subject)?.get(object) ?? [];
+};
+
 /**
  * An inverse is left out when a stated edge already gives it, by its relation or a narrower one: Aさん -(父親)-> Bさん
  * already gives Aさん -(親)-> Bさん. One with no relation is left out when any stated edge links its ends the same way.
@@ -135,12 +146,11 @@ const statedEdges = (sources: RelationSources): StatedEdge[] => {
  */
 const edges = (sources: RelationSources, words: RelationVocabulary = vocabulary(sources.links)): RelationEdge[] => {
   const stated = statedEdges(sources);
+  const between = statedBetween(stated);
   /** Without `relation`, whether any edge links the two. */
   const states = (subject: ReferentId, object: ReferentId, relation: ReferentId | undefined) =>
-    stated.some((edge) =>
-      edge.subject === subject
-      && edge.object === object
-      && (relation === undefined || edge.relation === relation || superRelations(edge.relation, words).includes(relation)));
+    between(subject, object).some((edge) =>
+      relation === undefined || edge.relation === relation || superRelations(edge.relation, words).includes(relation));
   const derived = stated.flatMap((edge): RelationEdge[] => {
     const relation = inverse(edge.relation, words);
     if (states(edge.object, edge.subject, relation)) return [];
@@ -151,9 +161,8 @@ const edges = (sources: RelationSources, words: RelationVocabulary = vocabulary(
 
 /** A mention between two referents that a stated edge links, either way, is left out, as that edge says more. */
 const mentions = (sources: RelationSources): RelationEdge[] => {
-  const stated = statedEdges(sources);
-  const linked = (a: ReferentId, b: ReferentId) =>
-    stated.some((edge) => (edge.subject === a && edge.object === b) || (edge.subject === b && edge.object === a));
+  const between = statedBetween(statedEdges(sources));
+  const linked = (a: ReferentId, b: ReferentId) => between(a, b).length > 0 || between(b, a).length > 0;
   return sources.links.flatMap((link): RelationEdge[] => {
     if (link.kind !== LinkKind.refersTo || link.source.kind !== "text") return [];
     const ends = endsOf(link, sources);

@@ -8,7 +8,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { parallel, portsOf } from "./servers";
 
 /** In a process group of its own, so that what the script starts can be stopped with it. */
-const run = (project: string, name: string, env: NodeJS.ProcessEnv = {}): ChildProcess =>
+export const run = (project: string, name: string, env: NodeJS.ProcessEnv = {}): ChildProcess =>
   spawn("pnpm", ["--filter", project, name], {
     env: { ...process.env, ...env }, detached: true, stdio: ["ignore", "ignore", "inherit"],
   });
@@ -20,14 +20,14 @@ const dataSize = 1.5 * 2 ** 30;
  * In shared memory where it has the room, as in the dev container, since a command mostly waits for the disk, and among
  * the temporary files otherwise.
  */
-const makeDataFolder = async (): Promise<string> => {
+export const makeDataFolder = async (): Promise<string> => {
   const shared = "/dev/shm";
   const free = await statfs(shared).then(({ bavail, bsize }) => bavail * bsize, () => 0);
   return mkdtemp(join(free >= dataSize ? shared : tmpdir(), "memo-e2e-"));
 };
 
 /** Resolves once `server` answers at `port`. */
-const answers = async (server: ChildProcess, port: number): Promise<void> => {
+export const answers = async (server: ChildProcess, port: number): Promise<void> => {
   const until = Date.now() + 60_000;
   while (Date.now() < until) {
     if (server.exitCode !== null) throw new Error(`The server for port ${port} ended with ${server.exitCode}`);
@@ -36,6 +36,17 @@ const answers = async (server: ChildProcess, port: number): Promise<void> => {
   }
   throw new Error(`The server for port ${port} does not answer`);
 };
+
+/** With what it started. */
+export const stopServer = async (server: ChildProcess): Promise<void> => {
+  if (server.pid === undefined || server.exitCode !== null || server.signalCode !== null) return;
+  const ended = once(server, "exit");
+  process.kill(-server.pid);
+  await ended;
+};
+
+/** What a server that has just ended may still write to for a moment. */
+export const removeData = (folder: string): Promise<void> => rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 
 /**
  * Starts every server at once, where Playwright's `webServer` would start one after another. Returns what stops them
@@ -47,14 +58,8 @@ export default async function startServers(): Promise<() => Promise<void>> {
   const servers: ChildProcess[] = [];
   const data = await makeDataFolder();
   const stop = async () => {
-    await Promise.all(servers.map(async (server) => {
-      if (server.pid === undefined || server.exitCode !== null || server.signalCode !== null) return;
-      const ended = once(server, "exit");
-      process.kill(-server.pid);
-      await ended;
-    }));
-    // What a server started may still write for a moment after it ended.
-    await rm(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    await Promise.all(servers.map(stopServer));
+    await removeData(data);
   };
   const start = (project: string, name: string, port: number, env: NodeJS.ProcessEnv) => {
     const server = run(project, name, env);

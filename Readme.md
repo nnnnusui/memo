@@ -17,6 +17,7 @@ pnpm test   # vitest over every package but the lint plugin
 pnpm test:lint-plugins  # the lint plugin's tests, which run Oxlint
 pnpm test:e2e  # browser tests of the web prototype (Playwright), on servers of their own
 pnpm test:storybook  # every story as a test in a browser
+pnpm test:perf  # how times grow with the data, on an idle machine; `pnpm test:perf page` for one of model, server and page
 ```
 
 The server keeps its data in `packages/worker/.cloudflare/state`. It records no traces (`X_LOCAL_OBSERVABILITY`), which would double the time of a command.

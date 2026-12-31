@@ -2,6 +2,7 @@ import { createSignal, For, onSettled, Show } from "solid-js";
 
 import { Actor } from "@/shared/core/es/Actor";
 import { connectClient, type ClientSession } from "@/web/sync/ClientSession";
+import { followSession } from "@/web/sync/followSession";
 import { localGuestToken } from "@/web/sync/GuestToken";
 import { openSample, type Sample } from "@/web/sync/openSample";
 import { browserNetwork } from "@/web/sync/Network";
@@ -22,7 +23,7 @@ type Pane = { slot: number; session: ClientSession };
 
 const connectPane = async (server: WorkerServer, slot: number, name: string | undefined): Promise<Pane> => {
   const actor = name === undefined ? await signInAsGuest(server, localGuestToken(`memo.guestToken.${slot}`)) : Actor.user(name);
-  return { slot, session: connectClient(server, actor) };
+  return { slot, session: followSession(connectClient(server, actor)) };
 };
 
 /**

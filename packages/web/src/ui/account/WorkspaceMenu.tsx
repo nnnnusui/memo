@@ -2,7 +2,6 @@ import { createMemo, createSignal, For } from "solid-js";
 
 import type { WorkspaceId } from "@/core/domain/id";
 import type { WorkspaceState } from "@/core/domain/space/Workspace";
-import { createChangeCount } from "@/web/fn/createChangeCount";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
 import { useAggregates } from "../subscription";
@@ -20,10 +19,8 @@ export function WorkspaceMenu(props: {
   onOpen: (workspace: WorkspaceId) => void;
   onCreate: (name: string) => void;
 }) {
-  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   useAggregates(() => props.workspaces.map((id) => ({ kind: "workspace", id })));
   const names = createMemo(() => {
-    changeCount();
     return new Map(props.workspaces.map((id) => [id, (props.session.view({ kind: "workspace", id }) as WorkspaceState | undefined)?.name ?? "…"]));
   });
   const [name, setName] = createSignal("");

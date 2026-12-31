@@ -2,7 +2,6 @@ import { createEffect, createMemo, createSignal, For, Match, onCleanup, Show, Sw
 
 import { Details, type ReferentId } from "@/core/domain/id";
 import { cn } from "@/web/fn/cn";
-import { createChangeCount } from "@/web/fn/createChangeCount";
 import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
 import { createHistoryFeed, type HistoryFeed } from "@/web/sync/HistoryFeed";
@@ -68,9 +67,8 @@ export function HistoryList(props: { session: ClientSession; root: ReferentId; c
   const retry = () => {
     for (const each of feeds()) if (each.status === "failed") each.feed.retry();
   };
-  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   useAggregates(() => scope.bodies().map((id) => ({ kind: "referent", id })));
-  const nameOf = (id: ReferentId) => (changeCount(), Referents.nameOfId(props.session, id)) ?? "セクション";
+  const nameOf = (id: ReferentId) => Referents.nameOfId(props.session, id) ?? "セクション";
   const isChosen = ({ referent, entry }: HistoryRow) => {
     const chosen = scope.chosen();
     // Not by its end, as the latest entry may still grow, such as by what is restored from it.

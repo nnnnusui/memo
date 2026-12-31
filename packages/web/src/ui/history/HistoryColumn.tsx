@@ -1,7 +1,6 @@
 import { Show, type ParentProps } from "solid-js";
 
 import type { ReferentId } from "@/core/domain/id";
-import { createChangeCount } from "@/web/fn/createChangeCount";
 import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
@@ -19,8 +18,7 @@ import { HistoryScopeContext, type HistoryScope } from "./HistoryScope";
  * both.
  */
 export function HistorySplit(props: ParentProps<{ session: ClientSession; memo: ReferentId; scope: HistoryScope }>) {
-  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
-  const name = () => (changeCount(), Referents.nameOfId(props.session, props.memo));
+  const name = () => Referents.nameOfId(props.session, props.memo);
 
   return (
     <HistoryScopeContext value={props.scope}>

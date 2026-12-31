@@ -8,9 +8,10 @@
     "build": "NODE_ENV=production vite build",
     "serve": "vite preview",
     "lint": "pnpm lint:ts && pnpm lint:oxlint",
-    "lint:ts": "tsc -b && tsc -p tsconfig.dev.json",
-    "lint:oxlint": "oxlint src e2e *.ts --deny-warnings",
-    "test:e2e": "playwright test"
+    "lint:ts": "tsc -b && tsc -p tsconfig.dev.json && tsc -p perf/tsconfig.json",
+    "lint:oxlint": "oxlint src e2e perf *.ts --deny-warnings",
+    "test:e2e": "playwright test",
+    "test:perf": "vitest run -c perf/vitest.config.ts"
   },
   "dependencies": {
     "@/core": "workspace:*",

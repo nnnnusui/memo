@@ -16,6 +16,8 @@ import type { PastBodyRequest } from "@/core/app/common/PastBodyRequest";
 import type { ServerMessage } from "@/core/app/common/Connection";
 import type { Topic } from "@/core/app/common/Topic";
 
+import { onNextFrame } from "@/web/fn/onNextFrame";
+
 import type { Server } from "./Server";
 
 /** `id` is that of the command, and `flow` that of the flow it was sent in, if any. */
@@ -33,6 +35,20 @@ export type Read = { value: unknown; origin: Origin };
 
 /** What came of a stream from the server. `events` is empty when the state came in place of them, up to `revision`. */
 export type Arrival = { stream: string; revision: number; events: readonly StoredEvent[] };
+
+/** A part of what a client shows: a stream by its name, or one of those below. */
+export type Part = string;
+
+export const Part = {
+  answer: (query: DiscoveryQuery): Part => `answer/${JSON.stringify(query)}`,
+  /** Whether the text of the piece is known, as a text never changes. */
+  piece: (id: PieceId): Part => `piece/${id}`,
+  /** The streams that the server has confirmed nothing of. */
+  own: "own",
+  subscribed: "subscribed",
+  /** What is pending, rejected or failing, and the settings of the connection. */
+  status: "status",
+} as const;
 
 export type FlowStep = { target: Target; kind: string; payload: unknown };
 
@@ -113,8 +129,11 @@ export type ClientSession = {
   setLatency: (ms: number) => void;
   /** Of the streams that are subscribed. */
   onArrival: (listener: (arrival: Arrival) => void) => () => void;
-  /** After every change of what this client shows. */
-  subscribe: (listener: () => void) => () => void;
+  /**
+   * After what this client shows changed: at once after what its user does, and on the next frame after what arrives, so
+   * that a burst is told once.
+   */
+  subscribe: (listener: (changed: ReadonlySet<Part>) => void) => () => void;
   disconnect: () => void;
 };
 
@@ -145,7 +164,7 @@ export const connectClient = (
   // The accepted commands whose events have not arrived, by ID, with the revision of the last.
   const accepted = new Map<string, { stream: string; revision: number }>();
   let rejections: readonly Rejection[] = [];
-  const listeners = new Set<() => void>();
+  const listeners = new Set<(changed: ReadonlySet<Part>) => void>();
   const arrivalListeners = new Set<(arrival: Arrival) => void>();
   const rejectionListeners = new Set<(rejection: Rejection) => void>();
   let online = true;
@@ -163,44 +182,61 @@ export const connectClient = (
   const watchesById = new Map<string, WatchEntry>();
   let nextWatch = 0;
 
+  // What changed since the listeners were told last.
+  let untold = new Set<Part>();
+  let stopWaiting: (() => void) | undefined;
   const changed = () => {
-    for (const listener of listeners) listener();
+    stopWaiting?.();
+    stopWaiting = undefined;
+    const told = untold;
+    untold = new Set();
+    for (const listener of listeners) listener(told);
   };
 
   /**
-   * Once the current task is done: retaining and releasing run in the effects of the components that show a stream,
-   * which must not write the signals they read.
+   * Joined up to the next frame, for what arrives and not for what the user does. It never runs in the current task, as
+   * retaining and releasing run in the effects of the components that show a stream, which must not write the signals
+   * they read.
    */
-  let noticeQueued = false;
   const changedSoon = () => {
-    if (noticeQueued) return;
-    noticeQueued = true;
-    queueMicrotask(() => {
-      noticeQueued = false;
-      changed();
-    });
+    stopWaiting ??= onNextFrame(changed);
   };
 
   // The streams each piece's text came from, so that forgetting a stream drops the text only it brought.
   const pieceSources = new Map<PieceId, Set<string>>();
   const notePiece = (id: PieceId, text: string, stream: string) => {
-    if (!pieces.has(id)) pieces.set(id, text);
+    if (!pieces.has(id)) {
+      pieces.set(id, text);
+      untold.add(Part.piece(id));
+    }
     const sources = pieceSources.get(id) ?? new Set<string>();
     sources.add(stream);
     pieceSources.set(id, sources);
   };
 
+  const isOwn = (replica: Replica | undefined) => replica !== undefined && replica.confirmed === undefined;
+
+  const setReplica = (stream: string, replica: Replica | undefined) => {
+    const before = replicas.get(stream);
+    if (replica) replicas.set(stream, replica);
+    else replicas.delete(stream);
+    untold.add(stream);
+    if (isOwn(before) || isOwn(replica)) untold.add(Part.own);
+    if (before?.pending.length !== replica?.pending.length) untold.add(Part.status);
+  };
+
   const forget = (stream: string) => {
-    replicas.delete(stream);
+    setReplica(stream, undefined);
     caughtUp.delete(stream);
     for (const [id, sources] of pieceSources) {
       if (!sources.delete(stream) || sources.size > 0) continue;
       pieceSources.delete(id);
       pieces.delete(id);
+      untold.add(Part.piece(id));
     }
   };
 
-  // Requests other than commands, sent in order, each after the latency, and held while offline.
+  // Requests other than commands, sent in order, all that wait at once after the latency, and held while offline.
   const requests: (() => void)[] = [];
   let requesting = false;
   const request = (send: () => void) => {
@@ -214,11 +250,16 @@ export const connectClient = (
       while (online && requests.length > 0) {
         await wait(latency);
         if (!online) break;
-        requests.shift()!();
+        for (const send of requests.splice(0)) send();
       }
     } finally {
       requesting = false;
     }
+  };
+
+  const noLongerCaughtUp = (stream: string) => {
+    untold.add(Part.subscribed);
+    if (caughtUp.delete(stream)) untold.add(stream);
   };
 
   /** Subscribes or unsubscribes, as whether `stream` is wanted now says. */
@@ -228,13 +269,13 @@ export const connectClient = (
       || lingering.has(stream);
     if (wanted && !subscribed.has(stream)) {
       subscribed.add(stream);
-      caughtUp.delete(stream);
+      noLongerCaughtUp(stream);
       // The revision is read when the request leaves, so events that arrived meanwhile are not asked for again.
       request(() => connection.subscribe([{ stream, after: replicas.get(stream)?.revision ?? 0 }]));
       changedSoon();
     } else if (!wanted && subscribed.has(stream)) {
       subscribed.delete(stream);
-      caughtUp.delete(stream);
+      noLongerCaughtUp(stream);
       request(() => connection.unsubscribe([stream]));
       changedSoon();
     }
@@ -266,7 +307,7 @@ export const connectClient = (
     for (const [id, command] of accepted) {
       const replica = replicas.get(stream);
       if (command.stream !== stream || !replica || replica.revision < command.revision) continue;
-      replicas.set(stream, Replica.confirm(replica, id));
+      setReplica(stream, Replica.confirm(replica, id));
       accepted.delete(id);
     }
   };
@@ -279,6 +320,7 @@ export const connectClient = (
         if (entry) {
           answers.set(keyOf(entry.query), message.ids);
           entry.current = true;
+          untold.add(Part.answer(entry.query));
         }
         continue;
       }
@@ -290,14 +332,14 @@ export const connectClient = (
       for (const [id, text] of Object.entries(message.pieces)) notePiece(id as PieceId, text, stream);
       const replica = replicas.get(stream) ?? Replica.empty;
       if (message.kind === "state") {
-        replicas.set(stream, Replica.adopt(replica, message));
+        setReplica(stream, Replica.adopt(replica, message));
       } else {
         for (const event of message.events) {
           if (event.kind !== "textWritten") continue;
           const { piece } = event.payload as { piece: Piece };
           notePiece(piece.id, piece.text, stream);
         }
-        replicas.set(stream, Replica.receive(aggregateOf(stream), replica, message.events));
+        setReplica(stream, Replica.receive(aggregateOf(stream), replica, message.events));
       }
       arrivals.push({
         stream,
@@ -305,11 +347,14 @@ export const connectClient = (
         events: message.kind === "state" ? [] : message.events,
       });
       confirmAccepted(stream);
-      if (subscribed.has(stream)) caughtUp.add(stream);
+      if (subscribed.has(stream)) {
+        caughtUp.add(stream);
+        untold.add(stream);
+      }
       settledPending(stream);
     }
     for (const arrival of arrivals) for (const listener of arrivalListeners) listener(arrival);
-    changed();
+    changedSoon();
   };
 
   const deliverInbox = () => {
@@ -328,22 +373,23 @@ export const connectClient = (
         // The answer travels back as well, so a rejection is known one more latency later.
         await wait(latency);
         outbox.shift();
+        untold.add(Part.status);
         // The command is no longer pending, which a view of the pending commands shows.
         const stream = streamOf(next.target);
         if (result.ok) {
           accepted.set(next.command.metadata.id, { stream, revision: result.events.at(-1)?.revision ?? 0 });
           confirmAccepted(stream);
           settledPending(stream);
-          changed();
+          changedSoon();
         }
         if (!result.ok) {
-          replicas.set(stream, Replica.reject(replicas.get(stream) ?? Replica.empty, next.command.metadata.id));
+          setReplica(stream, Replica.reject(replicas.get(stream) ?? Replica.empty, next.command.metadata.id));
           const flow = next.command.metadata.correlationId;
           const rejection = { id: next.command.metadata.id, target: next.target, command: next.command, error: result.error };
           const recorded: Rejection = flow === undefined ? rejection : { ...rejection, flow };
           rejections = [...rejections, recorded];
           settledPending(stream);
-          changed();
+          changedSoon();
           for (const listener of rejectionListeners) listener(recorded);
         }
       }
@@ -371,6 +417,7 @@ export const connectClient = (
     failing = next;
     dismissed = new Set([...nextDismissed].filter((topic) => next.has(topic)));
     failedReads = new Set([...next].filter((topic) => !dismissed.has(topic)));
+    untold.add(Part.status);
     changedSoon();
   };
 
@@ -397,7 +444,7 @@ export const connectClient = (
   /** The streams that the server has confirmed nothing of. */
   const own = (): Held[] =>
     [...replicas].flatMap(([stream, replica]) => {
-      if (replica.confirmed !== undefined) return [];
+      if (!isOwn(replica)) return [];
       const target = targetOf(stream);
       const read = readOf(target);
       return read ? [{ target, state: read.value }] : [];
@@ -406,10 +453,11 @@ export const connectClient = (
   const drop = (id: string): Rejection[] => {
     const group = flowOf(id);
     rejections = rejections.filter((rejection) => !group.includes(rejection));
+    untold.add(Part.status);
     for (const rejection of group) {
       const stream = streamOf(rejection.target);
       const replica = replicas.get(stream);
-      if (replica) replicas.set(stream, Replica.discard(replica, rejection.id));
+      if (replica) setReplica(stream, Replica.discard(replica, rejection.id));
     }
     return group;
   };
@@ -428,9 +476,10 @@ export const connectClient = (
       const { piece } = payload as { piece: Piece };
       notePiece(piece.id, piece.text, stream);
     }
-    replicas.set(stream, Replica.submit(replicas.get(stream) ?? Replica.empty, command));
+    setReplica(stream, Replica.submit(replicas.get(stream) ?? Replica.empty, command));
     sync(stream);
     outbox.push({ target, command });
+    untold.add(Part.status);
     changed();
     void pump();
     return command.metadata.id;
@@ -495,6 +544,10 @@ export const connectClient = (
         entry = created;
         watches.set(key, created);
         watchesById.set(created.id, created);
+        if (answers.has(key)) {
+          untold.add(Part.answer(query));
+          changedSoon();
+        }
         request(() => connection.watch(created.id, query));
       }
       const watched = entry;
@@ -548,8 +601,13 @@ export const connectClient = (
     retryReads: () => {
       setFailing(failing, new Set());
       connection.retry?.();
+      // Before the retry can fail, which is told anew.
+      changed();
     },
-    dismissReads: (topics) => setFailing(failing, new Set([...dismissed, ...topics])),
+    dismissReads: (topics) => {
+      setFailing(failing, new Set([...dismissed, ...topics]));
+      changed();
+    },
     pendingCount: () => [...replicas.values()].reduce((count, replica) => count + replica.pending.length, 0),
     rejections: () => rejections,
     history: (request) => ask(() => server.history(request, actor)),
@@ -557,6 +615,7 @@ export const connectClient = (
     online: () => online,
     setOnline: (next) => {
       online = next;
+      untold.add(Part.status);
       changed();
       deliverInbox();
       void pump();
@@ -565,6 +624,7 @@ export const connectClient = (
     latency: () => latency,
     setLatency: (ms) => {
       latency = ms;
+      untold.add(Part.status);
       changed();
     },
     onArrival: (listener) => {
@@ -578,6 +638,7 @@ export const connectClient = (
     disconnect: () => {
       connection.close();
       clearTimeout(transitTimer);
+      stopWaiting?.();
       for (const timer of lingering.values()) clearTimeout(timer);
       listeners.clear();
       rejectionListeners.clear();

@@ -27,7 +27,7 @@ const setup = (text: string) => {
   const chars: VisibleChar[] = VisibleText.of(inserted.placement, (id) => pieces.get(id));
   const edit = (next: string) => {
     const commands = VisibleText.diff(chars, next, PieceId.generate);
-    return { commands, text: applied(inserted.placement, pieces, commands) };
+    return { commands, text: applied(inserted.placement, pieces, commands), edited: VisibleText.edited(chars, commands) };
   };
   return { chars, edit };
 };
@@ -62,8 +62,27 @@ describe("VisibleText.diff", () => {
     expect(setup("same").edit("same").commands).toEqual([]);
   });
 
+  it("tells the characters after its commands, those kept by the references they had", () => {
+    const { chars, edit } = setup("Hello world");
+    for (const next of ["Help! world", "Hello", "", "Oh, Hello world", "a😀b", "Hello world"]) {
+      expect(edit(next).edited.map((char) => char.text).join("")).toBe(next);
+    }
+    const after = edit("Help! world").edited;
+    expect([after[0], after.at(-1)]).toEqual([chars[0], chars.at(-1)]);
+  });
+
   it("finds a character by its reference", () => {
     const { chars } = setup("abc");
     expect(VisibleText.indexOf(chars, chars[2]!.ref)).toBe(2);
+  });
+
+  it("finds the same through an index, also in a piece that another splits and parts of which are removed", () => {
+    const { chars } = setup("abcdef");
+    const other = setup("XY").chars;
+    const shown = [...chars.slice(0, 2), ...other, ...chars.slice(3)];
+    const indexOf = VisibleText.indexIn(shown);
+    const all = [...chars, ...other].map(({ ref }) => ref);
+    expect(all.map(indexOf)).toEqual([0, 1, -1, 4, 5, 6, 2, 3]);
+    expect(all.map(indexOf)).toEqual(all.map((ref) => VisibleText.indexOf(shown, ref)));
   });
 });

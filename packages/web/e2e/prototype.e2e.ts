@@ -109,6 +109,38 @@ test("the caret stays after the same character when another pane's edit arrives"
   expect(await caretOf(b.editor)).toBe(caret + 1);
 });
 
+test("a draft, the caret and a selection stay while a burst of another pane's edits arrives", async ({ page }) => {
+  const [a, b] = [pane(page, "A"), pane(page, "B")];
+  /** Has B commit each of `texts` at the start while offline, and returns what sends them all without moving the focus. */
+  const burst = async (texts: readonly string[]) => {
+    await b.toggle.click();
+    for (const text of texts) {
+      await select(b.editor, 0);
+      await page.keyboard.insertText(text);
+      await b.editor.blur();
+    }
+    return () => b.toggle.evaluate((button: HTMLElement) => button.click());
+  };
+  const [head, typed] = ["Event", "abcdefghij"];
+  const rest = (await textOf(a.editor)).slice(head.length);
+
+  const sendFirst = await burst(["い", "ろ", "は"]);
+  await select(a.editor, head.length);
+  await page.keyboard.type(typed.slice(0, 5), { delay: 50 });
+  await sendFirst();
+  await page.keyboard.type(typed.slice(5), { delay: 50 });
+  expect(await textOf(a.editor)).toContain(`${head}${typed}`);
+  await expect.poll(() => textOf(a.editor)).toBe(`はろい${head}${typed}${rest}`);
+  expect(await caretOf(a.editor)).toBe(`はろい${head}${typed}`.length);
+  await expect.poll(() => textOf(b.editor)).toBe(`はろい${head}${typed}${rest}`);
+
+  const sendSecond = await burst(["1", "2", "3"]);
+  await selectText(a.editor, typed);
+  await sendSecond();
+  await expect.poll(() => textOf(a.editor)).toBe(`321はろい${head}${typed}${rest}`);
+  expect(await page.evaluate(() => document.getSelection()!.toString())).toBe(typed);
+});
+
 test("text being composed by an IME is committed only when the composition ends", async ({ page }) => {
   const a = pane(page, "A");
   const b = pane(page, "B");

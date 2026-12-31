@@ -3,7 +3,6 @@ import { createMemo, type Accessor } from "solid-js";
 import type { TextChunkId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/model/Link";
 import type { Target } from "@/shared/core/es/runtime/Command";
-import { createChangeCount } from "@/web/fn/createChangeCount";
 import { Referents, type MarkStatus, type TextMark } from "@/web/notes/Referents";
 import { shownThrough, type ClientSession } from "@/web/sync/ClientSession";
 import type { VisibleChar } from "@/web/text/VisibleText";
@@ -25,13 +24,11 @@ const markStatusOf = (session: ClientSession, link: LinkState): MarkStatus | und
 export const useTextMarks = (
   session: ClientSession, chunk: () => TextChunkId, chars: () => readonly VisibleChar[],
 ): Accessor<readonly TextMark[]> => {
-  const changeCount = createChangeCount((listener) => session.subscribe(listener));
   // The answer has the client's own links too, pending or rejected, read through every layer.
   const linkIds = useWatch(() => ({ kind: "linksOfChunk", chunk: chunk() }));
   useAggregates(() => (linkIds() ?? []).map((id): Target => ({ kind: "link", id })));
-  const links = createMemo(() => (changeCount(), Referents.linksOf(shownThrough(session), linkIds() ?? [])));
+  const links = createMemo(() => Referents.linksOf(shownThrough(session), linkIds() ?? []));
   const marks = createMemo(() => {
-    changeCount();
     return Referents.marks(links(), chars(), (link) => markStatusOf(session, link));
   });
   // The referents of the marks are read as the marks show, so that a tooltip opens with its label.

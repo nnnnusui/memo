@@ -296,13 +296,13 @@ const openConnection = (p: {
     if (entries.has(topic)) return;
     entries.set(topic, { held: undefined, asked: undefined, waiting: [], subscribed: false, failures: 0 });
     ask(topic);
-    tellFailing();
+    if (failures >= toldAfter) tellFailing();
   };
   const remove = (topic: Topic) => {
     if (!entries.delete(topic)) return;
     wanted.set(topic, "unsubscribe");
     void requestAll();
-    tellFailing();
+    if (failing.has(topic)) tellFailing();
   };
 
   return {

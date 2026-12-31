@@ -9,8 +9,10 @@ import { VisibleText } from "@/web/text/VisibleText";
 import { memoryGuestToken } from "./GuestToken";
 import { startLocalServer } from "@/server/LocalServer";
 import { seedNote } from "./seed";
-import { connectClient, type ClientSession } from "./ClientSession";
+import { connectClient, Part, type ClientSession } from "./ClientSession";
+import type { Socket } from "./Network";
 import { signInAsGuest } from "./Server";
+import { createWorkerServer } from "./WorkerServer";
 
 /** Resolves once timers of `ms` and the promises they start have run. */
 const settle = (ms = 20) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -329,5 +331,58 @@ describe("client sessions on a local server", () => {
     c.discard(c.rejections()[0]!.id);
     expect(c.rejections().map((rejection) => rejection.flow)).toEqual([undefined]);
     c.disconnect();
+  });
+});
+
+describe("the listeners of a client session", () => {
+  it("are told once of what arrives together, with every stream of it", async () => {
+    const { chunk, a, b } = await setup();
+    const told: ReadonlySet<Part>[] = [];
+    const stream = `textChunk:${chunk}`;
+    b.setOnline(false);
+    for (const text of ["1", "2", "3"]) edit(a, chunk, `${textOf(a, chunk)}${text}`);
+    await settle();
+    b.subscribe((changed) => told.push(changed));
+    b.setOnline(true);
+    await settle();
+    expect(textOf(b, chunk)).toMatch(/123$/);
+    expect(told.filter((changed) => changed.has(stream))).toHaveLength(1);
+  });
+
+  it("are told at once of what the user does", async () => {
+    const { chunk, a } = await setup();
+    const told: ReadonlySet<Part>[] = [];
+    a.subscribe((changed) => told.push(changed));
+    edit(a, chunk, `${textOf(a, chunk)}!`);
+    expect(told).toHaveLength(1);
+    expect([...told[0]!]).toEqual(expect.arrayContaining([`textChunk:${chunk}`, Part.status]));
+  });
+});
+
+describe("a client session on a connection to the worker", () => {
+  it("asks for many streams in order, in requests of 50, and holds them while offline", async () => {
+    const sent: string[][] = [];
+    const socket: Socket = { send: () => {}, close: () => {}, onopen: null, onclose: null, onmessage: null };
+    const server = createWorkerServer({
+      fetch: async (path, init) => {
+        const { topics } = JSON.parse(init?.body as string) as { topics: string[] };
+        if (path === "/subscribe") sent.push(topics);
+        return Response.json(topics.map((topic) => ({ topic, read: { kind: "unreadable" } })));
+      },
+      open: () => socket,
+    });
+    const session = connectClient(server, Actor.user("A"));
+    socket.onopen!();
+    const streams = Array.from({ length: 120 }, (_, index) => `referent:${index}`);
+    session.setOnline(false);
+    for (const stream of streams) session.retain({ kind: "referent", id: stream.slice("referent:".length) });
+    await settle();
+    expect(sent).toEqual([]);
+
+    session.setOnline(true);
+    await settle();
+    expect(sent.map((topics) => topics.length)).toEqual([50, 50, 20]);
+    expect(sent.flat()).toEqual(streams);
+    session.disconnect();
   });
 });

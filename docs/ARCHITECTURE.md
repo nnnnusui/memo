@@ -248,6 +248,8 @@ A client session holds a replica of each stream it shows. A replica is layers: w
 
 - **Commands build on the pending state, and the screen shows the rejected ones too,** so a refused edit stays visible in its place until it is sent again or discarded.
 - **Only what is shown is read.** A component retains the streams it shows; a released one stays subscribed for a grace period, and is kept after that to be shown at once, marked as cache, when it is opened again.
+- **What arrives is told once a frame, and what the user does at once,** so that a burst from an AI agent costs few redraws and typing never waits. A failure is told anew when a retry fails, even within one frame.
+- **What shows a part of a session follows that part alone,** by having read it, so that a change costs what shows it and not everything on the screen.
 - **The commands of one operation are a flow,** which is sent again or discarded as a whole.
 - **A client finds what it missed by itself:** events carry revisions, and a gap has it read the stream again.
 - **Failures are told twice,** in the place they concern and in a toast, with the means to try again or to dismiss them. This holds for rejected operations and for reads that keep failing alike, and what the client holds stays shown and queued meanwhile. A history and a past body, which nothing else waits for, tell it in their place alone.
@@ -273,6 +275,7 @@ The build of `@/web` is a static shell that chooses its page in the browser: the
 - **The list of guides always shows, at a place of its own,** while the key at the toolbar that Ctrl+. leads into shows only as Ctrl is held by itself, since beside the text it would be too noisy all the time.
 - **The rails tell which sections the focus is in,** the nearest by its own color. Each is left of the one around it, so that the outermost line up beside the text. A rail is selected by a press but is no stop of Tab, as Ctrl+. leads to what it offers.
 - **What a tooltip or a panel needs is read while it is open.** What the client kept shows at once, and is marked while it is refreshed.
+- **The map is laid out in a worker, and drawn over several frames,** as both grow beyond what the page can do without a stutter. It keeps the last layout until the next is made.
 - **The parts in `ui` that know nothing of the project** carry no style but placement, and are composed through `as`.
 - **A look that several elements share is a component named `Style…`,** which adds its classes and nothing else, and is composed through `as` like behavior. It goes first there, so that its classes win over those of the parts after it and lose to the caller's.
 

@@ -2,7 +2,6 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 
 import type { ReferentId, WorkspaceId } from "@/core/domain/id";
 import { RelationGraph, type RelationEdge, type RelationSelection } from "@/core/domain/readModel/RelationGraph";
-import { createChangeCount } from "@/web/fn/createChangeCount";
 import { Referents } from "@/web/notes/Referents";
 import { Relations } from "@/web/notes/Relations";
 import type { ClientSession } from "@/web/sync/ClientSession";
@@ -23,7 +22,6 @@ export function RelationMapPanel(props: {
   onOpen: (referent: ReferentId) => void;
   onClose: () => void;
 }) {
-  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   const [mentions, setMentions] = createSignal(true);
   const graph = useRelationGraph(() => props.workspace, mentions);
   const [chosen, setChosen] = createSignal<readonly ReferentId[]>([]);
@@ -58,8 +56,8 @@ export function RelationMapPanel(props: {
   const people = createMemo(() => graph.referents().filter((referent) => !leftOut().includes(referent.kind)));
   const toggle = (relation: ReferentId, on: boolean) =>
     setChosen((current) => (on ? [...current, relation] : current.filter((it) => it !== relation)));
-  const label = (id: ReferentId) => (changeCount(), Referents.nameOfId(props.session, id) ?? "(missing)");
-  const edgeLabel = (edge: RelationEdge) => (changeCount(), Relations.edgeLabelOf(props.session, edge));
+  const label = (id: ReferentId) => Referents.nameOfId(props.session, id) ?? "(missing)";
+  const edgeLabel = (edge: RelationEdge) => Relations.edgeLabelOf(props.session, edge);
 
   return (
     <section class="p-3 border border-dim/40 rounded flex flex-col gap-3"

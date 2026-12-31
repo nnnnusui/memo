@@ -35,48 +35,54 @@ const fit = (positions: Map<string, Point>): Layout => {
  */
 const forceGroup = (nodes: readonly string[], edges: readonly LayoutEdge[], rounds: number): Map<string, Point> => {
   const ideal = gap.x;
-  const radius = (ideal * nodes.length) / (2 * Math.PI);
-  const at = new Map(nodes.map((key, index): [string, Point] => {
-    const angle = (2 * Math.PI * index) / nodes.length;
-    return [key, { x: radius * Math.cos(angle), y: radius * Math.sin(angle) }];
-  }));
+  const count = nodes.length;
+  const radius = (ideal * count) / (2 * Math.PI);
+  // By the index of each node, as every pair of nodes is met in every round.
+  const [xs, ys, moveXs, moveYs] = [new Float64Array(count), new Float64Array(count), new Float64Array(count), new Float64Array(count)];
+  for (let i = 0; i < count; i++) {
+    const angle = (2 * Math.PI * i) / count;
+    xs[i] = radius * Math.cos(angle);
+    ys[i] = radius * Math.sin(angle);
+  }
+  const indices = new Map(nodes.map((key, index) => [key, index]));
+  const ends = edges.map(({ from, to }) => [indices.get(from)!, indices.get(to)!] as const);
   for (let round = 0; round < rounds; round++) {
     const limit = ideal * (1 - round / rounds) + 1;
-    const moves = new Map(nodes.map((key): [string, Point] => [key, { x: 0, y: 0 }]));
-    const push = (key: string, dx: number, dy: number) => {
-      const move = moves.get(key)!;
-      move.x += dx;
-      move.y += dy;
-    };
-    for (let i = 0; i < nodes.length; i++) {
-      for (let j = i + 1; j < nodes.length; j++) {
-        const a = at.get(nodes[i]!)!;
-        const b = at.get(nodes[j]!)!;
-        const dx = a.x - b.x || 0.01;
-        const dy = a.y - b.y;
+    moveXs.fill(0);
+    moveYs.fill(0);
+    for (let i = 0; i < count; i++) {
+      const [x, y] = [xs[i]!, ys[i]!];
+      let [moveX, moveY] = [moveXs[i]!, moveYs[i]!];
+      for (let j = i + 1; j < count; j++) {
+        const dx = x - xs[j]! || 0.01;
+        const dy = y - ys[j]!;
         const strength = (ideal * ideal) / (dx * dx + dy * dy);
-        push(nodes[i]!, dx * strength, dy * strength);
-        push(nodes[j]!, -dx * strength, -dy * strength);
+        moveX += dx * strength;
+        moveY += dy * strength;
+        moveXs[j]! -= dx * strength;
+        moveYs[j]! -= dy * strength;
       }
+      moveXs[i] = moveX;
+      moveYs[i] = moveY;
     }
-    for (const { from, to } of edges) {
-      const a = at.get(from)!;
-      const b = at.get(to)!;
-      const dx = a.x - b.x;
-      const dy = a.y - b.y;
+    for (const [from, to] of ends) {
+      const dx = xs[from]! - xs[to]!;
+      const dy = ys[from]! - ys[to]!;
       const strength = Math.hypot(dx, dy) / ideal;
-      push(from, -dx * strength, -dy * strength);
-      push(to, dx * strength, dy * strength);
+      moveXs[from]! -= dx * strength;
+      moveYs[from]! -= dy * strength;
+      moveXs[to]! += dx * strength;
+      moveYs[to]! += dy * strength;
     }
-    for (const [key, move] of moves) {
-      const length = Math.hypot(move.x, move.y);
+    for (let i = 0; i < count; i++) {
+      const length = Math.hypot(moveXs[i]!, moveYs[i]!);
       if (length === 0) continue;
       const step = Math.min(length, limit) / length;
-      const point = at.get(key)!;
-      at.set(key, { x: point.x + move.x * step, y: point.y + move.y * step });
+      xs[i]! += moveXs[i]! * step;
+      ys[i]! += moveYs[i]! * step;
     }
   }
-  return at;
+  return new Map(nodes.map((key, i): [string, Point] => [key, { x: xs[i]!, y: ys[i]! }]));
 };
 
 /** The connected groups. */
@@ -91,7 +97,12 @@ const groupsOf = (nodes: readonly string[], edges: readonly LayoutEdge[]): strin
   };
   for (const { from, to } of edges) root.set(find(from), find(to));
   const groups = new Map<string, string[]>();
-  for (const key of nodes) groups.set(find(key), [...(groups.get(find(key)) ?? []), key]);
+  for (const key of nodes) {
+    const top = find(key);
+    const group = groups.get(top);
+    if (group) group.push(key);
+    else groups.set(top, [key]);
+  }
   return [...groups.values()];
 };
 
@@ -203,4 +214,11 @@ const layered = (nodes: readonly string[], edges: readonly LayerEdge[]): Layout 
   return fit(positions);
 };
 
-export const Layout = { force, layered, ranks };
+export type LayoutRequest
+  = | { kind: "force"; nodes: readonly string[]; edges: readonly LayoutEdge[] }
+    | { kind: "layered"; nodes: readonly string[]; layers: readonly LayerEdge[] };
+
+const of = (request: LayoutRequest): Layout =>
+  (request.kind === "force" ? force(request.nodes, request.edges) : layered(request.nodes, request.layers));
+
+export const Layout = { of, force, layered, ranks };
