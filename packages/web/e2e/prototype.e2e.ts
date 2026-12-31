@@ -671,6 +671,7 @@ test("an annotation shows as pending from when it is sent until the server accep
     await pending.hover();
     const tip = tooltip(page, "送信中");
     await expect(tip.getByTestId("annotation-status")).toHaveText("送信中");
+    await expect(removeButtonOf(tip)).toHaveCount(0);
     // The comment's text shows from what the pane sent, before the server has stored it.
     await expect(tip.getByTestId("referent-summary")).toHaveText("送信中のコメント");
     await expect(pending).toHaveCount(0, annotationArrives);
@@ -723,6 +724,70 @@ test("a rejected annotation shows in the text, to be sent again with its whole f
 });
 
 const openReferent = (root: Locator, label: string) => root.getByRole("button", { name: label, exact: true }).first().click();
+
+const removeButtonOf = (root: Locator) => root.getByRole("button", { name: "注釈を削除" });
+
+test("an annotation is removed from its tooltip, while the text is edited or only read, and its topic stays", async ({ page }) => {
+  const a = pane(page, "A");
+  const b = pane(page, "B");
+  await annotate(page, a.editor, "コマンド");
+  await a.panel.getByRole("button", { name: "「コマンド」を登録" }).click();
+  await expect(b.marks).toHaveCount(2, annotationArrives);
+  await expect(a.pending).toHaveText(/^pending 0/);
+
+  await a.marks.filter({ hasText: "コマンド" }).hover();
+  await removeButtonOf(tooltip(page, "コマンド")).click();
+  await expect(a.marks).toHaveCount(1);
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await expect(b.marks).toHaveCount(1, annotationArrives);
+  await expect(b.root.getByRole("button", { name: "コマンド", exact: true })).toBeVisible();
+
+  await b.editToggle.click();
+  await expect(b.editor).toHaveAttribute("contenteditable", "false");
+  await b.marks.first().hover();
+  await removeButtonOf(tooltip(page, "Event Sourcing")).click();
+  await expect(b.marks).toHaveCount(0);
+  await expect(a.marks).toHaveCount(0, annotationArrives);
+  await expectText(a.editor, seeded);
+});
+
+test("an annotation whose removal is rejected stays, told below the text, and goes once the removal is sent again", async ({ page }) => {
+  const a = pane(page, "A");
+  const b = pane(page, "B");
+  await a.settings.click();
+  await a.workspaceAccess.getByLabel("role of B").selectOption("commenter");
+  await expect(b.role).toHaveText("role commenter");
+
+  await b.marks.first().hover();
+  await removeButtonOf(tooltip(page, "Event Sourcing")).click();
+  const note = b.root.getByTestId("operation-rejected");
+  await expect(note).toContainText("「注釈の削除」が却下されました", annotationArrives);
+  await expect(b.marks).toHaveCount(1);
+  await expect(a.marks).toHaveCount(1);
+
+  await a.workspaceAccess.getByLabel("role of B").selectOption("editor");
+  await expect(b.role).toHaveText("role editor");
+  await note.getByRole("button", { name: "再送" }).click();
+  await expect(note).toHaveCount(0);
+  await expect(b.marks).toHaveCount(0);
+  await expect(a.marks).toHaveCount(0, annotationArrives);
+});
+
+test("a mention whose text is gone is removed from the detail view, once that is edited", async ({ page }) => {
+  const a = pane(page, "A");
+  await openReferent(a.root, "Event Sourcing");
+  await expect(a.detail.getByText("「Event Sourcing」")).toBeVisible();
+  await selectText(a.editor, "Event Sourcing");
+  await page.keyboard.press("Delete");
+  await a.editor.blur();
+  const mention = a.detail.getByRole("listitem").filter({ hasText: "「(表示されていない範囲)」" });
+  await expect(mention).toHaveCount(1);
+  await expect(removeButtonOf(mention)).toHaveCount(0);
+  await a.detail.getByRole("button", { name: "参照先を編集" }).click();
+  await removeButtonOf(mention).click();
+  await expect(mention).toHaveCount(0);
+  await expect(a.pending).toHaveText("pending 0");
+});
 
 test("a relation stated by an annotation opens the side panel, which defines the inverse it lacks", async ({ page }) => {
   const a = pane(page, "A");
@@ -1072,6 +1137,9 @@ test("a viewer only reads: the pane cannot be switched to editing, and no part o
   await expect(b.editor).toHaveAttribute("contenteditable", "false");
   await selectText(b.editor, "ID");
   await expect(menuOf(page)).toHaveCount(0);
+  await b.marks.first().hover();
+  await expect(tooltip(page, "Event Sourcing").getByTestId("referent-summary")).toBeVisible();
+  await expect(removeButtonOf(page.getByRole("tooltip"))).toHaveCount(0);
   await openReferent(b.root, "太郎");
   await expect(b.detail.getByTestId("editable-text").first()).toHaveAttribute("contenteditable", "false");
   await expect(b.detail.getByRole("button", { name: "参照先を編集" })).toHaveCount(0);

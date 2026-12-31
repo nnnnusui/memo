@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, type Request } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 import { signIn } from "./signIn";
 import { samplesStored, test } from "./test";
@@ -308,25 +308,20 @@ test("an entry marks what it added, removed and changed, until the marks are tur
   await expect(memo.locator("ins, del")).toHaveCount(0);
 });
 
-/** Annotates `text` as a new topic of its name. Answers the ID of the link. */
-const annotateAsTopic = async (page: Page, editor: Locator, text: string): Promise<string> => {
-  const linkOf = (request: Request) =>
-    (request.url().endsWith("/api/command") ? request.postDataJSON() as { target: { kind: string; id: string } } : undefined)?.target;
-  const sent = page.waitForRequest((request) => linkOf(request)?.kind === "link");
+/** Annotates `text` as a new topic of its name. */
+const annotateAsTopic = async (page: Page, editor: Locator, text: string) => {
   await annotate(page, editor, text);
   await page.getByRole("group", { name: "注釈" }).getByRole("button", { name: "を登録" }).click();
-  const link = linkOf(await sent)!.id;
+  await expect(editor.locator("[aria-expanded]")).toHaveText(text);
   await expect(editor.locator('[data-state="pending"]')).toHaveCount(0);
-  return link;
 };
 
-/** By a command alone, as nothing on the page does it. */
-const deleteAnnotation = async (page: Page, id: string) => {
-  const metadata = { id: crypto.randomUUID(), timestamp: Date.now() };
-  const answer = await page.request.post("/api/command", {
-    data: { target: { kind: "link", id }, command: { kind: "delete", payload: {}, metadata } },
-  });
-  expect(await answer.json()).toMatchObject({ ok: true });
+/** The only one of `editor`. Resolves once the server has answered. */
+const deleteAnnotation = async (page: Page, editor: Locator) => {
+  await editor.locator("[aria-expanded]").hover();
+  const answered = page.waitForResponse((response) => response.url().endsWith("/api/command"));
+  await page.getByRole("tooltip").getByRole("button", { name: "注釈を削除" }).click();
+  expect(await (await answered).json()).toMatchObject({ ok: true });
 };
 
 test("an entry marks the annotations that it added and removed, and tells them in words", async ({ page }) => {
@@ -334,9 +329,9 @@ test("an entry marks the annotations that it added and removed, and tells them i
   const text = memo.getByTestId("editable-text").first();
   await write(page, text, "買い物に行く");
   const written = await momentBetween(page);
-  const link = await annotateAsTopic(page, text, "買い物");
+  await annotateAsTopic(page, text, "買い物");
   const annotated = await momentBetween(page);
-  await deleteAnnotation(page, link);
+  await deleteAnnotation(page, text);
   await expect(text.locator("[aria-expanded]")).toHaveCount(0);
   const deleted = await momentBetween(page);
   const { toggle, entries } = historyOf(page);
@@ -367,7 +362,7 @@ test("what an entry removed comes back from the diff, and is offered only while 
   const memo = await newMemo(page);
   const [text, past] = [memo.getByTestId("editable-text"), memo.getByTestId("past-text")];
   await write(page, text.first(), "買い物に行く");
-  const link = await annotateAsTopic(page, text.first(), "行く");
+  await annotateAsTopic(page, text.first(), "行く");
   await memo.getByRole("button", { name: "テキストを追加", exact: true }).click();
   await write(page, text.nth(1), "牛乳");
   await memo.getByRole("button", { name: "セクションを追加", exact: true }).click();
@@ -387,7 +382,7 @@ test("what an entry removed comes back from the diff, and is offered only while 
   await page.keyboard.press("Backspace");
   await section.click({ position: { x: 3, y: 3 } });
   await page.getByRole("toolbar", { name: "セクションの操作" }).getByRole("button", { name: "セクションを外す" }).click();
-  await deleteAnnotation(page, link);
+  await deleteAnnotation(page, text.first());
   await expect(text).toHaveCount(1);
   await expect(text.locator("[aria-expanded]")).toHaveCount(0);
   await tellEntries(page, [[written, await momentBetween(page)]]);

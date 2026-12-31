@@ -22,17 +22,17 @@ Let whoever may annotate take an annotation away again. The domain and the polic
 
 1. [x] The marks of a text keep an annotation whose removal is rejected, and its tooltip has the button.
 2. [x] The button in the list of mentions.
-3. [ ] The browser tests.
+3. [x] The browser tests.
 4. [ ] The architecture, the requirements and the TODO.
 
 ## Test Cases
 
 | ID | Procedure | Expected | Result |
 | --- | --- | --- | --- |
-| T1 | In the browser, remove an annotation from its tooltip, in a pane that edits and in one that reads | It goes in both panes, and its topic stays | |
-| T2 | In the browser, remove an annotation as a user whom the server refuses | It stays shown, the refusal is told below the text, and sending it again once allowed removes it | |
-| T3 | In the browser, remove an annotated text, then the mention from the detail view | The mention tells that its range is not shown, then goes | |
-| T4 | In the browser, open the tooltip as a viewer, and of an annotation being sent | No button to remove it | |
+| T1 | In the browser, remove an annotation from its tooltip, in a pane that edits and in one that reads | It goes in both panes, and its topic stays | Pass (step 3, `prototype.e2e.ts`) |
+| T2 | In the browser, remove an annotation as a user whom the server refuses | It stays shown, the refusal is told below the text, and sending it again once allowed removes it | Pass (step 3, `prototype.e2e.ts`) |
+| T3 | In the browser, remove an annotated text, then the mention from the detail view | The mention tells that its range is not shown, then goes | Pass (step 3, `prototype.e2e.ts`) |
+| T4 | In the browser, open the tooltip as a viewer, and of an annotation being sent | No button to remove it | Pass (step 3, `prototype.e2e.ts`) |
 | T5 | `pnpm lint`, `pnpm test`, `pnpm test:storybook`, `pnpm test:e2e` | All pass | |
 
 ## Pending Checks
