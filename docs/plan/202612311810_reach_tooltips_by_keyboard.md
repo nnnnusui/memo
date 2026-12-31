@@ -24,7 +24,7 @@ Made with the user, but for the last three.
 
 ## Steps
 
-1. [ ] The text as a region, and what a region offers to Ctrl+. in the focus tree.
+1. [x] The text as a region, and what a region offers to Ctrl+. in the focus tree.
 2. [ ] The tooltip at the caret while editing.
 3. [ ] The stops of Tab and the arrow keys while reading.
 4. [ ] The architecture, the glossary, the requirements and the TODO.
@@ -33,7 +33,7 @@ Made with the user, but for the last three.
 
 | ID | Procedure | Expected | Result |
 | --- | --- | --- | --- |
-| T1 | Ask the focus tree for what is offered from inside and outside a region, and from a popover | Only the innermost region with something to open, and none from a popover | |
+| T1 | Ask the focus tree for what is offered from inside and outside a region, and from a popover | Only the innermost region with something to open, and none from a popover | Pass (step 1, `createFocusTree.spec.ts`) |
 | T2 | In the browser, hold Ctrl with the caret in, at each end of, and away from an annotation, then let go | The tooltip shows only in and at the ends, and closes | |
 | T3 | In the browser, type in an annotated text and press Ctrl+. at once, then again, then Escape | The tooltip, then the toolbar of the block, then the caret, where typing goes on | |
 | T4 | In the browser, remove an annotation by the keyboard alone | It goes, and the caret is back in the text | |

@@ -6,8 +6,8 @@ import { canEnter, partsOf } from "./partsOf";
 /**
  * Tells `tree` of the focus of the page, and moves the focus by keys:
  *
- * - Ctrl+. goes into the innermost open popover, and from inside one into the next outwards. One with nothing to focus is passed
- *   over.
+ * - Ctrl+. goes into what the region with the focus offers to open, else into the innermost open popover, and from inside
+ *   one into the next outwards. One with nothing to focus is passed over.
  * - Escape goes back to where the focus and the caret were before the popovers, and leaves the popover open. One that
  *   took the focus as it opened (`data-take-focus`) is closed by it instead.
  * - Tab from the last part of a popover, and Shift+Tab from the first, go back as Escape does.
@@ -38,12 +38,16 @@ export const listenFocus = (tree: FocusTree): (() => void) => {
   };
 
   const guideNext = (): string | undefined => {
+    const offered = tree.offered()?.guide();
+    if (offered !== undefined) return `${offered}へ`;
     const next = tree.nextPopover(canEnter);
     return next && !tree.within(next.scope) ? `${next.element.getAttribute("aria-label") ?? "開いている表示"}へ` : undefined;
   };
   const enterNext = () => {
+    const letGo = tree.offered()?.open();
     const next = tree.nextPopover(canEnter);
     if (next) partsOf(next.element)[0]?.focus();
+    letGo?.();
   };
 
   const guideEscape = (): string | undefined => {

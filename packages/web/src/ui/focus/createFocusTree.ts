@@ -11,6 +11,12 @@ export type FocusScopeKind = "region" | "container" | "popover" | "group";
 /** `parent` is what it belongs to, wherever its element is on the page. */
 export type FocusScope = { readonly kind: FocusScopeKind; readonly parent: FocusScope | undefined };
 
+/**
+ * A popover that a region opens only as it is asked for. `guide` names it, and is `undefined` while there is none.
+ * `open` has it open once it returns, and gives what lets go of it, for once the focus is in it.
+ */
+export type PopoverOffer = { guide: () => string | undefined; open: () => () => void };
+
 /** Of an element, what the tree reads. */
 type Node<E> = { readonly parentElement: E | null };
 
@@ -35,6 +41,7 @@ const regionOf = (scope: FocusScope | undefined): FocusScope | undefined => path
 export const createFocusTree = <E extends Node<E>>() => {
   /** In the order attached. */
   const elements = new Map<FocusScope, E>();
+  const offers = new Map<FocusScope, PopoverOffer>();
   // Beside the signal, as a signal gives a value just written only after the next flush.
   let now: FocusScope | undefined;
   const [current, setCurrent] = createSignal<FocusScope | undefined>(undefined, { ownedWrite: true });
@@ -76,6 +83,18 @@ export const createFocusTree = <E extends Node<E>>() => {
         setAttached((count) => count + 1);
         if (now === scope) set(undefined);
       };
+    },
+    /** Returns the release. */
+    offer: (region: FocusScope, offer: PopoverOffer) => {
+      offers.set(region, offer);
+      return () => {
+        offers.delete(region);
+      };
+    },
+    /** That of the innermost region that has the focus itself, rather than in a popover. */
+    offered: (): PopoverOffer | undefined => {
+      if (popoverNow()) return undefined;
+      return pathOf(now).map((scope) => offers.get(scope)).find((offer) => offer?.guide() !== undefined);
     },
     /** `null` when nothing has the focus. */
     moveTo: (element: E | null) => {

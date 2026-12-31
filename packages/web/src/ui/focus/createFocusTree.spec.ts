@@ -92,6 +92,24 @@ describe("createFocusTree", () => {
     expect(next()).toBe("section toolbar");
   });
 
+  it("tells what the innermost region with something to open offers, and nothing from a popover", () => {
+    const { tree, section, block, menu, text, sectionPart, moveTo } = setup();
+    const offering = (name: string | undefined) => ({ guide: () => name, open: () => () => {} });
+    const offered = () => tree.offered()?.guide();
+    tree.offer(section, offering("section's"));
+    const withdraw = tree.offer(block, offering("block's"));
+    moveTo(text);
+    expect(offered()).toBe("block's");
+    moveTo(sectionPart);
+    expect(offered()).toBe("section's");
+    moveTo(menu);
+    expect(offered()).toBeUndefined();
+    moveTo(text);
+    withdraw();
+    tree.offer(block, offering(undefined));
+    expect(offered()).toBe("section's");
+  });
+
   it("keeps what had the focus before the popovers as the origin", () => {
     const { tree, menu, blockToolbar, text, moveTo } = setup();
     moveTo(text);

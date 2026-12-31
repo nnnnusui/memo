@@ -11,6 +11,7 @@ import { bindKeys } from "@/web/ui/keyGuide";
 import { Icon } from "@/web/ui/icon";
 import { annotateIcon, editDoneIcon, editIcon } from "@/web/ui/icon/names";
 import { editToggleLabel, useEditMode } from "@/web/ui/EditScope";
+import { createFocusScope, FocusScopeProvider } from "@/web/ui/focus";
 import { Polymorphic } from "@/web/ui/render/Polymorphic";
 import type { StatusActions } from "@/web/ui/RejectionActions";
 import popIn from "@/web/ui/popIn.module.css";
@@ -93,6 +94,9 @@ export function EditableText(props: {
   const [drafting, setDrafting] = createSignal(false);
   const placeholder = () =>
     (props.placeholder !== undefined && !drafting() && props.chars.length === 0 ? props.placeholder : undefined);
+  const [region, setRegion] = createSignal<HTMLElement | undefined>(undefined, { ownedWrite: true });
+  // Of its own, so that what opens from the text comes before the toolbar of its block.
+  const scope = createFocusScope("region", region);
   const readOnly = useReadOnly();
   const mode = useEditMode();
   // Annotating changes the text's links rather than the text, so it is offered whenever the user may write.
@@ -197,6 +201,7 @@ export function EditableText(props: {
   };
 
   return (
+    <FocusScopeProvider scope={scope}>
     <BubbleMenu>
       <Polymorphic
         class={cn(
@@ -207,7 +212,10 @@ export function EditableText(props: {
           "data-[placeholder]:before:pointer-events-none",
         )}
         as={[StyleTextBox, BubbleMenu.Target, "div"]}
-        ref={(it: HTMLElement) => (element = it)}
+        ref={(it: HTMLElement) => {
+          element = it;
+          setRegion(() => it);
+        }}
         contenteditable={readOnly() ? "false" : "plaintext-only"}
         data-read-only={readOnly() ? "" : undefined}
         spellcheck={false}
@@ -287,5 +295,6 @@ export function EditableText(props: {
       </BubbleMenu.Content>
       </Show>
     </BubbleMenu>
+    </FocusScopeProvider>
   );
 }
