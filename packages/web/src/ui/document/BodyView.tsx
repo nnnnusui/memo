@@ -2,7 +2,6 @@ import { createContext, createMemo, For, Match, onSettled, Show, Switch, useCont
 
 import type { Block, DocumentState } from "@/core/domain/model/Document";
 import { Details, type BlockId, type DocumentId, type ReferentId, type TextChunkId } from "@/core/domain/id";
-import { cn } from "@/web/fn/cn";
 import { ReadOnly, useReadOnly } from "@/web/fn/context/ReadOnly";
 import { createChangeCount } from "@/web/fn/createChangeCount";
 import { Annotate } from "@/web/notes/Annotate";
@@ -19,14 +18,17 @@ import { useHistoryScope } from "../history/HistoryScope";
 import { PastBodyView } from "../history/PastBodyView";
 import { blockLevelKey } from "../levelColumns";
 import { BlockToolbar } from "./BlockToolbar";
-import { blockRowClass, headingDepth, railedClass, repeatedSection, textBlockClass } from "./BodyLayout";
+import { headingDepth, repeatedSection } from "./BodyLayout";
 import { BodyGrid, Railed } from "./Rails";
 import { StyleRef } from "@/core/domain/model/Vocabulary";
 import { HistoryToggle } from "../history/HistoryList";
 import { IconButton } from "../IconButton";
 import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 import { RovingFocus } from "../rovingFocus";
+import { StyleBlockRow } from "../style/StyleBlockRow";
 import { StyleFocusedGroup } from "../style/StyleFocusedGroup";
+import { StyleRailed } from "../style/StyleRailed";
+import { StyleTextBlock } from "../style/StyleTextBlock";
 import { addSectionIcon, addTextIcon, headingIcon, takeOutIcon } from "../icon/names";
 
 type BlockProps = {
@@ -189,7 +191,7 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
     props.operation.send([Annotate.removeBlock(props.document, props.block.id)]);
   };
   return (
-    <BlockToolbar class={cn(textBlockClass, "relative")}
+    <BlockToolbar as={StyleTextBlock}
       data-level-key={compared.level()}
       enabled={!readOnly()}
       data-block-style={props.block.style && StyleRef.key(props.block.style)}
@@ -266,7 +268,8 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
     return props.session.view({ kind: "referent", id: props.block.referent }) as { deleted: boolean } | undefined;
   });
   return (
-    <BlockToolbar class={cn(railedClass, "cursor-pointer")}
+    <BlockToolbar class="cursor-pointer"
+      as={StyleRailed}
       data-level-key={compared.level()}
       enabled
       focusable="press"
@@ -275,7 +278,7 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
       actions={<EmbedActions {...props} history={history.has(props.block.referent)} onHistory={() => history.toggle(props.block.referent)} />}
     >
       <Railed shown change={compared.change()}>
-        <section class={blockRowClass}
+        <StyleBlockRow as="section"
           aria-label={(changeCount(), Referents.nameOfId(props.session, props.block.referent)) ?? "セクション"}
         >
           <Switch>
@@ -300,7 +303,7 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
               </div>
             </Match>
           </Switch>
-        </section>
+        </StyleBlockRow>
       </Railed>
     </BlockToolbar>
   );

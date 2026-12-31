@@ -203,9 +203,6 @@ const LineMarkView = (p: { mark: LineMark }) => (
 
 const noActions: StatusActions = { resend: () => {}, discard: () => {}, describe: () => "" };
 
-/** Of what holds the runs, edited or not, so that a text keeps its place whichever draws it. */
-export const textBoxClass = "min-h-12 p-2 leading-relaxed whitespace-pre-wrap";
-
 /** `onDrawn` is called once the runs are in the DOM, which is later than rendering them. */
 export const TextRuns = (p: {
   shown: Shown;

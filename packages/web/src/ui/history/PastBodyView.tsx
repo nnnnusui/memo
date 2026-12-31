@@ -7,7 +7,6 @@ import type { LinkState } from "@/core/domain/model/Link";
 import { StyleRef } from "@/core/domain/model/Vocabulary";
 import { BlockDiff, type BlockChange } from "@/core/domain/readModel/BlockDiff";
 import type { PastBody } from "@/core/domain/readModel/PastBody";
-import { cn } from "@/web/fn/cn";
 import { useReadOnly } from "@/web/fn/context/ReadOnly";
 import { createChangeCount } from "@/web/fn/createChangeCount";
 import { syncLogger } from "@/web/logger";
@@ -22,9 +21,14 @@ import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 
 import { BlockToolbar } from "../document/BlockToolbar";
 import { blockLevelKey } from "../levelColumns";
-import { blockRowClass, headingDepth, railedClass, repeatedSection, textBlockClass } from "../document/BodyLayout";
+import { headingDepth, repeatedSection } from "../document/BodyLayout";
+import type { PolymorphicAs } from "../render/Polymorphic";
+import { StyleBlockRow } from "../style/StyleBlockRow";
+import { StyleRailed } from "../style/StyleRailed";
+import { StyleTextBlock } from "../style/StyleTextBlock";
+import { StyleTextBox } from "../style/StyleTextBox";
 import { BodyGrid, Railed } from "../document/Rails";
-import { noStatus, textBoxClass, TextRuns, type RemovedActions } from "../editable/TextRuns";
+import { noStatus, TextRuns, type RemovedActions } from "../editable/TextRuns";
 import { OperationNote, useOperation, type Operation } from "../operation";
 import { ReferentTip } from "../ReferentTip";
 import { useAggregate, useAggregates } from "../subscription";
@@ -186,7 +190,7 @@ const RailLabel = (props: { row: Row }) => (
 type PartProps = PastProps & { row: Row; operation: Operation };
 
 /** What can be restored offers it while the block is selected, as a section does its own actions. */
-const PastBlock = (props: ParentProps<{ part: PartProps; class: string }> & Record<`data-${string}`, string | number | undefined>) => {
+const PastBlock = (props: ParentProps<{ part: PartProps; as: PolymorphicAs }> & Record<`data-${string}`, string | number | undefined>) => {
   const changeCount = createChangeCount((listener) => props.part.session.subscribe(listener));
   const readOnly = useReadOnly();
   const comparison = useComparison();
@@ -198,9 +202,9 @@ const PastBlock = (props: ParentProps<{ part: PartProps; class: string }> & Reco
   });
   const restorable = () => steps().length > 0;
   return (
-    <BlockToolbar {...omit(props, "part", "class", "children")}
+    <BlockToolbar {...omit(props, "part", "children")}
       data-level-key={comparison ? blockLevelKey(props.part.row.block.id) : undefined}
-      class={cn(props.class, restorableClass)}
+      class={restorableClass}
       data-restorable={restorable() ? "" : undefined}
       enabled={restorable()}
       focusable={restorable() ? "tab" : undefined}
@@ -256,7 +260,7 @@ const PastText = (props: PartProps & { block: Extract<Block, { kind: "text" }> }
   );
   useAggregates(() => props.row.marks.map(({ referent }) => (referent ? { kind: "referent", id: referent } : undefined)));
   return (
-    <PastBlock class={cn(textBlockClass, "relative")}
+    <PastBlock as={StyleTextBlock}
       part={props}
       data-heading={StyleRef.is(props.block.style, "heading") ? "" : undefined}
       data-depth={headingDepth(props.depth)}
@@ -264,13 +268,13 @@ const PastText = (props: PartProps & { block: Extract<Block, { kind: "text" }> }
     >
       <Show when={props.row.text} fallback={<p class="col-start-2 text-sm text-dim">このテキストは表示できません</p>}>
         {(text) => (
-          <div class={cn("col-start-2", textBoxClass)}>
+          <StyleTextBox class="col-start-2">
             <TextRuns
               shown={{ chars: props.row.chars, marks: props.row.marks, status: props.row.diff ?? noStatus, lineStyles: text().lineStyles, levelOf: comparison ? (line) => props.row.lines?.get(line) : undefined }}
               tip={(own) => <ReferentTip session={props.session} chunk={props.block.chunk} marks={own()} note={noteOf} onOpen={props.onOpen} />}
               removedActions={removedActions}
             />
-          </div>
+          </StyleTextBox>
         )}
       </Show>
     </PastBlock>
@@ -288,11 +292,11 @@ const PastSection = (props: PartProps & { parent: ReferentId }) => {
   const name = createMemo(() => (changeCount(), Referents.nameOfId(props.session, props.referent)) ?? "セクション");
   const toggle = () => history.toggle(props.referent);
   return (
-    <PastBlock class={railedClass}
+    <PastBlock as={StyleRailed}
       part={{ ...props, referent: props.parent }}
       data-testid="past-section"
     >
-      <section class={blockRowClass}
+      <StyleBlockRow as="section"
         aria-label={name()}
       >
         <Switch>
@@ -300,7 +304,7 @@ const PastSection = (props: PartProps & { parent: ReferentId }) => {
             <p class="col-start-2 text-sm text-dim">{repeatedSection}</p>
           </Match>
           <Match when={history.has(props.referent)}>
-            <div class={blockRowClass}>
+            <StyleBlockRow>
               <IconButton class="justify-self-end col-start-2"
                 as={[StyleIconButton, Button]}
                 icon={hideIcon}
@@ -309,7 +313,7 @@ const PastSection = (props: PartProps & { parent: ReferentId }) => {
                 onApply={toggle}
               />
               <PastBlocks {...props} depth={props.depth + 1} />
-            </div>
+            </StyleBlockRow>
           </Match>
           <Match when={true}>
             <button class="col-start-2 min-w-0 p-2 bg-dim/10 hover:bg-dim/20 rounded text-left text-sm"
@@ -322,7 +326,7 @@ const PastSection = (props: PartProps & { parent: ReferentId }) => {
             </button>
           </Match>
         </Switch>
-      </section>
+      </StyleBlockRow>
     </PastBlock>
   );
 };

@@ -3,7 +3,8 @@ import { expect } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 
 import { sampleShown } from "./sampleShown";
-import { textBoxClass, TextRuns, type Shown } from "./TextRuns";
+import { TextRuns, type Shown } from "./TextRuns";
+import { StyleTextBox } from "../style/StyleTextBox";
 
 const removals: readonly { name: string; shown: Shown }[] = [
   { name: "削除する前", shown: sampleShown.settled },
@@ -24,7 +25,7 @@ export const Removals: StoryObj = {
         {({ name, shown }) => (
           <>
             <dt class="text-sm text-dim">{name}</dt>
-            <dd class={textBoxClass}><TextRuns shown={shown} tip={() => null} /></dd>
+            <StyleTextBox as="dd"><TextRuns shown={shown} tip={() => null} /></StyleTextBox>
           </>
         )}
       </For>

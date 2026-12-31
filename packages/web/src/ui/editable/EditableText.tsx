@@ -14,10 +14,11 @@ import { editToggleLabel, useEditMode } from "@/web/ui/EditScope";
 import { Polymorphic } from "@/web/ui/render/Polymorphic";
 import type { StatusActions } from "@/web/ui/RejectionActions";
 import { StyleSelectionToolbar } from "@/web/ui/style/StyleSelectionToolbar";
+import { StyleTextBox } from "@/web/ui/style/StyleTextBox";
 import { StyleSelectionToolbarButton } from "@/web/ui/style/StyleSelectionToolbarButton";
 
 import { DomText, type TextSelectionOffsets } from "./domText";
-import { noLineStyles, noStatus, textBoxClass, TextRuns, type Shown, type ShownStatus } from "./TextRuns";
+import { noLineStyles, noStatus, TextRuns, type Shown, type ShownStatus } from "./TextRuns";
 
 /** Of a pause in typing. */
 const idleCommitMs = 700;
@@ -207,14 +208,13 @@ export function EditableText(props: {
     <BubbleMenu>
       <Polymorphic
         class={cn(
-          textBoxClass,
           "bg-base/60 data-[read-only]:bg-transparent rounded outline-none focus:ring-1 focus:ring-link/60",
           // Laid over the empty text, so that the caret stays at its start.
           "relative data-[placeholder]:before:absolute data-[placeholder]:before:inset-x-2 data-[placeholder]:before:top-2",
           "data-[placeholder]:before:content-[attr(data-placeholder)] data-[placeholder]:before:text-dim/60",
           "data-[placeholder]:before:pointer-events-none",
         )}
-        as={[BubbleMenu.Target, "div"]}
+        as={[StyleTextBox, BubbleMenu.Target, "div"]}
         ref={(it: HTMLElement) => (element = it)}
         contenteditable={readOnly() ? "false" : "plaintext-only"}
         data-read-only={readOnly() ? "" : undefined}

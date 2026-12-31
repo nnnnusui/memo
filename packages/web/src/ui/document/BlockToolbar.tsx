@@ -5,6 +5,7 @@ import { placeAboveBefore, placeAboveStart, withEdges } from "@/web/fn/place";
 import { createFocusScope, FocusScopeProvider, useFocusTree } from "@/web/ui/focus";
 import { NextKeyHint } from "@/web/ui/NextKeyHint";
 import { Popover, type Placer } from "@/web/ui/popover";
+import { Polymorphic, PolymorphicAs } from "@/web/ui/render/Polymorphic";
 import { RovingFocus } from "@/web/ui/rovingFocus";
 import { StyleToolbar } from "@/web/ui/style/StyleToolbar";
 
@@ -31,6 +32,7 @@ export const BlockToolbar = (p: ParentProps<{
   focusable?: "press" | "tab" | undefined;
   /** Whether it is a section, which holds blocks. */
   section?: boolean;
+  as?: PolymorphicAs;
   class?: string;
 }> & Record<`data-${string}`, string | number | undefined>) => {
   const [anchor, setAnchor] = createSignal<HTMLElement | undefined>(undefined, { ownedWrite: true });
@@ -52,13 +54,14 @@ export const BlockToolbar = (p: ParentProps<{
           if (!opened) setDismissed(true);
         }}
       >
-        <div {...dataProps()}
+        <Polymorphic {...dataProps()}
+          as={PolymorphicAs.flatten("div", p.as)}
           ref={(element: HTMLElement) => setAnchor(() => element)}
           class={p.class}
           tabindex={p.focusable && (p.focusable === "tab" ? 0 : -1)}
         >
           {p.children}
-        </div>
+        </Polymorphic>
         <RovingFocus class="data-[outer]:pointer-events-none data-[outer]:opacity-0"
           as={[StyleToolbar, Popover.Content]}
           data-outer={p.section && focus.container() !== scope ? "" : undefined}

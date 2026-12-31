@@ -6,12 +6,13 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { BlockToolbar } from "./document/BlockToolbar";
 import { EditableText } from "./editable/EditableText";
 import { sampleShown } from "./editable/sampleShown";
-import { textBoxClass, TextRuns } from "./editable/TextRuns";
+import { TextRuns } from "./editable/TextRuns";
 import { createFocusTree, FocusTreeContext } from "./focus";
 import { RestoreButton } from "./history/RestoreButton";
 import { addSectionIcon, addTextIcon, headingIcon } from "./icon/names";
 import { EditMode } from "./EditScope";
 import { IconButton } from "./IconButton";
+import { StyleTextBox } from "./style/StyleTextBox";
 import { StyleIconButton } from "./style/StyleIconButton";
 import type { Operation } from "./operation";
 import { KeyGuideContext } from "./keyGuide";
@@ -33,7 +34,7 @@ const popovers: readonly { name: string; view: () => JSX.Element }[] = [
   {
     name: "差分で削除されたテキスト",
     view: () => (
-      <div class={textBoxClass}>
+      <StyleTextBox>
         <TextRuns shown={sampleShown.removedOfDiff}
           tip={() => null}
           removedActions={{
@@ -41,7 +42,7 @@ const popovers: readonly { name: string; view: () => JSX.Element }[] = [
             content: () => <RestoreButton steps={[]} operation={noOperation} label="テキストを元に戻す" />,
           }}
         />
-      </div>
+      </StyleTextBox>
     ),
   },
   {
@@ -52,13 +53,13 @@ const popovers: readonly { name: string; view: () => JSX.Element }[] = [
         focusable="tab"
         actions={<RestoreButton steps={[]} operation={noOperation} label="ブロックを元に戻す" />}
       >
-        <p class={textBoxClass}>{sentence}</p>
+        <StyleTextBox as="p">{sentence}</StyleTextBox>
       </BlockToolbar>
     ),
   },
   {
     name: "却下された編集",
-    view: () => <div class={textBoxClass}><TextRuns shown={sampleShown.rejectedRemoval} tip={() => null} /></div>,
+    view: () => <StyleTextBox><TextRuns shown={sampleShown.rejectedRemoval} tip={() => null} /></StyleTextBox>,
   },
   {
     name: "ブロックの構造",
@@ -88,18 +89,18 @@ const popovers: readonly { name: string; view: () => JSX.Element }[] = [
           </>
         )}
       >
-        <p class={textBoxClass}>{sentence}</p>
+        <StyleTextBox as="p">{sentence}</StyleTextBox>
       </BlockToolbar>
     ),
   },
   {
     name: "説明",
     view: () => (
-      <p class={textBoxClass}>
+      <StyleTextBox as="p">
         朝は
         <TextTip tip="雲がほとんどない天気">晴れ</TextTip>
         ていた。
-      </p>
+      </StyleTextBox>
     ),
   },
 ];
@@ -158,7 +159,7 @@ export const NextKey: StoryObj = {
           enabled
           actions={<RestoreButton steps={[]} operation={noOperation} label="ブロックを元に戻す" />}
         >
-          <p class={textBoxClass}>{sentence}</p>
+          <StyleTextBox as="p">{sentence}</StyleTextBox>
         </BlockToolbar>
       </Focused>
       </KeyGuideContext>
