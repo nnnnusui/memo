@@ -87,4 +87,17 @@ const diff = (base: readonly VisibleChar[], next: string, newPieceId: () => Piec
   return commands;
 };
 
-export const VisibleText = { of, indexOf, indexIn, diff };
+/** What `base` shows after the commands that `diff` made of it, before anything else changes it. */
+const edited = (base: readonly VisibleChar[], commands: readonly EditCommand[]): VisibleChar[] =>
+  commands.reduce<VisibleChar[]>((chars, command) => {
+    if (command.kind === "removeRange") {
+      const { from, to } = command.payload;
+      return [...chars.slice(0, indexOf(chars, from)), ...chars.slice(indexOf(chars, to) + 1)];
+    }
+    const { piece, after } = command.payload;
+    const at = after === null ? 0 : indexOf(chars, after) + 1;
+    const written = Array.from(piece.text, (text, offset) => ({ text, ref: { piece: piece.id, offset } }));
+    return [...chars.slice(0, at), ...written, ...chars.slice(at)];
+  }, [...base]);
+
+export const VisibleText = { of, indexOf, indexIn, diff, edited };

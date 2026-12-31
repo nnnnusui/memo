@@ -34,9 +34,9 @@ const carry = (
   after: readonly VisibleChar[],
 ): TextSelectionOffsets => {
   const one = (offset: number) => {
+    if (offset === 0) return 0;
     const anchor = before[offset - 1];
-    if (!anchor) return 0;
-    const found = VisibleText.indexOf(after, anchor.ref);
+    const found = anchor ? VisibleText.indexOf(after, anchor.ref) : -1;
     return found === -1 ? Math.min(offset, after.length) : found + 1;
   };
   return { anchor: one(selection.anchor), focus: one(selection.focus) };
@@ -51,7 +51,7 @@ const carry = (
  * - What only a status shows, and the mark of a line, are not part of the text.
  * - `tip` is built once per span and given the marks as they change, so that a tooltip keeps its state while the text
  *   around it updates.
- * - `onEdit` gets the characters that the draft started from and the new text.
+ * - `onEdit` gets the characters that the draft started from and the new text, and returns those of the new text.
  * - The browser's own undo is off, as it would replay edits on rebuilt nodes.
  * - The toolbar shows whenever the user of the nearest `EditMode` may write, also while the text is read-only.
  */
@@ -65,7 +65,7 @@ export function EditableText(props: {
   lineStyles?: Readonly<Record<string, LineStyle>> | undefined;
   levelOf?: Shown["levelOf"];
   tip: (marks: Accessor<readonly TextMark[]>) => JSX.Element;
-  onEdit: (base: readonly VisibleChar[], next: string) => void;
+  onEdit: (base: readonly VisibleChar[], next: string) => readonly VisibleChar[];
   onAnnotate: (from: VisibleChar, to: VisibleChar) => void;
   /**
    * Called when Backspace is pressed, not held, in the empty text, after the draft is committed. A space or a line
@@ -79,8 +79,8 @@ export function EditableText(props: {
   let drawn: readonly VisibleChar[] | undefined;
   /** The characters that the draft started from; `null` while the draft is clean. */
   let base: readonly VisibleChar[] | null = null;
-  /** Whether the element still holds a committed draft, which the next sync replaces by the model's text. */
-  let committed = false;
+  /** Of a committed draft that the element still holds, which the next sync replaces by the model's text. */
+  let committed: readonly VisibleChar[] | undefined;
   /** A selection to annotate once the draft it was made in is committed and the model has its characters. */
   let pendingAnnotation: { start: number; end: number } | undefined;
   let composing = false;
@@ -123,10 +123,8 @@ export function EditableText(props: {
         setShown(next);
         return;
       }
-      // A committed draft is the text the model now has, so its offsets stay; otherwise the selection follows the
-      // characters it was after.
-      const restore = selection && !committed ? carry(selection, before ?? [], chars) : selection;
-      committed = false;
+      const restore = selection && carry(selection, committed ?? before ?? [], chars);
+      committed = undefined;
       setShown(next);
       const target = element;
       // Drawing anew removes only what was drawn, not what the browser added.
@@ -152,8 +150,7 @@ export function EditableText(props: {
     if (!element || base === null || composing) return;
     const from = base;
     base = null;
-    committed = true;
-    props.onEdit(from, DomText.readText(element));
+    committed = props.onEdit(from, DomText.readText(element));
     setDrafting(false);
     // Rebuilds the element even when this commit changed nothing, and shows what arrived meanwhile.
     setResync((n) => n + 1);

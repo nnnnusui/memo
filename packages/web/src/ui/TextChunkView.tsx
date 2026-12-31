@@ -89,9 +89,9 @@ export function TextChunkView(props: {
   };
 
   const edit = (base: readonly VisibleChar[], next: string) => {
-    for (const command of VisibleText.diff(base, next, PieceId.generate)) {
-      props.session.submit({ kind: "textChunk", id: props.chunk }, command.kind, command.payload);
-    }
+    const commands = VisibleText.diff(base, next, PieceId.generate);
+    for (const command of commands) props.session.submit({ kind: "textChunk", id: props.chunk }, command.kind, command.payload);
+    return VisibleText.edited(base, commands);
   };
 
   const select = (from: VisibleChar, to: VisibleChar) => {

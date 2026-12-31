@@ -27,7 +27,7 @@ const popovers: readonly { name: string; view: () => JSX.Element }[] = [
     name: "選択範囲",
     view: () => (
       <EditMode label="詳細" writable initial>
-        <EditableText {...sampleShown.settled} status={undefined} tip={() => null} onEdit={() => {}} onAnnotate={() => {}} />
+        <EditableText {...sampleShown.settled} status={undefined} tip={() => null} onEdit={(base) => base} onAnnotate={() => {}} />
       </EditMode>
     ),
   },
