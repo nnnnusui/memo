@@ -26,7 +26,7 @@ Made with the user, but for the last three.
 
 1. [x] The text as a region, and what a region offers to Ctrl+. in the focus tree.
 2. [x] The tooltip at the caret while editing.
-3. [ ] The stops of Tab and the arrow keys while reading.
+3. [x] The stops of Tab and the arrow keys while reading.
 4. [ ] The architecture, the glossary, the requirements and the TODO.
 
 ## Test Cases
@@ -38,7 +38,7 @@ Made with the user, but for the last three.
 | T3 | In the browser, type in an annotated text and press Ctrl+. at once, then again, then Escape | The tooltip, then the toolbar of the block, then the caret, where typing goes on | Pass (step 2, `notebook.e2e.ts`) |
 | T4 | In the browser, remove an annotation by the keyboard alone | It goes, and the caret is back in the text | Pass (step 2, `notebook.e2e.ts`) |
 | T5 | In the browser, reach the actions on a rejected edit by Ctrl+. | They have the focus, and discard the edit | Pass (step 2, `prototype.e2e.ts`) |
-| T6 | In the browser, read a memo and press Tab, the arrow keys, Ctrl+. and Escape | The texts are stops, the annotations are chosen in order and stay at the last, and the focus goes in and back | |
+| T6 | In the browser, read a memo and press Tab, the arrow keys, Ctrl+. and Escape | The texts are stops, the annotations are chosen in order and stay at the last, and the focus goes in and back | Pass (step 3, `notebook.e2e.ts`) |
 | T7 | `pnpm lint`, `pnpm test`, `pnpm test:storybook`, `pnpm test:e2e` | All pass | |
 
 ## Pending Checks

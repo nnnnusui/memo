@@ -21,7 +21,7 @@ import { StyleTextBox } from "@/web/ui/style/StyleTextBox";
 import { StyleSelectionToolbarButton } from "@/web/ui/style/StyleSelectionToolbarButton";
 
 import { DomText, type TextSelectionOffsets } from "./domText";
-import { tipAtCaret } from "./tipsIn";
+import { tipAtCaret, tipsIn, tipToward } from "./tipsIn";
 import { noLineStyles, noStatus, TextRuns, type Shown, type ShownStatus } from "./TextRuns";
 
 /** Of a pause in typing. */
@@ -56,6 +56,7 @@ const carry = (
  *   around it updates.
  * - `onEdit` gets the characters that the draft started from and the new text, and returns those of the new text.
  * - The browser's own undo is off, as it would replay edits on rebuilt nodes.
+ * - While it is only read it is a stop of Tab, and the arrow keys choose among its tooltips in place of a caret.
  * - The toolbar shows whenever the user of the nearest `EditMode` may write, also while the text is read-only.
  */
 export function EditableText(props: {
@@ -195,8 +196,10 @@ export function EditableText(props: {
     const removable = () => props.onBackspaceEmpty && !composing && !readOnly() && DomText.readText(target) === "";
     const mayExtend = () => {
       const selection = document.getSelection();
-      return mayAnnotate() && shown().chars.length > 0 && selection?.isCollapsed === true && target.contains(selection.anchorNode);
+      return !readOnly() && mayAnnotate() && shown().chars.length > 0 && selection?.isCollapsed === true && target.contains(selection.anchorNode);
     };
+    // With characters selected the arrow keys are the browser's.
+    const mayChoose = () => readOnly() && document.getSelection()?.isCollapsed !== false && tipsIn(target).length > 0;
     return bindKeys(target, [
       { trigger: "クリック", guide: () => (readOnly() || document.activeElement === target ? undefined : "編集する") },
       { trigger: "Enter", guide: () => (readOnly() ? undefined : "改行") },
@@ -210,10 +213,25 @@ export function EditableText(props: {
           props.onBackspaceEmpty?.();
         },
       },
+      {
+        trigger: "←→",
+        keys: ["ArrowLeft", "ArrowRight"],
+        guide: () => (mayChoose() ? "注釈を選ぶ" : undefined),
+        run: ({ key }) => {
+          const next = tipToward(target, summoned(), key === "ArrowRight" ? 1 : -1);
+          setSummoned(() => next);
+          next?.scrollIntoView({ block: "nearest" });
+        },
+      },
+      { trigger: "Esc", guide: () => (readOnly() && summoned() ? "注釈の表示を閉じる" : undefined) },
     ]);
   });
 
-  createEffect(() => keyGuide?.ctrlHeld() === true, (held) => (held ? summonAtCaret() : dismiss()));
+  createEffect(() => keyGuide?.ctrlHeld() === true, (held) => {
+    if (held) summonAtCaret();
+    else if (!readOnly()) dismiss();
+  });
+  createEffect(() => [readOnly(), focus.holds(scope)], dismiss);
 
   onSettled(() => focus.offer(scope, {
     guide: () => {
@@ -241,7 +259,7 @@ export function EditableText(props: {
     <BubbleMenu>
       <Polymorphic
         class={cn(
-          "bg-base/60 data-[read-only]:bg-transparent rounded outline-none focus:ring-1 focus:ring-link/60",
+          "bg-base/60 data-[read-only]:bg-transparent rounded outline-none focus-visible:ring-1 focus-visible:ring-link/60",
           // Laid over the empty text, so that the caret stays at its start.
           "relative data-[placeholder]:before:absolute data-[placeholder]:before:inset-x-2 data-[placeholder]:before:top-2",
           "data-[placeholder]:before:content-[attr(data-placeholder)] data-[placeholder]:before:text-dim/60",
@@ -252,6 +270,7 @@ export function EditableText(props: {
           element = it;
           setRegion(() => it);
         }}
+        tabindex={readOnly() && props.chars.length > 0 ? 0 : undefined}
         contenteditable={readOnly() ? "false" : "plaintext-only"}
         data-read-only={readOnly() ? "" : undefined}
         spellcheck={false}

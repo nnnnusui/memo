@@ -1,6 +1,7 @@
 import { tipAttribute, tipOfAttribute } from "@/web/ui/SummonedTip";
 
 import { DomText } from "./domText";
+import { stepFrom } from "./stepFrom";
 
 /** In the order of the text. */
 const partsOf = (text: HTMLElement): HTMLElement[] => [...text.querySelectorAll<HTMLElement>(`[${tipAttribute}]`)];
@@ -42,4 +43,23 @@ export const tipAtCaret = (text: HTMLElement): HTMLElement | undefined => {
   const caret = DomText.offsetOf(text, node, offset);
   if (after && DomText.offsetOf(text, after, 0) === caret) return firstOf(parts, after);
   return before && DomText.offsetOf(text, before, before.childNodes.length) === caret ? firstOf(parts, before) : undefined;
+};
+
+/** What of the window shows `element`, past what scrolls or clips it. */
+const viewOf = (element: HTMLElement): { top: number; bottom: number } => {
+  let view = { top: 0, bottom: window.innerHeight };
+  for (let each = element.parentElement; each; each = each.parentElement) {
+    if (getComputedStyle(each).overflowY === "visible") continue;
+    const { top, bottom } = each.getBoundingClientRect();
+    view = { top: Math.max(view.top, top), bottom: Math.min(view.bottom, bottom) };
+  }
+  return view;
+};
+
+/** Of `tipsIn`, the next one from `current`, or one in view without it. */
+export const tipToward = (text: HTMLElement, current: HTMLElement | undefined, by: 1 | -1): HTMLElement | undefined => {
+  const tips = tipsIn(text);
+  const at = current ? tips.indexOf(current) : -1;
+  const next = stepFrom(at === -1 ? undefined : at, by, tips.map((tip) => tip.getBoundingClientRect()), viewOf(text));
+  return next === undefined ? undefined : tips[next];
 };

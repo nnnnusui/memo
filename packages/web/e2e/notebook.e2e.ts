@@ -593,3 +593,41 @@ test("an annotation is removed by the keyboard alone, which leaves the caret in 
   await page.keyboard.type("!");
   await expectText(n.editor, /^Event! Sourcing/);
 });
+
+test("while a memo is read, Tab goes from text to text, and the arrow keys along the annotations of one", async ({ page }) => {
+  const n = notebook(page);
+  await annotate(page, n.editor, "コマンド");
+  await n.panel.getByRole("button", { name: "「コマンド」を登録" }).click();
+  await expect(n.editor.locator("[aria-expanded]")).toHaveCount(2);
+  await expect(n.editor.locator('[data-state="pending"]')).toHaveCount(0);
+  await page.getByRole("button", { name: "メモ帳の編集を終える" }).click();
+  await expect(n.editor).toHaveAttribute("contenteditable", "false");
+
+  await n.title.focus();
+  await page.keyboard.press("Tab");
+  await expect(n.editor).toBeFocused();
+  await expect(tipOf(page)).toHaveCount(0);
+  const chosen = n.editor.locator("[data-summoned]");
+  for (const [key, text] of [["ArrowRight", "Event Sourcing"], ["ArrowRight", "コマンド"], ["ArrowRight", "コマンド"], ["ArrowLeft", "Event Sourcing"]] as const) {
+    await page.keyboard.press(key);
+    await expect(chosen).toHaveText(text);
+    await expect(tipOf(page)).toHaveCount(1);
+    await expect(tipOf(page)).toContainText(text);
+  }
+  await expect(guidesOf(page).filter({ hasText: "注釈" })).toHaveText(["Ctrl.注釈の表示へ", "Esc注釈の表示を閉じる", "←→注釈を選ぶ"]);
+
+  await page.keyboard.press("Control+.");
+  await expect(tipOf(page).locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(n.editor).toBeFocused();
+  await expect(chosen).toHaveText("Event Sourcing");
+  await page.keyboard.press("Escape");
+  await expect(tipOf(page)).toHaveCount(0);
+  await expect(n.editor).toBeFocused();
+
+  await page.keyboard.press("ArrowRight");
+  await expect(tipOf(page)).toHaveCount(1);
+  await page.keyboard.press("Shift+Tab");
+  await expect(n.title).toBeFocused();
+  await expect(tipOf(page)).toHaveCount(0);
+});
