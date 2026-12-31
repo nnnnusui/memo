@@ -34,7 +34,7 @@ copies of one look become one.
 | ID | Procedure | Expected | Result |
 | --- | --- | --- | --- |
 | 1 | Run the unit tests, the stories and the browser tests | All pass | Passed: 540, 4 and 87 (steps 1 to 4) |
-| 2 | Compare the classes of every element of the pages opened by the browser tests, before and after | Only the classes named in the decisions differ | Passed: of 270, 6 were merged into others (steps 1 to 4) |
+| 2 | Compare the classes of every element of the pages opened by the browser tests, before and after | Only the classes named in the decisions differ | Passed: of 270, 5 are gone and 1 is new, all from the merged copies (steps 1 to 4) |
 
 ## Pending Checks
 
