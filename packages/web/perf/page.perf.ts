@@ -23,7 +23,7 @@ afterAll(async () => {
 /** In milliseconds. What takes longer is told as `gaveUp`, and ends what is measured on that page. */
 const patience = 30_000;
 
-const small: Size = { referents: 30, relations: 0, commits: 20, length: 1000, annotations: 10 };
+const small: Size = { referents: 30, relations: 0, sections: 0, commits: 20, length: 1000, annotations: 10, sittings: 10 };
 
 /** What the main thread was at work, in milliseconds. */
 const busyOf = async (devtools: CDPSession): Promise<number> => {
@@ -96,6 +96,12 @@ const history = {
   "show a past body with its diff": (page: Page) => page.evaluate(() => window.measured.chooseEntry(1)),
 };
 
+const longHistory = {
+  "open the history": history["open the history"],
+  "read the whole history": (page: Page) => page.evaluate(() => window.measured.readWholeHistory()),
+  "show a past body with its diff": history["show a past body with its diff"],
+};
+
 const map = { "open the relation map": (page: Page) => page.evaluate(() => window.measured.press("関係性マップ")) };
 
 const topic = { "open a topic": (page: Page) => page.evaluate(() => window.measured.openTopic()) };
@@ -115,6 +121,11 @@ const cases: readonly (readonly [Partial<Size>, Parameters<typeof measure>[1]])[
   [{ commits: 1000, length: 50_000 }, { ...elsewhere, ...typing, ...history }],
   [{ commits: 200, length: 10_000, annotations: 300 }, { ...elsewhere, ...typing, ...history }],
   [{ commits: 200, length: 10_000, annotations: 1000 }, { ...elsewhere, ...typing }],
+  [{ sections: 30 }, { ...elsewhere, ...typing, ...history }],
+  [{ sections: 100 }, { ...elsewhere, ...typing, ...history }],
+  [{ sections: 300 }, { ...elsewhere, ...typing, ...history }],
+  [{ commits: 300, sittings: 300 }, longHistory],
+  [{ commits: 1000, sittings: 1000 }, longHistory],
   [{ referents: 50, relations: 100 }, { ...topic, ...map }],
   [{ referents: 200, relations: 400 }, { ...topic, ...map }],
   [{ referents: 1000, relations: 2000 }, map],

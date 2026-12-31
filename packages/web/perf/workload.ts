@@ -92,6 +92,16 @@ export const spanOf = (chunk: TextChunkId, piece: Piece, start: number, end: num
 export const newMemo = (workspace: WorkspaceId): { memo: ReferentId; document: DocumentId; chunk: TextChunkId; steps: Step[] } =>
   Annotate.newMemo(workspace, { title: "大きなメモ" });
 
+/** `count` sections at the start of `document`, each with a heading and a text of about 100 characters. */
+export const sectionsOf = (document: DocumentId, count: number): Step[] =>
+  Array.from({ length: count }, (_, index) => {
+    const { heading, chunk, steps } = Annotate.newSection(document, null, true);
+    const write = (to: TextChunkId, text: string): Step => ({
+      target: { kind: "textChunk", id: to }, kind: "writeText", payload: { piece: { id: PieceId.generate(), text }, after: null },
+    });
+    return [...steps, ...(heading ? [write(heading, `節 ${index}`)] : []), write(chunk, textOf(100))];
+  }).flat();
+
 const removedLength = 2;
 
 /**

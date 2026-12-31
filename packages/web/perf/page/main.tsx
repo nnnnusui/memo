@@ -15,10 +15,13 @@ import { SubscriptionProvider } from "@/web/ui/subscription";
 import { ToastProvider } from "@/web/ui/toast/Toasts";
 
 import { createMemoryWorker, owner, type MemoryWorker } from "../memoryWorker";
-import { agentRewrite, annotating, entangle, newMemo, newWorkspace, randomFrom, topicsOf, writing } from "../workload";
+import { agentRewrite, annotating, entangle, newMemo, newWorkspace, randomFrom, sectionsOf, topicsOf, writing } from "../workload";
 import "./page.css";
 
-export type Size = { referents: number; relations: number; commits: number; length: number; annotations: number };
+/** `sittings`, an hour apart, are what the text is written in, each an entry of its history. */
+export type Size = {
+  referents: number; relations: number; sections: number; commits: number; length: number; annotations: number; sittings: number;
+};
 
 /**
  * In milliseconds: `settled` until the page last changed or asked for something, the `longest` task, and `blocked`, the
@@ -59,9 +62,6 @@ const watchActivity = (worker: MemoryWorker) => {
 
 const hour = 3_600_000;
 
-/** How many sittings, an hour apart, the text is written in, each an entry of its history. */
-const sittings = 10;
-
 type Opened = { workspace: WorkspaceId; memo: ReferentId; document: DocumentId; chunk: TextChunkId; pieces: Piece[] };
 
 const createMeasured = () => {
@@ -74,8 +74,9 @@ const createMeasured = () => {
     const { workspace, step } = newWorkspace();
     const { topics, chains } = topicsOf(workspace, size.referents);
     const { memo, document, chunk, steps } = newMemo(workspace);
+    const { sittings } = size;
     const began = Date.now() - (sittings + 2) * hour;
-    await worker.run([step, ...steps, ...chains.flat()], owner, began);
+    await worker.run([step, ...steps, ...chains.flat(), ...sectionsOf(document, size.sections)], owner, began);
     if (size.relations > 0) {
       const graph = entangle({ random, workspace, topics, relations: 5, edges: size.relations, mentions: size.relations });
       await worker.run([...graph.before.flat(), ...graph.chains.flat()], owner, began);
@@ -117,6 +118,18 @@ const createMeasured = () => {
     document.querySelector<HTMLElement>("nav section[aria-label=トピック] li button")!.click();
   });
 
+  /** Page by page, to the first entry. The button for more is not there while a page is read. */
+  const readWholeHistory = () => watching(async () => {
+    for (let missing = 0; missing < 50; missing++) {
+      const button = document.querySelector<HTMLElement>("section[aria-label=履歴] [aria-label=以前の履歴を表示]");
+      if (button) {
+        button.click();
+        missing = 0;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+  });
+
   const chooseEntry = (index: number) => watching(() => {
     document.querySelectorAll<HTMLElement>("section[aria-label=履歴] ol button")[index]!.click();
   });
@@ -147,7 +160,7 @@ const createMeasured = () => {
   };
 
   return {
-    store, open, press, openTopic, chooseEntry, writeElsewhere, renameElsewhere, agent, watching,
+    store, open, press, openTopic, readWholeHistory, chooseEntry, writeElsewhere, renameElsewhere, agent, watching,
     elements: () => document.querySelectorAll("*").length,
   };
 };
