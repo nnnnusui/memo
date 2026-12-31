@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
-import { annotate, expectText, menuOf, selectText } from "./text";
+import { annotate, expectText, menuOf, select, selectText } from "./text";
 import { samplesStored, test } from "./test";
 import { signIn } from "./signIn";
 
@@ -531,4 +531,65 @@ test("the end of a text scrolls clear of the list of guides", async ({ page }) =
   const bottomOf = async () => (await n.memo.boundingBox().then((box) => box!.y + box!.height));
   const list = await page.getByRole("region", { name: "操作ガイド" }).boundingBox();
   await expect.poll(bottomOf).toBeLessThanOrEqual(Math.max(list!.y, 200) + 1);
+});
+
+const tipOf = (page: Page) => page.getByRole("tooltip", { name: "注釈の表示" });
+
+test("holding Ctrl with the caret in or at an end of an annotation shows its tooltip until Ctrl is let go", async ({ page }) => {
+  const n = notebook(page);
+  await n.editor.click();
+  // The annotation is 「Event Sourcing」 at the start of the text.
+  for (const at of [0, 3, 14]) {
+    await select(n.editor, at);
+    await page.keyboard.down("Control");
+    await expect(tipOf(page)).toBeVisible();
+    await expect(tipOf(page).getByTestId("next-key-hint")).toBeVisible();
+    await expect(n.editor).toBeFocused();
+    await page.keyboard.up("Control");
+    await expect(tipOf(page)).toHaveCount(0);
+  }
+  await select(n.editor, 15);
+  await page.keyboard.down("Control");
+  await expect(page.getByRole("toolbar", { name: "ブロックの操作" }).getByTestId("next-key-hint")).toBeVisible();
+  await expect(tipOf(page)).toHaveCount(0);
+  await page.keyboard.up("Control");
+});
+
+test("Ctrl+. leads from an annotated text just typed in into its tooltip, then on to the block, and Escape back to the caret", async ({ page }) => {
+  const n = notebook(page);
+  await n.editor.click();
+  await select(n.editor, 5);
+  await expect(guidesOf(page).first()).toHaveText("Ctrl.注釈の表示へ");
+  await page.keyboard.type("s");
+  await page.keyboard.press("Control+.");
+  await expect(tipOf(page).locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(n.editor).toBeFocused();
+  await expect(tipOf(page)).toHaveCount(0);
+  await page.keyboard.type("!");
+  await expectText(n.editor, /^Events! Sourcing/);
+
+  await page.keyboard.press("Control+.");
+  await expect(tipOf(page).locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Control+.");
+  await expect(page.getByRole("toolbar", { name: "ブロックの操作" })).toBeFocused();
+  await expect(tipOf(page)).toHaveCount(0);
+});
+
+test("an annotation is removed by the keyboard alone, which leaves the caret in the text", async ({ page }) => {
+  const n = notebook(page);
+  await n.editor.click();
+  await select(n.editor, 5);
+  await page.keyboard.press("Control+.");
+  const remove = tipOf(page).getByRole("button", { name: "注釈を削除" });
+  await expect(tipOf(page).locator(":focus")).toHaveCount(1);
+  for (let count = 0; count < 5 && !(await remove.evaluate((element) => element === document.activeElement)); count++) {
+    await page.keyboard.press("Tab");
+  }
+  await expect(remove).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(n.editor.locator("[aria-expanded]")).toHaveCount(0);
+  await expect(n.editor).toBeFocused();
+  await page.keyboard.type("!");
+  await expectText(n.editor, /^Event! Sourcing/);
 });

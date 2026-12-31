@@ -619,7 +619,14 @@ test("a rejected write stays in the text, to be discarded or sent again once it 
     return [box.width - 2 - retry.width - discard.width, box.height - 2 - retry.height].map((gap) => Math.abs(Math.round(gap)));
   };
   await expect.poll(gaps).toEqual([0, 0]);
-  await toolbar.getByRole("button", { name: "取り消し" }).click();
+  await page.mouse.move(0, 0);
+  await expect(toolbar).toHaveCount(0);
+  await b.editor.focus();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("Control+.");
+  await expect(toolbar).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
   await expect(rejected).toHaveCount(0);
 
   await typeAtEnd(page, b.editor, "？");

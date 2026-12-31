@@ -25,7 +25,7 @@ Made with the user, but for the last three.
 ## Steps
 
 1. [x] The text as a region, and what a region offers to Ctrl+. in the focus tree.
-2. [ ] The tooltip at the caret while editing.
+2. [x] The tooltip at the caret while editing.
 3. [ ] The stops of Tab and the arrow keys while reading.
 4. [ ] The architecture, the glossary, the requirements and the TODO.
 
@@ -34,10 +34,10 @@ Made with the user, but for the last three.
 | ID | Procedure | Expected | Result |
 | --- | --- | --- | --- |
 | T1 | Ask the focus tree for what is offered from inside and outside a region, and from a popover | Only the innermost region with something to open, and none from a popover | Pass (step 1, `createFocusTree.spec.ts`) |
-| T2 | In the browser, hold Ctrl with the caret in, at each end of, and away from an annotation, then let go | The tooltip shows only in and at the ends, and closes | |
-| T3 | In the browser, type in an annotated text and press Ctrl+. at once, then again, then Escape | The tooltip, then the toolbar of the block, then the caret, where typing goes on | |
-| T4 | In the browser, remove an annotation by the keyboard alone | It goes, and the caret is back in the text | |
-| T5 | In the browser, reach the actions on a rejected edit by Ctrl+. | They have the focus, and discard the edit | |
+| T2 | In the browser, hold Ctrl with the caret in, at each end of, and away from an annotation, then let go | The tooltip shows only in and at the ends, and closes | Pass (step 2, `notebook.e2e.ts`) |
+| T3 | In the browser, type in an annotated text and press Ctrl+. at once, then again, then Escape | The tooltip, then the toolbar of the block, then the caret, where typing goes on | Pass (step 2, `notebook.e2e.ts`) |
+| T4 | In the browser, remove an annotation by the keyboard alone | It goes, and the caret is back in the text | Pass (step 2, `notebook.e2e.ts`) |
+| T5 | In the browser, reach the actions on a rejected edit by Ctrl+. | They have the focus, and discard the edit | Pass (step 2, `prototype.e2e.ts`) |
 | T6 | In the browser, read a memo and press Tab, the arrow keys, Ctrl+. and Escape | The texts are stops, the annotations are chosen in order and stay at the last, and the focus goes in and back | |
 | T7 | `pnpm lint`, `pnpm test`, `pnpm test:storybook`, `pnpm test:e2e` | All pass | |
 
