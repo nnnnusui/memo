@@ -13,10 +13,13 @@ import { annotateIcon, editDoneIcon, editIcon } from "@/web/ui/icon/names";
 import { editToggleLabel, useEditMode } from "@/web/ui/EditScope";
 import { Polymorphic } from "@/web/ui/render/Polymorphic";
 import type { StatusActions } from "@/web/ui/RejectionActions";
-import { selectionToolbarButtonClass, selectionToolbarClass } from "@/web/ui/toolbarClass";
+import popIn from "@/web/ui/popIn.module.css";
+import { StyleFocusedGroup } from "@/web/ui/style/StyleFocusedGroup";
+import { StyleTextBox } from "@/web/ui/style/StyleTextBox";
+import { StyleSelectionToolbarButton } from "@/web/ui/style/StyleSelectionToolbarButton";
 
 import { DomText, type TextSelectionOffsets } from "./domText";
-import { noLineStyles, noStatus, textBoxClass, TextRuns, type Shown, type ShownStatus } from "./TextRuns";
+import { noLineStyles, noStatus, TextRuns, type Shown, type ShownStatus } from "./TextRuns";
 
 /** Of a pause in typing. */
 const idleCommitMs = 700;
@@ -206,14 +209,13 @@ export function EditableText(props: {
     <BubbleMenu>
       <Polymorphic
         class={cn(
-          textBoxClass,
           "bg-base/60 data-[read-only]:bg-transparent rounded outline-none focus:ring-1 focus:ring-link/60",
           // Laid over the empty text, so that the caret stays at its start.
           "relative data-[placeholder]:before:absolute data-[placeholder]:before:inset-x-2 data-[placeholder]:before:top-2",
           "data-[placeholder]:before:content-[attr(data-placeholder)] data-[placeholder]:before:text-dim/60",
           "data-[placeholder]:before:pointer-events-none",
         )}
-        as={[BubbleMenu.Target, "div"]}
+        as={[StyleTextBox, BubbleMenu.Target, "div"]}
         ref={(it: HTMLElement) => (element = it)}
         contenteditable={readOnly() ? "false" : "plaintext-only"}
         data-read-only={readOnly() ? "" : undefined}
@@ -251,10 +253,19 @@ export function EditableText(props: {
         onBlur={commit}
       />
       <Show when={mayAnnotate()}>
-      <BubbleMenu.Content class={selectionToolbarClass}
+      <BubbleMenu.Content
+        class={cn(
+          // Inverted colors and a short pop-in have it noticed when it appears over the text.
+          "bg-main shadow-lg shadow-black/50 rounded-lg",
+          popIn.popIn,
+          "flex items-center gap-0.5",
+          "text-[var(--color-base)]",
+          "data-[side=bottom]:[--pop-in-from:-4px]",
+        )}
+        as={StyleFocusedGroup}
         aria-label="選択範囲の操作"
       >
-        <BubbleMenu.Item class={selectionToolbarButtonClass}
+        <BubbleMenu.Item as={StyleSelectionToolbarButton}
           value="annotate"
           aria-label="注釈を付ける"
           title="注釈を付ける"
@@ -268,7 +279,7 @@ export function EditableText(props: {
         </BubbleMenu.Item>
         <Show when={mode?.writable() ? mode : undefined}>
           {(current) => (
-            <BubbleMenu.Item class={selectionToolbarButtonClass}
+            <BubbleMenu.Item as={StyleSelectionToolbarButton}
               value="edit"
               aria-label={editToggleLabel(current())}
               title={current().editing() ? "編集を終える" : "編集する"}

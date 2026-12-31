@@ -18,7 +18,8 @@ import { HistorySplit } from "../history/HistoryColumn";
 import { HistoryToggle } from "../history/HistoryList";
 import { createHistoryScope } from "../history/HistoryScope";
 import { IconButton } from "../IconButton";
-import { iconButtonClass } from "../iconButtonClass";
+import { Button } from "@/web/ui/Button";
+import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 import { OperationNote, useOperation } from "../operation";
 import { ReferentDetail } from "../ReferentDetail";
 import { RelationFocusProvider, useRelationFocus } from "../relation/RelationFocus";
@@ -99,7 +100,7 @@ export function NotebookView(props: { session: ClientSession; workspace: Workspa
             </div>
             <EditToggle class="p-1 text-base/none" />
             <div class="flex items-center gap-1">
-              <IconButton class={iconButtonClass}
+              <IconButton as={[StyleIconButton, Button]}
                 icon={relationMapIcon}
                 label="関係性マップ"
                 aria-expanded={side()?.kind === "map" ? "true" : "false"}
@@ -132,8 +133,8 @@ export function NotebookView(props: { session: ClientSession; workspace: Workspa
                   <>
                     <div class="flex items-center gap-2">
                       <h2 class="font-bold text-sm text-dim">メモ</h2>
-                      <IconButton class={cn(iconButtonClass, "ml-auto")}
-                        as={ButtonMutation}
+                      <IconButton class="ml-auto"
+                        as={[StyleIconButton, ButtonMutation]}
                         icon={addMemoIcon}
                         label="新しいメモ"
                         onApply={addMemo}

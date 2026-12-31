@@ -11,8 +11,8 @@ import { ButtonMutation } from "@/web/ui/ButtonMutation";
 import { OperationNote, useOperation } from "../operation";
 import type { RelationGraphReader } from "./useRelationGraph";
 import { RelationPicker, resolveChoice, type RelationChoice } from "./RelationPicker";
+import { StyleLinkButton } from "@/web/ui/style/StyleLinkButton";
 
-const button = "rounded border border-link/60 px-2 py-0.5 text-sm text-link hover:bg-link/10 disabled:opacity-50";
 
 /** `compact` shows only the form for the inverse, for one that is not defined. */
 export function RelationProperties(props: {
@@ -68,7 +68,7 @@ export function RelationProperties(props: {
           <span class="text-xs text-dim">「{label(props.relation)}」の逆関係を定める</span>
           <RelationPicker relations={props.graph.relations()} value={inverse()} onChange={setInverse} label="逆関係" />
           <div class="flex flex-wrap gap-1">
-            <ButtonMutation class={button}
+            <ButtonMutation as={StyleLinkButton}
               disabled={inverse() === undefined}
               onApply={() => {
                 const choice = inverse();
@@ -77,7 +77,7 @@ export function RelationProperties(props: {
             >
               逆関係にする
             </ButtonMutation>
-            <ButtonMutation class={button}
+            <ButtonMutation as={StyleLinkButton}
               onApply={() => defineInverse({ kind: "existing", id: props.relation, label: label(props.relation) })}
             >
               対称な関係にする
@@ -96,7 +96,7 @@ export function RelationProperties(props: {
             exclude={[props.relation]}
           />
           <div>
-            <ButtonMutation class={button}
+            <ButtonMutation as={StyleLinkButton}
               disabled={broader() === undefined}
               onApply={() => {
                 const choice = broader();

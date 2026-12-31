@@ -274,6 +274,7 @@ The build of `@/web` is a static shell that chooses its page in the browser: the
 - **The rails tell which sections the focus is in,** the nearest by its own color. Each is left of the one around it, so that the outermost line up beside the text. A rail is selected by a press but is no stop of Tab, as Ctrl+. leads to what it offers.
 - **What a tooltip or a panel needs is read while it is open.** What the client kept shows at once, and is marked while it is refreshed.
 - **The parts in `ui` that know nothing of the project** carry no style but placement, and are composed through `as`.
+- **A look that several elements share is a component named `Style…`,** which adds its classes and nothing else, and is composed through `as` like behavior. It goes first there, so that its classes win over those of the parts after it and lose to the caller's.
 
 ## Deployment
 

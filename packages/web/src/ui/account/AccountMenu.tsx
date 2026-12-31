@@ -5,11 +5,11 @@ import { describeBrowser } from "@/web/sync/describeBrowser";
 
 import { HeaderMenu } from "./HeaderMenu";
 import { IconButton } from "../IconButton";
-import { iconButtonClass } from "../iconButtonClass";
+import { Button } from "@/web/ui/Button";
+import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 import { copyIcon } from "../icon/names";
+import { StyleDimButton } from "@/web/ui/style/StyleDimButton";
 
-const button = "self-center px-2 py-0.5 border border-dim/40 rounded text-sm text-dim hover:text-main whitespace-nowrap";
-const wide = "self-start px-2 py-0.5 border border-dim/40 rounded text-sm text-dim hover:text-main whitespace-nowrap";
 
 const dateOf = (time: number) => new Date(time).toLocaleDateString("ja-JP");
 
@@ -25,7 +25,7 @@ export function AccountMenu(props: { account: Account; user: User; onSignOut: ()
               <code class="select-all text-xs"
                 data-testid="user-id"
               >{props.user.id}</code>
-              <IconButton class={iconButtonClass}
+              <IconButton as={[StyleIconButton, Button]}
                 icon={copyIcon}
                 label="コピー"
                 onApply={() => void navigator.clipboard.writeText(props.user.id)}
@@ -33,10 +33,10 @@ export function AccountMenu(props: { account: Account; user: User; onSignOut: ()
             </div>
           </section>
           <Sessions account={props.account} />
-          <button class={wide}
+          <StyleDimButton class="self-start whitespace-nowrap"
             type="button"
             onClick={() => props.onSignOut()}
-          >サインアウト</button>
+          >サインアウト</StyleDimButton>
         </div>
       )}
     </HeaderMenu>
@@ -64,20 +64,20 @@ function Sessions(props: { account: Account }) {
                 {session.current ? "この端末" : `最終利用 ${dateOf(session.used)}`}
               </span>
               <Show when={!session.current}>
-                <button class={button}
+                <StyleDimButton class="self-center whitespace-nowrap"
                   type="button"
                   onClick={() => end([session.id])}
-                >サインアウトさせる</button>
+                >サインアウトさせる</StyleDimButton>
               </Show>
             </li>
           )}
         </For>
       </ul>
       <Show when={others().length > 1}>
-        <button class={wide}
+        <StyleDimButton class="self-start whitespace-nowrap"
           type="button"
           onClick={() => end(others())}
-        >ほかの端末をすべてサインアウトさせる</button>
+        >ほかの端末をすべてサインアウトさせる</StyleDimButton>
       </Show>
     </section>
   );

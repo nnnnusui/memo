@@ -64,26 +64,11 @@ const itemsOf = ({ chars, marks, status, lineStyles, levelOf }: Shown): Item[] =
   return items;
 };
 
-const rejectedWriteClass = "text-accent line-through decoration-dim";
-const rejectedRemovalClass = "text-dim line-through decoration-accent";
-const markClass = [
-  "rounded-sm bg-link/20 underline decoration-link underline-offset-4",
-  "data-[state=pending]:bg-link/10 data-[state=pending]:decoration-dotted",
-  "data-[state=rejected]:bg-accent/15 data-[state=rejected]:decoration-accent data-[state=rejected]:decoration-wavy",
-  "data-[state=added]:bg-added/25 data-[state=added]:decoration-added",
-  "data-[state=changed]:bg-added/25 data-[state=changed]:decoration-added data-[state=changed]:decoration-dashed",
-  "data-[state=removed]:bg-accent/15 data-[state=removed]:decoration-accent data-[state=removed]:decoration-dashed",
-].join(" ");
-
 const markStateOf = (marks: readonly TextMark[]): "rejected" | "pending" | AnnotationChange | undefined => {
   if (marks.some((mark) => mark.status?.kind === "rejected")) return "rejected";
   if (marks.some((mark) => mark.status?.kind === "pending")) return "pending";
   return (["removed", "added", "changed"] as const).find((change) => marks.some((mark) => mark.change === change));
 };
-const pendingClass = [
-  "data-[status=pending]:opacity-60 data-[status=pending]:underline data-[status=pending]:decoration-dotted",
-  "data-[status=pending]:decoration-dim data-[status=pending]:underline-offset-4",
-].join(" ");
 
 const Rejected = (p: ParentProps<{
   rejection: RejectedEdit;
@@ -127,7 +112,13 @@ const RunText = (p: { text: string; status: RunStatus | undefined; level: string
         >{changed()}</del>
       </Match>
       <Match when={true}>
-        <span class={cn(levelClass, pendingClass)}
+        <span
+          class={cn(
+            levelClass,
+            "data-[status=pending]:opacity-60",
+            "data-[status=pending]:underline data-[status=pending]:decoration-dotted",
+            "data-[status=pending]:decoration-dim data-[status=pending]:underline-offset-4",
+          )}
           data-level-key={p.level}
           data-status={p.status?.kind === "pending" ? "pending" : undefined}
         >{p.text}</span>
@@ -163,7 +154,7 @@ const StatusOnlyView = (p: { item: StatusOnly | RemovedText; actions: StatusActi
     >
       {(write) => (
         <span {...attributes} class="select-none">
-          <Rejected class={rejectedWriteClass}
+          <Rejected class="text-accent line-through decoration-dim"
             rejection={write().rejection}
             actions={p.actions}
             status="rejectedWrite"
@@ -202,9 +193,6 @@ const LineMarkView = (p: { mark: LineMark }) => (
 );
 
 const noActions: StatusActions = { resend: () => {}, discard: () => {}, describe: () => "" };
-
-/** Of what holds the runs, edited or not, so that a text keeps its place whichever draws it. */
-export const textBoxClass = "min-h-12 p-2 leading-relaxed whitespace-pre-wrap";
 
 /** `onDrawn` is called once the runs are in the DOM, which is later than rendering them. */
 export const TextRuns = (p: {
@@ -253,7 +241,7 @@ export const TextRuns = (p: {
                   </Match>
                   <Match when={rejection()}>
                     {(rejected) => (
-                      <Rejected class={rejectedRemovalClass}
+                      <Rejected class="text-dim line-through decoration-accent"
                         marked={marked()}
                         rejection={rejected()}
                         actions={actions()}
@@ -265,7 +253,16 @@ export const TextRuns = (p: {
                     )}
                   </Match>
                   <Match when={marked()}>
-                    <TextTip class={markClass}
+                    <TextTip
+                      class={cn(
+                        "bg-link/20 data-[state=added]:bg-added/25 data-[state=changed]:bg-added/25",
+                        "data-[state=pending]:bg-link/10 data-[state=rejected]:bg-accent/15 data-[state=removed]:bg-accent/15",
+                        "rounded-sm",
+                        "underline data-[state=changed]:decoration-dashed data-[state=pending]:decoration-dotted",
+                        "data-[state=rejected]:decoration-wavy data-[state=removed]:decoration-dashed decoration-link",
+                        "data-[state=added]:decoration-added data-[state=changed]:decoration-added",
+                        "data-[state=rejected]:decoration-accent data-[state=removed]:decoration-accent underline-offset-4",
+                      )}
                       state={markStateOf(run().marks)}
                       tip={p.tip(() => run().marks)}
                       pinnable={false}

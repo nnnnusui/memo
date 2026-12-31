@@ -18,7 +18,7 @@ type RovingFocusContextValue = {
 /** `null` outside a group. */
 export const RovingFocusContext = createContext<RovingFocusContextValue | null>(null);
 
-export const Root = <As extends PolymorphicAs = "div">(p: PolymorphicProps<As, ParentProps<{
+export const Root = <const As extends PolymorphicAs = "div">(p: PolymorphicProps<As, ParentProps<{
   orientation?: "horizontal" | "vertical";
 }>>) => {
   const wrappedProps = omit(p, "as", "orientation");

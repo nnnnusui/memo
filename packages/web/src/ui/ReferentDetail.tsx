@@ -29,10 +29,11 @@ import { HistoryList, HistoryToggle } from "./history/HistoryList";
 import { createHistoryScope, HistoryScopeContext } from "./history/HistoryScope";
 import { useAggregate, useAggregates, useDetails, useWatch } from "./subscription";
 import { LinkKind, ReferentKind } from "@/core/domain/model/Vocabulary";
-import { cn } from "@/web/fn/cn";
 import { IconButton } from "./IconButton";
-import { iconButtonClass } from "./iconButtonClass";
+import { Button } from "@/web/ui/Button";
+import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 import { addIcon, closeIcon, showBesideIcon } from "./icon/names";
+import { StyleLinkButton } from "@/web/ui/style/StyleLinkButton";
 
 const Mention = (props: { session: ClientSession; link: LinkState }) => {
   const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
@@ -120,8 +121,7 @@ const AddRelation = (props: {
       <Show when={relation()}>
         <ReferentSearch referents={others()} label="関係の相手を検索">
           {(object) => (
-            <IconButton class={iconButtonClass}
-              as={ButtonMutation}
+            <IconButton as={[StyleIconButton, ButtonMutation]}
               icon={addIcon}
               label="追加"
               onApply={() => add(object.id)}
@@ -152,11 +152,11 @@ const Promote = (props: { session: ClientSession; referent: ReferentState }) => 
   const operation = useOperation(props.session);
   const send = (step: Step) => operation.send([step]);
   const readOnly = useReadOnly();
-  const button = "px-2 py-0.5 border border-link/60 rounded text-xs text-link hover:bg-link/10 disabled:opacity-50";
   return (
     <>
       <Show when={!readOnly() && props.referent.kind === ReferentKind.comment}>
-        <ButtonMutation class={button}
+        <ButtonMutation class="text-xs"
+          as={StyleLinkButton}
           disabled={workspace() === undefined}
           title="ワークスペースのトピックとして扱えるようにする"
           onApply={() => {
@@ -168,7 +168,8 @@ const Promote = (props: { session: ClientSession; referent: ReferentState }) => 
         </ButtonMutation>
       </Show>
       <Show when={!readOnly() && props.referent.kind === ReferentKind.topic && !isRelation(props.referent)}>
-        <ButtonMutation class={button}
+        <ButtonMutation class="text-xs"
+          as={StyleLinkButton}
           title="関係のラベルとしても使えるようにする"
           onApply={() => send(Annotate.markAsRelation(props.referent.id))}
         >
@@ -263,7 +264,8 @@ function DetailBody(props: {
                 data-testid="referent-kind"
               >{kindLabel(current())}</span>
               <Promote session={props.session} referent={current()} />
-              <IconButton class={cn(iconButtonClass, "ml-auto")}
+              <IconButton class="ml-auto"
+                as={[StyleIconButton, Button]}
                 icon={closeIcon}
                 label="閉じる"
                 onApply={() => props.onClose()}
@@ -312,7 +314,7 @@ function DetailBody(props: {
         <section>
           <div class="mb-1 flex items-center gap-2">
             <h4 class="font-bold text-sm text-dim">関係</h4>
-            <IconButton class={iconButtonClass}
+            <IconButton as={[StyleIconButton, Button]}
               icon={showBesideIcon}
               label="横に表示"
               onApply={() => focus.focus(props.referent)}

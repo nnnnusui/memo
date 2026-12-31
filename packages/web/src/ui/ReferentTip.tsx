@@ -25,7 +25,8 @@ import { mayWrite, useRole } from "./role";
 import { useAggregates, useDetails } from "./subscription";
 import { ReferentKind } from "@/core/domain/model/Vocabulary";
 import { IconButton } from "./IconButton";
-import { iconButtonClass } from "./iconButtonClass";
+import { Button } from "@/web/ui/Button";
+import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 
 /** Besides those with the subject of its mark. */
 const tipRelations = 5;
@@ -56,14 +57,13 @@ const AddPairRelation = (props: {
     <div class="flex flex-col gap-1">
       <RelationPicker relations={props.graph.relations()} value={relation()} onChange={setRelation} label="追加する関係" />
       <div class="flex gap-1">
-        <IconButton class={iconButtonClass}
-          as={ButtonMutation}
+        <IconButton as={[StyleIconButton, ButtonMutation]}
           icon={addIcon}
           label="追加"
           disabled={relation() === undefined}
           onApply={add}
         />
-        <IconButton class={iconButtonClass}
+        <IconButton as={[StyleIconButton, Button]}
           icon={closeIcon}
           label="やめる"
           onApply={() => props.onDone()}

@@ -8,7 +8,9 @@ import type { ClientSession } from "@/web/sync/ClientSession";
 import { createHistoryFeed, type HistoryFeed } from "@/web/sync/HistoryFeed";
 
 import { IconButton } from "../IconButton";
-import { iconButtonClass } from "../iconButtonClass";
+import { Button } from "@/web/ui/Button";
+import { StyleHistoryRow } from "@/web/ui/style/StyleHistoryRow";
+import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 import { RovingFocus } from "../rovingFocus";
 import { historyIcon, showOlderIcon } from "../icon/names";
 import { useAggregates } from "../subscription";
@@ -18,9 +20,8 @@ import { mergeHistories, type HistoryRow } from "./mergeHistories";
 import { RequestNote } from "./RequestNote";
 
 export const HistoryToggle = (props: { open: boolean; onToggle: () => void; disabled?: boolean }) => (
-  <RovingFocus.Item class={iconButtonClass}
+  <RovingFocus.Item as={[StyleIconButton, IconButton]}
     value="history"
-    as={IconButton}
     icon={historyIcon}
     label="履歴"
     aria-expanded={props.open ? "true" : "false"}
@@ -28,13 +29,6 @@ export const HistoryToggle = (props: { open: boolean; onToggle: () => void; disa
     onApply={() => props.onToggle()}
   />
 );
-
-const rowClass = [
-  "w-full",
-  "px-1 aria-pressed:bg-link/20 hover:bg-main/10 rounded",
-  "flex flex-wrap items-baseline gap-x-3",
-  "text-left",
-].join(" ");
 
 /** One for each of `bodies`, as long as it is among them. */
 const useFeeds = (session: ClientSession, bodies: () => readonly ReferentId[]) => {
@@ -93,13 +87,12 @@ export function HistoryList(props: { session: ClientSession; root: ReferentId; c
     >
       <ol class="flex flex-col gap-1">
         <li>
-          <button class={rowClass}
-            type="button"
+          <StyleHistoryRow type="button"
             aria-pressed={scope.chosen() ? "false" : "true"}
             onClick={() => scope.choose(undefined)}
           >
             最新の状態
-          </button>
+          </StyleHistoryRow>
         </li>
         <For each={merged().rows} keyed={({ referent, entry }) => `${referent}:${entry.began}`}>
           {(row) => {
@@ -109,8 +102,7 @@ export function HistoryList(props: { session: ClientSession; root: ReferentId; c
               <li class="data-[section]:pl-2 data-[section]:border-l-2 border-dim/30"
                 data-section={section() && ""}
               >
-                <button class={rowClass}
-                  type="button"
+                <StyleHistoryRow type="button"
                   aria-pressed={isChosen(row()) ? "true" : "false"}
                   onClick={() => press(row())}
                 >
@@ -122,7 +114,7 @@ export function HistoryList(props: { session: ClientSession; root: ReferentId; c
                     title={told().who}
                   >{told().who}</span>
                   <span class="text-dim">{told().what}</span>
-                </button>
+                </StyleHistoryRow>
               </li>
             );
           }}
@@ -132,7 +124,8 @@ export function HistoryList(props: { session: ClientSession; root: ReferentId; c
         <Switch>
           <Match when={merged().next}>
             {(next) => (
-              <IconButton class={cn(iconButtonClass, "self-center")}
+              <IconButton class="self-center"
+                as={[StyleIconButton, Button]}
                 icon={showOlderIcon}
                 label="以前の履歴を表示"
                 onApply={() => feeds().find(({ referent }) => referent === next())?.feed.more()}

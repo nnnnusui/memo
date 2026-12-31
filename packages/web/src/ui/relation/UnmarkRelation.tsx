@@ -16,10 +16,10 @@ import { OperationNote, useOperation } from "../operation";
 import { useAggregates, useWatch } from "../subscription";
 import { LinkKind } from "@/core/domain/model/Vocabulary";
 import { IconButton } from "../IconButton";
-import { iconButtonClass } from "../iconButtonClass";
+import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 import { removeIcon } from "../icon/names";
+import { StyleLinkButton } from "@/web/ui/style/StyleLinkButton";
 
-const button = "px-2 py-0.5 border border-link/60 rounded text-xs text-link hover:bg-link/10 disabled:opacity-50";
 
 const referentAt = (end: LinkState["source"]): ReferentId | undefined => (end.kind === "referent" ? end.id : undefined);
 
@@ -63,8 +63,8 @@ export const UnmarkRelation = (props: { session: ClientSession; relation: Refere
   const Item = (item: { link: LinkState; text: string; remove: (link: LinkId) => Step }) => (
     <li class="flex items-center gap-2">
       <span>{item.text}</span>
-      <IconButton class={cn(iconButtonClass, "ml-auto hover:text-accent")}
-        as={ButtonMutation}
+      <IconButton class="ml-auto hover:text-accent"
+        as={[StyleIconButton, ButtonMutation]}
         icon={removeIcon}
         label="削除"
         onApply={() => removal.send([item.remove(item.link.id)])}
@@ -74,7 +74,8 @@ export const UnmarkRelation = (props: { session: ClientSession; relation: Refere
 
   return (
     <>
-      <ButtonMutation class={button}
+      <ButtonMutation class="text-xs"
+        as={StyleLinkButton}
         disabled={!known()}
         title="関係のラベルとしては使わず、トピックとしてだけ扱う"
         onApply={() => (used() ? setOpen(true) : unmark())}
@@ -135,7 +136,8 @@ export const UnmarkRelation = (props: { session: ClientSession; relation: Refere
           </Show>
           <OperationNote session={props.session} operation={removal} />
           <div class="flex justify-end gap-2">
-            <ButtonMutation class={button}
+            <ButtonMutation class="text-xs"
+              as={StyleLinkButton}
               disabled={used()}
               onApply={unmark}
             >

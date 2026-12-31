@@ -4,6 +4,7 @@ import { cn } from "@/web/fn/cn";
 import { placeAboveEnd } from "@/web/fn/place";
 import { NextKeyHint } from "@/web/ui/NextKeyHint";
 import { Popover, type PopoverAnchor } from "@/web/ui/popover";
+import { PolymorphicAs } from "@/web/ui/render/Polymorphic";
 import { RovingFocus } from "@/web/ui/rovingFocus";
 
 import { useBubbleMenu } from "./Root";
@@ -23,8 +24,8 @@ const endingBox = (range: Range): DOMRect => {
  * Placed above the whole selection rather than its last line, so that it never covers selected text. Pressing in it
  * keeps the selection.
  */
-export const Content = (p: ParentProps<{ class?: string; "aria-label": string; gap?: number }>) => {
-  const wrappedProps = omit(p, "class", "children", "gap");
+export const Content = (p: ParentProps<{ as?: PolymorphicAs; class?: string; "aria-label": string; gap?: number }>) => {
+  const wrappedProps = omit(p, "as", "class", "children", "gap");
   const menu = useBubbleMenu();
   const anchor = createMemo((): PopoverAnchor | undefined => {
     const range = menu.selection?.range;
@@ -40,7 +41,7 @@ export const Content = (p: ParentProps<{ class?: string; "aria-label": string; g
       }}
     >
       <RovingFocus {...wrappedProps}
-        as={Popover.Content}
+        as={PolymorphicAs.flatten(p.as, Popover.Content)}
         class={cn("flex items-center", p.class)}
         anchor={anchor()}
         place={placeAboveEnd}

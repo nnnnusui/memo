@@ -20,7 +20,8 @@ import { useAggregates, useWatch } from "./subscription";
 import { cn } from "@/web/fn/cn";
 import { EditMode, EditToggle } from "./EditScope";
 import { IconButton } from "./IconButton";
-import { iconButtonClass } from "./iconButtonClass";
+import { Button } from "@/web/ui/Button";
+import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 import { accessIcon, relationMapIcon } from "./icon/names";
 
 const latencies = [0, 300, 1500];
@@ -138,7 +139,7 @@ export function ClientPane(props: {
 
         <div class="flex flex-wrap items-center gap-3 text-sm text-dim">
           <span data-testid="role">role <span class="font-bold text-main">{role() ?? "none"}</span></span>
-          <IconButton class={iconButtonClass}
+          <IconButton as={[StyleIconButton, Button]}
             icon={accessIcon}
             label="権限設定"
             aria-expanded={settings() ? "true" : "false"}
@@ -158,7 +159,7 @@ export function ClientPane(props: {
             <div>
               <div class="mb-1 flex items-center gap-2">
                 <h3 class="font-bold text-sm text-dim">Referents</h3>
-                <IconButton class={iconButtonClass}
+                <IconButton as={[StyleIconButton, Button]}
                   icon={relationMapIcon}
                   label="関係性マップ"
                   aria-expanded={map() ? "true" : "false"}
