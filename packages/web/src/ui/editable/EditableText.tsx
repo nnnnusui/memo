@@ -13,7 +13,8 @@ import { annotateIcon, editDoneIcon, editIcon } from "@/web/ui/icon/names";
 import { editToggleLabel, useEditMode } from "@/web/ui/EditScope";
 import { Polymorphic } from "@/web/ui/render/Polymorphic";
 import type { StatusActions } from "@/web/ui/RejectionActions";
-import { StyleSelectionToolbar } from "@/web/ui/style/StyleSelectionToolbar";
+import popIn from "@/web/ui/popIn.module.css";
+import { StyleFocusedGroup } from "@/web/ui/style/StyleFocusedGroup";
 import { StyleTextBox } from "@/web/ui/style/StyleTextBox";
 import { StyleSelectionToolbarButton } from "@/web/ui/style/StyleSelectionToolbarButton";
 
@@ -252,7 +253,16 @@ export function EditableText(props: {
         onBlur={commit}
       />
       <Show when={mayAnnotate()}>
-      <BubbleMenu.Content as={StyleSelectionToolbar}
+      <BubbleMenu.Content
+        class={cn(
+          // Inverted colors and a short pop-in have it noticed when it appears over the text.
+          "bg-main shadow-lg shadow-black/50 rounded-lg",
+          popIn.popIn,
+          "flex items-center gap-0.5",
+          "text-[var(--color-base)]",
+          "data-[side=bottom]:[--pop-in-from:-4px]",
+        )}
+        as={StyleFocusedGroup}
         aria-label="選択範囲の操作"
       >
         <BubbleMenu.Item as={StyleSelectionToolbarButton}

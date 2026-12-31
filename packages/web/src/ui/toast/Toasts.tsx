@@ -16,11 +16,6 @@ const stackDepth = 2;
 /** In pixels: just enough to show the edge of the card. */
 const stackShift = 3;
 
-const surface = "bg-base rounded";
-
-/** A step lighter than the front toast, so that the shifted edge shows beside it. */
-const cardSurface = "bg-[color-mix(in_srgb,var(--color-base),var(--color-main)_14%)] rounded";
-
 /**
  * `actions` are rendered while the toast shows, so that they follow what it tells of. A toast has no close button of
  * its own: one of its actions has to close it, with the function that `show` gave.
@@ -45,7 +40,15 @@ type Shown = Toast & { id: number };
  * element folded and spread, and a press on it that spreads the stack still reaches it.
  */
 const ToastItem = (props: { toast: Shown; folded: boolean }) => (
-  <li class={cn("relative w-56 p-2 data-[folded]:hidden", surface, popIn.popIn, "flex flex-col gap-0.5 text-[0.625rem] text-main")}
+  <li
+    class={cn(
+      "relative w-56",
+      "p-2 bg-base rounded",
+      "data-[folded]:hidden",
+      popIn.popIn,
+      "flex flex-col gap-0.5",
+      "text-[0.625rem] text-main",
+    )}
     role="status"
     data-folded={props.folded}
   >
@@ -57,11 +60,14 @@ const ToastItem = (props: { toast: Shown; folded: boolean }) => (
   </li>
 );
 
-/** Cards rather than the toasts themselves, so that each has the size of the front one. */
+/**
+ * Cards rather than the toasts themselves, so that each has the size of the front one. A step lighter than it, so that
+ * the shifted edge shows beside it.
+ */
 const StackCards = (props: { count: number }) => (
   <For each={Array.from({ length: Math.min(props.count, stackDepth) }, (_, index) => Math.min(props.count, stackDepth) - index)}>
     {(depth) => (
-      <li class={cn("absolute inset-0", cardSurface)}
+      <li class="absolute inset-0 bg-[color-mix(in_srgb,var(--color-base),var(--color-main)_14%)] rounded"
         style={{ transform: `translate(${-depth * stackShift}px, ${-depth * stackShift}px)` }}
         aria-hidden="true"
         data-testid="toast-stack-card"

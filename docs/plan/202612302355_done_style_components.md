@@ -17,7 +17,8 @@ copies of one look become one.
 - **Copies that differ by a trace become one.** The bordered buttons differ in size, which stays with the caller, and in
   how faint they are while disabled, which becomes the same. The actions on a failed read take the look of those on a
   rejected edit, which draws the same while they are small.
-- **A string used by one element stays,** as it shares nothing.
+- **What one element uses is written in its JSX,** as neither a string variable nor a style component of its own has
+  anything to share.
 - **`levelClass` stays a string.** It is on every run of a text, where a component more for each would cost, and is a
   part of how `levelColumns` works rather than a look.
 

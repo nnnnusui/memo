@@ -27,18 +27,17 @@ const railWidth = 0.625;
 /** In pixels, as `border-l-2`. */
 const railLine = 2;
 
-const railClass = [
-  "absolute inset-y-0 z-1 col-start-1 col-end-2 w-2.5 border-l-2 border-dim/30 hover:border-dim/60",
-  "data-[focus=around]:border-dim/60 data-[focus=nearest]:border-link",
-  "data-[change=added]:border-added data-[change=removed]:border-accent",
-].join(" ");
-
 /**
  * The line of a part of a body in its gutter, left of those around the part. The part has to be `relative` and to
  * span the gutter. A press on it is one on the part.
  */
 const Rail = (p: { depth: number; change: string | undefined; focus: "nearest" | "around" | undefined }) => (
-  <div class={railClass}
+  <div
+    class={cn(
+      "col-start-1 col-end-2 absolute inset-y-0 w-2.5 z-1",
+      "border-l-2 border-dim/30 data-[change=added]:border-added data-[change=removed]:border-accent",
+      "data-[focus=around]:border-dim/60 data-[focus=nearest]:border-link hover:border-dim/60",
+    )}
     style={{ right: `${p.depth * railWidth}rem` }}
     aria-hidden="true"
     data-testid="rail"

@@ -7,6 +7,7 @@ import type { LinkState } from "@/core/domain/model/Link";
 import { StyleRef } from "@/core/domain/model/Vocabulary";
 import { BlockDiff, type BlockChange } from "@/core/domain/readModel/BlockDiff";
 import type { PastBody } from "@/core/domain/readModel/PastBody";
+import { cn } from "@/web/fn/cn";
 import { useReadOnly } from "@/web/fn/context/ReadOnly";
 import { createChangeCount } from "@/web/fn/createChangeCount";
 import { syncLogger } from "@/web/logger";
@@ -171,11 +172,6 @@ const notesOf = ({ block, styled, diff, restyled, marks }: Row): string => [
 /** A text block has a rail too while it was added or removed, in the color of the change. */
 const railOf = ({ change }: Row) => (change === "kept" ? undefined : change);
 
-const restorableClass = [
-  "data-[restorable]:cursor-pointer data-[restorable]:hover:bg-accent/5 data-[restorable]:focus:bg-accent/10",
-  "outline-none",
-].join(" ");
-
 /** The color of the rail in words, for who does not see it. */
 const RailLabel = (props: { row: Row }) => (
   <Show when={railOf(props.row)}>
@@ -204,7 +200,10 @@ const PastBlock = (props: ParentProps<{ part: PartProps; as: PolymorphicAs }> & 
   return (
     <BlockToolbar {...omit(props, "part", "children")}
       data-level-key={comparison ? blockLevelKey(props.part.row.block.id) : undefined}
-      class={restorableClass}
+      class={cn(
+        "data-[restorable]:cursor-pointer",
+        "data-[restorable]:focus:bg-accent/10 data-[restorable]:hover:bg-accent/5 outline-none",
+      )}
       data-restorable={restorable() ? "" : undefined}
       enabled={restorable()}
       focusable={restorable() ? "tab" : undefined}
