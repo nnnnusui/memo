@@ -214,8 +214,9 @@ const Item = (props: ItemProps) => {
   });
   // Pending until the details are known, so `<Loading>` shows that they are loading rather than that they are empty.
   const summary = createMemo<string>(() => {
-    changeCount();
+    // Read first, so that the changes until then do not begin the wait anew.
     if (!details.known()) return new Promise<string>(() => {});
+    changeCount();
     return Referents.summarize(Referents.textOfChunks(views(), details.chunks()));
   });
 
