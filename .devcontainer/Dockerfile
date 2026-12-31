@@ -13,7 +13,7 @@ RUN corepack enable
 # packages/web/package.json and to `playwright` in packages/_storybook/package.json:
 # each Playwright release runs only its own browser build.
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
-RUN npx -y playwright@1.66.0 install --with-deps chromium \
+RUN npx -y playwright@1.66.1 install --with-deps chromium \
   && apt-get install -y --no-install-recommends fonts-noto-cjk \
   && rm -rf /var/lib/apt/lists/* \
   && chmod -R a+rX /ms-playwright

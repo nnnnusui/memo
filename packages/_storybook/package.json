@@ -13,8 +13,8 @@
   },
   "dependencies": {
     "@/web": "workspace:*",
-    "@solidjs/web": "2.0.3",
-    "solid-js": "2.0.3"
+    "@solidjs/web": "2.0.6",
+    "solid-js": "2.0.6"
   },
   "devDependencies": {
     "@solidjs/vite-plugin": "3.0.1",
@@ -23,11 +23,11 @@
     "@storybook/addon-vitest": "^11.1.2",
     "@tailwindcss/vite": "^4.3.5",
     "@vitest/browser-playwright": "^5.1.2",
-    "playwright": "1.66.0",
+    "playwright": "1.66.1",
     "storybook": "^11.1.2",
     "storybook-solidjs-vite": "^11.0.3",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.2",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   }
 }
