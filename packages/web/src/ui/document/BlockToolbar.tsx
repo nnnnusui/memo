@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { createEffect, createSignal, untrack, type ParentProps } from "solid-js";
+import { createEffect, createMemo, createSignal, untrack, type ParentProps } from "solid-js";
 
 import { cn } from "@/web/fn/cn";
 import { placeAboveBefore, placeAboveStart, withEdges } from "@/web/fn/place";
@@ -45,6 +45,10 @@ export const BlockToolbar = (p: ParentProps<{
   createEffect(focused, (now) => {
     if (!now) setDismissed(false);
   });
+  const placer = createMemo(() => {
+    const block = anchor();
+    return block ? placerOf(block, p.section === true) : placeAboveStart;
+  });
   const dataProps = () => Object.fromEntries(Object.entries(p).filter(([key]) => key.startsWith("data-")));
 
   return (
@@ -73,10 +77,7 @@ export const BlockToolbar = (p: ParentProps<{
           as={[StyleFocusedGroup, Popover.Content]}
           data-outer={p.section && focus.container() !== scope ? "" : undefined}
           anchor={anchor()}
-          place={(...args) => {
-            const block = anchor();
-            return (block ? placerOf(block, p.section === true) : placeAboveStart)(...args);
-          }}
+          place={placer()}
           gap={4}
           takeFocus={false}
           closeOnPress={false}

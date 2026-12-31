@@ -926,6 +926,23 @@ test("an operation rejected from its button shows beside it and in a toast, and 
   await expect(toast).toHaveCount(0);
 });
 
+test("a relation whose change is rejected is shown as it was", async ({ page }) => {
+  const a = pane(page, "A");
+  const b = pane(page, "B");
+  await a.settings.click();
+  await a.workspaceAccess.getByLabel("role of B").selectOption("commenter");
+  await expect(b.role).toHaveText("role commenter");
+
+  await openReferent(b.root, "健");
+  await b.detail.getByRole("button", { name: "参照先を編集" }).click();
+  const relation = b.detail.getByTestId("referent-relations").getByRole("combobox", { name: "関係" }).first();
+  await expect(relation.locator("option:checked")).toHaveText("友人", annotationArrives);
+  await relation.selectOption({ label: "兄弟" });
+  await expect(b.detail.getByTestId("operation-rejected")).toHaveCount(1, annotationArrives);
+  await expect(relation.locator("option:checked")).toHaveText("友人");
+  await expect(relation).toHaveValue(await relation.locator("option", { hasText: "友人" }).getAttribute("value") ?? "");
+});
+
 test("toasts stack beside the notice icon, spread once clicked, and are put away and brought out by the icon", async ({ page }) => {
   await page.clock.install();
   const a = pane(page, "A");

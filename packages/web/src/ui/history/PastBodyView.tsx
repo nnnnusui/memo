@@ -374,7 +374,11 @@ const PastBlocks = (props: PastProps) => {
     const present = presentOf(props.session, Details.of(props.referent));
     return present ? compareWithPresent(after, present, props.marked) : compare(after, undefined);
   });
-  createEffect(() => read().after, (body) => (body ? comparison?.keep(Details.of(props.referent), body) : undefined));
+  const shown = createMemo(() => read().after);
+  createEffect(
+    () => ({ document: Details.of(props.referent), body: shown() }),
+    ({ document, body }) => (body ? comparison?.keep(document, body) : undefined),
+  );
 
   return (
     <BodyGrid class="aria-busy:opacity-60"

@@ -17,7 +17,7 @@ export const StatedRelationEdit = (props: ParentProps<{
   session: ClientSession;
   edge: Extract<RelationEdge, { kind: "stated" }>;
   relations: readonly ReferentState[];
-  /** That of the list, which shows where a change stands, as the row is rebuilt with the graph. */
+  /** That of the list, which shows where a change stands, as the row goes with the relation. */
   operation: Operation;
 }>) => {
   const send = (step: Step) => props.operation.send([step]);

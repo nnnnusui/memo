@@ -2,7 +2,7 @@ import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, Loading, Show } from "solid-js";
 
 import type { ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
-import type { RelationEdge } from "@/core/domain/readModel/RelationGraph";
+import { RelationGraph, type RelationEdge } from "@/core/domain/readModel/RelationGraph";
 import { type ReferentState } from "@/core/domain/model/Referent";
 import { createChangeCount } from "@/web/fn/createChangeCount";
 import { createSteady } from "@/web/fn/steady";
@@ -128,12 +128,12 @@ const TipRelations = (props: { session: ClientSession; referent: ReferentState; 
           >
             <EditScope label="関係" writable={mayWrite(role())}>
             <ul class="flex flex-col gap-0.5">
-              <For each={pair()}>
+              <For each={pair()} keyed={RelationGraph.keyOf}>
                 {(edge) => (
                   <li class="flex items-center gap-1">
-                    {arrow(edge)}
-                    <StatedRelationEdit session={props.session} edge={edge} relations={graph.relations()} operation={operation} />
-                    <Show when={pair().at(-1) === edge}><Editable>{addButton()}</Editable></Show>
+                    {arrow(edge())}
+                    <StatedRelationEdit session={props.session} edge={edge()} relations={graph.relations()} operation={operation} />
+                    <Show when={pair().at(-1) === edge()}><Editable>{addButton()}</Editable></Show>
                   </li>
                 )}
               </For>
@@ -164,14 +164,14 @@ const TipRelations = (props: { session: ClientSession; referent: ReferentState; 
         <ul class="flex flex-col text-xs"
           data-testid="referent-tip-relations"
         >
-          <For each={others().slice(0, tipRelations)}>
+          <For each={others().slice(0, tipRelations)} keyed={RelationGraph.keyOf}>
             {(edge) => (
               <li>
-                {arrow(edge)}
+                {arrow(edge())}
                 {" "}
-                <span class="text-dim">{(changeCount(), Relations.edgeLabelOf(props.session, edge))}</span>
+                <span class="text-dim">{(changeCount(), Relations.edgeLabelOf(props.session, edge()))}</span>
                 {" "}
-                {label(edge.subject === props.referent.id ? edge.object : edge.subject)}
+                {label(edge().subject === props.referent.id ? edge().object : edge().subject)}
               </li>
             )}
           </For>
@@ -214,8 +214,9 @@ const Item = (props: ItemProps) => {
   });
   // Pending until the details are known, so `<Loading>` shows that they are loading rather than that they are empty.
   const summary = createMemo<string>(() => {
-    changeCount();
+    // Read first, so that the changes until then do not begin the wait anew.
     if (!details.known()) return new Promise<string>(() => {});
+    changeCount();
     return Referents.summarize(Referents.textOfChunks(views(), details.chunks()));
   });
 

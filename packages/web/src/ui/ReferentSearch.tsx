@@ -14,7 +14,7 @@ export function ReferentSearch(props: {
   label: string;
   children: (referent: ReferentState) => JSX.Element;
 }) {
-  const [text, setText] = createSignal(props.initial ?? "");
+  const [text, setText] = createSignal(() => props.initial ?? "");
   const found = createMemo(() => Referents.search(props.referents, text()));
   return (
     <div class="flex flex-col gap-1">

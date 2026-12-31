@@ -119,7 +119,9 @@ function OpenWorkspace(props: SignedInProps & { storeSamples: () => Promise<Work
     return [...listed, ...made().filter((each) => !listed.includes(each))];
   });
   // Listed before its samples are all there, it is shown after them, so that what the user writes does not wait for them.
-  const [storing, setStoring] = createSignal(false);
+  const lacking = createMemo<boolean>((before) => before === true || (accesses() !== undefined && workspaces().length === 0));
+  const [stored, setStored] = createSignal(false);
+  const storing = () => lacking() && !stored();
   const last = Workspaces.last(id);
   const current = createMemo(() => (accesses() === undefined || storing() ? undefined : Workspaces.pick(workspaces(), chosen(), last)));
   createEffect(current, (workspace) => {
@@ -133,14 +135,10 @@ function OpenWorkspace(props: SignedInProps & { storeSamples: () => Promise<Work
     } catch (error) {
       syncLogger.warn("The samples could not be stored: {error}", { error });
     }
-    setStoring(false);
+    setStored(true);
   };
-  let stored = false;
-  createEffect(() => accesses() !== undefined && workspaces().length === 0, (none) => {
-    if (!none || stored) return;
-    stored = true;
-    setStoring(true);
-    void storeSamples();
+  createEffect(lacking, (samplesNeeded) => {
+    if (samplesNeeded) void storeSamples();
   });
   const create = (name: string) => {
     const workspace = WorkspaceId.generate();
