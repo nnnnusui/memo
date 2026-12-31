@@ -28,7 +28,7 @@ The development build of Solid tells of reads that do not update, work done twic
 ## Steps
 
 1. [x] The reads in the effects of the popovers, the past body and the toasts, and the text to search for.
-2. [ ] The states that effects pass on.
+2. [x] The states that effects pass on.
 3. [ ] The rows of relations.
 4. [ ] The summary of a tooltip.
 5. [ ] The drawing of an edited text.
