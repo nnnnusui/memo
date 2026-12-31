@@ -15,7 +15,8 @@ copies of one look become one.
   is the style component itself, as in `<StyleSelect>`.
 - **Each is written as JSX,** not made by a factory from a string, so that the lint rule for classes reads it.
 - **Copies that differ by a trace become one.** The bordered buttons differ in size, which stays with the caller, and in
-  how faint they are while disabled, which becomes the same.
+  how faint they are while disabled, which becomes the same. The actions on a failed read take the look of those on a
+  rejected edit, which draws the same while they are small.
 - **A string used by one element stays,** as it shares nothing.
 - **`levelClass` stays a string.** It is on every run of a text, where a component more for each would cost, and is a
   part of how `levelColumns` works rather than a look.
@@ -26,14 +27,14 @@ copies of one look become one.
 2. [x] The bordered buttons and the select.
 3. [x] The toolbars, the focused group, and the small buttons on a rejected edit.
 4. [x] The rows of a body, the box of a text, and the rows of the history.
-5. [ ] The architecture.
+5. [x] The architecture.
 
 ## Test Cases
 
 | ID | Procedure | Expected | Result |
 | --- | --- | --- | --- |
-| 1 | Run the unit tests, the stories and the browser tests | All pass | |
-| 2 | Compare the classes of every element of the pages opened by the browser tests, before and after | Only the classes named in the decisions differ | |
+| 1 | Run the unit tests, the stories and the browser tests | All pass | Passed: 540, 4 and 87 (steps 1 to 4) |
+| 2 | Compare the classes of every element of the pages opened by the browser tests, before and after | Only the classes named in the decisions differ | Passed: of 270, 6 were merged into others (steps 1 to 4) |
 
 ## Pending Checks
 
