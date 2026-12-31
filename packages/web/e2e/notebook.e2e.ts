@@ -491,6 +491,34 @@ test("holding Ctrl marks the toolbar that Ctrl+. leads into, and pressing anothe
   await page.keyboard.up("Control");
 });
 
+test("holding Ctrl in the last popover marks the caret that Ctrl+. leads back to", async ({ page }) => {
+  const n = notebook(page);
+  const [back, next] = [page.getByTestId("return-key-hint"), page.getByTestId("next-key-hint")];
+  await n.editor.click();
+  await select(n.editor, 20);
+  const caret = await page.evaluate(() => {
+    const { x, y } = document.getSelection()!.getRangeAt(0).getBoundingClientRect();
+    return { x, y };
+  });
+  await page.keyboard.press("Control+.");
+  await expect(page.getByRole("toolbar", { name: "ブロックの操作" })).toBeFocused();
+  await expect(back).toHaveCount(0);
+  await page.keyboard.down("Control");
+  await expect(back.locator("kbd")).toBeVisible();
+  await expect(next).toHaveCount(0);
+  const place = await back.evaluate((element) => {
+    const { x, y } = element.getBoundingClientRect();
+    return { x, y };
+  });
+  expect(Math.abs(place.x - caret.x)).toBeLessThan(1);
+  expect(Math.abs(place.y - caret.y)).toBeLessThan(1);
+  await page.keyboard.press(".");
+  await expect(n.editor).toBeFocused();
+  await expect(back).toHaveCount(0);
+  await expect(next).toHaveCount(1);
+  await page.keyboard.up("Control");
+});
+
 test("the guides tell of a press on the text under the pointer, until it is the one edited", async ({ page }) => {
   const n = notebook(page);
   const press = guidesOf(page).filter({ hasText: "クリック" });

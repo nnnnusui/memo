@@ -1,10 +1,10 @@
 import { bindKeys } from "../keyGuide";
-import { createCaret } from "./createCaret";
+import type { Caret } from "./createCaret";
 import type { FocusTree } from "./createFocusTree";
 import { canEnter, partsOf } from "./partsOf";
 
 /**
- * Tells `tree` of the focus of the page, and moves the focus by keys:
+ * Tells `tree` of the focus of the page and `caret` of its selection, and moves the focus by keys:
  *
  * - Ctrl+. goes into what the region with the focus offers to open, else into the innermost open popover, and from inside
  *   one into the next outwards, then from the last back as Escape does. One with nothing to focus is passed over.
@@ -14,9 +14,7 @@ import { canEnter, partsOf } from "./partsOf";
  *
  * The focus goes back too once an action closes the popover, unless the action moves it. Returns the release.
  */
-export const listenFocus = (tree: FocusTree): (() => void) => {
-  const caret = createCaret();
-
+export const listenFocus = (tree: FocusTree, caret: Caret): (() => void) => {
   /** `collapsed` leaves a selection that was there as a caret at its end. */
   const goBack = ({ collapsed = false } = {}): boolean => {
     const origin = tree.origin();

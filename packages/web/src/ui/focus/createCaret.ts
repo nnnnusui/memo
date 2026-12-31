@@ -23,6 +23,20 @@ export const createCaret = () => {
     keepIn: (element: Element) => {
       kept = selectionIn(element) ?? kept;
     },
+    /** The top of where the caret is or was in `element`, in the window. The start of its text without one. */
+    placeIn: (element: Element): { x: number; y: number } => {
+      const { focus } = selectionIn(element) ?? kept ?? {};
+      if (focus && element.contains(focus.node)) {
+        const range = document.createRange();
+        range.setStart(...clamped(focus));
+        const { x, y, height } = range.getBoundingClientRect();
+        // The browser gives no box where the caret is beside no character.
+        if (height > 0) return { x, y };
+      }
+      const { x, y } = element.getBoundingClientRect();
+      const { paddingLeft, paddingTop } = getComputedStyle(element);
+      return { x: x + parseFloat(paddingLeft), y: y + parseFloat(paddingTop) };
+    },
     /**
      * To be taken before `element` is focused, which moves the caret to its start. `undefined` when the selection is
      * still there, or none was kept.
@@ -37,3 +51,5 @@ export const createCaret = () => {
     },
   };
 };
+
+export type Caret = ReturnType<typeof createCaret>;
