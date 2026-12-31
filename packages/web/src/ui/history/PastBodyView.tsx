@@ -9,7 +9,6 @@ import { BlockDiff, type BlockChange } from "@/core/domain/readModel/BlockDiff";
 import type { PastBody } from "@/core/domain/readModel/PastBody";
 import { cn } from "@/web/fn/cn";
 import { useReadOnly } from "@/web/fn/context/ReadOnly";
-import { createChangeCount } from "@/web/fn/createChangeCount";
 import { syncLogger } from "@/web/logger";
 import { AnnotationDiff } from "@/web/notes/AnnotationDiff";
 import { Referents, type AnnotationChange, type TextMark } from "@/web/notes/Referents";
@@ -187,11 +186,9 @@ type PartProps = PastProps & { row: Row; operation: Operation };
 
 /** What can be restored offers it while the block is selected, as a section does its own actions. */
 const PastBlock = (props: ParentProps<{ part: PartProps; as: PolymorphicAs }> & Record<`data-${string}`, string | number | undefined>) => {
-  const changeCount = createChangeCount((listener) => props.part.session.subscribe(listener));
   const readOnly = useReadOnly();
   const comparison = useComparison();
   const steps = createMemo(() => {
-    changeCount();
     const { session, referent, row: { change, block, previous, text } } = props.part;
     if (change !== "removed" || readOnly()) return [];
     return Restoring.block(session, { document: Details.of(referent), block, held: text?.placement, previous });
@@ -227,7 +224,6 @@ const PastBlock = (props: ParentProps<{ part: PartProps; as: PolymorphicAs }> & 
 
 /** What a tooltip tells of a referent is that of the present. */
 const PastText = (props: PartProps & { block: Extract<Block, { kind: "text" }> }) => {
-  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   const readOnly = useReadOnly();
   const comparison = useComparison();
   // What can be restored depends on the present, and so does what differs from it.
@@ -236,9 +232,9 @@ const PastText = (props: PartProps & { block: Extract<Block, { kind: "text" }> }
     ...props.row.marks.filter(({ change }) => comparison || change === "removed").map(({ link }) => ({ kind: "link", id: link.id })),
   ]);
   const place = () => ({ document: Details.of(props.referent), chunk: props.block.chunk });
-  const stepsOfText = ({ spans }: RemovedText) => (changeCount(), Restoring.text(props.session, { ...place(), spans }));
+  const stepsOfText = ({ spans }: RemovedText) => Restoring.text(props.session, { ...place(), spans });
   const stepsOfMark = ({ change, link }: TextMark) =>
-    (changeCount(), change === "removed" ? Restoring.annotation(props.session, { ...place(), link }) : []);
+    change === "removed" ? Restoring.annotation(props.session, { ...place(), link }) : [];
   const removedActions: RemovedActions = {
     offered: (removed) => !readOnly() && stepsOfText(removed).length > 0,
     content: (removed) => <RestoreButton steps={stepsOfText(removed)} operation={props.operation} label="テキストを元に戻す" />,
@@ -286,9 +282,8 @@ const PastText = (props: PartProps & { block: Extract<Block, { kind: "text" }> }
  */
 const PastSection = (props: PartProps & { parent: ReferentId }) => {
   const history = useHistoryScope();
-  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   useAggregate(() => ({ kind: "referent", id: props.referent }));
-  const name = createMemo(() => (changeCount(), Referents.nameOfId(props.session, props.referent)) ?? "セクション");
+  const name = createMemo(() => Referents.nameOfId(props.session, props.referent) ?? "セクション");
   const toggle = () => history.toggle(props.referent);
   return (
     <PastBlock as={StyleRailed}
@@ -342,7 +337,6 @@ const PastBlocks = (props: PastProps) => {
 
   const operation = useOperation(props.session);
   const comparison = useComparison();
-  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   useAggregate(() => ({ kind: "document", id: Details.of(props.referent) }));
 
   const request = () => ({
@@ -370,7 +364,6 @@ const PastBlocks = (props: PastProps) => {
   const compared = createMemo(() => {
     const { after, before } = read();
     if (!after || !comparison) return after && compare(after, before);
-    changeCount();
     const present = presentOf(props.session, Details.of(props.referent));
     return present ? compareWithPresent(after, present, props.marked) : compare(after, undefined);
   });

@@ -4,7 +4,6 @@ import { Blocks, type DocumentState } from "@/core/domain/model/Document";
 import { Details, type DocumentId, type ReferentId, type TextChunkId } from "@/core/domain/id";
 import type { DiscoveryQuery } from "@/core/domain/readModel/DiscoveryIndex";
 import { streamOf, type Target } from "@/shared/core/es/runtime/Command";
-import { createChangeCount } from "@/web/fn/createChangeCount";
 import { shownThrough, type ClientSession } from "@/web/sync/ClientSession";
 
 const SubscriptionContext = createContext<ClientSession>();
@@ -57,14 +56,12 @@ export const useAggregate = (target: () => Target | undefined): void => useAggre
 /** While the calling component lives. `undefined` until the first answer arrives. */
 export const useWatch = (query: () => DiscoveryQuery | undefined): (() => readonly string[] | undefined) => {
   const session = useSubscriptions();
-  const changeCount = createChangeCount((listener) => session.subscribe(listener));
   const key = createMemo(() => {
     const current = query();
     return current ? JSON.stringify(current) : undefined;
   });
   createEffect(key, (current) => (current ? session.watch(JSON.parse(current) as DiscoveryQuery) : undefined));
   return createMemo(() => {
-    changeCount();
     const current = key();
     return current ? session.answer(JSON.parse(current) as DiscoveryQuery) : undefined;
   });
@@ -76,7 +73,6 @@ export const useWatch = (query: () => DiscoveryQuery | undefined): (() => readon
  */
 export const useWatches = (queries: () => readonly DiscoveryQuery[]): (() => readonly string[]) => {
   const session = useSubscriptions();
-  const changeCount = createChangeCount((listener) => session.subscribe(listener));
   const keys = createMemo(() => [...new Set(queries().map((query) => JSON.stringify(query)))].join("\n"));
   const held = new Map<string, () => void>();
   createEffect(keys, (joined) => {
@@ -93,7 +89,6 @@ export const useWatches = (queries: () => readonly DiscoveryQuery[]): (() => rea
     held.clear();
   });
   return createMemo(() => {
-    changeCount();
     const joined = keys();
     if (joined === "") return [];
     const ids = joined.split("\n").flatMap((key) => session.answer(JSON.parse(key) as DiscoveryQuery) ?? []);
@@ -110,14 +105,12 @@ export const useWatches = (queries: () => readonly DiscoveryQuery[]): (() => rea
 export const useDetails = (referent: () => ReferentId | undefined, through: () => "view" | "read" = () => "view") => {
   const session = useSubscriptions();
   const views = () => (through() === "read" ? shownThrough(session) : session);
-  const changeCount = createChangeCount((listener) => session.subscribe(listener));
   const referentTarget = (): Target | undefined => {
     const id = referent();
     return id ? { kind: "referent", id } : undefined;
   };
   useAggregate(referentTarget);
   const document = createMemo((): DocumentId | undefined => {
-    changeCount();
     const target = referentTarget();
     return target && views().view(target) !== undefined ? Details.of(target.id as ReferentId) : undefined;
   });
@@ -126,14 +119,12 @@ export const useDetails = (referent: () => ReferentId | undefined, through: () =
     return id ? { kind: "document", id } : undefined;
   });
   const chunks = createMemo((): readonly TextChunkId[] => {
-    changeCount();
     const id = document();
     const state = id ? (views().view({ kind: "document", id }) as DocumentState | undefined) : undefined;
     return state ? Blocks.chunksOf(state.blocks) : [];
   });
   useAggregates(() => chunks().map((id): Target => ({ kind: "textChunk", id })));
   const known = createMemo(() => {
-    changeCount();
     const target = referentTarget();
     if (!target || views().view(target) === undefined) return false;
     const id = document();
@@ -142,7 +133,6 @@ export const useDetails = (referent: () => ReferentId | undefined, through: () =
     return chunks().every((chunk) => views().view({ kind: "textChunk", id: chunk }) !== undefined);
   });
   const cached = createMemo(() => {
-    changeCount();
     const id = document();
     const target = referentTarget();
     const targets: Target[] = [

@@ -31,7 +31,7 @@ Each is measured before and after, and is a commit of its own.
 1. [x] Send the waiting requests at once in `ClientSession`. The largest gain by far, for one line.
 2. [x] Find characters by their IDs through an index in `Referents.marks`, and in the other loops over `VisibleText.indexOf`.
 3. [x] Skip `EditStatus.of` where no command is pending or rejected.
-4. [ ] Join the notices of what arrives, and measure whether components have to follow streams of their own.
+4. [x] Join the notices of what arrives, and measure whether components have to follow streams of their own.
 5. [ ] Keep the layout of the map while the graph is the same, look up stated edges by an index in `RelationGraph`, and lay out off the main thread.
 6. [ ] Add the cases not measured yet that may give way next: many sections, and a history of many entries.
 

@@ -9,7 +9,7 @@ import { VisibleText } from "@/web/text/VisibleText";
 import { memoryGuestToken } from "./GuestToken";
 import { startLocalServer } from "@/server/LocalServer";
 import { seedNote } from "./seed";
-import { connectClient, type ClientSession } from "./ClientSession";
+import { connectClient, Part, type ClientSession } from "./ClientSession";
 import type { Socket } from "./Network";
 import { signInAsGuest } from "./Server";
 import { createWorkerServer } from "./WorkerServer";
@@ -331,6 +331,31 @@ describe("client sessions on a local server", () => {
     c.discard(c.rejections()[0]!.id);
     expect(c.rejections().map((rejection) => rejection.flow)).toEqual([undefined]);
     c.disconnect();
+  });
+});
+
+describe("the listeners of a client session", () => {
+  it("are told once of what arrives together, with every stream of it", async () => {
+    const { chunk, a, b } = await setup();
+    const told: ReadonlySet<Part>[] = [];
+    const stream = `textChunk:${chunk}`;
+    b.setOnline(false);
+    for (const text of ["1", "2", "3"]) edit(a, chunk, `${textOf(a, chunk)}${text}`);
+    await settle();
+    b.subscribe((changed) => told.push(changed));
+    b.setOnline(true);
+    await settle();
+    expect(textOf(b, chunk)).toMatch(/123$/);
+    expect(told.filter((changed) => changed.has(stream))).toHaveLength(1);
+  });
+
+  it("are told at once of what the user does", async () => {
+    const { chunk, a } = await setup();
+    const told: ReadonlySet<Part>[] = [];
+    a.subscribe((changed) => told.push(changed));
+    edit(a, chunk, `${textOf(a, chunk)}!`);
+    expect(told).toHaveLength(1);
+    expect([...told[0]!]).toEqual(expect.arrayContaining([`textChunk:${chunk}`, Part.status]));
   });
 });
 

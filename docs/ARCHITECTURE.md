@@ -248,6 +248,8 @@ A client session holds a replica of each stream it shows. A replica is layers: w
 
 - **Commands build on the pending state, and the screen shows the rejected ones too,** so a refused edit stays visible in its place until it is sent again or discarded.
 - **Only what is shown is read.** A component retains the streams it shows; a released one stays subscribed for a grace period, and is kept after that to be shown at once, marked as cache, when it is opened again.
+- **What arrives is told once a frame, and what the user does at once,** so that a burst from an AI agent costs few redraws and typing never waits. A failure is told anew when a retry fails, even within one frame.
+- **What shows a part of a session follows that part alone,** by having read it, so that a change costs what shows it and not everything on the screen.
 - **The commands of one operation are a flow,** which is sent again or discarded as a whole.
 - **A client finds what it missed by itself:** events carry revisions, and a gap has it read the stream again.
 - **Failures are told twice,** in the place they concern and in a toast, with the means to try again or to dismiss them. This holds for rejected operations and for reads that keep failing alike, and what the client holds stays shown and queued meanwhile. A history and a past body, which nothing else waits for, tell it in their place alone.

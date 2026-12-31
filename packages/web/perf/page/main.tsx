@@ -4,6 +4,7 @@ import type { DocumentId, ReferentId, TextChunkId, WorkspaceId } from "@/core/do
 import type { Piece } from "@/core/domain/model/Piece";
 import type { Step } from "@/web/notes/Annotate";
 import { connectClient } from "@/web/sync/ClientSession";
+import { followSession } from "@/web/sync/followSession";
 import { createWorkerServer } from "@/web/sync/WorkerServer";
 import { FocusProvider } from "@/web/ui/focus";
 import { Id } from "@/web/ui/id";
@@ -91,7 +92,7 @@ const createMeasured = () => {
   };
 
   const open = () => watching(() => {
-    const session = connectClient(createWorkerServer(worker.network, { user: "owner", onEnded: () => {} }), owner);
+    const session = followSession(connectClient(createWorkerServer(worker.network, { user: "owner", onEnded: () => {} }), owner));
     render(() => (
       <FocusProvider>
         <KeyGuideProvider>

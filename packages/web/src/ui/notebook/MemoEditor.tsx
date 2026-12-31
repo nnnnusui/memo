@@ -1,7 +1,6 @@
 import { createMemo, Show } from "solid-js";
 
 import type { ReferentId } from "@/core/domain/id";
-import { createChangeCount } from "@/web/fn/createChangeCount";
 import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
@@ -11,9 +10,8 @@ import { useHistoryScope } from "../history/HistoryScope";
 import { useAggregate } from "../subscription";
 
 export function MemoEditor(props: { session: ClientSession; memo: ReferentId; onOpen: (referent: ReferentId) => void }) {
-  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   useAggregate(() => ({ kind: "referent", id: props.memo }));
-  const memo = createMemo(() => (changeCount(), Referents.get(props.session, props.memo)));
+  const memo = createMemo(() => Referents.get(props.session, props.memo));
 
   const history = useHistoryScope();
   const compared = () => (history.comparing() ? history.chosen() : undefined);

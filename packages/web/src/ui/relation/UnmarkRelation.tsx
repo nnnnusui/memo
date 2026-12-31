@@ -6,7 +6,6 @@ import type { ReferentState } from "@/core/domain/model/Referent";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { cn } from "@/web/fn/cn";
 import { ButtonMutation } from "@/web/ui/ButtonMutation";
-import { createChangeCount } from "@/web/fn/createChangeCount";
 import { Annotate, type Step } from "@/web/notes/Annotate";
 import { Referents } from "@/web/notes/Referents";
 import { Relations } from "@/web/notes/Relations";
@@ -29,13 +28,12 @@ const referentAt = (end: LinkState["source"]): ReferentId | undefined => (end.ki
  * the page.
  */
 export const UnmarkRelation = (props: { session: ClientSession; relation: ReferentState; onUnmark: (step: Step) => void }) => {
-  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   const labeled = useWatch(() => ({ kind: "linksLabeled", relation: props.relation.id }));
   const from = useWatch(() => ({ kind: "linksFrom", id: props.relation.id }));
   const to = useWatch(() => ({ kind: "linksTo", id: props.relation.id }));
   const ids = createMemo(() => [...new Set([...(labeled() ?? []), ...(from() ?? []), ...(to() ?? [])])]);
   useAggregates(() => ids().map((id): Target => ({ kind: "link", id })));
-  const links = createMemo(() => (changeCount(), Referents.linksOf(props.session, ids())));
+  const links = createMemo(() => Referents.linksOf(props.session, ids()));
   const known = createMemo(() =>
     labeled() !== undefined && from() !== undefined && to() !== undefined && links().length === ids().length);
   const uses = createMemo(() => Relations.usesOf(props.relation.id, links()));
@@ -43,7 +41,6 @@ export const UnmarkRelation = (props: { session: ClientSession; relation: Refere
   useAggregates(() => [...uses().labeled, ...uses().properties].flatMap((link): Target[] =>
     [link.source, link.target].flatMap((end) => (end.kind === "referent" ? [{ kind: "referent", id: end.id }] : []))));
   const label = (end: LinkState["source"]) => {
-    changeCount();
     const id = referentAt(end);
     return (id && Referents.nameOfId(props.session, id)) ?? "(missing)";
   };

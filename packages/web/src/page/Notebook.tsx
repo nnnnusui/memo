@@ -6,6 +6,7 @@ import { Actor } from "@/shared/core/es/Actor";
 import { syncLogger } from "@/web/logger";
 import { createAccount, type Account, type Login, type User } from "@/web/sync/Account";
 import { connectClient } from "@/web/sync/ClientSession";
+import { followSession } from "@/web/sync/followSession";
 import { browserNetwork } from "@/web/sync/Network";
 import { seedNote, seedRelations } from "@/web/sync/seed";
 import { createWorkerServer } from "@/web/sync/WorkerServer";
@@ -87,7 +88,7 @@ function SignedIn(props: SignedInProps) {
   const { id } = props.user;
   let left = false;
   const server = createWorkerServer(browserNetwork("/api"), { user: id, onEnded: () => { if (!left) props.onEnded(); } });
-  const session = connectClient(server, Actor.user(id));
+  const session = followSession(connectClient(server, Actor.user(id)));
   onCleanup(() => {
     left = true;
     session.disconnect();

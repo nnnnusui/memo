@@ -1,7 +1,6 @@
 import { createMemo, createSignal, Show } from "solid-js";
 
 import { PieceId, type ReferentId, type TextChunkId } from "@/core/domain/id";
-import { createChangeCount } from "@/web/fn/createChangeCount";
 import type { SelectedSpan } from "@/web/notes/Annotate";
 import { AnnotationDiff } from "@/web/notes/AnnotationDiff";
 import { Referents } from "@/web/notes/Referents";
@@ -41,7 +40,6 @@ export function TextChunkView(props: {
   /** The body that a comparison is with, for marking what came since. */
   since?: PastBody | undefined;
 }) {
-  const changeCount = createChangeCount((listener) => props.session.subscribe(listener));
   const [span, setSpan] = createSignal<SelectedSpan>();
   const mode = useEditMode();
   const readOnly = useReadOnly();
@@ -49,12 +47,11 @@ export function TextChunkView(props: {
   const annotateReadOnly = () => (mode ? !mode.writable() : readOnly());
 
   useAggregate(() => ({ kind: "textChunk", id: props.chunk }));
-  const chars = createMemo((): VisibleChar[] => (changeCount(), Referents.chars(props.session, props.chunk)));
+  const chars = createMemo((): VisibleChar[] => Referents.chars(props.session, props.chunk));
   const lineStyles = createMemo(() =>
-    (changeCount(), (props.session.view({ kind: "textChunk", id: props.chunk }) as TextChunkState | undefined)?.lineStyles));
+    (props.session.view({ kind: "textChunk", id: props.chunk }) as TextChunkState | undefined)?.lineStyles);
   const marks = useTextMarks(props.session, () => props.chunk, chars);
   const status = createMemo((): EditStatus | undefined => {
-    changeCount();
     const target = { kind: "textChunk", id: props.chunk };
     const predicted = props.session.view(target) as TextChunkState | undefined;
     if (!predicted) return undefined;
@@ -66,7 +63,6 @@ export function TextChunkView(props: {
     });
   });
   const added = createMemo(() => {
-    changeCount();
     const state = props.session.view({ kind: "textChunk", id: props.chunk }) as TextChunkState | undefined;
     if (!props.since || !state) return undefined;
     return TextDiff.of({
