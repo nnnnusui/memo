@@ -2,7 +2,9 @@ import { createMemo, createUniqueId, For, Show } from "solid-js";
 
 import type { ReferentId } from "@/core/domain/id";
 import { RelationGraph, type RelationEdge } from "@/core/domain/readModel/RelationGraph";
-import { Layout, type LayerEdge, type Point } from "@/web/graph/Layout";
+import { createGrowing } from "@/web/fn/createGrowing";
+import { createLayout } from "@/web/graph/createLayout";
+import type { LayerEdge, LayoutRequest, Point } from "@/web/graph/Layout";
 
 export type MapLayout = { kind: "force" } | { kind: "layered"; layers: readonly LayerEdge[] };
 
@@ -10,6 +12,9 @@ export type MapLayout = { kind: "force" } | { kind: "layered"; layers: readonly 
 const bend = 22;
 /** How far an edge stops short of the center of a node, so that its arrowhead shows. */
 const inset = 12;
+
+/** How many nodes, and as many edges, are added to the map at once. */
+const perFrame = 120;
 
 /** Bent to the left of the edge, with the point halfway along it for its label. */
 const curveOf = (a: Point, b: Point) => {
@@ -27,6 +32,7 @@ const curveOf = (a: Point, b: Point) => {
   return { path: `M ${start.x} ${start.y} Q ${control.x} ${control.y} ${end.x} ${end.y}`, middle };
 };
 
+/** A node or an edge shows once it is laid out. Until then the map stays as it was, less what is gone. */
 export function RelationMap(props: {
   edges: readonly RelationEdge[];
   layout: MapLayout;
@@ -41,21 +47,22 @@ export function RelationMap(props: {
     const all = [...new Set(props.edges.flatMap((edge) => [edge.subject, edge.object]))];
     return props.focus && !all.includes(props.focus) ? [props.focus, ...all] : all;
   });
-  const placed = createMemo(() => {
-    const keys = nodes();
-    const layout = props.layout;
-    return layout.kind === "layered"
-      ? Layout.layered(keys, layout.layers)
-      : Layout.force(keys, props.edges.map((edge) => ({ from: edge.subject, to: edge.object })));
-  });
-  const at = (referent: ReferentId): Point => placed().positions.get(referent) ?? { x: 0, y: 0 };
+  const layout = createLayout((): LayoutRequest => (props.layout.kind === "layered"
+    ? { kind: "layered", nodes: nodes(), layers: props.layout.layers }
+    : { kind: "force", nodes: nodes(), edges: props.edges.map((edge) => ({ from: edge.subject, to: edge.object })) }));
+  const size = () => ({ width: layout()?.width ?? 0, height: layout()?.height ?? 0 });
+  const isPlaced = (referent: ReferentId) => layout()?.positions.has(referent) === true;
+  const placedNodes = createGrowing(createMemo(() => nodes().filter(isPlaced)), perFrame);
+  const placedEdges = createGrowing(
+    createMemo(() => props.edges.filter((edge) => isPlaced(edge.subject) && isPlaced(edge.object))), perFrame);
+  const at = (referent: ReferentId): Point => layout()?.positions.get(referent) ?? { x: 0, y: 0 };
 
   return (
     <Show when={nodes().length > 0} fallback={<p class="text-sm text-dim">表示する関係はありません</p>}>
       <div class="max-h-[32rem] bg-base border border-dim/30 rounded overflow-auto">
         <svg class="w-full h-auto block"
-          style={{ "max-width": `${placed().width}px` }}
-          viewBox={`0 0 ${placed().width} ${placed().height}`}
+          style={{ "max-width": `${size().width}px` }}
+          viewBox={`0 0 ${size().width} ${size().height}`}
           role="img"
           aria-label="関係性マップ"
           data-testid="relation-map"
@@ -72,7 +79,7 @@ export function RelationMap(props: {
               <path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke" />
             </marker>
           </defs>
-          <For each={props.edges} keyed={RelationGraph.keyOf}>
+          <For each={placedEdges()} keyed={RelationGraph.keyOf}>
             {(edge) => {
               const curve = () => curveOf(at(edge().subject), at(edge().object));
               const label = () => props.edgeLabelOf(edge());
@@ -117,7 +124,7 @@ export function RelationMap(props: {
               );
             }}
           </For>
-          <For each={nodes()}>
+          <For each={placedNodes()}>
             {(referent) => (
               <g class="cursor-pointer text-link data-[focus]:text-main"
                 role="button"
