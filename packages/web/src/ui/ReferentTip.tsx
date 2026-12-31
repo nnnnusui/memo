@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, Loading, Show } from "solid-js";
 
-import type { ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
+import type { LinkId, ReferentId, TextChunkId, WorkspaceId } from "@/core/domain/id";
 import { RelationGraph, type RelationEdge } from "@/core/domain/readModel/RelationGraph";
 import { type ReferentState } from "@/core/domain/model/Referent";
 import { createSteady } from "@/web/fn/steady";
@@ -12,7 +12,7 @@ import { shownThrough, type ClientSession } from "@/web/sync/ClientSession";
 
 import { describeRejection } from "./describeRejection";
 import { Icon } from "@/web/ui/icon";
-import { addIcon, closeIcon, openDetailIcon, refreshingIcon } from "@/web/ui/icon/names";
+import { addIcon, closeIcon, openDetailIcon, refreshingIcon, removeIcon } from "@/web/ui/icon/names";
 import { RejectionActions, type StatusActions } from "./RejectionActions";
 import { RelationPicker, resolveChoice, type RelationChoice } from "./relation/RelationPicker";
 import { StatedRelationEdit } from "./relation/StatedRelationEdit";
@@ -189,6 +189,7 @@ type ItemProps = {
   mark: TextMark;
   note?: ((mark: TextMark) => JSX.Element) | undefined;
   onOpen: (referent: ReferentId) => void;
+  onRemove?: ((link: LinkId) => void) | undefined;
 };
 
 /**
@@ -225,6 +226,20 @@ const Item = (props: ItemProps) => {
     describe: describeRejection,
   };
 
+  const removeButton = () => (
+    <Show when={props.mark.status ? undefined : props.onRemove}>
+      {(remove) => (
+        <Button class="h-full mb-0.5 px-1 text-dim hover:text-accent"
+          aria-label="注釈を削除"
+          title="注釈を削除"
+          onApply={() => remove()(props.mark.link.id)}
+        >
+          <Icon icon={removeIcon} />
+        </Button>
+      )}
+    </Show>
+  );
+
   return (
     <li class="flex flex-col gap-0.5">
       {props.note?.(props.mark)}
@@ -246,7 +261,7 @@ const Item = (props: ItemProps) => {
           data-testid="annotation-status"
         >送信中</span>
       </Show>
-      <Show when={referent()} fallback={<span class="text-dim">(missing)</span>}>
+      <Show when={referent()} fallback={<div class="flex justify-between items-end gap-2"><span class="text-dim">(missing)</span>{removeButton()}</div>}>
         {(current) => (
           <>
             {/* The icon's bottom is on the label's. */}
@@ -272,6 +287,7 @@ const Item = (props: ItemProps) => {
                   <Icon icon={openDetailIcon} />
                 </button>
               </Show>
+              {removeButton()}
             </div>
             {/* Read after the details, so the many streams of the graph do not hold up the summary. */}
             <Show when={current().kind !== ReferentKind.comment && details.known()}>
@@ -292,7 +308,7 @@ const Item = (props: ItemProps) => {
 /**
  * The details are read only while the tooltip is open. Those kept from an earlier opening show at once, with an
  * indicator while they are refreshed. A rejected referent has no detail view to open. `note` comes before what is told of
- * each mark.
+ * each mark. An annotation can be removed only with `onRemove`, and once the server has it.
  */
 export function ReferentTip(props: {
   session: ClientSession;
@@ -300,11 +316,12 @@ export function ReferentTip(props: {
   marks: readonly TextMark[];
   note?: (mark: TextMark) => JSX.Element;
   onOpen: (referent: ReferentId) => void;
+  onRemove?: ((link: LinkId) => void) | undefined;
 }) {
   return (
     <ul class="pb-1 flex flex-col gap-2">
       <For each={props.marks} keyed={(mark) => mark.link.id}>
-        {(mark) => <Item session={props.session} chunk={props.chunk} mark={mark()} note={props.note} onOpen={props.onOpen} />}
+        {(mark) => <Item session={props.session} chunk={props.chunk} mark={mark()} note={props.note} onOpen={props.onOpen} onRemove={props.onRemove} />}
       </For>
     </ul>
   );

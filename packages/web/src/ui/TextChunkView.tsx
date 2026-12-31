@@ -1,7 +1,7 @@
 import { createMemo, createSignal, Show } from "solid-js";
 
 import { PieceId, type ReferentId, type TextChunkId } from "@/core/domain/id";
-import type { SelectedSpan } from "@/web/notes/Annotate";
+import { Annotate, type SelectedSpan } from "@/web/notes/Annotate";
 import { AnnotationDiff } from "@/web/notes/AnnotationDiff";
 import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
@@ -16,6 +16,7 @@ import { ReferentTip } from "./ReferentTip";
 import { describeRejection } from "./describeRejection";
 import { EditableText } from "./editable/EditableText";
 import type { ShownStatus } from "./editable/TextRuns";
+import { OperationNote, useOperation } from "./operation";
 import { ReadFailureNote } from "./ReadFailure";
 import type { StatusActions } from "./RejectionActions";
 import { useAggregate } from "./subscription";
@@ -82,6 +83,8 @@ export function TextChunkView(props: {
     const links = new Map(since.links.map((link) => [link.id, link]));
     return AnnotationDiff.against(marks(), ({ id }) => links.get(id) ?? null, "added");
   });
+  // Removing an annotation, which shows below the text, as its tooltip goes with it.
+  const removal = useOperation(props.session);
   const actions: StatusActions = {
     resend: (id) => props.session.resend(id),
     discard: (id) => props.session.discard(id),
@@ -111,12 +114,22 @@ export function TextChunkView(props: {
         lineStyles={lineStyles()}
         placeholder={props.placeholder}
         actions={actions}
-        tip={(marks) => <ReferentTip session={props.session} chunk={props.chunk} marks={marks()} onOpen={props.onOpen} />}
+        tip={(marks) => (
+          <ReferentTip session={props.session}
+            chunk={props.chunk}
+            marks={marks()}
+            onOpen={props.onOpen}
+            onRemove={annotateReadOnly() ? undefined : (link) => removal.send([Annotate.unannotate(link)])}
+          />
+        )}
         onEdit={edit}
         onAnnotate={select}
         onBackspaceEmpty={props.onBackspaceEmpty}
       />
       <ReadFailureNote session={props.session} topics={[`textChunk:${props.chunk}`, `linksOfChunk:${props.chunk}`]} />
+      <ReadOnly value={annotateReadOnly}>
+        <OperationNote session={props.session} operation={removal} />
+      </ReadOnly>
       <Show when={span()}>
         {(current) => (
           <ReadOnly value={annotateReadOnly}>

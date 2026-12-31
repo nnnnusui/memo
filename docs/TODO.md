@@ -8,7 +8,7 @@ Each has a plan and a pull request of its own. None is chosen yet.
 
 ## Feature
 
-- Deleting an annotation.
+- Showing an annotation over what is left of its text, once its first or last character is removed, which now takes it out of the text while the mentions and the relation map keep it.
 - Choosing an `Access` other than the followed one as an ID is created, such as for a private memo.
 - Granting roles to a group of users, once it is decided how its members are known to a decision.
 - Mentions that name where they are, such as the memo a topic is mentioned in, besides the text of the span.

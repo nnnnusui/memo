@@ -12,7 +12,7 @@ import type { ClientSession } from "@/web/sync/ClientSession";
 import { useReadOnly } from "@/web/fn/context/ReadOnly";
 import { ButtonMutation } from "@/web/ui/ButtonMutation";
 
-import { EditMode, EditToggle } from "./EditScope";
+import { Editable, EditMode, EditToggle } from "./EditScope";
 import { mayWrite, useRole } from "./role";
 
 import { useRelationFocus } from "./relation/RelationFocus";
@@ -31,16 +31,30 @@ import { LinkKind, ReferentKind } from "@/core/domain/model/Vocabulary";
 import { IconButton } from "./IconButton";
 import { Button } from "@/web/ui/Button";
 import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
-import { addIcon, closeIcon, showBesideIcon } from "./icon/names";
+import { Icon } from "./icon";
+import { addIcon, closeIcon, removeIcon, showBesideIcon } from "./icon/names";
 import { StyleLinkButton } from "@/web/ui/style/StyleLinkButton";
 
-const Mention = (props: { session: ClientSession; link: LinkState }) => {
+const Mention = (props: { session: ClientSession; link: LinkState; operation: Operation }) => {
   const chunkIds = createMemo(() => Referents.mentionTrail(props.session, props.link));
   useAggregates(() => chunkIds().map((id): Target => ({ kind: "textChunk", id })));
   const text = createMemo(() => {
     return Referents.mentionText(props.session, props.link, chunkIds());
   });
-  return <li>「{text() ?? "(表示されていない範囲)"}」</li>;
+  return (
+    <li>
+      「{text() ?? "(表示されていない範囲)"}」
+      <Editable>
+        <ButtonMutation class="px-1 text-dim hover:text-accent"
+          aria-label="注釈を削除"
+          title="注釈を削除"
+          onApply={() => props.operation.send([Annotate.unannotate(props.link.id)])}
+        >
+          <Icon icon={removeIcon} />
+        </ButtonMutation>
+      </Editable>
+    </li>
+  );
 };
 
 const RelationItem = (props: {
@@ -231,6 +245,8 @@ function DetailBody(props: {
   const history = createHistoryScope(() => props.referent);
   // Changing, removing and adding the referent's relations, which shows below its list.
   const relationOperation = useOperation(props.session);
+  // Removing a mention, which shows below their list.
+  const mentionOperation = useOperation(props.session);
   const focus = useRelationFocus();
   const edges = createMemo(() => Relations.edgesOf(props.referent, graph.edges()));
   useAggregates(() => relations().map((relation): Target => ({ kind: "referent", id: relation.other })));
@@ -296,9 +312,10 @@ function DetailBody(props: {
         <h4 class="mb-1 font-bold text-sm text-dim">言及されている箇所</h4>
         <ul class="flex flex-col gap-0.5 text-sm">
           <For each={mentions()} fallback={<li class="text-dim">なし</li>}>
-            {(mention) => <Mention session={props.session} link={mention} />}
+            {(mention) => <Mention session={props.session} link={mention} operation={mentionOperation} />}
           </For>
         </ul>
+        <OperationNote session={props.session} operation={mentionOperation} />
       </section>
 
       <Show when={workspace()}>
