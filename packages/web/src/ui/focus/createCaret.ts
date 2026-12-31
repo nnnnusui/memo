@@ -1,3 +1,6 @@
+/** On the part of an element that stands for the caret where there is none, as in a text that is only read. */
+export const inPlaceOfCaretAttribute = "data-in-place-of-caret";
+
 type Point = { node: Node; offset: number };
 
 const lengthOf = (node: Node): number => (node instanceof CharacterData ? node.length : node.childNodes.length);
@@ -23,8 +26,13 @@ export const createCaret = () => {
     keepIn: (element: Element) => {
       kept = selectionIn(element) ?? kept;
     },
-    /** The top of where the caret is or was in `element`, in the window. The start of its text without one. */
+    /**
+     * The top of where the caret is or was in `element`, in the window, or of the middle of what stands for it. The start
+     * of its text without either.
+     */
     placeIn: (element: Element): { x: number; y: number } => {
+      const [stand] = element.querySelector(`[${inPlaceOfCaretAttribute}]`)?.getClientRects() ?? [];
+      if (stand) return { x: stand.x + stand.width / 2, y: stand.y };
       const { focus } = selectionIn(element) ?? kept ?? {};
       if (focus && element.contains(focus.node)) {
         const range = document.createRange();

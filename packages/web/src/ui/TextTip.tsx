@@ -3,7 +3,7 @@ import { createSignal, onCleanup, Show, useContext, type ParentProps } from "sol
 
 import { cn } from "@/web/fn/cn";
 
-import { createFocusScope, FocusScopeProvider, useFocusTree } from "./focus";
+import { createFocusScope, FocusScopeProvider, inPlaceOfCaretAttribute, useFocusTree } from "./focus";
 import { NextKeyHint } from "./NextKeyHint";
 import { Popover } from "./popover";
 import { SummonedTipContext, tipAttribute, tipOfAttribute } from "./SummonedTip";
@@ -75,7 +75,7 @@ export const TextTip = (p: ParentProps<{
           setAnchor(() => element);
         }}
         class={cn("data-[pinnable]:cursor-help", p.class)}
-        {...{ [tipAttribute]: p.label, [tipOfAttribute]: p.of }}
+        {...{ [tipAttribute]: p.label, [tipOfAttribute]: p.of, [inPlaceOfCaretAttribute]: summoned() ? "" : undefined }}
         data-pinnable={pinnable()}
         data-summoned={summoned() ? "" : undefined}
         tabindex={pinnable() ? 0 : undefined}

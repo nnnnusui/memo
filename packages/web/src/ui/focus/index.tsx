@@ -5,6 +5,7 @@ import { createFocusTree, type FocusScope, type FocusScopeKind, type FocusTree }
 import { listenFocus } from "./listenFocus";
 import { canEnter } from "./partsOf";
 
+export { inPlaceOfCaretAttribute } from "./createCaret";
 export { createFocusTree } from "./createFocusTree";
 
 /** Provided by `FocusProvider`; a tree of one's own is told of the focus by `moveTo` alone. */

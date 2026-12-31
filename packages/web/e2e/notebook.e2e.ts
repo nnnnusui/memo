@@ -672,6 +672,16 @@ test("while a memo is read, Tab goes from text to text, and the arrow keys along
 
   await page.keyboard.press("Control+.");
   await expect(tipOf(page).locator(":focus")).toHaveCount(1);
+  await page.keyboard.down("Control");
+  const back = page.getByTestId("return-key-hint");
+  await expect(back.locator("kbd")).toBeVisible();
+  const [place, mark] = await Promise.all([back, chosen].map((each) => each.evaluate((element) => {
+    const { x, y, width } = element.getBoundingClientRect();
+    return { x, y, width };
+  })));
+  expect(Math.abs(place!.x - (mark!.x + mark!.width / 2))).toBeLessThan(1);
+  expect(Math.abs(place!.y - mark!.y)).toBeLessThan(1);
+  await page.keyboard.up("Control");
   await page.keyboard.press("Escape");
   await expect(n.editor).toBeFocused();
   await expect(chosen).toHaveText("Event Sourcing");
