@@ -21,7 +21,7 @@ Let whoever may annotate take an annotation away again. The domain and the polic
 ## Steps
 
 1. [x] The marks of a text keep an annotation whose removal is rejected, and its tooltip has the button.
-2. [ ] The button in the list of mentions.
+2. [x] The button in the list of mentions.
 3. [ ] The browser tests.
 4. [ ] The architecture, the requirements and the TODO.
 
