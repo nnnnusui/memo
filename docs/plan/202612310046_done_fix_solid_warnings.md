@@ -37,9 +37,9 @@ The development build of Solid tells of reads that do not update, work done twic
 
 | ID | Procedure | Expected | Result |
 | --- | --- | --- | --- |
-| T1 | `pnpm lint`, `pnpm test`, `pnpm test:storybook` and the build of `@/web` | All pass | |
-| T2 | `pnpm test:e2e`, recording the reports of Solid in the console of every page | All pass, with no report | |
-| T3 | Open every story, recording the same | No report | |
+| T1 | `pnpm lint`, `pnpm test`, `pnpm test:storybook` and the build of `@/web` | All pass | Pass (after step 5: 540 specs and 4 stories) |
+| T2 | `pnpm test:e2e`, recording the reports of Solid in the console of every page | All pass, with no report | Pass (after step 5: 88 tests, one of them new; no report, of 1,405 before) |
+| T3 | Open every story, recording the same | No report | Pass (after step 5; Storybook itself warns of a package of its own that is deprecated) |
 
 ## Pending Checks
 
