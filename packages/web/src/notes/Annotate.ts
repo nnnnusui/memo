@@ -69,6 +69,9 @@ const mention = (span: SelectedSpan, referent: ReferentId, alias?: AliasId): Ste
   return { target: { kind: "link", id }, kind: "create", payload: { id, kind: LinkKind.refersTo, source, target } };
 };
 
+/** What it refers to stays, and so does a relation stated along with it. */
+const unannotate = (link: LinkId): Step => ({ target: { kind: "link", id: link }, kind: "delete", payload: {} });
+
 /** Stated by a link of its own, from `subject`, the referent whose details hold the span. */
 export type Relating = { subject: ReferentId; relation: ReferentId };
 
@@ -212,6 +215,6 @@ const comment = (span: SelectedSpan, document: DocumentId, text: string): Step[]
 
 /** The commands of each operation, in the order they are to be sent. */
 export const Annotate = {
-  toExisting, toNewTopic, comment, referentWithDetails, newMemo, newSection, newTextBlock, styleBlock, removeBlock, newRelation, relate, defineInverse, defineBroader, relabel,
+  toExisting, toNewTopic, comment, unannotate, referentWithDetails, newMemo, newSection, newTextBlock, styleBlock, removeBlock, newRelation, relate, defineInverse, defineBroader, relabel,
   unrelate, markAsRelation, unmarkAsRelation, undefine, promote,
 };
