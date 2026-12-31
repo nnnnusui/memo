@@ -16,9 +16,9 @@ The development build of Solid tells of reads that do not update, work done twic
 | --- | --- | --- | --- |
 | `STRICT_READ_UNTRACKED` | 652 | `EditableText`, the text drawn last, read in the effect that draws | Keep the characters drawn in a variable, as nothing follows them |
 | `FLUSH_IN_EFFECT_CALLBACK` | 493 | `EditableText`, `render` in an effect | Draw in the component |
-| `STRICT_READ_UNTRACKED` | 133 | `Popover.Content` and `BlockToolbar`, the placement chosen in an effect | Choose it in a memo, read where the effect tracks |
+| `STRICT_READ_UNTRACKED` | 135 | `Popover.Content` and `BlockToolbar`, the placement chosen in an effect | Choose it in a memo, read where the effect tracks |
 | `STRICT_READ_UNTRACKED` | 36 | `ReferentSearch`, the first text to search for | A signal derived from the prop, which follows another span |
-| `STRICT_READ_UNTRACKED` | 5 | `PastBodyView`, the referent whose body is kept | Read it where the effect tracks |
+| `STRICT_READ_UNTRACKED` | 6 | `PastBodyView`, the referent whose body is kept | Read it where the effect tracks |
 | `STRICT_READ_UNTRACKED` | 3 | `Toasts`, the toasts left as one is closed | Take them from the write |
 | `EFFECT_RELAY_TEAR` | 45 | `Notebook`, whether the samples are being stored | Derive it |
 | `EFFECT_RELAY_TEAR` | 2 | `EditableText`, the placeholder | Read the text given rather than the one drawn |
