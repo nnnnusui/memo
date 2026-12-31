@@ -22,7 +22,7 @@
   },
   "devDependencies": {
     "@/server": "workspace:*",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "@solidjs/diagnostics": "2.0.6",
     "@solidjs/vite-plugin": "3.0.1",
     "@tailwindcss/vite": "^4.3.5",

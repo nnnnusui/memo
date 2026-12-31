@@ -20,7 +20,7 @@ Bring every dependency to its latest release, first of all Solid 2.0.6, whose di
 1. [x] Solid 2.0.6.
 2. [x] TypeScript 7.1, ttsc and Typia.
 3. [x] The lint tools: Oxlint and what the lint plugin uses.
-4. [ ] Playwright, with the browser of the dev container.
+4. [x] Playwright, with the browser of the dev container.
 5. [ ] The rest: Vite, the types of Workers and hkt-core, and the transitive dependencies within their ranges.
 
 ## Test Cases
