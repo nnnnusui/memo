@@ -17,7 +17,7 @@ Bring every dependency to its latest release, first of all Solid 2.0.6, whose di
 
 ## Steps
 
-1. [ ] Solid 2.0.6.
+1. [x] Solid 2.0.6.
 2. [ ] TypeScript 7.1, ttsc and Typia.
 3. [ ] The lint tools: Oxlint and what the lint plugin uses.
 4. [ ] Playwright, with the browser of the dev container.
