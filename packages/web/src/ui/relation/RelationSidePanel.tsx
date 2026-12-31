@@ -38,6 +38,7 @@ export function RelationSidePanel(props: {
     [...new Set(edges().flatMap((edge) => (edge.kind === "derived" && edge.relation === undefined ? [edge.stated] : [])))]);
   const label = (id: ReferentId) => (changeCount(), Referents.nameOfId(props.session, id) ?? "(missing)");
   const edgeLabel = (edge: RelationEdge) => (changeCount(), Relations.edgeLabelOf(props.session, edge));
+  const isUndefined = (edge: RelationEdge) => edge.kind === "derived" && edge.relation === undefined;
 
   return (
     <aside class="p-3 bg-base border border-link/40 rounded flex flex-col gap-3"
@@ -63,14 +64,14 @@ export function RelationSidePanel(props: {
       <ul class="flex flex-col gap-0.5 text-sm"
         data-testid="relation-list"
       >
-        <For each={listed()} fallback={<li class="text-dim">関係はまだありません</li>}>
+        <For each={listed()} keyed={RelationGraph.keyOf} fallback={<li class="text-dim">関係はまだありません</li>}>
           {(edge) => (
             <li class="data-[mention]:text-dim data-[undefined]:text-accent"
-              data-mention={edge.kind === "mention"}
-              data-undefined={edge.kind === "derived" && edge.relation === undefined}
+              data-mention={edge().kind === "mention"}
+              data-undefined={isUndefined(edge())}
             >
-              {label(edge.subject)} -({edgeLabel(edge)})-&gt; {label(edge.object)}
-              <Show when={edge.kind === "derived"}><span class="text-xs text-dim"> (導出)</span></Show>
+              {label(edge().subject)} -({edgeLabel(edge())})-&gt; {label(edge().object)}
+              <Show when={edge().kind === "derived"}><span class="text-xs text-dim"> (導出)</span></Show>
             </li>
           )}
         </For>

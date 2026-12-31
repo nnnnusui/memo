@@ -203,6 +203,9 @@ const select = (all: readonly RelationEdge[], selection: RelationSelection, word
 
 const nodesOf = (edges: readonly RelationEdge[]): ReferentId[] => [...new Set(edges.flatMap((edge) => [edge.subject, edge.object]))];
 
+/** The same for an edge of a graph made anew, also once its relation is another. */
+const keyOf = (edge: RelationEdge): string => `${edge.kind}:${edge.link}`;
+
 export const RelationGraph = {
-  subjectOf, vocabulary, inverse, subRelations, superRelations, edges, mentions, select, nodesOf,
+  keyOf, subjectOf, vocabulary, inverse, subRelations, superRelations, edges, mentions, select, nodesOf,
 };

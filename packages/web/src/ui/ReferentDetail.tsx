@@ -2,7 +2,7 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 
 import type { ReferentId, WorkspaceId } from "@/core/domain/id";
 import type { LinkState } from "@/core/domain/model/Link";
-import type { RelationEdge } from "@/core/domain/readModel/RelationGraph";
+import { RelationGraph, type RelationEdge } from "@/core/domain/readModel/RelationGraph";
 import { isRelation, type ReferentState } from "@/core/domain/model/Referent";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { createChangeCount } from "@/web/fn/createChangeCount";
@@ -323,8 +323,8 @@ function DetailBody(props: {
           <ul class="flex flex-col gap-1 text-sm"
             data-testid="referent-relations"
           >
-            <For each={edges()} fallback={<li class="text-dim">なし</li>}>
-              {(edge) => <RelationItem session={props.session} operation={relationOperation} edge={edge} graph={graph} onOpen={props.onOpen} />}
+            <For each={edges()} keyed={RelationGraph.keyOf} fallback={<li class="text-dim">なし</li>}>
+              {(edge) => <RelationItem session={props.session} operation={relationOperation} edge={edge()} graph={graph} onOpen={props.onOpen} />}
             </For>
           </ul>
           <OperationNote session={props.session} operation={relationOperation} />

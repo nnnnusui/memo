@@ -1,7 +1,7 @@
 import { createMemo, createUniqueId, For, Show } from "solid-js";
 
 import type { ReferentId } from "@/core/domain/id";
-import type { RelationEdge } from "@/core/domain/readModel/RelationGraph";
+import { RelationGraph, type RelationEdge } from "@/core/domain/readModel/RelationGraph";
 import { Layout, type LayerEdge, type Point } from "@/web/graph/Layout";
 
 export type MapLayout = { kind: "force" } | { kind: "layered"; layers: readonly LayerEdge[] };
@@ -72,25 +72,29 @@ export function RelationMap(props: {
               <path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke" />
             </marker>
           </defs>
-          <For each={props.edges}>
+          <For each={props.edges} keyed={RelationGraph.keyOf}>
             {(edge) => {
-              const curve = () => curveOf(at(edge.subject), at(edge.object));
-              const label = () => props.edgeLabelOf(edge);
-              const mention = edge.kind === "mention";
+              const curve = () => curveOf(at(edge().subject), at(edge().object));
+              const label = () => props.edgeLabelOf(edge());
+              const mention = () => edge().kind === "mention";
+              const isUndefined = () => {
+                const current = edge();
+                return current.kind === "derived" && current.relation === undefined;
+              };
               return (
                 <g class="data-[mention]:opacity-60 text-dim data-[undefined]:text-accent"
                   data-testid="relation-edge"
-                  data-kind={edge.kind}
-                  data-mention={mention}
-                  data-undefined={edge.kind === "derived" && edge.relation === undefined}
-                  aria-label={`${props.labelOf(edge.subject)} -(${label()})-> ${props.labelOf(edge.object)}`}
+                  data-kind={edge().kind}
+                  data-mention={mention()}
+                  data-undefined={isUndefined()}
+                  aria-label={`${props.labelOf(edge().subject)} -(${label()})-> ${props.labelOf(edge().object)}`}
                 >
                   <path
                     d={curve().path}
                     fill="none"
                     stroke="currentColor"
-                    stroke-width={mention ? 1 : 1.5}
-                    stroke-dasharray={mention ? "1 4" : edge.kind === "derived" ? "5 4" : undefined}
+                    stroke-width={mention() ? 1 : 1.5}
+                    stroke-dasharray={mention() ? "1 4" : edge().kind === "derived" ? "5 4" : undefined}
                     stroke-linecap="round"
                     marker-end={`url(#${marker})`}
                   />
@@ -98,7 +102,7 @@ export function RelationMap(props: {
                   <text
                     x={curve().middle.x}
                     y={curve().middle.y}
-                    visibility={mention ? "hidden" : undefined}
+                    visibility={mention() ? "hidden" : undefined}
                     fill="currentColor"
                     font-size="11"
                     text-anchor="middle"
