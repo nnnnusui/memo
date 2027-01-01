@@ -5,7 +5,7 @@
 Every undo and redo is looked at before it is applied, as [tried in the story](202701011715_done_confirm_undo.md), in the notebook too. The way there is made simpler first, as the trial stood beside what was there: undoing at once goes, a diff of a body is drawn by one component, and one place decides what shows in place of a body.
 
 ```text
-Ctrl+Z or a button ─▶ an open plan ─▶ Enter: applied, Esc or an edit: dropped
+Ctrl+Z or a button ─▶ an open plan ─▶ Enter: applied, Esc: dropped
                         │
                         ├─ sticky bar: how many, and the keys
                         ├─ key hints: what the next Ctrl+Z and Ctrl+Shift+Z change
