@@ -1,7 +1,9 @@
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 
-import { me, other, UndoWithAnother } from "./UndoWithAnother";
+import { me, other } from "./undoScene";
+import { states, UndoStates } from "./UndoStates";
+import { UndoWithAnother } from "./UndoWithAnother";
 
 export default { tags: ["!autodocs"], parameters: { layout: "fullscreen" } } satisfies Meta;
 
@@ -26,14 +28,14 @@ export const Confirmed: StoryObj = {
     // Longer, shorter, then dropped.
     await userEvent.click(text);
     await undo();
-    await waitFor(() => expect(planned()).toHaveTextContent("1 件の操作を元に戻す"));
+    await waitFor(() => expect(planned()).toHaveTextContent("1 件の操作を取り消す"));
     await undo();
-    await waitFor(() => expect(planned()).toHaveTextContent("2 件の操作を元に戻す"));
+    await waitFor(() => expect(planned()).toHaveTextContent("2 件の操作を取り消す"));
     await expect(enter()).toHaveTextContent("2 件の undo を適用");
     await expect(planned()).not.toHaveTextContent("ほかの変更");
     await waitFor(() => expect(hints()).toEqual(["Ctrl+Z"]));
     await userEvent.keyboard("{Control>}{Shift>}z{/Shift}{/Control}");
-    await waitFor(() => expect(planned()).toHaveTextContent("1 件の操作を元に戻す"));
+    await waitFor(() => expect(planned()).toHaveTextContent("1 件の操作を取り消す"));
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(planned()).toBeNull());
     await expect(theirs.getByText(/青いもの/)).toBeVisible();
@@ -42,7 +44,7 @@ export const Confirmed: StoryObj = {
     await undo();
     await undo();
     await undo();
-    await waitFor(() => expect(planned()).toHaveTextContent("3 件の操作を元に戻す"));
+    await waitFor(() => expect(planned()).toHaveTextContent("3 件の操作を取り消す"));
     await act("新しいトピックに書き込む");
     await act("文の途中に入力する");
     await waitFor(() => expect(planned()!.querySelector("[data-interim]")).toHaveTextContent("【相手】"), { timeout: 5000 });
@@ -50,22 +52,37 @@ export const Confirmed: StoryObj = {
     await expect(within(planned()!).getByRole("status")).toHaveTextContent("確認中に入ったほかの変更があります");
     await act("追加されたブロックを消す");
     await waitFor(() => expect(planned()!.querySelector("del[data-interim]")).toHaveTextContent("赤いものも青いものもある。"), { timeout: 5000 });
-    await waitFor(() => expect(planned()).toHaveTextContent("2 件の操作を元に戻す"), { timeout: 5000 });
+    await waitFor(() => expect(planned()).toHaveTextContent("2 件の操作を取り消す"), { timeout: 5000 });
     await userEvent.keyboard("{Enter}");
     await waitFor(() => expect(planned()).toBeNull());
     await waitFor(() => expect(theirs.queryByText(/青いもの/)).toBeNull());
     // The topic was written in, so only its annotation went.
     await waitFor(() => expect(theirs.getByText(/リンゴは木/)).toBeVisible());
 
-    // An edit goes on where the caret was.
+    // What is typed goes nowhere, and the caret comes back to where it was.
     const sentence = mine.getByText(/リンゴは木/).closest<HTMLElement>("[contenteditable]")!;
     await userEvent.click(sentence);
     document.getSelection()!.collapse(sentence.querySelector("span")!.firstChild, 3);
     await userEvent.keyboard("{Control>}{Shift>}z{/Shift}{/Control}");
-    await waitFor(() => expect(planned()).toHaveTextContent("1 件の操作をやり直す"));
+    await waitFor(() => expect(planned()).toHaveTextContent("1 件の操作を復元する"));
     await userEvent.keyboard("と");
+    await expect(planned()).toHaveTextContent("1 件の操作を復元する");
+    await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(planned()).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(sentence));
     await expect(document.getSelection()!.anchorOffset).toBe(3);
+    await expect(sentence).not.toHaveTextContent("と");
+  },
+};
+
+/** What an open plan looks like in each state, one beside the other. */
+export const States: StoryObj = {
+  render: () => <UndoStates />,
+  play: async ({ canvas }) => {
+    for (const { name, told } of states) {
+      const state = within(await canvas.findByRole("region", { name }, { timeout: 10_000 }));
+      await waitFor(() => expect(state.getByRole("status")).toHaveTextContent(told), { timeout: 10_000 });
+      await expect(state.queryByTestId("operation-rejected")).toBeNull();
+    }
   },
 };
