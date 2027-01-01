@@ -256,7 +256,7 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
       )}
       below={addAfter}
     >
-      <Railed shown={compared.change() !== undefined} change={compared.change()}>
+      <Railed over shown={compared.change() !== undefined} change={compared.change()}>
         <div class="col-start-2 flex flex-col"
           ref={(element: HTMLElement) => (content = element)}
         >

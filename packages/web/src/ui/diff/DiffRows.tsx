@@ -86,6 +86,7 @@ export const PastBlock = (props: ParentProps<{ part: PartProps; as: PolymorphicA
     >
       <RailLabel row={props.part.row} />
       <Railed shown={props.part.row.block.kind === "embed" || railOf(props.part.row) !== undefined}
+        over={props.part.row.block.kind === "text"}
         change={railOf(props.part.row)}
       >
         {props.children}

@@ -7,7 +7,7 @@ import { IconButton } from "../IconButton";
 import { redoIcon, undoIcon } from "../icon/names";
 import { drawn } from "../keyGuide/triggers";
 import { StyleIconButton } from "../style/StyleIconButton";
-import { directions, undoKeys } from "./NextHints";
+import { directions, undoKeys } from "./NextHint";
 import { undoGuide } from "./UndoContext";
 import { useUndoControls } from "./UndoStacksProvider";
 

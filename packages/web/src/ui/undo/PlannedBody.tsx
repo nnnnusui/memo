@@ -9,7 +9,7 @@ import type { PastBody } from "@/core/domain/readModel/PastBody";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { ReadOnly } from "@/web/fn/context/ReadOnly";
 import { Referents, type Views } from "@/web/notes/Referents";
-import type { Direction, UndoPlan } from "@/web/notes/UndoPlan";
+import type { Direction, UndoOperation, UndoPlan } from "@/web/notes/UndoPlan";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
 import { compare, hasInterim, railOf } from "../diff/BodyDiff";
@@ -25,7 +25,7 @@ import { StyleDimButton } from "../style/StyleDimButton";
 import { StyleKey } from "../style/StyleKey";
 import { StyleRailed } from "../style/StyleRailed";
 import { useAggregates, useWatches } from "../subscription";
-import { NextHints, undoKeys, type Next } from "./NextHints";
+import { NextHint, undoKeys, type End, type Ends } from "./NextHint";
 import { applyGuide } from "./UndoContext";
 
 const blocksIn = (views: Views, document: DocumentId): readonly Block[] =>
@@ -123,27 +123,27 @@ export const PlannedBody = (props: {
   depth: number;
   direction: Direction;
   plan: UndoPlan;
-  next: Next;
+  ends: Ends;
   allowed: boolean;
   onApply: () => void;
   onDrop: () => void;
 }) => {
-  const [missing, setMissing] = createSignal<readonly Direction[]>([], { ownedWrite: true });
+  const [missing, setMissing] = createSignal<readonly End[]>([], { ownedWrite: true });
   const [interims, setInterims] = createSignal(0, { ownedWrite: true });
   const onInterim = () => {
     setInterims((bodies) => bodies + 1);
     return () => setInterims((bodies) => bodies - 1);
   };
   const count = () => props.plan.operations.length;
-  const describe = ({ operation: { steps, before } }: NonNullable<Next[Direction]>) => {
+  const describe = ({ steps, before }: UndoOperation) => {
     const [step] = steps;
     if (!step) return "";
     const link = step.target.kind === "link" ? before.view(step.target) as LinkState | undefined : undefined;
     return describeOperation({ target: step.target, command: step }, link);
   };
   const told = () => {
-    const what = props.direction === "back" ? "元に戻す" : "やり直す";
-    return count() === 0 ? `${what}操作がなくなりました` : `${count()} 件の操作を${what}と、こうなります`;
+    const [mode, what] = props.direction === "back" ? ["undo 中", "元に戻す"] : ["redo 中", "やり直す"];
+    return `${mode}: ${count() === 0 ? `${what}操作がなくなりました` : `${count()} 件の操作を${what}`}`;
   };
   return (
     <section class="w-full max-w-3xl mx-auto flex flex-col gap-3"
@@ -165,15 +165,15 @@ export const PlannedBody = (props: {
           <StyleKey>Esc</StyleKey>{" "}やめる
         </StyleDimButton>
         <Show when={interims() > 0}>
-          <span class="text-xs text-interim">確認中に入ったほかの変更があります</span>
+          <p class="basis-full text-xs text-interim">確認中に入ったほかの変更があります</p>
         </Show>
         <For each={missing()}>
-          {(direction) => (
-            <Show when={props.next[direction]}>
-              {(next) => (
+          {(end) => (
+            <Show when={props.ends[end]}>
+              {(operation) => (
                 <p class="basis-full flex items-center gap-1.5 text-xs text-dim">
-                  <StyleKey>{drawn(undoKeys[direction])}</StyleKey>
-                  {" "}本文の外: {describe(next())}{next().done ? "を適用から外す" : ""}
+                  <Show when={end === "further"}><StyleKey>{drawn(undoKeys[props.direction])}</StyleKey>{" "}</Show>
+                  本文の外: {describe(operation())}
                 </p>
               )}
             </Show>
@@ -184,9 +184,9 @@ export const PlannedBody = (props: {
         </Show>
       </StyleBodyBar>
       <ReadOnly value={() => true}>
-        <NextHints next={props.next} onMissing={setMissing}>
+        <NextHint direction={props.direction} ends={props.ends} onMissing={setMissing}>
           <PlannedBlocks session={props.session} referent={props.referent} plan={props.plan} depth={props.depth} ancestors={[]} onInterim={onInterim} />
-        </NextHints>
+        </NextHint>
       </ReadOnly>
     </section>
   );

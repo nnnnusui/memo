@@ -50,9 +50,10 @@ const Rail = (p: { depth: number; change: string | undefined; focus: "nearest" |
 
 /**
  * Draws the rail of `children` while `shown`, and makes room for it in the gutter around. `change` is how a diff tells
- * the part to have changed, which its color shows in place of the focus.
+ * the part to have changed, which its color shows in place of the focus. With `over`, it is drawn on the rail of the
+ * section around, if any, and takes no room of its own.
  */
-export const Railed = (p: ParentProps<{ shown: boolean; change?: "added" | "removed" | "interim" | undefined }>) => {
+export const Railed = (p: ParentProps<{ shown: boolean; over?: boolean; change?: "added" | "removed" | "interim" | undefined }>) => {
   const tree = useFocusTree();
   const scope = useFocusScope();
   const focus = () => {
@@ -62,13 +63,14 @@ export const Railed = (p: ParentProps<{ shown: boolean; change?: "added" | "remo
   const around = useContext(RailStackContext);
   const depth = () => around?.depth() ?? 0;
   // Memos, as the count around may be asked for once more while the part goes, when its props can no longer be read.
-  const own = createMemo(() => (p.shown ? 1 : 0));
+  const isOver = () => p.over === true && depth() > 0;
+  const own = createMemo(() => (p.shown && !isOver() ? 1 : 0));
   const inside = createRailStack(() => depth() + own());
   const count = createMemo(() => inside.count() + own());
   createEffect(() => around, (stack) => stack?.add(count));
   return (
     <RailStackContext value={inside}>
-      <Show when={p.shown}><Rail depth={depth()} change={p.change} focus={focus()} /></Show>
+      <Show when={p.shown}><Rail depth={isOver() ? depth() - 1 : depth()} change={p.change} focus={focus()} /></Show>
       {p.children}
     </RailStackContext>
   );

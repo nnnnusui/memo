@@ -31,7 +31,7 @@ export const Confirmed: StoryObj = {
     await waitFor(() => expect(planned()).toHaveTextContent("2 件の操作を元に戻す"));
     await expect(enter()).toHaveTextContent("2 件の undo を適用");
     await expect(planned()).not.toHaveTextContent("ほかの変更");
-    await waitFor(() => expect(hints()).toEqual(["Ctrl+Z", "Ctrl+Shift+Z"]));
+    await waitFor(() => expect(hints()).toEqual(["Ctrl+Z"]));
     await userEvent.keyboard("{Control>}{Shift>}z{/Shift}{/Control}");
     await waitFor(() => expect(planned()).toHaveTextContent("1 件の操作を元に戻す"));
     await userEvent.keyboard("{Escape}");

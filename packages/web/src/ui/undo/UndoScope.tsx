@@ -83,7 +83,7 @@ const WithUndo = (p: ScopeProps & { undo: Undo }) => {
   const guideOf = (direction: Direction) => () => {
     if (!reached() || !allowed()) return undefined;
     const now = open.now();
-    if (now) return open.next()[direction] && (direction === now.direction ? `もう 1 件${undoGuide[direction]}` : "1 件減らす");
+    if (now) return open.goes(direction) ? (direction === now.direction ? `もう 1 件${undoGuide[direction]}` : "1 件減らす") : undefined;
     return offered()[direction].operations.length > 0 ? undoGuide[direction] : undefined;
   };
   const guideConfirm = () => {
@@ -103,7 +103,7 @@ const WithUndo = (p: ScopeProps & { undo: Undo }) => {
   ]));
 
   const offeredNow = (direction: Direction) =>
-    allowed() && (open.now() ? open.next()[direction] !== undefined : offered()[direction].operations.length > 0);
+    allowed() && (open.now() ? open.goes(direction) : offered()[direction].operations.length > 0);
   const controls = useContext(UndoStacksContext)?.controls;
   onSettled(() => controls?.show(untrack(() => p.body), { offered: offeredNow, go }));
 

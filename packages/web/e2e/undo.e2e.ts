@@ -263,7 +263,7 @@ test("the buttons do in each body what the keys do, with the focus left in it", 
   await page.keyboard.type(" two");
   await button(header, "元に戻す").click();
   await expect(planOf(page).getByRole("button", { name: "1 件の undo を適用" })).toBeVisible();
-  await expect(planOf(page).getByTestId("next-hint")).toHaveCount(2);
+  await expect(planOf(page).getByTestId("next-hint")).toHaveText(["Ctrl+Z"]);
   await button(header, "元に戻す").click();
   await expect(planOf(page).getByRole("button", { name: "2 件の undo を適用" })).toBeVisible();
   await expect(button(header, "元に戻す")).toBeDisabled();
@@ -290,7 +290,32 @@ test("the buttons do in each body what the keys do, with the focus left in it", 
   // What is not in the body is told in words.
   await detail.getByRole("button", { name: "注釈を削除" }).click();
   await button(detail, "元に戻す").click();
-  await expect(planOf(page).getByRole("status")).toContainText("本文の外: 注釈の復元を適用から外す");
+  await expect(planOf(page).getByRole("status")).toContainText("本文の外: 注釈の復元");
   await page.keyboard.press("Enter");
   await expect(detail.getByRole("button", { name: "注釈を削除" })).toBeVisible();
+});
+
+test("what an undo does to a text in a section is told on the rail of the section", async ({ page }) => {
+  const { first, memo, sections } = partsOf(page);
+  await type(page, "one");
+  await addAtEnd(page, memo, "セクション");
+  await type(page, "in it");
+  await sections.getByTestId("editable-text").click();
+  await toolbarsOf(page, "ブロック").below.getByRole("button", { name: "直後にテキストを追加" }).click();
+  await expect(sections.getByTestId("editable-text")).toHaveCount(2);
+  await type(page, "more");
+  await page.keyboard.press(undoKey);
+  await page.keyboard.press(undoKey);
+  const section = planOf(page).getByTestId("planned-section");
+  const rails = section.getByTestId("rail");
+  await expect(rails).toHaveCount(2);
+  await expect(rails.last()).toHaveAttribute("data-change", "removed");
+  const [around, changed] = [await rails.first().boundingBox(), await rails.last().boundingBox()];
+  expect(changed!.x).toBe(around!.x);
+  await page.keyboard.press("Escape");
+  await expectText(first, /^one$/);
+  await page.keyboard.press(undoKey);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press(redoKey);
+  await expect(planOf(page)).toContainText("redo 中: 1 件の操作をやり直す");
 });
