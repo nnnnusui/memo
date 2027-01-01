@@ -2,6 +2,7 @@ import { Portal, type JSX } from "@solidjs/web";
 import { createContext, createEffect, createSignal, omit, Show, untrack, useContext, type ParentProps } from "solid-js";
 
 import { cn } from "@/web/fn/cn";
+import { bindKeys } from "@/web/ui/keyGuide";
 import { Polymorphic, type PolymorphicAs, type PolymorphicProps } from "@/web/ui/render/Polymorphic";
 
 import type { Point } from "./bindPress";
@@ -104,7 +105,15 @@ export const createSortable = <Of, Id extends string = string>() => {
     const item = useContext(ItemContext);
     if (!item) throw new Error("A grip of a sortable is outside its items");
     const [element, setElement] = createSignal<HTMLElement | undefined>(undefined, { ownedWrite: true });
-    createEffect(element, (own) => own && session.bindGrip(item, own));
+    createEffect(element, (own) => {
+      if (!own) return undefined;
+      const releaseGrip = session.bindGrip(item, own);
+      const releaseKeys = bindKeys(own, [{ trigger: "ドラッグ", guide: () => "並べ替える" }]);
+      return () => {
+        releaseGrip();
+        releaseKeys();
+      };
+    });
     return (
       <Polymorphic {...wrappedProps}
         as={p.as ?? "div"}

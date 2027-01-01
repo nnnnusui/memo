@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 import { signIn } from "./signIn";
 import { samplesStored, test } from "./test";
@@ -162,4 +162,90 @@ test("a block that is cut moves after the one it is pasted in, unless something 
   await page.keyboard.press("ControlOrMeta+v");
   await expectText(textIn(page, "題題"), /^題題は$/);
   await expectTree(page, ["題題", "にに", ["ろろ", "いい", "はは"]]);
+});
+
+const gripOf = (page: Page, text: string) =>
+  page.getByTestId("text-block").filter({ has: page.getByTestId("editable-text").filter({ hasText: text }) }).getByTestId("text-grip");
+
+/** From `grip` to a height on the text `to`, straight down or up unless `x` is given. The button is still down then. */
+const drag = async (page: Page, grip: Locator, to: string, part: "upper" | "lower", x?: number) => {
+  const from = (await grip.boundingBox())!;
+  const start = { x: from.x + from.width / 2, y: from.y + Math.min(from.height / 2, 12) };
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x, start.y + 8);
+  await expect(page.getByTestId("sortable-ghost")).toBeVisible();
+  // Once more, as a slot that opens on the way moves what is below it.
+  for (const _ of [1, 2]) {
+    const box = (await textIn(page, to).boundingBox())!;
+    await page.mouse.move(x ?? start.x, part === "upper" ? box.y + 4 : box.y + box.height - 4, { steps: 4 });
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  }
+};
+
+test("texts and sections are dragged into, out of and between sections, and Escape leaves them", async ({ page }) => {
+  const slot = page.getByTestId("block-slot");
+  const textLeft = (await textIn(page, "いい").boundingBox())!.x + 20;
+  await drag(page, gripOf(page, "いい"), "ろろ", "lower", textLeft);
+  await expect(slot).toHaveCount(1);
+  await expect(page.locator("[data-dragging][data-testid=text-block]")).toHaveCount(1);
+  await expect(page.getByTestId("sortable-ghost")).toHaveText("いい");
+  await expect(toolbarsOf(page, "ブロック").group).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(slot).toHaveCount(0);
+  await page.mouse.up();
+  await expectTree(page, ["題題", "いい", ["ろろ", "はは"], "にに"]);
+
+  await drag(page, gripOf(page, "いい"), "ろろ", "lower", textLeft);
+  await page.mouse.up();
+  await expectTree(page, ["題題", ["ろろ", "いい", "はは"], "にに"]);
+  // Straight down from its grip it stays out of the section.
+  await drag(page, gripOf(page, "にに"), "ろろ", "upper");
+  await page.mouse.up();
+  await expectTree(page, ["題題", "にに", ["ろろ", "いい", "はは"]]);
+  // At the end of the section, left at the rail, it goes after the section.
+  const rail = (await railOf(page, "ろろ").boundingBox())!;
+  await drag(page, gripOf(page, "ろろ"), "はは", "lower", rail.x + rail.width / 2);
+  await page.mouse.up();
+  await expectTree(page, ["題題", "にに", ["いい", "はは"], "ろろ"]);
+
+  await drag(page, railOf(page, "いい"), "にに", "upper");
+  await page.mouse.up();
+  await expectTree(page, ["題題", ["いい", "はは"], "にに", "ろろ"]);
+  // Nothing goes before the heading.
+  await drag(page, gripOf(page, "ろろ"), "題題", "upper");
+  await expect(slot).toHaveCount(0);
+  await page.mouse.up();
+  await expectTree(page, ["題題", ["いい", "はは"], "にに", "ろろ"]);
+
+  // A press without a drag focuses.
+  await gripOf(page, "にに").click();
+  await expect(textIn(page, "にに")).toBeFocused();
+  await railOf(page, "いい").click();
+  await expect(sectionOf(page, "いい")).toBeFocused();
+});
+
+test("a text just added moves while nothing is written in it", async ({ page }) => {
+  await textIn(page, "いい").click();
+  await page.keyboard.press("Control+Enter");
+  await expectTree(page, ["題題", "いい", "", ["ろろ", "はは"], "にに"]);
+  await press(page, "ブロック", "上へ移動");
+  await expectTree(page, ["題題", "", "いい", ["ろろ", "はは"], "にに"]);
+  await page.keyboard.press("Control+.");
+  const down = toolbarsOf(page, "ブロック").group.getByRole("button", { name: "下へ移動" });
+  await down.focus();
+  await page.keyboard.press("Enter");
+  await expectTree(page, ["題題", "いい", "", ["ろろ", "はは"], "にに"]);
+});
+
+test("the page scrolls while something is dragged near its edge", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 260 });
+  await textIn(page, "いい").scrollIntoViewIfNeeded();
+  await drag(page, gripOf(page, "いい"), "いい", "lower");
+  await page.mouse.move((await gripOf(page, "いい").boundingBox())!.x + 4, 250);
+  await expect(textIn(page, "にに")).toBeInViewport({ ratio: 1 });
+  const last = (await textIn(page, "にに").boundingBox())!;
+  await page.mouse.move(last.x + 20, last.y + last.height + 6);
+  await page.mouse.up();
+  await expectTree(page, ["題題", ["ろろ", "はは"], "にに", "いい"]);
 });

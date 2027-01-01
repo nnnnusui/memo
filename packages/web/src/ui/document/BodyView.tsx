@@ -21,6 +21,7 @@ import { PastBodyView } from "../history/PastBodyView";
 import { blockLevelKey } from "../levelColumns";
 import { BlockClipboard, useClipboardKeys } from "./BlockClipboard";
 import { MoveButtons, MoveHereButton, ProvideBlockMoves, useBlockMoves } from "./BlockMoves";
+import { BlockSlot, ProvideBlockSorting, SortableBlocks, TextGrip } from "./BlockSorting";
 import { BlockToolbars } from "./BlockToolbars";
 import { headingDepth, repeatedSection } from "./BodyLayout";
 import { InsertionHint } from "./InsertionHint";
@@ -161,6 +162,7 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
   const heading = () => StyleRef.is(props.block.style, "heading");
   const held = useHeldText();
   const moves = useBlockMoves();
+  const dragged = SortableBlocks.useDragged();
   // A block keeps its text chunk.
   const chunk = untrack(() => props.block.chunk);
   const compared = useCompared(props);
@@ -222,12 +224,13 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
     <AddButtons document={props.document} previous={props.block.id} section={props.section} operation={props.operation} side="直後に" />
   );
   return (
-    <BlockToolbars as={[StyleMovable, StyleTextBlock]}
+    <SortableBlocks.Item as={[BlockToolbars, StyleMovable, StyleTextBlock]}
+      id={props.block.id}
       keys={keys}
       {...{ [chunkAttribute]: props.block.chunk, [blockAttribute]: props.block.id }}
       data-picked={moves.isPicked(atOf(props)) ? "" : undefined}
       data-level-key={compared.level()}
-      enabled={!readOnly()}
+      enabled={!readOnly() && !dragged()}
       onLeave={() => held.send(chunk)}
       data-block-style={props.block.style && StyleRef.key(props.block.style)}
       data-heading={heading() ? "" : undefined}
@@ -271,6 +274,7 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
       )}
       below={addAfter}
     >
+      <Show when={!readOnly() && moves.moves(atOf(props))}><TextGrip onPress={() => textElement()?.focus()} /></Show>
       <Railed over shown={compared.change() !== undefined} change={compared.change()}>
         <div class="col-start-2 flex flex-col"
           ref={(element: HTMLElement) => (content = element)}
@@ -288,7 +292,7 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
       <BlockClipboard at={atOf(props)} enabled={!readOnly()} />
       <InsertionHint />
       <NestingKeyHints />
-    </BlockToolbars>
+    </SortableBlocks.Item>
   );
 }
 
@@ -327,6 +331,7 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
   });
   const held = useHeldText();
   const moves = useBlockMoves();
+  const dragged = SortableBlocks.useDragged();
   const keys = [onceKey({
     trigger: "Ctrl+Enter",
     guide: () => (readOnly() ? undefined : "セクションの直後にテキストを追加"),
@@ -336,20 +341,21 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
     <AddButtons document={props.document} previous={props.block.id} section={props.section} operation={props.operation} side="直後に" />
   );
   return (
-    <BlockToolbars class="cursor-pointer"
+    <SortableBlocks.Item class="cursor-pointer"
+      id={props.block.id}
       keys={keys}
-      as={[StyleMovable, StyleRailed]}
+      as={[BlockToolbars, StyleMovable, StyleRailed]}
       {...{ [blockAttribute]: props.block.id }}
       data-picked={moves.isPicked(atOf(props)) ? "" : undefined}
       data-level-key={compared.level()}
-      enabled
+      enabled={!dragged()}
       focusable="press"
       section
       data-testid="embed-block"
       above={() => <EmbedActions {...props} history={history.has(props.block.referent)} onHistory={() => history.toggle(props.block.referent)} />}
       below={readOnly() ? undefined : addAfter}
     >
-      <Railed shown change={compared.change()}>
+      <Railed as={readOnly() ? "div" : SortableBlocks.Grip} shown change={compared.change()}>
         <StyleBlockRow as="section"
           aria-label={Referents.nameOfId(props.session, props.block.referent) ?? "セクション"}
         >
@@ -382,7 +388,7 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
       </Railed>
       <BlockClipboard at={atOf(props)} enabled={!readOnly()} />
       <InsertionHint />
-    </BlockToolbars>
+    </SortableBlocks.Item>
   );
 }
 
@@ -442,67 +448,75 @@ export function BodyView(props: BodyProps) {
   return (
     <ProvideHeldText session={props.session}>
       <ProvideBlockMoves session={props.session} operation={operation} root={() => root}>
-        <BodyGrid nested={!outermost()}
-          ref={(element) => (root = element)}
-          {...{ [bodyRootAttribute]: outermost() ? "" : undefined }}
-        >
-          <ReadFailureNote class="col-start-2"
-            session={props.session}
-            topics={[`referent:${props.referent}`, `document:${Details.of(props.referent)}`]}
-          />
-          <For each={blocks()}
-            keyed={(block) => block.id}
-            fallback={<p class="col-start-2 text-sm text-dim">{details.known() ? "本文はまだありません" : "本文を読み込んでいます"}</p>}
+        <ProvideBlockSorting session={props.session} root={() => root}>
+          <BodyGrid nested={!outermost()}
+            ref={(element) => (root = element)}
+            {...{ [bodyRootAttribute]: outermost() ? "" : undefined }}
           >
-            {(block, index) => (
-              <Show when={details.document()}>
-                {(document) => (
-                  <Switch>
-                    <Match when={block().kind === "text" ? block() as Extract<Block, { kind: "text" }> : undefined}>
-                      {(text) => (
-                        <TextBlock session={props.session}
-                          document={document()}
-                          block={text()}
-                          previous={blocks()[index() - 1]?.id ?? null}
-                          first={index() === 0}
-                          section={props.section}
-                          depth={props.depth}
-                          ancestors={ancestors()}
-                          operation={operation}
-                          onOpen={props.onOpen}
-                        />
-                      )}
-                    </Match>
-                    <Match when={block().kind === "embed" ? block() as Extract<Block, { kind: "embed" }> : undefined}>
-                      {(embed) => (
-                        <EmbedBlock session={props.session}
-                          document={document()}
-                          block={embed()}
-                          previous={blocks()[index() - 1]?.id ?? null}
-                          first={index() === 0}
-                          section={props.section}
-                          depth={props.depth}
-                          ancestors={ancestors()}
-                          operation={operation}
-                          onOpen={props.onOpen}
-                        />
-                      )}
-                    </Match>
-                  </Switch>
+            <ReadFailureNote class="col-start-2"
+              session={props.session}
+              topics={[`referent:${props.referent}`, `document:${Details.of(props.referent)}`]}
+            />
+            <SortableBlocks.List of={{ document: details.document() ?? Details.of(props.referent), section: props.section }}>
+              <BlockSlot after={null} />
+              <For each={blocks()}
+                keyed={(block) => block.id}
+                fallback={<p class="col-start-2 text-sm text-dim">{details.known() ? "本文はまだありません" : "本文を読み込んでいます"}</p>}
+              >
+                {(block, index) => (
+                  <Show when={details.document()}>
+                    {(document) => (
+                      <>
+                        <Switch>
+                          <Match when={block().kind === "text" ? block() as Extract<Block, { kind: "text" }> : undefined}>
+                            {(text) => (
+                              <TextBlock session={props.session}
+                                document={document()}
+                                block={text()}
+                                previous={blocks()[index() - 1]?.id ?? null}
+                                first={index() === 0}
+                                section={props.section}
+                                depth={props.depth}
+                                ancestors={ancestors()}
+                                operation={operation}
+                                onOpen={props.onOpen}
+                              />
+                            )}
+                          </Match>
+                          <Match when={block().kind === "embed" ? block() as Extract<Block, { kind: "embed" }> : undefined}>
+                            {(embed) => (
+                              <EmbedBlock session={props.session}
+                                document={document()}
+                                block={embed()}
+                                previous={blocks()[index() - 1]?.id ?? null}
+                                first={index() === 0}
+                                section={props.section}
+                                depth={props.depth}
+                                ancestors={ancestors()}
+                                operation={operation}
+                                onOpen={props.onOpen}
+                              />
+                            )}
+                          </Match>
+                        </Switch>
+                        <BlockSlot after={block().id} />
+                      </>
+                    )}
+                  </Show>
                 )}
-              </Show>
-            )}
-          </For>
-          <Show when={!readOnly() && blocks().length === 0 ? details.document() : undefined}>
-            {(document) => (
-              <AddFirst document={document()} section={props.section} operation={operation} />
-            )}
-          </Show>
-          <OperationNote class="col-start-2"
-            session={props.session}
-            operation={operation}
-          />
-        </BodyGrid>
+              </For>
+            </SortableBlocks.List>
+            <Show when={!readOnly() && blocks().length === 0 ? details.document() : undefined}>
+              {(document) => (
+                <AddFirst document={document()} section={props.section} operation={operation} />
+              )}
+            </Show>
+            <OperationNote class="col-start-2"
+              session={props.session}
+              operation={operation}
+            />
+          </BodyGrid>
+        </ProvideBlockSorting>
       </ProvideBlockMoves>
     </ProvideHeldText>
   );

@@ -48,6 +48,8 @@ export const moveDownIcon = "lucide:arrow-down";
 
 export const pickUpIcon = "lucide:move";
 
+export const gripIcon = "lucide:grip-vertical";
+
 export const moveHereIcon = "lucide:clipboard-paste";
 
 export const headingIcon = "lucide:heading";

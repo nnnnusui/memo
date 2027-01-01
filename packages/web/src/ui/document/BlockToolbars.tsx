@@ -48,6 +48,7 @@ export const BlockToolbars = (p: ParentProps<{
   keys?: readonly KeyBinding[];
   as?: PolymorphicAs;
   class?: string;
+  ref?: (element: HTMLElement) => void;
 }> & Record<`data-${string}`, string | number | undefined>) => {
   const [anchor, setAnchor] = createSignal<HTMLElement | undefined>(undefined, { ownedWrite: true });
   createEffect(() => ({ target: anchor(), keys: p.keys }), ({ target, keys }) => (target && keys ? bindKeys(target, keys) : undefined));
@@ -79,7 +80,10 @@ export const BlockToolbars = (p: ParentProps<{
       >
         <Polymorphic {...dataProps()}
           as={PolymorphicAs.flatten("div", p.as)}
-          ref={(element: HTMLElement) => setAnchor(() => element)}
+          ref={(element: HTMLElement) => {
+            setAnchor(() => element);
+            p.ref?.(element);
+          }}
           class={p.class}
           tabindex={p.focusable && (p.focusable === "tab" ? 0 : -1)}
         >

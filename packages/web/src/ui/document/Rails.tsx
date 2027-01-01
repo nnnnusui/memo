@@ -2,6 +2,7 @@ import { createContext, createEffect, createMemo, createSignal, omit, Show, untr
 
 import { cn } from "@/web/fn/cn";
 import { useFocusScope, useFocusTree } from "@/web/ui/focus";
+import { Polymorphic, type PolymorphicAs } from "@/web/ui/render/Polymorphic";
 
 /** Of the rails in a body: how many stand around it, `depth`, and how many side by side in it at most, by what each part of it needs. */
 export type RailStack = { depth: () => number; count: () => number; add: (count: () => number) => () => void };
@@ -31,14 +32,15 @@ const railLine = 2;
  * The line of a part of a body in its gutter, left of those around the part. The part has to be `relative` and to
  * span the gutter. A press on it is one on the part.
  */
-const Rail = (p: { depth: number; change: string | undefined; focus: "nearest" | "around" | undefined }) => (
-  <div
+const Rail = (p: { as: PolymorphicAs; depth: number; change: string | undefined; focus: "nearest" | "around" | undefined }) => (
+  <Polymorphic
     class={cn(
       "col-start-1 col-end-2 absolute inset-y-0 w-2.5 z-1",
       "border-l-2 border-dim/30 data-[change=added]:border-added data-[change=interim]:border-interim",
       "data-[change=removed]:border-accent data-[focus=around]:border-dim/60",
       "data-[focus=nearest]:border-link hover:border-dim/60",
     )}
+    as={p.as as "div"}
     style={{ right: `${p.depth * railWidth}rem` }}
     aria-hidden="true"
     data-testid="rail"
@@ -51,9 +53,9 @@ const Rail = (p: { depth: number; change: string | undefined; focus: "nearest" |
 /**
  * Draws the rail of `children` while `shown`, and makes room for it in the gutter around. `change` is how a diff tells
  * the part to have changed, which its color shows in place of the focus. With `over`, it is drawn on the rail of the
- * section around, if any, and takes no room of its own.
+ * section around, if any, and takes no room of its own. `as` is of the rail.
  */
-export const Railed = (p: ParentProps<{ shown: boolean; over?: boolean; change?: "added" | "removed" | "interim" | undefined }>) => {
+export const Railed = (p: ParentProps<{ as?: PolymorphicAs; shown: boolean; over?: boolean; change?: "added" | "removed" | "interim" | undefined }>) => {
   const tree = useFocusTree();
   const scope = useFocusScope();
   const focus = () => {
@@ -70,7 +72,7 @@ export const Railed = (p: ParentProps<{ shown: boolean; over?: boolean; change?:
   createEffect(() => around, (stack) => stack?.add(count));
   return (
     <RailStackContext value={inside}>
-      <Show when={p.shown}><Rail depth={isOver() ? depth() - 1 : depth()} change={p.change} focus={focus()} /></Show>
+      <Show when={p.shown}><Rail as={p.as ?? "div"} depth={isOver() ? depth() - 1 : depth()} change={p.change} focus={focus()} /></Show>
       {p.children}
     </RailStackContext>
   );
@@ -83,6 +85,12 @@ export const Railed = (p: ParentProps<{ shown: boolean; over?: boolean; change?:
 export const useRailAround = () => {
   const stack = useContext(RailStackContext);
   return () => (stack && stack.depth() > 0 ? `${stack.depth() * railWidth}rem` : undefined);
+};
+
+/** Of the rails that may stand there, the one that `x` is on in the outermost body `root`, from the text outward. `undefined` right of them. */
+export const railAt = (root: HTMLElement, x: number): number | undefined => {
+  const inRoot = root.getBoundingClientRect().left + gutterOf(root) - x;
+  return inRoot <= 0 ? undefined : Math.floor(inRoot / (railWidth * Number.parseFloat(getComputedStyle(document.documentElement).fontSize)));
 };
 
 /** Where the line of the rail of `part` ends, in the coordinates of the viewport. */

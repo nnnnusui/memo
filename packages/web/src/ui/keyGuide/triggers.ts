@@ -34,12 +34,13 @@ const triggers = {
   "Backspace": { keys: ["Backspace"] },
   "Shift+←→": null,
   "クリック": null,
+  "ドラッグ": null,
 } as const satisfies Record<string, Key | null>;
 
 export type Trigger = keyof typeof triggers;
 
 /** Of the pointer, which is where these start; the others start at the focus. */
-export const pointerTriggers: readonly Trigger[] = ["クリック"];
+export const pointerTriggers: readonly Trigger[] = ["クリック", "ドラッグ"];
 
 export const keyTriggers: readonly Trigger[] = (Object.keys(triggers) as Trigger[]).filter((each) => !pointerTriggers.includes(each));
 
