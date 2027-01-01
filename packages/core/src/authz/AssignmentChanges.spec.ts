@@ -88,6 +88,6 @@ describe("assignmentChangesOf", () => {
   });
 
   it("changes nothing for events that tell access nothing", async () => {
-    expect(await changesOf("textChunk:s", "rangeRemoved", { from: {}, to: {} })).toEqual([]);
+    expect(await changesOf("textChunk:s", "rangeRemoved", { spans: [] })).toEqual([]);
   });
 });

@@ -1,5 +1,5 @@
 import type { PieceId } from "@/core/domain/id";
-import { Piece, type CharRef } from "@/core/domain/model/Piece";
+import { Piece, type CharRef, type Span } from "@/core/domain/model/Piece";
 import { Placement } from "@/core/domain/editing/Placement";
 
 export type VisibleChar = { text: string; ref: CharRef };
@@ -52,7 +52,7 @@ const indexIn = (chars: readonly VisibleChar[]): ((ref: CharRef) => number) => {
 
 /** In the order they are to be sent. */
 export type EditCommand
-  = | { kind: "removeRange"; payload: { from: CharRef; to: CharRef } }
+  = | { kind: "removeRange"; payload: { spans: Span[] } }
     | { kind: "writeText"; payload: { piece: Piece; after: CharRef | null } };
 
 /**
@@ -74,11 +74,8 @@ const diff = (base: readonly VisibleChar[], next: string, newPieceId: () => Piec
   ) suffix++;
 
   const commands: EditCommand[] = [];
-  const removedFrom = base[prefix];
-  const removedTo = base[base.length - 1 - suffix];
-  if (prefix < base.length - suffix && removedFrom && removedTo) {
-    commands.push({ kind: "removeRange", payload: { from: removedFrom.ref, to: removedTo.ref } });
-  }
+  const removed = base.slice(prefix, base.length - suffix);
+  if (removed.length > 0) commands.push({ kind: "removeRange", payload: { spans: Piece.spansOf(removed.map(({ ref }) => ref)) } });
   const inserted = nextChars.slice(prefix, nextChars.length - suffix).join("");
   if (inserted !== "") {
     const after = base[prefix - 1]?.ref ?? null;
@@ -91,8 +88,8 @@ const diff = (base: readonly VisibleChar[], next: string, newPieceId: () => Piec
 const edited = (base: readonly VisibleChar[], commands: readonly EditCommand[]): VisibleChar[] =>
   commands.reduce<VisibleChar[]>((chars, command) => {
     if (command.kind === "removeRange") {
-      const { from, to } = command.payload;
-      return [...chars.slice(0, indexOf(chars, from)), ...chars.slice(indexOf(chars, to) + 1)];
+      const { spans } = command.payload;
+      return chars.filter(({ ref }) => !spans.some(({ piece, start, end }) => ref.piece === piece && start <= ref.offset && ref.offset < end));
     }
     const { piece, after } = command.payload;
     const at = after === null ? 0 : indexOf(chars, after) + 1;

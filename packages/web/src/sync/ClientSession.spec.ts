@@ -158,12 +158,26 @@ describe("client sessions on a local server", () => {
     expect(b.pendingCount()).toBe(0);
   });
 
+  it("keep what others typed in a text that is removed at the same time, and tell nobody that it was removed twice", async () => {
+    const { chunk, a, b } = await setup();
+    const before = textOf(a, chunk);
+    edit(a, chunk, "");
+    edit(b, chunk, `${before.slice(0, 5)}XY${before.slice(5)}`);
+    await settle();
+    expect([textOf(a, chunk), textOf(b, chunk)]).toEqual(["XY", "XY"]);
+
+    for (const each of [a, b]) edit(each, chunk, "");
+    await settle();
+    for (const each of [a, b]) {
+      expect(textOf(each, chunk)).toBe("");
+      expect(each.rejections()).toEqual([]);
+      expect(each.pendingCount()).toBe(0);
+    }
+  });
+
   it("drop and record a command the server rejects", async () => {
     const { chunk, a } = await setup();
-    a.submit({ kind: "textChunk", id: chunk }, "removeRange", {
-      from: { piece: PieceId.generate(), offset: 0 },
-      to: { piece: PieceId.generate(), offset: 0 },
-    });
+    a.submit({ kind: "textChunk", id: chunk }, "removeRange", { spans: [{ piece: PieceId.generate(), start: 0, end: 1 }] });
     await settle();
     expect(a.pendingCount()).toBe(0);
     expect(a.rejections()).toHaveLength(1);

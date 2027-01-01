@@ -17,7 +17,7 @@ const done = (result: PlacementResult): Placement => {
   return result.placement;
 };
 const written = done(Placement.insertAfter(Placement.empty, null, [span(0, 4)]));
-const cut = done(Placement.remove(written, at(1), at(2)));
+const cut = Placement.remove(written, [span(1, 3)]);
 
 const textBlock = () => ({ id: BlockId.generate(), kind: "text", chunk: TextChunkId.generate() }) satisfies Block;
 const present = (blocks: readonly Block[], others: readonly (readonly [Target, unknown])[] = []) => {
@@ -40,7 +40,7 @@ describe("restoring from the present", () => {
   it("puts a block with the text it held after the nearest one before it that is there", () => {
     const [own, first, gone, last] = [textBlock(), textBlock(), textBlock(), textBlock()];
     const removed = { document, block: own, held: cut, previous: [first.id, gone.id] };
-    const empty = done(Placement.remove(cut, at(0), at(3)));
+    const empty = Placement.remove(cut, [span(0, 4)]);
     const views = present([first, last], [textOf(own, empty)]);
     expect(Restoring.block(views, removed)).toEqual([
       { target: { kind: "textChunk", id: own.chunk }, kind: "restoreRange", payload: { spans: [span(0, 1), span(3, 4)] } },

@@ -132,17 +132,6 @@ const insertAfter = (placement: Placement, after: CharRef | null, spans: readonl
   return { ok: true, placement: normalize(next) };
 };
 
-const remove = (placement: Placement, from: CharRef, to: CharRef): PlacementResult => {
-  const range = rangeIndices(placement, from, to);
-  if (!range.ok) return range;
-  const next = range.placement.map((entry, index) =>
-    index >= range.start && index < range.end && entry.state.kind === "visible"
-      ? { ...entry, state: { kind: "removed" } as const }
-      : entry,
-  );
-  return { ok: true, placement: normalize(next) };
-};
-
 /** Tombstones move too. */
 const move = (placement: Placement, from: CharRef, to: CharRef, after: CharRef | null): PlacementResult => {
   const range = rangeIndices(placement, from, to);
@@ -193,15 +182,34 @@ const setState = (placement: Placement, spans: readonly Span[], state: EntryStat
   return normalize(next);
 };
 
-/** The parts of `spans` that are removed, rather than visible, moved out or not in placement. */
-const removedSpansIn = (placement: Placement, spans: readonly Span[]): Span[] =>
-  placement.filter((entry) => entry.state.kind === "removed").flatMap((entry) =>
+/** The parts of `spans` that are in `state`, in the order of the text. */
+const spansIn = (state: EntryState["kind"]) => (placement: Placement, spans: readonly Span[]): Span[] =>
+  placement.filter((entry) => entry.state.kind === state).flatMap((entry) =>
     spans.filter((span) => overlaps(entry.span, span)).map((span) => (
       { piece: span.piece, start: Math.max(entry.span.start, span.start), end: Math.min(entry.span.end, span.end) })));
+
+const removedSpansIn = spansIn("removed");
+const shownSpansIn = spansIn("visible");
 
 /** Of `spans`, only the removed parts. */
 const restore = (placement: Placement, spans: readonly Span[]): Placement =>
   setState(placement, removedSpansIn(placement, spans), visible);
+
+/** Of `spans`, only the visible parts. */
+const remove = (placement: Placement, spans: readonly Span[]): Placement =>
+  setState(placement, shownSpansIn(placement, spans), { kind: "removed" });
+
+/** Why a command cannot refer to every character of `spans`, if it cannot. */
+const checkSpans = (placement: Placement, spans: readonly Span[]): PlacementError | undefined => {
+  for (const { piece, start, end } of spans) {
+    for (let offset = start; offset < end;) {
+      const found = locateUsable(placement, { piece, offset });
+      if (!found.ok) return found.error;
+      offset = found.located.entry.span.end;
+    }
+  }
+  return undefined;
+};
 
 const visibleSpans = (placement: Placement): Span[] =>
   placement.filter((entry) => entry.state.kind === "visible").map((entry) => entry.span);
@@ -252,7 +260,9 @@ export const Placement = {
   setState,
   restore,
   removedSpansIn,
+  shownSpansIn,
   check,
+  checkSpans,
   isVisible,
   trail,
   visibleSpans,

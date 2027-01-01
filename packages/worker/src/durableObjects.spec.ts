@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { WorkspaceAccess } from "@/core/authz/Access";
 import { Details, DocumentId, ReferentId, WorkspaceId } from "@/core/domain/id";
+import { Command } from "@/shared/core/es/runtime/Command";
 import { uuidv7 } from "@/shared/fn/uuidv7";
 
 import { AggregateDO } from "./AggregateDO";
@@ -105,6 +106,18 @@ describe("what follows from events", () => {
     expect(await accessNamedBy(chunk.id)).toBe(accesses[1]);
     expect(await accessNamedBy(apart.id)).toBe(accesses[0]);
     expect(await accessNamedBy((await addChunk()).id)).toBe(accesses[1]);
+  });
+
+  it("gives no event for a text removed already, and has the events tell what a command takes back", async () => {
+    const { chunk, write } = await newMemo();
+    const piece = await write(chunk, "消す");
+    const spans = [{ piece, start: 0, end: 2 }];
+    const dispatch = (kind: string, options: Parameters<typeof Command.create>[2]) =>
+      aggregateOf(bindings, chunk.id).dispatch(chunk, Command.create(kind, { spans }, options), alice);
+    expect(await dispatch("removeRange", { correlationId: "flow" })).toMatchObject({ ok: true, events: [{ kind: "rangeRemoved", payload: { spans } }] });
+    expect(await dispatch("removeRange", {})).toEqual({ ok: true, events: [] });
+    expect(await dispatch("restoreRange", { correlationId: "undo", reverts: "flow" }))
+      .toMatchObject({ ok: true, events: [{ metadata: { correlationId: "undo", reverts: "flow" } }] });
   });
 
   it("moves text between text chunks to the end, with its text", async () => {

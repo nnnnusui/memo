@@ -9,12 +9,14 @@ import { VisibleText, type EditCommand, type VisibleChar } from "./VisibleText";
 const applied = (placement: Placement, pieces: Map<PieceId, string>, commands: readonly EditCommand[]): string => {
   let next = placement;
   for (const command of commands) {
-    const result = command.kind === "removeRange"
-      ? Placement.remove(next, command.payload.from, command.payload.to)
-      : Placement.insertAfter(next, command.payload.after, [Piece.span(command.payload.piece)]);
+    if (command.kind === "removeRange") {
+      next = Placement.remove(next, command.payload.spans);
+      continue;
+    }
+    const result = Placement.insertAfter(next, command.payload.after, [Piece.span(command.payload.piece)]);
     if (!result.ok) throw new Error(result.error.kind);
     next = result.placement;
-    if (command.kind === "writeText") pieces.set(command.payload.piece.id, command.payload.piece.text);
+    pieces.set(command.payload.piece.id, command.payload.piece.text);
   }
   return VisibleText.of(next, (id) => pieces.get(id)).map((char) => char.text).join("");
 };
