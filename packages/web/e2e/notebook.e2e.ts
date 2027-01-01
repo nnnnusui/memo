@@ -501,10 +501,10 @@ test("the arrow keys take a text just added out of its sections step by step and
   await expect(page.getByTestId("operation-rejected")).toHaveCount(0);
 });
 
-test("opening a memo, adding a text and holding Ctrl in it read nothing that is not followed", async ({ page }) => {
+test("opening a memo, adding a text and holding Ctrl in it have Solid report no mistake", async ({ page }) => {
   const reports: string[] = [];
   page.on("console", (message) => {
-    if (message.text().includes("STRICT_READ_UNTRACKED")) reports.push(message.text());
+    if (/STRICT_READ_UNTRACKED|EFFECT_WRITES_OWN_SOURCE/.test(message.text())) reports.push(message.text());
   });
   const n = notebook(page);
   await page.reload();

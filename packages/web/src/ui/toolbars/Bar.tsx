@@ -1,10 +1,10 @@
-import { createContext, createEffect, createSignal, omit, useContext, type Accessor, type ParentProps } from "solid-js";
+import { createContext, omit, onSettled, useContext, type Accessor, type ParentProps } from "solid-js";
 
 import { Popover, type Placer } from "@/web/ui/popover";
 import { PolymorphicAs, type PolymorphicProps } from "@/web/ui/render/Polymorphic";
 import { RovingFocus } from "@/web/ui/rovingFocus";
 
-import { ToolbarsContext } from "./Root";
+import { ToolbarsContext, type BarKey } from "./Root";
 
 const BarContext = createContext<Accessor<"↑" | "↓" | undefined>>(() => undefined);
 
@@ -22,25 +22,17 @@ export const Bar = <const As extends PolymorphicAs = "div">(p: PolymorphicProps<
   const wrappedProps = omit(p, "as", "children");
   const toolbars = useContext(ToolbarsContext);
   if (!toolbars) throw new Error("<Toolbars /> is not available");
-  const [element, setElement] = createSignal<HTMLElement | undefined>(undefined, { ownedWrite: true });
-  createEffect(element, (bar) => (bar ? toolbars.register(bar) : undefined));
-  // From the start, as the focus tree asks whether the popover can be entered once it opens, and not again.
-  const reached = () => {
-    const bar = element();
-    return bar === undefined || toolbars.reached(bar);
-  };
-  const arrow = () => {
-    const bar = element();
-    return bar && toolbars.arrowTo(bar);
-  };
+  const key: BarKey = Symbol("toolbar");
+  let element: HTMLElement | undefined;
+  onSettled(() => (element ? toolbars.register(key, element) : undefined));
   return (
     <RovingFocus {...wrappedProps}
       as={PolymorphicAs.flatten(p.as, Popover.Placed)}
-      ref={(own: HTMLElement) => setElement(() => own)}
-      tabindex={reached() ? 0 : -1}
+      ref={(own: HTMLElement) => (element = own)}
+      tabindex={toolbars.reached(key) ? 0 : -1}
       role="toolbar"
     >
-      <BarContext value={arrow}>{p.children}</BarContext>
+      <BarContext value={() => toolbars.arrowTo(key)}>{p.children}</BarContext>
     </RovingFocus>
   );
 };
