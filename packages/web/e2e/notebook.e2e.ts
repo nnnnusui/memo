@@ -579,7 +579,7 @@ test("a text just added is sent once the focus leaves it or something is written
 
   // Written in, with the focus still in it.
   await sections.getByTestId("editable-text").click();
-  await page.keyboard.press("Control+Enter");
+  await addAfterOf(page).getByRole("button", { name: "直後にテキストを追加" }).click();
   await expect(sections).toHaveCount(1);
   await expect(n.memo.getByTestId("text-block")).toHaveCount(4);
   await expect(focused).not.toHaveText(/./);
@@ -926,8 +926,9 @@ test("Ctrl+Enter in the empty text that ends a section moves it out, one section
     await addAfterOf(page).getByRole("button", { name: "直後にセクションを追加" }).click();
     await expect(n.memo.getByTestId("embed-block")).toHaveCount(name === "外" ? 1 : 2);
     await expect(n.memo.getByTestId("embed-block").last().getByTestId("editable-text")).toBeFocused();
-    await expect(key).toHaveText("CtrlEnter直後にテキストを追加");
+    await expect(key).toHaveCount(0);
     await page.keyboard.type(name);
+    await expect(key).toHaveText("CtrlEnter直後にテキストを追加");
   }
   const outer = n.memo.getByTestId("embed-block").first();
   const inner = outer.getByTestId("embed-block");
@@ -953,6 +954,35 @@ test("Ctrl+Enter in the empty text that ends a section moves it out, one section
   await page.reload();
   await expect.poll(counts, samplesStored).toEqual([1, 2, 5]);
   await expectText(n.memo.getByTestId("editable-text").nth(3), /^外の後$/);
+});
+
+test("Ctrl+Enter adds nothing after an empty text, nor after the section that has only it, also from its toolbar", async ({ page }) => {
+  const n = notebook(page);
+  const blocks = n.memo.getByTestId("text-block");
+  const focused = n.memo.locator("[data-testid=editable-text]:focus");
+  const expectNothing = async (count: number) => {
+    await expect(blocks).toHaveCount(count);
+    await expect(focused).not.toHaveText(/./);
+    await expect(guidesOf(page).filter({ hasText: "改行" })).toHaveCount(1);
+    await expect(guidesOf(page).filter({ hasText: "CtrlEnter" })).toHaveCount(0);
+    await page.keyboard.press("Control+Enter");
+    await page.keyboard.press("Control+.");
+    await expect(toolbarsOf(page, "ブロック").above).toBeFocused();
+    await page.keyboard.press("Control+Enter");
+    await page.keyboard.press("Escape");
+    await expect(focused).toHaveCount(1);
+    await expect(blocks).toHaveCount(count);
+  };
+  await n.title.click();
+  await page.keyboard.press("Control+Enter");
+  await expectNothing(3);
+  await page.keyboard.press("ArrowRight");
+  await expect(n.memo.getByTestId("embed-block")).toHaveCount(1);
+  await expectNothing(3);
+  // Written in, it adds as in any text, before the draft is sent too.
+  await page.keyboard.type("節");
+  await page.keyboard.press("Control+Enter");
+  await expect(blocks).toHaveCount(4);
 });
 
 test("Tab goes from text to text, past the rails and the toolbars", async ({ page }) => {

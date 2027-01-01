@@ -99,9 +99,8 @@ const AddFirst = (p: BodyPlace & { operation: Operation }) => (
 );
 
 /** A held key acts once, as what it does moves the focus to a block that it would act on again. */
-const onceKey = (p: { trigger: KeyBinding["trigger"]; guide: () => string | undefined; run: () => void }): KeyBinding => ({
-  trigger: p.trigger,
-  guide: p.guide,
+const onceKey = (p: Pick<KeyBinding, "trigger" | "guide" | "blocks"> & { run: () => void }): KeyBinding => ({
+  ...p,
   run: (event) => {
     if (!event.repeat) p.run();
   },
@@ -202,8 +201,10 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
     trigger: "Ctrl+Enter",
     guide: () => {
       if (readOnly()) return undefined;
-      return leaves() ? describeMove.leave : "直後にテキストを追加";
+      if (leaves()) return describeMove.leave;
+      return emptyNow() ? undefined : "直後にテキストを追加";
     },
+    blocks: () => !readOnly(),
     run: () => {
       if (leaves()) move("leave");
       else held.add(props.operation, Nesting.place(props, props.block.id, false));
