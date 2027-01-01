@@ -759,6 +759,14 @@ test("holding Ctrl marks where Ctrl+Enter adds a text, at the end of the text or
   };
   await n.title.click();
   await expect(hint).toHaveCount(0);
+  // The line at once, before its key is told.
+  await stopClock(page);
+  await page.keyboard.down("Control");
+  await expect(page.getByTestId("insertion-line")).toBeVisible();
+  await expect(hint).toHaveText("");
+  await page.keyboard.up("Control");
+  await expect(hint).toHaveCount(0);
+  await page.clock.resume();
   await expectAt(n.memo.getByTestId("text-block").first());
   await addAfterOf(page).getByRole("button", { name: "直後にセクションを追加" }).click();
   const section = n.memo.getByTestId("embed-block");

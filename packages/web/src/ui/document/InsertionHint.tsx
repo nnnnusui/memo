@@ -25,14 +25,15 @@ const InsertionLine = () => {
 
 /**
  * In `BlockToolbars`, outside the rail of its block, which has to be `relative`: the place at its end where Ctrl+Enter
- * adds a text, shown while Ctrl is held and the key acts on that block. The key is right of the toolbar below the block.
+ * adds a text, shown from the moment that Ctrl goes down, while the key acts on that block. Its key hint is right of the
+ * toolbar below the block.
  */
 export const InsertionHint = () => {
   const tree = useFocusTree();
   const scope = useFocusScope();
   const guide = useKeyGuide();
   const shown = () => {
-    if (!guide?.ctrlHeld() || !scope) return false;
+    if (!scope || !(guide?.ctrlDown() || guide?.ctrlHeld())) return false;
     const acts = scope.kind === "container" ? tree.at(scope) : tree.within(scope);
     return acts && guide.atFocus().some(({ trigger }) => trigger === "Ctrl+Enter");
   };
@@ -43,7 +44,9 @@ export const InsertionHint = () => {
         data-testid="insertion-hint"
       >
         <InsertionLine />
-        <StyleKeyHint class="left-20 bottom-[calc(100%+5px)]">Ctrl+Enter</StyleKeyHint>
+        <Show when={guide?.ctrlHeld()}>
+          <StyleKeyHint class="left-20 bottom-[calc(100%+5px)]">Ctrl+Enter</StyleKeyHint>
+        </Show>
       </div>
     </Show>
   );
