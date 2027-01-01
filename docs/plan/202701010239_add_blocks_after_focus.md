@@ -20,7 +20,7 @@ Made with the user. A first version, with one bar on the right that followed the
 - **The toolbars are faint,** as they are over the text. Both of a block are solid while either has the focus, while a section itself has it by a press on its rail, and from the moment that Ctrl goes down. One under the pointer is solid too.
 - **From the toolbars of a section, those that Ctrl+. came from and leads to next show too.**
 - **Holding Ctrl tells of the up and down keys only from within the toolbars,** as from the text they move the caret. They work while Ctrl is still held from Ctrl+..
-- **Holding Ctrl marks where Ctrl+Enter adds a text,** by a short green line at that place with the key above it.
+- **Holding Ctrl marks where Ctrl+Enter adds a text,** by a green line across the body at that place with the key above it.
 
 ## Out of Scope
 

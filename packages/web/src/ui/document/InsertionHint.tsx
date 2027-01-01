@@ -7,7 +7,7 @@ import { cn } from "@/web/fn/cn";
 
 /**
  * In `BlockToolbars`, whose block has to be `relative`: the place at its end where Ctrl+Enter adds a text, shown while
- * Ctrl is held and the key acts on that block. Right of where the toolbar below the block starts.
+ * Ctrl is held and the key acts on that block. The key is right of the toolbar below the block.
  */
 export const InsertionHint = () => {
   const tree = useFocusTree();
@@ -23,13 +23,13 @@ export const InsertionHint = () => {
       <div
         class={cn(
           "pointer-events-none",
-          "col-start-2 absolute top-[calc(100%+3px)] left-20 w-12 h-0.5 z-10",
+          "col-start-2 absolute inset-x-0 top-[calc(100%+6px)] h-0.5 z-10",
           "bg-added rounded-full",
         )}
         aria-hidden="true"
         data-testid="insertion-hint"
       >
-        <StyleNextKey class="left-0 bottom-[calc(100%+5px)]">Ctrl+Enter</StyleNextKey>
+        <StyleNextKey class="left-20 bottom-[calc(100%+5px)]">Ctrl+Enter</StyleNextKey>
       </div>
     </Show>
   );

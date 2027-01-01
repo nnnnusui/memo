@@ -619,6 +619,9 @@ test("holding Ctrl marks where Ctrl+Enter adds a text, at the end of the text or
     const top = (await hint.boundingBox())!.y;
     expect(top - await endOf(block)).toBeGreaterThanOrEqual(0);
     expect(top - await endOf(block)).toBeLessThan(8);
+    const [line, text] = [(await hint.boundingBox())!, (await block.getByTestId("editable-text").first().boundingBox())!];
+    expect(Math.abs(line.x - text.x)).toBeLessThan(1);
+    expect(Math.abs(line.width - text.width)).toBeLessThan(1);
     await page.keyboard.up("Control");
     await expect(hint).toHaveCount(0);
   };
