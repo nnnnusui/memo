@@ -209,6 +209,9 @@ A command is validated, authorized, checked and handled, in that order, and its 
 - **A command is answered after its effects were sent once,** so the sender's next command finds what this one led to, such as the assignment of what it created.
 - **Effects are commands of the system,** allowed because the command that started them was checked. The steps of processes and derived names are open to the system alone, so no client can take the place of one.
 - **Commands do not name a revision** unless they ask to, as text commands refer to characters and stay valid when others are accepted first.
+- **Each entity defines, beside itself, the commands that take each of its events back,** and not events, so that what takes one back is authorized, checked and handled against the present as anything else. An event tells what happened where a command only asked for it. A command that sets a value back is refused once the value is another than it set.
+- **An event tells which flow its command takes back,** as the client says, so that the operations of a user can be drawn as a tree. Nothing is decided by it.
+- **A section goes and comes back by a process that answers the events of its embed,** as a client may not have been told yet that it is gone when it asks for it back.
 
 ## Query Side
 
@@ -252,6 +255,11 @@ A client session holds a replica of each stream it shows. A replica is layers: w
 - **What shows a part of a session follows that part alone,** by having read it, so that a change costs what shows it and not everything on the screen.
 - **The commands of one operation are a flow,** which is sent again or discarded as a whole.
 - **A text just added is held until the focus first leaves it,** so that the history gets one flow with the place it was left at, and none of those it passed through. Anything else that the user does sends it first, as the first characters in it do, so that commands arrive in the order they build on each other.
+- **An undo is a flow of ordinary commands,** whether or not the server has answered the operation, so there is one way for all and every undo leaves its trace. A redo takes the undo back.
+- **What can still be taken back is told by the prediction,** by the rules of the aggregates, for an undo as for what the history offers. An operation of which nothing can be, such as a rejected one, is passed over for the one before it.
+- **An undo is planned, then applied,** so that it could be shown and confirmed first without changing what is below the keys. Applying plans again from the present.
+- **A referent made by an operation is deleted by its undo only while untouched,** as far as the client knows, so that nobody loses what was written in it since.
+- **The undo stacks outlive a reload of the page, and not the tab.** They hold the reverting commands, so nothing of the past is read, and no text that was typed.
 - **A client finds what it missed by itself:** events carry revisions, and a gap has it read the stream again.
 - **Failures are told twice,** in the place they concern and in a toast, with the means to try again or to dismiss them. This holds for rejected operations and for reads that keep failing alike, and what the client holds stays shown and queued meanwhile. A history and a past body, which nothing else waits for, tell it in their place alone.
 
@@ -261,6 +269,7 @@ The build of `@/web` is a static shell that chooses its page in the browser: the
 
 - **Typing becomes a command only when it is committed,** on a pause, on blur or as the caret moves, and never during IME composition. The browser edits freely until then, and changes from elsewhere wait.
 - **What only shows a status is in the text but not part of it,** so an edit can be shown where it is without being edited or read as text.
+- **There is one undo stack for each outermost body, by where the user did it** and not by what it changed: an annotation made in a memo belongs to the memo, and what was written in the details of a topic does not, as memos share topics. The caret goes to what changed.
 - **Annotating and removing an annotation change links, not text,** so they are offered while the text is only read.
 - **A past body takes the place of the body whose history it is chosen from,** and nothing around it changes. A section in it is masked, as its changes are not in that history and its text would seem to be what an entry led to, until its own history is put in the list too. Every body whose history is there shows as of the time of the entry chosen, but only the one that the entry is of has its changes marked. What a tooltip in it tells of a referent is that of the present.
 - **A comparison shows a past body beside the present instead, and scrolls as one,** with the past on the left and the present, which can be edited as ever, on the right. Space is added above whichever of two blocks or lines is higher up, so that what is level stays level wherever one looks, which two columns that follow each other would not give. A line here goes up to a line break, and is the same as another when they share a character. The marks tell the two columns apart, not what the entry changed.

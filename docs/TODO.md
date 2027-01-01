@@ -31,7 +31,9 @@ Each has a plan and a pull request of its own. None is chosen yet.
 - Guiding the rest of the keys: Escape where it closes, and those of the resize handles and the relation map, each once its handler is a [key binding](Glossary.md#screen).
 - The list of guides on the prototype page, which has only the key at the toolbar.
 - Switching between a view mode and an edit mode.
-- Undo and redo through the model in the editable view, whose browser undo is off.
+- Undo of what is left out of it: roles, workspaces, adding a memo, and promotion.
+- Confirming an undo before it is applied, with a look at what would change, if trying it shows that to be better.
+- Showing in the history which entries take back others, and the operations of a user as a tree.
 
 ## Infra
 

@@ -29,6 +29,7 @@ This document tells what the product has to do and what is still open. How it do
 | Add a comment | The same start, then write a comment |
 | Write a memo | Add a memo to the notebook and write its text, annotated like any other, with sections in it |
 | Remove an annotation | Hover the span and remove it, or remove a mention of a referent in its details. What it refers to stays |
+| Undo and redo | Ctrl+Z takes back what was done last in the memo, or in the details, that holds the focus, and Ctrl+Shift+Z or Ctrl+Y does it again, also after the page is loaded again. What others did meanwhile stays |
 | Take back a removal | Choose an entry of the history, see what it removed, and restore a text, a block, a section or an annotation of it |
 | Promote a referent | Make a comment a topic, or let a topic be used as a relation too, or no longer: a relation in use lists its uses, to be removed first |
 | Glance at a referent | Hover an annotated span, or reach it from the keyboard: its label, a summary, and its relations, those with the referent whose details hold the span first, to be changed there |
