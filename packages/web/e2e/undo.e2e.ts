@@ -187,12 +187,12 @@ test("works while the text is only read, and not while a past body is shown", as
   const list = page.getByRole("main").getByRole("region", { name: "履歴" });
   await list.getByRole("button", { name: /自分/ }).first().click();
   await expect(memo.getByRole("button", { name: "最新に戻る" })).toBeVisible();
-  await memo.locator("xpath=..").focus();
+  await memo.locator("xpath=ancestor::*[@tabindex][1]").focus();
   await undo(page);
   await expect(guides).not.toContainText("元に戻す");
   await list.getByRole("button", { name: "最新の状態" }).click();
   await expectText(first, /^one$/);
-  await memo.locator("xpath=..").focus();
+  await memo.locator("xpath=ancestor::*[@tabindex][1]").focus();
   await undo(page);
   await expectText(first, /^$/);
 });

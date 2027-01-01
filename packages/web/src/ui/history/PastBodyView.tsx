@@ -93,7 +93,7 @@ const sameLineStyles = (a: TextChunkState, b: TextChunkState): boolean => {
 };
 
 /** Without `before`, no change is told. */
-const compare = (after: PastBody, before: PastBody | undefined) => {
+export const compare = (after: PastBody, before: PastBody | undefined) => {
   const { blocks, reordered } = BlockDiff.of((before ?? after).blocks, after.blocks);
   const rows = blocks.map((each, index) => rowOf(each, blocks.slice(0, index).map(({ block }) => block.id), after, before));
   const same = !reordered && rows.every(({ change, styled, diff, restyled, marks }) =>
@@ -161,7 +161,7 @@ const annotationNotes: readonly (readonly [AnnotationChange, string])[] = [
 ];
 
 /** What the rail and the marks on the text do not tell, or by color alone. */
-const notesOf = ({ block, styled, diff, restyled, marks }: Row): string => [
+export const notesOf = ({ block, styled, diff, restyled, marks }: Row): string => [
   ...(styled ? [block.kind === "text" && StyleRef.is(block.style, "heading") ? "見出しに変更" : "ブロックの形式を変更"] : []),
   ...(restyled ? ["行の形式を変更"] : []),
   ...(diff?.moved ? ["テキストを移動"] : []),
@@ -182,7 +182,7 @@ const RailLabel = (props: { row: Row }) => (
   </Show>
 );
 
-type PartProps = PastProps & { row: Row; operation: Operation };
+type PartProps = Omit<PastProps, "entry" | "marked"> & { row: Row; operation: Operation };
 
 /** What can be restored offers it while the block is selected, as a section does its own actions. */
 const PastBlock = (props: ParentProps<{ part: PartProps; as: PolymorphicAs }> & Record<`data-${string}`, string | number | undefined>) => {
@@ -223,7 +223,7 @@ const PastBlock = (props: ParentProps<{ part: PartProps; as: PolymorphicAs }> & 
 };
 
 /** What a tooltip tells of a referent is that of the present. */
-const PastText = (props: PartProps & { block: Extract<Block, { kind: "text" }> }) => {
+export const PastText = (props: PartProps & { block: Extract<Block, { kind: "text" }> }) => {
   const readOnly = useReadOnly();
   const comparison = useComparison();
   // What can be restored depends on the present, and so does what differs from it.
@@ -280,7 +280,7 @@ const PastText = (props: PartProps & { block: Extract<Block, { kind: "text" }> }
  * Masked, by its name of the present, until its history is in the list too. `referent` is the section, and `parent` the
  * one whose body it is in.
  */
-const PastSection = (props: PartProps & { parent: ReferentId }) => {
+const PastSection = (props: PastProps & PartProps & { parent: ReferentId }) => {
   const history = useHistoryScope();
   useAggregate(() => ({ kind: "referent", id: props.referent }));
   const name = createMemo(() => Referents.nameOfId(props.session, props.referent) ?? "セクション");
