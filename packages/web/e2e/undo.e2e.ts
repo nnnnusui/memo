@@ -233,17 +233,26 @@ test("takes back what was done in a tooltip, and leaves a text that is not in fo
   await expectText(first, /^apple pie$/);
 });
 
-test("a plan gives way to an entry of the history, and an edit goes on in the text", async ({ page }) => {
+test("a plan lets nothing be typed, and gives way to an entry of the history", async ({ page }) => {
   const { first, memo } = partsOf(page);
   await type(page, "one");
   await page.keyboard.type(" two");
   await page.keyboard.press(undoKey);
-  await expect(planOf(page)).toContainText("1 件の操作を元に戻す");
+  await expect(planOf(page)).toContainText("1 件の操作を取り消す");
   await page.keyboard.press(undoKey);
-  await expect(planOf(page)).toContainText("2 件の操作を元に戻す");
-  await page.keyboard.type("!");
+  await expect(planOf(page)).toContainText("2 件の操作を取り消す");
+  await page.keyboard.type("!あ ");
+  await page.keyboard.press("Backspace");
+  await expect(planOf(page)).toContainText("2 件の操作を取り消す");
+  await page.keyboard.press("Escape");
+  await expectText(first, /^one two$/);
+  await expect.poll(() => caretOf(page)).toBe("one two");
+  await page.keyboard.press(undoKey);
+  await page.keyboard.down("Enter");
   await expect(planOf(page)).toHaveCount(0);
-  await expectText(first, /^one two!$/);
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expectText(first, /^one$/);
   await page.keyboard.press(undoKey);
   await expect(planOf(page)).toBeVisible();
   await page.getByRole("banner").getByRole("button", { name: "履歴" }).click();
@@ -317,5 +326,5 @@ test("what an undo does to a text in a section is told on the rail of the sectio
   await page.keyboard.press(undoKey);
   await page.keyboard.press("Enter");
   await page.keyboard.press(redoKey);
-  await expect(planOf(page)).toContainText("redo 中: 1 件の操作をやり直す");
+  await expect(planOf(page)).toContainText("1 件の操作を復元する");
 });

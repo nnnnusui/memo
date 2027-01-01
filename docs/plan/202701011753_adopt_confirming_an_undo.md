@@ -42,7 +42,7 @@ Ctrl+Z or a button ─▶ an open plan ─▶ Enter: applied, Esc or an edit: dr
 | T5 | In the story, lengthen and shorten a plan | The hints are at what the next keys change, and the count at Enter follows | Pass (step 4, `Undo.stories.tsx`, `undo.e2e.ts`) |
 | T6 | In the browser, undo by the buttons in the header and in the details, also from a draft | The same as by the keys | Pass (step 5, `undo.e2e.ts`) |
 | T7 | Choose an entry of the history while a plan is open | The plan is dropped, and the past body shows | Pass (step 2, `undo.e2e.ts`) |
-| T8 | `pnpm lint`, `pnpm test`, `pnpm test:storybook`, `pnpm test:e2e` | All pass | Pass (625 specs, 6 stories, 129 e2e) |
+| T8 | `pnpm lint`, `pnpm test`, `pnpm test:storybook`, `pnpm test:e2e` | All pass | Pass (625 specs, 7 stories, 129 e2e) |
 
 ## Pending Checks
 

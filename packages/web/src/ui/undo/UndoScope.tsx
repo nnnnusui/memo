@@ -18,9 +18,6 @@ import { showPlace } from "./showPlace";
 import { applyGuide, UndoContext, undoGuide } from "./UndoContext";
 import { UndoStacksContext } from "./UndoStacksProvider";
 
-const isEdit = ({ key, ctrlKey, metaKey, altKey }: KeyboardEvent) =>
-  !ctrlKey && !metaKey && !altKey && (Array.from(key).length === 1 || key === "Backspace" || key === "Delete");
-
 /** An input field has the undo of the browser. */
 const inField = () => document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement;
 
@@ -94,11 +91,23 @@ const WithUndo = (p: ScopeProps & { undo: Undo }) => {
   };
   // The browser would undo in a text that is not shown.
   const blocks = () => open.now() !== undefined && reached();
+  /** Whether the Enter that applied the plan is still held, which would go on as line breaks in the text. */
+  let entering = false;
+  onSettled(() => {
+    const onKeyUp = () => {
+      entering = false;
+    };
+    document.addEventListener("keyup", onKeyUp, true);
+    return () => document.removeEventListener("keyup", onKeyUp, true);
+  });
   // On the page, as the popovers of the body are at its end.
   onSettled(() => bindKeys(document, [
     { trigger: "Ctrl+Z", guide: guideOf("back"), blocks, run: () => go("back") },
     { trigger: "Ctrl+Shift+Z", guide: guideOf("forward"), blocks, run: () => go("forward") },
-    { trigger: "Enter", guide: guideConfirm, run: confirm },
+    { trigger: "Enter", guide: guideConfirm, blocks: () => entering, run: () => {
+      entering = true;
+      confirm();
+    } },
     { trigger: "Esc", guide: () => (open.now() && reached() ? "やめる" : undefined), run: close },
   ]));
 
@@ -113,10 +122,6 @@ const WithUndo = (p: ScopeProps & { undo: Undo }) => {
         <div class="outline-none"
           ref={(element) => setRoot(() => element)}
           tabindex={-1}
-          onKeyDown={(event: KeyboardEvent) => {
-            // An edit goes on in the text, where the browser then types the key.
-            if (open.now() && event.target === root() && isEdit(event)) close();
-          }}
         >
           {p.children}
         </div>

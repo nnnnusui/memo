@@ -142,8 +142,8 @@ export const PlannedBody = (props: {
     return describeOperation({ target: step.target, command: step }, link);
   };
   const told = () => {
-    const [mode, what] = props.direction === "back" ? ["undo 中", "元に戻す"] : ["redo 中", "やり直す"];
-    return `${mode}: ${count() === 0 ? `${what}操作がなくなりました` : `${count()} 件の操作を${what}`}`;
+    const what = props.direction === "back" ? "取り消す" : "復元する";
+    return count() === 0 ? `${what}操作がなくなりました` : `${count()} 件の操作を${what}`;
   };
   return (
     <section class="w-full max-w-3xl mx-auto flex flex-col gap-3"
