@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import { WorkspaceAccess } from "@/core/authz/Access";
 import { Actor } from "@/shared/core/es/Actor";
-import { PieceId, type TextChunkId } from "@/core/domain/id";
+import { PieceId, type DocumentId, type TextChunkId } from "@/core/domain/id";
 import type { TextChunkState } from "@/core/domain/editing/TextChunk";
+import type { DocumentState } from "@/core/domain/model/Document";
+import { Annotate } from "@/web/notes/Annotate";
 import { VisibleText } from "@/web/text/VisibleText";
 import { settle, useVirtualTime } from "@/web/virtualTime";
 
@@ -23,6 +25,9 @@ const charsOf = (session: ClientSession, chunk: TextChunkId) => {
 };
 const textOf = (session: ClientSession, chunk: TextChunkId) => charsOf(session, chunk).map((c) => c.text).join("");
 
+const blocksOf = (session: ClientSession, id: DocumentId) =>
+  (session.view({ kind: "document", id }) as DocumentState | undefined)?.blocks.map((block) => block.id);
+
 /** As the editor commits a draft. */
 const edit = (session: ClientSession, chunk: TextChunkId, next: string) => {
   for (const command of VisibleText.diff(charsOf(session, chunk), next, PieceId.generate)) {
@@ -32,7 +37,7 @@ const edit = (session: ClientSession, chunk: TextChunkId, next: string) => {
 
 const setup = async () => {
   const server = startLocalServer();
-  const { workspace, chunk, stored } = seedNote(server, "A", { B: "editor" });
+  const { workspace, document, chunk, stored } = seedNote(server, "A", { B: "editor" });
   await stored;
   const a = connectClient(server, Actor.user("A"), { latency: 0, grace: 0 });
   const b = connectClient(server, Actor.user("B"), { latency: 0, grace: 0 });
@@ -40,7 +45,7 @@ const setup = async () => {
   a.retain(target);
   b.retain(target);
   await settle();
-  return { server, workspace, chunk, a, b };
+  return { server, workspace, document, chunk, a, b };
 };
 
 describe("client sessions on a local server", () => {
@@ -233,6 +238,53 @@ describe("client sessions on a local server", () => {
     expect(c.rejections()).toEqual([]);
     expect(textOf(a, chunk)).toMatch(/^12Event Sourcing/);
     c.disconnect();
+  });
+
+  it("hold a flow predicted, until it is sent or anything else is submitted", async () => {
+    const { server, document, a, b } = await setup();
+    a.retain({ kind: "document", id: document });
+    b.retain({ kind: "document", id: document });
+    await settle();
+    const before = blocksOf(a, document)!;
+    const written = () => server.log().length;
+    const count = written();
+
+    const dropped = Annotate.newSection(document, null);
+    const first = a.hold(dropped.steps);
+    await settle();
+    expect(blocksOf(a, document)).toEqual([dropped.embed, ...before]);
+    expect(a.statusOf(first)).toEqual({ kind: "held" });
+    expect(a.pendingCount()).toBe(0);
+    a.drop(first);
+    expect(blocksOf(a, document)).toEqual(before);
+    expect(a.view({ kind: "document", id: dropped.body })).toBeUndefined();
+    await settle();
+    expect(written()).toBe(count);
+
+    const added = Annotate.newTextBlock(document, null);
+    const flow = a.hold(added.steps);
+    a.retain({ kind: "textChunk", id: added.chunk });
+    // Long enough for the server to have answered for a text that it does not know.
+    await settle(50);
+    expect(blocksOf(b, document)).toEqual(before);
+    edit(a, added.chunk, "x");
+    await settle();
+    expect(a.statusOf(flow)).toEqual({ kind: "done" });
+    expect(a.rejections()).toEqual([]);
+    expect(blocksOf(b, document)).toEqual([added.block, ...before]);
+    b.retain({ kind: "textChunk", id: added.chunk });
+    await settle();
+    expect(textOf(b, added.chunk)).toBe("x");
+    edit(b, added.chunk, "xy");
+    await settle();
+    expect(textOf(a, added.chunk)).toBe("xy");
+
+    const sent = a.hold(Annotate.newTextBlock(document, null).steps);
+    a.send(sent);
+    expect(a.statusOf(sent)).toEqual({ kind: "pending" });
+    a.drop(sent);
+    await settle();
+    expect(blocksOf(b, document)).toHaveLength(before.length + 2);
   });
 
   it("read a rejected command on a layer of its own, apart from the view commands build on", async () => {

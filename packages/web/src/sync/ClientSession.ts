@@ -23,7 +23,7 @@ import type { Server } from "./Server";
 /** `id` is that of the command, and `flow` that of the flow it was sent in, if any. */
 export type Rejection = { id: string; target: Target; command: AnyCommand; error: unknown; flow?: string };
 
-export type OperationStatus = { kind: "pending" } | { kind: "rejected"; rejection: Rejection } | { kind: "done" };
+export type OperationStatus = { kind: "held" } | { kind: "pending" } | { kind: "rejected"; rejection: Rejection } | { kind: "done" };
 
 /** For what is only shown, such as the label of a rejected referent. */
 export const shownThrough = (session: ClientSession) => ({
@@ -92,6 +92,15 @@ export type ClientSession = {
   submit: (target: Target, kind: string, payload: unknown) => string;
   /** In order. Returns the ID of the flow. */
   submitFlow: (steps: readonly FlowStep[]) => string;
+  /**
+   * As `submitFlow`, but the flow is only predicted until `send`, or until anything else is submitted or held, which
+   * sends it first.
+   */
+  hold: (steps: readonly FlowStep[]) => string;
+  /** Does nothing unless the flow is held. */
+  send: (flow: string) => void;
+  /** As if the flow had never been held. Does nothing unless it is. */
+  drop: (flow: string) => void;
   pendingCount: () => number;
   rejections: () => readonly Rejection[];
   /** As a new command, with every other rejected command of its flow, in the order they were sent. */
@@ -151,6 +160,8 @@ export const defaultGrace = 3000;
 /** `current`: whether the server has answered this watch, rather than an earlier one of the same query. */
 type WatchEntry = { id: string; query: DiscoveryQuery; count: number; current: boolean };
 
+type Outgoing = { target: Target; command: AnyCommand };
+
 export const connectClient = (
   server: Server,
   actor: Actor,
@@ -159,7 +170,8 @@ export const connectClient = (
   const grace = options.grace ?? defaultGrace;
   const replicas = new Map<string, Replica>();
   const pieces = new Map<PieceId, string>();
-  const outbox: { target: Target; command: AnyCommand }[] = [];
+  const outbox: Outgoing[] = [];
+  let held: { flow: string; commands: readonly Outgoing[] } | undefined;
   const inbox: ServerMessage[] = [];
   // The accepted commands whose events have not arrived, by ID, with the revision of the last.
   const accepted = new Map<string, { stream: string; revision: number }>();
@@ -450,7 +462,7 @@ export const connectClient = (
       return read ? [{ target, state: read.value }] : [];
     });
 
-  const drop = (id: string): Rejection[] => {
+  const dropRejected = (id: string): Rejection[] => {
     const group = flowOf(id);
     rejections = rejections.filter((rejection) => !group.includes(rejection));
     untold.add(Part.status);
@@ -469,7 +481,7 @@ export const connectClient = (
     return found.flow === undefined ? [found] : rejections.filter((rejection) => rejection.flow === found.flow);
   };
 
-  const submit = (target: Target, kind: string, payload: unknown, flow?: string) => {
+  const predict = (target: Target, kind: string, payload: unknown, flow?: string): Outgoing => {
     const command = Command.create(kind, payload, flow === undefined ? {} : { correlationId: flow });
     const stream = streamOf(target);
     if (kind === "writeText") {
@@ -478,14 +490,32 @@ export const connectClient = (
     }
     setReplica(stream, Replica.submit(replicas.get(stream) ?? Replica.empty, command));
     sync(stream);
-    outbox.push({ target, command });
+    return { target, command };
+  };
+
+  const enqueue = (commands: readonly Outgoing[]) => {
+    outbox.push(...commands);
     untold.add(Part.status);
     changed();
     void pump();
-    return command.metadata.id;
+  };
+
+  const sendHeld = () => {
+    if (!held) return;
+    const { commands } = held;
+    held = undefined;
+    enqueue(commands);
+  };
+
+  const submit = (target: Target, kind: string, payload: unknown, flow?: string) => {
+    sendHeld();
+    const outgoing = predict(target, kind, payload, flow);
+    enqueue([outgoing]);
+    return outgoing.command.metadata.id;
   };
 
   const statusOf = (id: string): OperationStatus => {
+    if (held?.flow === id) return { kind: "held" };
     const rejection = rejections.find((it) => it.id === id || it.flow === id);
     if (rejection) return { kind: "rejected", rejection: flowOf(rejection.id)[0] ?? rejection };
     const pending = outbox.some(({ command }) => command.metadata.id === id || command.metadata.correlationId === id);
@@ -583,13 +613,36 @@ export const connectClient = (
       for (const step of steps) submit(step.target, step.kind, step.payload, flow);
       return flow;
     },
+    hold: (steps) => {
+      sendHeld();
+      const flow = crypto.randomUUID();
+      held = { flow, commands: steps.map(({ target, kind, payload }) => predict(target, kind, payload, flow)) };
+      untold.add(Part.status);
+      changed();
+      return flow;
+    },
+    send: (flow) => {
+      if (held?.flow === flow) sendHeld();
+    },
+    drop: (flow) => {
+      if (held?.flow !== flow) return;
+      const { commands } = held;
+      held = undefined;
+      for (const { target, command } of commands) {
+        const stream = streamOf(target);
+        setReplica(stream, Replica.confirm(replicas.get(stream) ?? Replica.empty, command.metadata.id));
+        settledPending(stream);
+      }
+      untold.add(Part.status);
+      changed();
+    },
     resend: (id) => {
-      const group = drop(id);
+      const group = dropRejected(id);
       for (const rejection of group) submit(rejection.target, rejection.command.kind, rejection.command.payload, rejection.flow);
       if (group.length > 0) changed();
     },
     discard: (id) => {
-      if (drop(id).length > 0) changed();
+      if (dropRejected(id).length > 0) changed();
     },
     rejectionOf: (id) => flowOf(id)[0],
     statusOf,
@@ -608,7 +661,7 @@ export const connectClient = (
       setFailing(failing, new Set([...dismissed, ...topics]));
       changed();
     },
-    pendingCount: () => [...replicas.values()].reduce((count, replica) => count + replica.pending.length, 0),
+    pendingCount: () => [...replicas.values()].reduce((count, replica) => count + replica.pending.length, 0) - (held?.commands.length ?? 0),
     rejections: () => rejections,
     history: (request) => ask(() => server.history(request, actor)),
     pastBody: (request) => ask(() => server.pastBody(request, actor)),

@@ -19,7 +19,7 @@ A text just added is to reach the server once, where its writer left it. Each st
 
 ## Steps
 
-1. [ ] Hold a flow in the client session: predicted, then sent, or dropped without a trace.
+1. [x] Hold a flow in the client session: predicted, then sent, or dropped without a trace.
 2. [ ] Compute the moves of `Nesting` from where the text is, so that a text that is not sent yet is moved without a removal.
 3. [ ] Hold a text just added, a section's first included, and send it as the focus first leaves it.
 4. [ ] Update the glossary, the architecture and the TODO.
@@ -28,7 +28,7 @@ A text just added is to reach the server once, where its writer left it. Each st
 
 | ID | Procedure | Expected | Result |
 | --- | --- | --- | --- |
-| T1 | Specs of the client session: hold a flow, replace it, send it, drop it, and submit another command while one is held | Only the flow held last reaches the server, before the other command, and a dropped one leaves nothing | |
+| T1 | Specs of the client session: hold a flow, replace it, send it, drop it, and submit another command while one is held | Only the flow held last reaches the server, before the other command, and a dropped one leaves nothing | Pass (step 1) |
 | T2 | Specs of `Nesting` | The places that a text goes through are as before, for a text sent and for one that is not | |
 | T3 | In the browser, add a text, move it by the arrow keys in and out of sections, and watch the requests | No command is sent until the focus leaves the text, then one flow that adds it at its last place | |
 | T4 | In the browser, press Backspace in a text just added | It goes, and no command is sent | |
