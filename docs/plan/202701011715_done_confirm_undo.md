@@ -36,4 +36,4 @@ Ctrl+Z ─▶ an open plan ─▶ Ctrl+Z longer, Ctrl+Shift+Z shorter ─▶ Ent
 
 ## Pending Checks
 
-- Whether confirming is better than undoing at once, by trying both in the story.
+None. Confirming was chosen.

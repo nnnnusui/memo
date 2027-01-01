@@ -32,7 +32,7 @@ Each has a plan and a pull request of its own. None is chosen yet.
 - The list of guides on the prototype page, which has only the key at the toolbar.
 - Switching between a view mode and an edit mode.
 - Undo of what is left out of it: roles, workspaces, adding a memo, and promotion.
-- Confirming an undo before it is applied, with a look at what would change, if trying it shows that to be better.
+- Telling of an interim change outside the body, such as in the details of a topic that an undo would have deleted and then keeps.
 - Showing in the history which entries take back others, and the operations of a user as a tree.
 
 ## Infra

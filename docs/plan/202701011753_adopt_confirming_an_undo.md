@@ -2,7 +2,7 @@
 
 ## Intent
 
-Every undo and redo is looked at before it is applied, as [tried in the story](202701011715_confirm_undo.md), in the notebook too. The way there is made simpler first, as the trial stood beside what was there: undoing at once goes, a diff of a body is drawn by one component, and one place decides what shows in place of a body.
+Every undo and redo is looked at before it is applied, as [tried in the story](202701011715_done_confirm_undo.md), in the notebook too. The way there is made simpler first, as the trial stood beside what was there: undoing at once goes, a diff of a body is drawn by one component, and one place decides what shows in place of a body.
 
 ```text
 Ctrl+Z or a button ─▶ an open plan ─▶ Enter: applied, Esc or an edit: dropped
@@ -27,9 +27,9 @@ Ctrl+Z or a button ─▶ an open plan ─▶ Enter: applied, Esc or an edit: dr
 1. [x] One component for the diff of a body, one place that decides what shows, and a sticky bar for the past.
 2. [x] Every undo confirmed, without the way around it, and the state of an open plan apart from the focus and the keys.
 3. [x] The marks of what came in meanwhile, and one Enter.
-4. [ ] The key hints at what the next keys change, and the count at Enter.
-5. [ ] The buttons.
-6. [ ] The glossary, the architecture, the requirements and the TODO.
+4. [x] The key hints at what the next keys change, and the count at Enter.
+5. [x] The buttons.
+6. [x] The glossary, the architecture, the requirements and the TODO.
 
 ## Test Cases
 
@@ -39,8 +39,8 @@ Ctrl+Z or a button ─▶ an open plan ─▶ Enter: applied, Esc or an edit: dr
 | T2 | In the browser, undo and redo in the memo, in a draft, in a tooltip and in the details, each with Enter | As before the change, once applied | Pass (step 2, `undo.e2e.ts`) |
 | T3 | Have another client write, remove and annotate while a plan is open | Each is marked apart from what the plan does | Pass (step 3, `BodyDiff.spec.ts`, `Undo.stories.tsx`) |
 | T4 | In the story, have the other user change what an open plan takes back, then press Enter once | What is shown is applied | Pass (step 3, `Undo.stories.tsx`) |
-| T5 | In the story, lengthen and shorten a plan | The hints are at what the next keys change, and the count at Enter follows | |
-| T6 | In the browser, undo by the buttons in the header and in the details, also from a draft | The same as by the keys | |
+| T5 | In the story, lengthen and shorten a plan | The hints are at what the next keys change, and the count at Enter follows | Pass (step 4, `Undo.stories.tsx`, `undo.e2e.ts`) |
+| T6 | In the browser, undo by the buttons in the header and in the details, also from a draft | The same as by the keys | Pass (step 5, `undo.e2e.ts`) |
 | T7 | Choose an entry of the history while a plan is open | The plan is dropped, and the past body shows | Pass (step 2, `undo.e2e.ts`) |
 | T8 | `pnpm lint`, `pnpm test`, `pnpm test:storybook`, `pnpm test:e2e` | All pass | |
 
