@@ -93,7 +93,7 @@ export function TextChunkView(props: {
 
   const edit = (base: readonly VisibleChar[], next: string) => {
     const commands = VisibleText.diff(base, next, PieceId.generate);
-    for (const command of commands) props.session.submit({ kind: "textChunk", id: props.chunk }, command.kind, command.payload);
+    if (commands.length > 0) props.session.submitFlow(commands.map((command) => ({ target: { kind: "textChunk", id: props.chunk }, ...command })));
     return VisibleText.edited(base, commands);
   };
 
