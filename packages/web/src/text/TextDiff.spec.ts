@@ -28,16 +28,16 @@ const briefly = (before: Placement | undefined, after: Placement | undefined): s
 
 describe("what differs between two states of a text", () => {
   it("tells the characters written and removed, the removed ones in their places", () => {
-    const removed = done(Placement.remove(start, at(abc, 1), at(abc, 1)));
+    const removed = Placement.remove(start, [{ piece: abc.id, start: 1, end: 2 }]);
     const after = done(Placement.insertAfter(removed, at(abc, 0), [Piece.span(x)]));
     expect(briefly(start, after)).toBe("a[+x][-b]c");
-    expect(briefly(start, done(Placement.remove(start, at(abc, 0), at(abc, 1))))).toBe("[-ab]c");
+    expect(briefly(start, Placement.remove(start, [{ piece: abc.id, start: 0, end: 2 }]))).toBe("[-ab]c");
     expect(TextDiff.isEmpty(TextDiff.of({ before: start, after, pieceText }))).toBe(false);
   });
 
   it("tells where the text removed is from, also when it is of several pieces", () => {
     const written = done(Placement.insertAfter(start, at(abc, 0), [Piece.span(x)]));
-    const after = done(Placement.remove(written, at(abc, 0), at(abc, 1)));
+    const after = Placement.remove(written, [{ piece: abc.id, start: 0, end: 2 }, Piece.span(x)]);
     const [removed] = TextDiff.of({ before: written, after, pieceText }).statusOnly;
     expect(removed).toMatchObject({ text: "axb", spans: [
       { piece: abc.id, start: 0, end: 1 }, { piece: x.id, start: 0, end: 1 }, { piece: abc.id, start: 1, end: 2 },
@@ -46,7 +46,7 @@ describe("what differs between two states of a text", () => {
 
   it("leaves out what was written and removed in between, and what was removed before", () => {
     const written = done(Placement.insertAfter(start, at(abc, 2), [Piece.span(x)]));
-    const removed = done(Placement.remove(written, at(x, 0), at(x, 0)));
+    const removed = Placement.remove(written, [{ piece: x.id, start: 0, end: 1 }]);
     expect(briefly(start, removed)).toBe("abc");
     expect(briefly(removed, removed)).toBe("abc");
     expect(TextDiff.isEmpty(TextDiff.of({ before: start, after: removed, pieceText }))).toBe(true);
@@ -59,7 +59,7 @@ describe("what differs between two states of a text", () => {
 
   it("tells on the text before what is gone since, with all that was removed together", () => {
     const written = done(Placement.insertAfter(start, at(abc, 0), [Piece.span(x)]));
-    const after = done(Placement.remove(written, at(x, 0), at(abc, 1)));
+    const after = Placement.remove(written, [Piece.span(x), { piece: abc.id, start: 1, end: 2 }]);
     const { chars, statusOnly } = TextDiff.onBefore({ before: written, after, pieceText });
     expect(chars.map((char) => (char?.kind === "gone" ? char.removed.text : undefined))).toEqual([undefined, "xb", "xb", undefined]);
     expect(statusOnly).toEqual([]);

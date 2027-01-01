@@ -11,6 +11,7 @@ import { describeRejection } from "./describeRejection";
 import { Icon } from "./icon";
 import { refreshingIcon } from "./icon/names";
 import { RejectionActions } from "./RejectionActions";
+import { useFlows } from "./undo/UndoContext";
 
 /** The last operation that a group of buttons sent. */
 export type Operation = {
@@ -18,6 +19,8 @@ export type Operation = {
   send: (steps: readonly Step[]) => void;
   /** As `send`, but the flow is only held. Returns its ID. */
   hold: (steps: readonly Step[]) => string;
+  /** Of a held flow. */
+  drop: (flow: string) => void;
   /** `undefined` before any operation. */
   status: () => OperationStatus | undefined;
 };
@@ -27,18 +30,20 @@ export type Operation = {
  * result is predicted, and comes back when it is rejected.
  */
 export const useOperation = (session: ClientSession): Operation => {
+  const flows = useFlows(session);
   const [id, setId] = createSignal<string>();
   const status = createMemo((): OperationStatus | undefined => {
     const current = id();
     return current === undefined ? undefined : session.statusOf(current);
   });
   return {
-    send: (steps) => setId(session.submitFlow(steps)),
+    send: (steps) => setId(flows.submitFlow(steps)),
     hold: (steps) => {
-      const flow = session.hold(steps);
+      const flow = flows.hold(steps);
       setId(flow);
       return flow;
     },
+    drop: (flow) => flows.drop(flow),
     status,
   };
 };

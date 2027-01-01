@@ -14,6 +14,7 @@ const byCommand: Readonly<Record<string, string>> = {
   "referent.restore": "参照先の復元",
   "referent.unlabel": "名前を外す",
   "referent.deleteAsPartOf": "セクションの削除",
+  "referent.restoreAsPartOf": "セクションの復元",
   "link.relabel": "関係の変更",
   "link.retarget": "注釈の付け替え",
   "link.restore": "注釈の復元",
@@ -25,6 +26,7 @@ const byCommand: Readonly<Record<string, string>> = {
   "textChunk.beginMoveOut": "テキストの移動",
   "document.create": "文書の作成",
   "document.addBlock": "ブロックの追加",
+  "document.restoreBlock": "ブロックの復元",
   "document.styleBlock": "ブロックのスタイルの変更",
   "document.moveBlock": "ブロックの移動",
   "document.removeBlock": "ブロックの削除",
@@ -46,13 +48,12 @@ const byLinkKind: Readonly<Record<LinkKind, { create: string; delete: string }>>
 };
 
 /**
- * `link` is the state of the rejection's link, when it is on one, by whose kind creating and deleting it are named. An
+ * `link` is the state of the link that it is on, if any, by whose kind creating and deleting it are named. An
  * unknown command is named `aggregate.kind`.
  * @example
  *   describeOperation(rejection); // "関係として使う"
  */
-export const describeOperation = (rejection: Rejection, link?: LinkState): string => {
-  const { target, command } = rejection;
+export const describeOperation = ({ target, command }: Pick<Rejection, "target"> & { command: Pick<Rejection["command"], "kind" | "payload"> }, link?: LinkState): string => {
   const key = `${target.kind}.${command.kind}`;
   if (key === "referent.create") {
     const kind = (command.payload as { kind?: string }).kind;

@@ -48,7 +48,7 @@ describe("EditStatus", () => {
 
   it("marks pending writes and shows pending removals in place", () => {
     const written = unwrap(Placement.insertAfter(confirmed, at(p, 0), [Piece.span({ id: q, text: "XY" })]));
-    const predicted = unwrap(Placement.remove(written, at(p, 1), at(p, 1)));
+    const predicted = Placement.remove(written, [{ piece: p, start: 1, end: 2 }]);
     // a X Y (b) c
     const status = statusOf([confirmed, predicted], [undefined, { layer: "pending", command: "c1" }]);
     expect(status.chars).toEqual([undefined, { kind: "pending" }, { kind: "pending" }, undefined]);
@@ -57,7 +57,7 @@ describe("EditStatus", () => {
 
   it("shows a rejected write where every layer places it, after the last visible character before it", () => {
     const write = rejection("writeText");
-    const removed = unwrap(Placement.remove(confirmed, at(p, 1), at(p, 1)));
+    const removed = Placement.remove(confirmed, [{ piece: p, start: 1, end: 2 }]);
     const rejected = unwrap(Placement.insertAfter(removed, at(p, 1), [Piece.span({ id: q, text: "XY" })]));
     const status = statusOf(
       [confirmed, removed, rejected],
@@ -73,7 +73,7 @@ describe("EditStatus", () => {
 
   it("marks the text a rejected removal named with the rejection", () => {
     const removal = rejection("removeRange");
-    const rejected = unwrap(Placement.remove(confirmed, at(p, 0), at(p, 1)));
+    const rejected = Placement.remove(confirmed, [{ piece: p, start: 0, end: 2 }]);
     const status = statusOf([confirmed, rejected], [undefined, { layer: "rejected", command: removal.id }], [removal]);
     const marked = { kind: "rejected", rejection: removal };
     expect(status.chars).toEqual([marked, marked, undefined]);

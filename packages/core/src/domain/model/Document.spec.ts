@@ -4,7 +4,9 @@ import { Command } from "@/shared/core/es/runtime/Command";
 import type { AnyAggregate } from "@/shared/core/es/runtime/Aggregate";
 import type { AnyEvent } from "@/shared/core/es/runtime/Event";
 
+import { doStep } from "../revertFixture";
 import { Blocks, Document, type DocumentState } from "./Document";
+import { StyleRef } from "./Vocabulary";
 
 const document = Document as unknown as AnyAggregate;
 
@@ -47,10 +49,45 @@ describe("Document", () => {
 
   it("styles a text block and takes its style off, but not an embed", () => {
     const state = steps(["addBlock", { block: heading, after: null }], ["addBlock", { block: embed, after: "h" }]);
-    const styled = run(state, "styleBlock", { block: "h", style: "見出し" }).state!;
-    expect(styled.blocks[0]).toEqual({ ...heading, style: "見出し" });
+    const styled = run(state, "styleBlock", { block: "h", style: StyleRef.system("heading") }).state!;
+    expect(styled.blocks[0]).toEqual({ ...heading, style: StyleRef.system("heading") });
     expect(run(styled, "styleBlock", { block: "h", style: null }).state!.blocks[0]).toEqual(heading);
     expect(run(state, "styleBlock", { block: "e", style: "見出し" })).toEqual({ error: { kind: "notText", block: "e" } });
+  });
+
+  it("restores a block after the nearest one before it that is there, and not one it has", () => {
+    const state = steps(["addBlock", { block: body, after: null }], ["addBlock", { block: embed, after: "t" }]);
+    const placeOf = (previous: string[]) => run(state, "restoreBlock", { block: heading, previous }).state!.blocks.map((it) => it.id);
+    expect(placeOf(["x", "t", "y"])).toEqual(["t", "h", "e"]);
+    expect(placeOf(["x"])).toEqual(["h", "t", "e"]);
+    expect(run(state, "restoreBlock", { block: body, previous: [] })).toEqual({ error: { kind: "blockAlreadyAdded", block: "t" } });
+    expect(run(state, "restoreBlock", { block: { ...heading, chunk: "c2" }, previous: [] }))
+      .toEqual({ error: { kind: "chunkAlreadyPlaced", chunk: "c2" } });
+  });
+
+  it("takes every change back, and the taking back too", () => {
+    const state = steps(["addBlock", { block: body, after: null }], ["addBlock", { block: embed, after: "t" }],
+      ["addBlock", { block: { id: "l", kind: "text", chunk: "c3", style: StyleRef.system("heading") }, after: "e" }]);
+    for (const step of [
+      { kind: "addBlock", payload: { block: heading, after: "t" } },
+      { kind: "restoreBlock", payload: { block: heading, previous: ["t"] } },
+      { kind: "removeBlock", payload: { block: "e" } },
+      { kind: "styleBlock", payload: { block: "t", style: StyleRef.system("heading") } },
+      { kind: "styleBlock", payload: { block: "l", style: null } },
+      { kind: "moveBlock", payload: { block: "l", after: null } },
+      { kind: "moveBlock", payload: { block: "t", after: "l" } },
+    ]) {
+      const done = doStep(document, state, [step]);
+      const undone = doStep(document, done.state, done.undo);
+      expect(done.state).not.toEqual(state);
+      expect(undone.state).toEqual(state);
+      expect(doStep(document, undone.state, undone.undo).state).toEqual(done.state);
+    }
+  });
+
+  it("refuses to take back a style that was changed since", () => {
+    const state = steps(["addBlock", { block: body, after: null }]);
+    expect(run(state, "styleBlock", { block: "t", style: null, from: StyleRef.system("heading") })).toEqual({ error: { kind: "changedSince" } });
   });
 
   it("records what a removed block held", () => {

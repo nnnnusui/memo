@@ -7,15 +7,21 @@ import { PlacedText } from "./PlacedText";
 
 export type AddedChar = { kind: "added" };
 
-/** `after` is the index of the visible character that it is shown after, `-1` before the first. `spans` are where `text` is from. */
-export type RemovedText = { kind: "removed"; key: string; after: number; text: string; spans: readonly Span[] };
+/** In both texts, as an interim change that the later one keeps. */
+export type ArrivedChar = { kind: "arrived" };
+
+/**
+ * `after` is the index of the visible character that it is shown after, `-1` before the first. `spans` are where `text`
+ * is from. `interim` is for one that an interim change wrote or removed.
+ */
+export type RemovedText = { kind: "removed"; key: string; after: number; text: string; spans: readonly Span[]; interim?: boolean };
 
 /** Of a character of the text before. `removed` is all that was removed with it. */
 export type GoneChar = { kind: "gone"; removed: RemovedText };
 
 export type TextDiff = {
   /** By the index of each visible character; `undefined` for one that is in both texts. */
-  chars: readonly (AddedChar | GoneChar | undefined)[];
+  chars: readonly (AddedChar | ArrivedChar | GoneChar | undefined)[];
   /** In the order to show them. */
   statusOnly: readonly RemovedText[];
   /** Whether characters that stayed changed their order. */
@@ -23,6 +29,7 @@ export type TextDiff = {
 };
 
 const added: AddedChar = { kind: "added" };
+const arrived: ArrivedChar = { kind: "arrived" };
 
 const withChar = (spans: readonly Span[], { piece, offset }: CharRef): Span[] => {
   const last = spans.at(-1);
@@ -33,6 +40,8 @@ const withChar = (spans: readonly Span[], { piece, offset }: CharRef): Span[] =>
 type Compared = {
   before: Placement | undefined;
   after: Placement | undefined;
+  /** What the text was before the interim changes, which led to `before`. They are not told without it. */
+  since?: Placement | undefined;
   pieceText: (id: PieceId) => string | undefined;
 };
 
@@ -46,23 +55,26 @@ type Compared = {
 const of = (p: Compared): TextDiff => {
   const oldKeys = PlacedText.visibleKeys(p.before ?? []);
   const old = new Set(oldKeys);
-  const chars: (AddedChar | undefined)[] = [];
+  const earlier = new Set(p.since ? PlacedText.visibleKeys(p.since) : oldKeys);
+  const isInterim = (key: string) => old.has(key) !== earlier.has(key);
+  const chars: (AddedChar | ArrivedChar | undefined)[] = [];
   const kept: string[] = [];
   const statusOnly: RemovedText[] = [];
-  for (const { ref, text, visible } of PlacedText.charsOf(p.after ?? p.before ?? [], p.pieceText)) {
+  for (const { ref, text, visible } of PlacedText.charsOf(p.after ?? p.before ?? p.since ?? [], p.pieceText)) {
     const key = charKey(ref);
     if (p.after && visible) {
-      chars.push(old.has(key) ? undefined : added);
+      chars.push(!old.has(key) ? added : isInterim(key) ? arrived : undefined);
       if (old.has(key)) kept.push(key);
       continue;
     }
-    if (!old.has(key)) continue;
+    if (!old.has(key) && !earlier.has(key)) continue;
+    const interim = isInterim(key);
     const previous = statusOnly.at(-1);
-    if (previous?.after === chars.length - 1) {
+    if (previous?.after === chars.length - 1 && (previous.interim ?? false) === interim) {
       previous.text += text;
       previous.spans = withChar(previous.spans, ref);
     }
-    else statusOnly.push({ kind: "removed", key: `removed:${key}`, after: chars.length - 1, text, spans: withChar([], ref) });
+    else statusOnly.push({ kind: "removed", key: `removed:${key}`, after: chars.length - 1, text, spans: withChar([], ref), ...(interim ? { interim } : {}) });
   }
   const stayed = new Set(kept);
   return { chars, statusOnly, moved: oldKeys.filter((key) => stayed.has(key)).some((key, index) => key !== kept[index]) };

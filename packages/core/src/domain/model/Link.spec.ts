@@ -7,6 +7,7 @@ import type { AnyEvent } from "@/shared/core/es/runtime/Event";
 import { LinkId, ReferentId } from "../id";
 import { Link, type LinkEnd, type LinkState } from "./Link";
 import { LinkKind } from "./Vocabulary";
+import { doStep } from "../revertFixture";
 
 const referent = (id: string): LinkEnd => ({ kind: "referent", id: ReferentId.from(id) });
 
@@ -45,6 +46,31 @@ describe("Link", () => {
     const deleted = run(state, "delete", {}).state;
     expect(run(deleted, "restore", {}).state).toEqual(state);
     expect(run(state, "restore", {})).toEqual({ error: { kind: "notDeleted" } });
+  });
+
+  it("takes every change back, and the taking back too", () => {
+    const made = create({ relation: father }).state!;
+    for (const step of [
+      { kind: "delete", payload: {} },
+      { kind: "retarget", payload: { target: referent("c") } },
+      { kind: "resource", payload: { source: referent("c") } },
+      { kind: "relabel", payload: { relation: ReferentId.from("mother") } },
+    ]) {
+      const done = doStep(link, made, [step]);
+      const undone = doStep(link, done.state, done.undo);
+      expect(done.state).not.toEqual(made);
+      expect(undone.state).toEqual(made);
+      expect(doStep(link, undone.state, undone.undo).state).toEqual(done.state);
+    }
+  });
+
+  it("refuses to take back what was changed since", () => {
+    const made = create({ relation: father }).state!;
+    const moved = doStep(link, made, [{ kind: "retarget", payload: { target: referent("c") } }]);
+    const since = run(moved.state as LinkState, "retarget", { target: referent("d") }).state;
+    expect(run(since, moved.undo[0]!.kind, moved.undo[0]!.payload)).toEqual({ error: { kind: "changedSince" } });
+    expect(run(since, "resource", { source: referent("e"), from: referent("x") })).toEqual({ error: { kind: "changedSince" } });
+    expect(run(since, "relabel", { relation: father, from: ReferentId.from("x") })).toEqual({ error: { kind: "changedSince" } });
   });
 
   it("refuses a self link except for inverseOf, so a symmetric relation is its own inverse", () => {

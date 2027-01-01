@@ -23,10 +23,11 @@ import { UnmarkRelation } from "./relation/UnmarkRelation";
 import { ReferentSearch } from "./ReferentSearch";
 import { useRelationGraph, type RelationGraphReader } from "./relation/useRelationGraph";
 import { OperationNote, useOperation, type Operation } from "./operation";
-import { BodyInHistory } from "./document/BodyView";
+import { ShownBody } from "./document/ShownBody";
 import { HistoryList, HistoryToggle } from "./history/HistoryList";
-import { createHistoryScope, HistoryScopeContext } from "./history/HistoryScope";
+import { createHistoryScope, HistoryScopeContext, useHistoryScope } from "./history/HistoryScope";
 import { useAggregate, useAggregates, useDetails, useWatch } from "./subscription";
+import { UndoButtons, UndoScope } from "./undo";
 import { LinkKind, ReferentKind } from "@/core/domain/model/Vocabulary";
 import { IconButton } from "./IconButton";
 import { Button } from "@/web/ui/Button";
@@ -211,9 +212,14 @@ export function ReferentDetail(props: {
     const workspace = Referents.workspaceOf(props.session, props.referent);
     return [props.referent, ...above, ...(workspace ? [workspace] : [])];
   });
+  const history = createHistoryScope(() => props.referent);
   return (
     <EditMode label="参照先" writable={mayWrite(role())}>
-      <DetailBody {...props} />
+      <HistoryScopeContext value={history}>
+        <UndoScope session={props.session} body={props.referent}>
+          <DetailBody {...props} />
+        </UndoScope>
+      </HistoryScopeContext>
     </EditMode>
   );
 }
@@ -242,7 +248,7 @@ function DetailBody(props: {
   });
   const graph = useRelationGraph(workspace);
   const readOnly = useReadOnly();
-  const history = createHistoryScope(() => props.referent);
+  const history = useHistoryScope();
   // Changing, removing and adding the referent's relations, which shows below its list.
   const relationOperation = useOperation(props.session);
   // Removing a mention, which shows below their list.
@@ -267,6 +273,8 @@ function DetailBody(props: {
             <header class="flex flex-wrap items-center gap-2">
               <h3 class="font-bold">{Referents.nameOf(current())}</h3>
               <EditToggle />
+              {/* Not beside the history, where the toolbar of the first block would cover them. */}
+              <UndoButtons body={props.referent} />
               <span class="text-xs text-dim"
                 data-testid="referent-kind"
               >{kindLabel(current())}</span>
@@ -296,16 +304,14 @@ function DetailBody(props: {
           <h4 class="font-bold text-sm text-dim">詳細</h4>
           <HistoryToggle open={history.has(props.referent)} onToggle={() => history.toggle(props.referent)} />
         </div>
-        <HistoryScopeContext value={history}>
-          <Show when={history.bodies().length > 0}>
-            <HistoryList session={props.session} root={props.referent} />
-          </Show>
-          <Show when={details.known() && details.document() === undefined}
-            fallback={<BodyInHistory session={props.session} referent={props.referent} depth={1} ancestors={[]} onOpen={props.onOpen} />}
-          >
-            <p class="text-sm text-dim">詳細の Document がありません</p>
-          </Show>
-        </HistoryScopeContext>
+        <Show when={history.bodies().length > 0}>
+          <HistoryList session={props.session} root={props.referent} />
+        </Show>
+        <Show when={details.known() && details.document() === undefined}
+          fallback={<ShownBody session={props.session} referent={props.referent} depth={1} ancestors={[]} onOpen={props.onOpen} />}
+        >
+          <p class="text-sm text-dim">詳細の Document がありません</p>
+        </Show>
       </section>
 
       <section>

@@ -31,8 +31,11 @@ export type LinkState = {
   deleted: boolean;
 };
 
-/** `relationMismatch`: a link of kind `relation` without a relation, or one of another kind with one. */
-export type LinkError = { kind: "deleted" } | { kind: "notDeleted" } | { kind: "selfLink" } | { kind: "relationMismatch" };
+/**
+ * `relationMismatch`: a link of kind `relation` without a relation, or one of another kind with one. `changedSince`: the
+ * value is not the `from` that the command names.
+ */
+export type LinkError = { kind: "deleted" } | { kind: "notDeleted" } | { kind: "selfLink" } | { kind: "relationMismatch" } | { kind: "changedSince" };
 
 type CreatePayload = { id: LinkId; kind: LinkKind; source: LinkEnd; target: LinkEnd; relation?: ReferentId };
 
@@ -63,20 +66,26 @@ const Present = DomainEntity.on<LinkState>()(({ apply }) => ({
   deleted: apply<Record<string, never>>(({ state }) => ({ ...state, deleted: true })),
   restored: apply<Record<string, never>>(({ state }) => ({ ...state, deleted: false })),
 }))((define) => ({
-  retarget: define.handle<{ target: LinkEnd }, ["retargeted"]>()<LinkError>(({ state, command }) => {
+  retarget: define.handle<{ target: LinkEnd; from?: LinkEnd }, ["retargeted"]>()<LinkError>(({ state, command }) => {
+    const { target, from } = command.payload;
     if (state.deleted) return { ok: false, error: { kind: "deleted" } };
-    if (isSelfLink(state.kind, state.source, command.payload.target)) return { ok: false, error: { kind: "selfLink" } };
-    return { ok: true, events: [{ kind: "retargeted", payload: command.payload }] };
+    if (from && !sameEnd(from, state.target)) return { ok: false, error: { kind: "changedSince" } };
+    if (isSelfLink(state.kind, state.source, target)) return { ok: false, error: { kind: "selfLink" } };
+    return { ok: true, events: [{ kind: "retargeted", payload: { target } }] };
   }),
-  resource: define.handle<{ source: LinkEnd }, ["resourced"]>()<LinkError>(({ state, command }) => {
+  resource: define.handle<{ source: LinkEnd; from?: LinkEnd }, ["resourced"]>()<LinkError>(({ state, command }) => {
+    const { source, from } = command.payload;
     if (state.deleted) return { ok: false, error: { kind: "deleted" } };
-    if (isSelfLink(state.kind, command.payload.source, state.target)) return { ok: false, error: { kind: "selfLink" } };
-    return { ok: true, events: [{ kind: "resourced", payload: command.payload }] };
+    if (from && !sameEnd(from, state.source)) return { ok: false, error: { kind: "changedSince" } };
+    if (isSelfLink(state.kind, source, state.target)) return { ok: false, error: { kind: "selfLink" } };
+    return { ok: true, events: [{ kind: "resourced", payload: { source } }] };
   }),
-  relabel: define.handle<{ relation: ReferentId }, ["relabeled"]>()<LinkError>(({ state, command }) => {
+  relabel: define.handle<{ relation: ReferentId; from?: ReferentId }, ["relabeled"]>()<LinkError>(({ state, command }) => {
+    const { relation, from } = command.payload;
     if (state.deleted) return { ok: false, error: { kind: "deleted" } };
-    if (!fitsRelation(state.kind, command.payload.relation)) return { ok: false, error: { kind: "relationMismatch" } };
-    return { ok: true, events: [{ kind: "relabeled", payload: command.payload }] };
+    if (from !== undefined && from !== state.relation) return { ok: false, error: { kind: "changedSince" } };
+    if (!fitsRelation(state.kind, relation)) return { ok: false, error: { kind: "relationMismatch" } };
+    return { ok: true, events: [{ kind: "relabeled", payload: { relation } }] };
   }),
   delete: define.handle<Record<string, never>, ["deleted"]>()<LinkError>(({ state }) =>
     state.deleted
@@ -88,7 +97,18 @@ const Present = DomainEntity.on<LinkState>()(({ apply }) => ({
       : { ok: false, error: { kind: "notDeleted" } }),
 }));
 
-export const Link = DomainEntity.combine({
+const Combined = DomainEntity.combine({
   parts: { absent: Absent, present: Present },
   getKind: (state) => (state === undefined ? "absent" : "present"),
+});
+
+export const Link = DomainEntity.revertible(Combined, {
+  created: () => [{ kind: "delete", payload: {} }],
+  deleted: () => [{ kind: "restore", payload: {} }],
+  restored: () => [{ kind: "delete", payload: {} }],
+  retargeted: ({ state, event }) => [{ kind: "retarget", payload: { target: state.target, from: event.payload.target } }],
+  resourced: ({ state, event }) => [{ kind: "resource", payload: { source: state.source, from: event.payload.source } }],
+  relabeled: ({ state, event }) => (state.relation === undefined
+    ? undefined
+    : [{ kind: "relabel", payload: { relation: state.relation, from: event.payload.relation } }]),
 });

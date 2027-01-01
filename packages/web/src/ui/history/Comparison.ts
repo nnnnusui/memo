@@ -5,9 +5,6 @@ import type { PastBody } from "@/core/domain/readModel/PastBody";
 
 /** The present and a past body side by side. */
 export type Comparison = {
-  /** Whether what differs between the columns is marked. */
-  marked: () => boolean;
-  setMarked: (marked: boolean) => void;
   /** As the column of the past shows it. `undefined` for a body that it does not show, or not yet. */
   pastOf: (document: DocumentId) => PastBody | undefined;
   /** Told by the column of the past. Returns the release. */
@@ -15,11 +12,8 @@ export type Comparison = {
 };
 
 export const createComparison = (): Comparison => {
-  const [marked, setMarked] = createSignal(true);
   const [bodies, setBodies] = createSignal<ReadonlyMap<DocumentId, PastBody>>(new Map(), { ownedWrite: true });
   return {
-    marked,
-    setMarked: (next) => setMarked(next),
     pastOf: (document) => bodies().get(document),
     keep: (document, body) => {
       setBodies((all) => new Map(all).set(document, body));

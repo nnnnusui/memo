@@ -4,6 +4,7 @@ import { Command } from "@/shared/core/es/runtime/Command";
 import type { AnyAggregate } from "@/shared/core/es/runtime/Aggregate";
 import type { AnyEvent } from "@/shared/core/es/runtime/Event";
 
+import { doStep } from "../revertFixture";
 import { DocumentId, ReferentId, WorkspaceId } from "../id";
 import { isRelation, Referent, type ReferentState } from "./Referent";
 import { ReferentKind } from "./Vocabulary";
@@ -74,10 +75,52 @@ describe("Referent", () => {
     expect(run(created(ReferentKind.topic), "unlabel", {}).state).not.toHaveProperty("label");
   });
 
-  it("deletes a section as a part of the document it belongs to, and of no other", () => {
+  it("takes every change back, and the taking back too", () => {
+    const topic = run(created(ReferentKind.topic), "addAlias", { alias: "a", text: "けん" }).state!;
+    const unlabeled = run(topic, "unlabel", {}).state!;
+    const relation = run(topic, "markAsRelation", {}).state!;
+    for (const [before, kind, payload] of [
+      [topic, "delete", {}],
+      [topic, "rename", { label: "健二" }],
+      [unlabeled, "rename", { label: "健二" }],
+      [topic, "unlabel", {}],
+      [topic, "addAlias", { alias: "b", text: "ケン" }],
+      [topic, "removeAlias", { alias: "a" }],
+      [topic, "markAsRelation", {}],
+      [relation, "unmarkAsRelation", {}],
+    ] as const) {
+      const done = doStep(referent, before, [{ kind, payload }]);
+      const undone = doStep(referent, done.state, done.undo);
+      expect(done.state).not.toEqual(before);
+      expect(undone.state).toEqual(before);
+      expect(doStep(referent, undone.state, undone.undo).state).toEqual(done.state);
+    }
+  });
+
+  it("refuses to take back a name that was changed since", () => {
+    const topic = created(ReferentKind.topic);
+    const renamed = doStep(referent, topic, [{ kind: "rename", payload: { label: "健二" } }]);
+    const since = run(renamed.state as ReferentState, "rename", { label: "健三" }).state;
+    expect(run(since, renamed.undo[0]!.kind, renamed.undo[0]!.payload)).toEqual({ error: { kind: "changedSince" } });
+    expect(run(since, "unlabel", { from: "健二" })).toEqual({ error: { kind: "changedSince" } });
+    expect(run(since, "rename", { label: "健", from: null })).toEqual({ error: { kind: "changedSince" } });
+  });
+
+  it("is taken back as it was created, but for a memo, and a section, which goes with its embed", () => {
+    const undoOf = (kind: ReferentKind) => referent.revert!.created!({ state: undefined, event: { payload: { kind } } });
+    expect(undoOf(ReferentKind.topic)).toEqual([{ kind: "delete", payload: {} }]);
+    expect(undoOf(ReferentKind.section)).toEqual([]);
+    expect(undoOf(ReferentKind.memo)).toBeUndefined();
+  });
+
+  it("deletes and restores a section as a part of the document it belongs to, and of no other", () => {
     const section = run(undefined, "create", { id: "s", kind: ReferentKind.section, parent: { kind: "document", id: "d" } }).state;
     expect(run(section, "deleteAsPartOf", { document: "d" }).state).toMatchObject({ deleted: true });
     expect(run(section, "deleteAsPartOf", { document: "e" })).toEqual({ error: { kind: "notPart" } });
     expect(run(created(ReferentKind.topic), "deleteAsPartOf", { document: "d" })).toEqual({ unsupported: "deleteAsPartOf" });
+    const deleted = run(section, "delete", {}).state;
+    expect(run(deleted, "restoreAsPartOf", { document: "d" }).state).toEqual(section);
+    expect(run(deleted, "restoreAsPartOf", { document: "e" })).toEqual({ error: { kind: "notPart" } });
+    expect(run(run(created(ReferentKind.topic), "delete", {}).state, "restoreAsPartOf", { document: "d" })).toEqual({ error: { kind: "notPart" } });
   });
 });

@@ -1,7 +1,7 @@
 import { DomainEntity } from "@/shared/core/es/DomainEntity";
 
 import type { BlockId, DocumentId, ReferentId, TextChunkId } from "../id";
-import type { StyleRef } from "./Vocabulary";
+import { StyleRef } from "./Vocabulary";
 
 export type BlockContent
   = | { kind: "text"; chunk: TextChunkId; style?: StyleRef }
@@ -16,15 +16,23 @@ export type DocumentState = {
 
 type CreatePayload = { id: DocumentId };
 
-/** `chunkAlreadyPlaced`: the text chunk is in another block of the document. `notText`: only a text block is styled. */
+/**
+ * `chunkAlreadyPlaced`: the text chunk is in another block of the document. `notText`: only a text block is styled.
+ * `changedSince`: the style is not the `from` that the command names.
+ */
 export type DocumentError
   = | { kind: "blockNotFound"; block: BlockId }
     | { kind: "blockAlreadyAdded"; block: BlockId }
     | { kind: "chunkAlreadyPlaced"; chunk: TextChunkId }
-    | { kind: "notText"; block: BlockId };
+    | { kind: "notText"; block: BlockId }
+    | { kind: "changedSince" };
 
 type AddPayload = { block: Block; after: BlockId | null };
+/** `previous` are the blocks that were before it, in their order. */
+type RestorePayload = { block: Block; previous: BlockId[] };
 type StylePayload = { block: BlockId; style: StyleRef | null };
+/** With `from`, only while that is the style, `null` for none. */
+type StyleFromPayload = StylePayload & { from?: StyleRef | null };
 type MovePayload = { block: BlockId; after: BlockId | null };
 /** `content` is what the block held, so that a process reads the embed without the state of the document. */
 type RemovedPayload = { block: BlockId; content: BlockContent };
@@ -54,8 +62,15 @@ const styled = (block: Block, style: StyleRef | null): Block => {
   return style === null ? rest : { ...rest, style };
 };
 
+const sameStyle = (a: StyleRef | null, b: StyleRef | null): boolean => (a && StyleRef.key(a)) === (b && StyleRef.key(b));
+
 const Present = DomainEntity.on<DocumentState>()(({ apply }) => ({
   blockAdded: apply<AddPayload>(({ state, event }) => ({
+    ...state,
+    blocks: insertAfter(state.blocks, event.payload.block, event.payload.after),
+  })),
+  // Apart from `blockAdded`, as only what comes back brings its section back.
+  blockRestored: apply<AddPayload>(({ state, event }) => ({
     ...state,
     blocks: insertAfter(state.blocks, event.payload.block, event.payload.after),
   })),
@@ -73,22 +88,34 @@ const Present = DomainEntity.on<DocumentState>()(({ apply }) => ({
     const id = ids.find((it) => it !== null && !state.blocks.some((block) => block.id === it));
     return id ? { kind: "blockNotFound", block: id } : undefined;
   };
+  const taken = (state: DocumentState, block: Block): DocumentError | undefined => {
+    if (state.blocks.some((it) => it.id === block.id)) return { kind: "blockAlreadyAdded", block: block.id };
+    return block.kind === "text" && state.blocks.some((it) => it.kind === "text" && it.chunk === block.chunk)
+      ? { kind: "chunkAlreadyPlaced", chunk: block.chunk }
+      : undefined;
+  };
   return {
     addBlock: define.handle<AddPayload, ["blockAdded"]>()<DocumentError>(({ state, command }) => {
       const { block, after } = command.payload;
-      if (state.blocks.some((it) => it.id === block.id)) return { ok: false, error: { kind: "blockAlreadyAdded", block: block.id } };
-      if (block.kind === "text" && state.blocks.some((it) => it.kind === "text" && it.chunk === block.chunk)) {
-        return { ok: false, error: { kind: "chunkAlreadyPlaced", chunk: block.chunk } };
-      }
-      const error = missing(state, after);
+      const error = taken(state, block) ?? missing(state, after);
       if (error) return { ok: false, error };
       return { ok: true, events: [{ kind: "blockAdded", payload: command.payload }] };
     }),
-    styleBlock: define.handle<StylePayload, ["blockStyled"]>()<DocumentError>(({ state, command }) => {
+    /** After the last of `previous` that is still there, and at the start when none is. */
+    restoreBlock: define.handle<RestorePayload, ["blockRestored"]>()<DocumentError>(({ state, command }) => {
+      const { block, previous } = command.payload;
+      const error = taken(state, block);
+      if (error) return { ok: false, error };
+      const after = previous.filter((id) => state.blocks.some((it) => it.id === id)).at(-1) ?? null;
+      return { ok: true, events: [{ kind: "blockRestored", payload: { block, after } }] };
+    }),
+    styleBlock: define.handle<StyleFromPayload, ["blockStyled"]>()<DocumentError>(({ state, command }) => {
+      const { style, from } = command.payload;
       const block = state.blocks.find((it) => it.id === command.payload.block);
       if (!block) return { ok: false, error: { kind: "blockNotFound", block: command.payload.block } };
       if (block.kind !== "text") return { ok: false, error: { kind: "notText", block: block.id } };
-      return { ok: true, events: [{ kind: "blockStyled", payload: command.payload }] };
+      if (from !== undefined && !sameStyle(from, block.style ?? null)) return { ok: false, error: { kind: "changedSince" } };
+      return { ok: true, events: [{ kind: "blockStyled", payload: { block: block.id, style } }] };
     }),
     moveBlock: define.handle<MovePayload, ["blockMoved"]>()<DocumentError>(({ state, command }) => {
       const { block, after } = command.payload;
@@ -109,9 +136,26 @@ const Present = DomainEntity.on<DocumentState>()(({ apply }) => ({
 const chunksOf = (blocks: readonly Block[]): TextChunkId[] =>
   blocks.flatMap((block) => (block.kind === "text" ? [block.chunk] : []));
 
-export const Document = DomainEntity.combine({
+const Combined = DomainEntity.combine({
   parts: { absent: Absent, present: Present },
   getKind: (state) => (state === undefined ? "absent" : "present"),
+});
+
+const before = (state: DocumentState, block: BlockId): BlockId[] =>
+  state.blocks.slice(0, state.blocks.findIndex((it) => it.id === block)).map(({ id }) => id);
+
+export const Document = DomainEntity.revertible(Combined, {
+  created: () => [],
+  blockAdded: ({ event }) => [{ kind: "removeBlock", payload: { block: event.payload.block.id } }],
+  blockRestored: ({ event }) => [{ kind: "removeBlock", payload: { block: event.payload.block.id } }],
+  blockRemoved: ({ state, event: { payload: { block, content } } }) =>
+    [{ kind: "restoreBlock", payload: { block: { id: block, ...content }, previous: before(state, block) } }],
+  blockStyled: ({ state, event: { payload: { block, style: from } } }) => {
+    const known = state.blocks.find((it) => it.id === block);
+    return [{ kind: "styleBlock", payload: { block, style: (known?.kind === "text" && known.style) || null, from } }];
+  },
+  blockMoved: ({ state, event: { payload: { block } } }) =>
+    [{ kind: "moveBlock", payload: { block, after: before(state, block).at(-1) ?? null } }],
 });
 
 export const Blocks = { chunksOf };

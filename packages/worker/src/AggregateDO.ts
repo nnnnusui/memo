@@ -4,7 +4,7 @@ import { createAccessControl } from "@/command/AccessControl";
 import { aggregates, stateVersion } from "@/core/app/common/aggregates";
 import { CrossChunkMove } from "@/core/domain/editing/CrossChunkMove";
 import { PastBody, type PastState } from "@/core/domain/readModel/PastBody";
-import { SectionRemoval } from "@/core/domain/model/SectionRemoval";
+import { EmbeddedSection } from "@/core/domain/model/EmbeddedSection";
 import { createCommandBus, type DispatchResult, type Loader } from "@/shared/core/app/server/CommandBus";
 import { runProcess } from "@/shared/core/app/server/ProcessRunner";
 import { Actor } from "@/shared/core/es/Actor";
@@ -20,7 +20,7 @@ import { createNameSource } from "./NameSource";
 import { createPlacedPieces } from "./PlacedPieces";
 import { createSqliteEventStore } from "./SqliteEventStore";
 
-const processes: readonly ProcessManager<any>[] = [CrossChunkMove, SectionRemoval];
+const processes: readonly ProcessManager<any>[] = [CrossChunkMove, EmbeddedSection];
 
 export class AggregateDO extends DurableObject<Env> implements AggregateRpc {
   private readonly store = createSqliteEventStore({

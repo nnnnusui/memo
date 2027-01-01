@@ -71,7 +71,7 @@ describe("a past body", () => {
     t.write(3, "a", "ES");
     t.addText(4, "b", "a");
     t.add(5, document, "blockStyled", { block: uuidOf("block a"), style: StyleRef.system("heading") });
-    t.add(6, chunkOf("a"), "rangeRemoved", { from: { piece: uuidOf("ES"), offset: 0 }, to: { piece: uuidOf("ES"), offset: 0 } });
+    t.add(6, chunkOf("a"), "rangeRemoved", { spans: [{ piece: uuidOf("ES"), start: 0, end: 1 }] });
     t.add(7, document, "blockAdded", { block: { id: uuidOf("block s"), kind: "embed", referent: uuidOf("s") }, after: null });
     t.add(8, document, "blockRemoved", { block: uuidOf("block a") });
     const bodies = await Promise.all([0, 1, 2, 3, 4, 5, 6, 7, 8].map(t.body));

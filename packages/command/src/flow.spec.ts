@@ -69,7 +69,7 @@ describe("chunk editing", () => {
     await t.write(id, ",", at(hello, 4));
     expect(await t.text(id)).toBe("Hello, world");
 
-    await t.send(t.chunk(id), "removeRange", { from: at(hello, 0), to: at(hello, 4) });
+    await t.send(t.chunk(id), "removeRange", { spans: [{ piece: hello.id, start: 0, end: 5 }] });
     expect(await t.text(id)).toBe(", world");
 
     await t.send(t.chunk(id), "moveRange", { from: at(hello, 6), to: at(hello, 10), after: null });
@@ -80,7 +80,7 @@ describe("chunk editing", () => {
     const t = setup();
     const id = await t.newChunk();
     const hello = await t.write(id, "Hello", null);
-    await t.send(t.chunk(id), "removeRange", { from: at(hello, 2), to: at(hello, 4) });
+    await t.send(t.chunk(id), "removeRange", { spans: [{ piece: hello.id, start: 2, end: 5 }] });
     await t.write(id, "p!", at(hello, 2));
     expect(await t.text(id)).toBe("Hep!");
   });
@@ -327,7 +327,7 @@ describe("domain checks", () => {
     const added = await t.bus.dispatch({ kind: "document", id: other }, Command.create("addBlock", { block, after: null }), user);
     expect(added).toEqual({ ok: false, error: { kind: "rejected", error: { kind: "notInDocument", chunk: id } } });
 
-    await t.send(t.chunk(id), "removeRange", { from: at(piece, 0), to: at(piece, 1) });
+    await t.send(t.chunk(id), "removeRange", { spans: [{ piece: piece.id, start: 0, end: 2 }] });
     const mention = LinkId.generate();
     const created = await t.bus.dispatch({ kind: "link", id: mention }, Command.create("create", {
       id: mention,

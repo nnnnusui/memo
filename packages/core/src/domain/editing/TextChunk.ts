@@ -3,7 +3,7 @@ import { DomainEntity } from "@/shared/core/es/DomainEntity";
 import type { DocumentId, MoveId, TextChunkId } from "../id";
 import { Piece, type CharRef, type Span } from "../model/Piece";
 import { Placement, type PlacementError, type PlacementResult } from "./Placement";
-import type { StyleRef } from "../model/Vocabulary";
+import { StyleRef } from "../model/Vocabulary";
 
 export type LineStyle = { style: StyleRef };
 
@@ -22,8 +22,17 @@ export type TextChunkState = {
   lineStyles: Readonly<Record<string, LineStyle>>;
 };
 
-/** `notVisible`: a line is styled by a visible character only. `notRemoved`: there is nothing to restore. */
-export type TextChunkError = PlacementError | { kind: "emptyText" } | { kind: "notVisible" } | { kind: "notStyled" } | { kind: "notRemoved" };
+/**
+ * `notVisible`: a line is styled by a visible character only. `notRemoved`: there is nothing to restore. `changedSince`:
+ * the style is not the `from` that the command names.
+ */
+export type TextChunkError
+  = PlacementError
+    | { kind: "emptyText" }
+    | { kind: "notVisible" }
+    | { kind: "notStyled" }
+    | { kind: "notRemoved" }
+    | { kind: "changedSince" };
 
 /** For a change that `handle` has validated, so it cannot fail here. */
 const applied = (state: TextChunkState, result: PlacementResult): TextChunkState => {
@@ -46,8 +55,7 @@ const Absent = DomainEntity.on<undefined>()(({ apply }) => ({
 }));
 
 type WritePayload = { piece: Piece; after: CharRef | null };
-type RangePayload = { from: CharRef; to: CharRef };
-type RestorePayload = { spans: Span[] };
+type SpansPayload = { spans: Span[] };
 type MovePayload = { from: CharRef; to: CharRef; after: CharRef | null };
 type BeginMoveOutPayload = { moveId: MoveId; from: CharRef; to: CharRef; target: TextChunkId; after: CharRef | null };
 type MoveOutBegunPayload = {
@@ -60,6 +68,14 @@ type MoveOutBegunPayload = {
 };
 type PlaceRangePayload = { moveId: MoveId; spans: Span[]; after: CharRef | null; lineStyles?: Record<string, LineStyle> };
 type LinePayload = { at: CharRef; style: StyleRef };
+/** With `from`, only while that is the style of the line, `null` for none. */
+type StyleLinePayload = LinePayload & { from?: StyleRef | null };
+type UnstyleLinePayload = { at: CharRef; from?: StyleRef };
+
+const isStyled = (state: TextChunkState, at: CharRef, from: StyleRef | null | undefined): boolean => {
+  const style = state.lineStyles[charKey(at)]?.style;
+  return from === undefined || (from && StyleRef.key(from)) === (style ? StyleRef.key(style) : null);
+};
 
 const inSpans = (spans: readonly Span[], key: string): boolean => {
   const at = key.lastIndexOf(":");
@@ -76,9 +92,9 @@ type CompleteMoveOutPayload = { moveId: MoveId; spans: Span[]; target: TextChunk
 const Present = DomainEntity.on<TextChunkState>()(({ apply }) => ({
   textWritten: apply<WritePayload>(({ state, event }) =>
     applied(state, Placement.insertAfter(state.placement, event.payload.after, [Piece.span(event.payload.piece)]))),
-  rangeRemoved: apply<RangePayload>(({ state, event }) =>
-    applied(state, Placement.remove(state.placement, event.payload.from, event.payload.to))),
-  rangeRestored: apply<RestorePayload>(({ state, event }) =>
+  rangeRemoved: apply<SpansPayload>(({ state, event }) =>
+    ({ ...state, placement: Placement.remove(state.placement, event.payload.spans) })),
+  rangeRestored: apply<SpansPayload>(({ state, event }) =>
     ({ ...state, placement: Placement.restore(state.placement, event.payload.spans) })),
   rangeMoved: apply<MovePayload>(({ state, event }) =>
     applied(state, Placement.move(state.placement, event.payload.from, event.payload.to, event.payload.after))),
@@ -110,14 +126,16 @@ const Present = DomainEntity.on<TextChunkState>()(({ apply }) => ({
     return { ok: true, events: [{ kind: "textWritten", payload: command.payload }] };
   }),
 
-  removeRange: define.handle<RangePayload, ["rangeRemoved"]>()<TextChunkError>(({ state, command }) => {
-    const result = Placement.remove(state.placement, command.payload.from, command.payload.to);
-    if (!result.ok) return result;
-    return { ok: true, events: [{ kind: "rangeRemoved", payload: command.payload }] };
+  /** Characters removed already are passed over, without an event when all are, as others may have removed the same. */
+  removeRange: define.handle<SpansPayload, ["rangeRemoved"] | []>()<TextChunkError>(({ state, command }) => {
+    const error = Placement.checkSpans(state.placement, command.payload.spans);
+    if (error) return { ok: false, error };
+    const spans = Placement.shownSpansIn(state.placement, command.payload.spans);
+    return { ok: true, events: spans.length === 0 ? [] : [{ kind: "rangeRemoved", payload: { spans } }] };
   }),
 
   /** Characters that are not removed are passed over, as others may have restored a part. */
-  restoreRange: define.handle<RestorePayload, ["rangeRestored"]>()<TextChunkError>(({ state, command }) => {
+  restoreRange: define.handle<SpansPayload, ["rangeRestored"]>()<TextChunkError>(({ state, command }) => {
     const spans = Placement.removedSpansIn(state.placement, command.payload.spans);
     if (spans.length === 0) return { ok: false, error: { kind: "notRemoved" } };
     return { ok: true, events: [{ kind: "rangeRestored", payload: { spans } }] };
@@ -150,14 +168,18 @@ const Present = DomainEntity.on<TextChunkState>()(({ apply }) => ({
   }),
 
   /** `at` is the line break that ends the line. */
-  styleLine: define.handle<LinePayload, ["lineStyled"]>()<TextChunkError>(({ state, command }) => {
-    if (!Placement.isVisible(state.placement, command.payload.at)) return { ok: false, error: { kind: "notVisible" } };
-    return { ok: true, events: [{ kind: "lineStyled", payload: command.payload }] };
+  styleLine: define.handle<StyleLinePayload, ["lineStyled"]>()<TextChunkError>(({ state, command }) => {
+    const { at, style, from } = command.payload;
+    if (!Placement.isVisible(state.placement, at)) return { ok: false, error: { kind: "notVisible" } };
+    if (!isStyled(state, at, from)) return { ok: false, error: { kind: "changedSince" } };
+    return { ok: true, events: [{ kind: "lineStyled", payload: { at, style } }] };
   }),
 
-  unstyleLine: define.handle<{ at: CharRef }, ["lineUnstyled"]>()<TextChunkError>(({ state, command }) => {
-    if (!(charKey(command.payload.at) in state.lineStyles)) return { ok: false, error: { kind: "notStyled" } };
-    return { ok: true, events: [{ kind: "lineUnstyled", payload: command.payload }] };
+  unstyleLine: define.handle<UnstyleLinePayload, ["lineUnstyled"]>()<TextChunkError>(({ state, command }) => {
+    const { at, from } = command.payload;
+    if (!(charKey(at) in state.lineStyles)) return { ok: false, error: { kind: "notStyled" } };
+    if (!isStyled(state, at, from)) return { ok: false, error: { kind: "changedSince" } };
+    return { ok: true, events: [{ kind: "lineUnstyled", payload: { at } }] };
   }),
 
   completeMoveOut: define.handle<CompleteMoveOutPayload, ["rangeMovedOut"]>()<TextChunkError>(({ command }) => ({
@@ -166,7 +188,27 @@ const Present = DomainEntity.on<TextChunkState>()(({ apply }) => ({
   })),
 }));
 
-export const TextChunk = DomainEntity.combine({
+const Combined = DomainEntity.combine({
   parts: { absent: Absent, present: Present },
   getKind: (state) => (state === undefined ? "absent" : "present"),
+});
+
+export const TextChunk = DomainEntity.revertible(Combined, {
+  // One that no block holds shows nowhere.
+  created: () => [],
+  textWritten: ({ event }) => [{ kind: "removeRange", payload: { spans: [Piece.span(event.payload.piece)] } }],
+  rangeRemoved: ({ event }) => [{ kind: "restoreRange", payload: { spans: event.payload.spans } }],
+  rangeRestored: ({ event }) => [{ kind: "removeRange", payload: { spans: event.payload.spans } }],
+  lineStyled: ({ state, event: { payload: { at, style: from } } }) => {
+    const before = state.lineStyles[charKey(at)];
+    return [before ? { kind: "styleLine", payload: { at, style: before.style, from } } : { kind: "unstyleLine", payload: { at, from } }];
+  },
+  lineUnstyled: ({ state, event: { payload: { at } } }) => {
+    const before = state.lineStyles[charKey(at)];
+    return before ? [{ kind: "styleLine", payload: { at, style: before.style, from: null } }] : [];
+  },
+  rangeMoved: () => undefined,
+  moveOutBegun: () => undefined,
+  rangePlaced: () => undefined,
+  rangeMovedOut: () => undefined,
 });

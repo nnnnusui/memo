@@ -12,7 +12,10 @@
       "storybook-solidjs-vite": ["./node_modules/storybook-solidjs-vite"],
       "@/web/*": ["../web/src/*/index.ts", "../web/src/*"],
       "@/shared/*": ["../shared/src/*/index.ts", "../shared/src/*"],
-      "@/core/*": ["../core/src/*/index.ts", "../core/src/*"]
+      "@/core/*": ["../core/src/*/index.ts", "../core/src/*"],
+      "@/command/*": ["../command/src/*/index.ts", "../command/src/*"],
+      "@/query/*": ["../query/src/*/index.ts", "../query/src/*"],
+      "@/server/*": ["../server/src/*/index.ts", "../server/src/*"]
     }
   },
   "include": ["*.ts", ".storybook/**/*", "../web/src/**/*.stories.tsx"]

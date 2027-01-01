@@ -65,6 +65,7 @@ What each term of this project means, and the text it is shown with on screen. A
 | Process manager | A pure function that answers events with the next commands of a process across aggregates | |
 | Effect | A command that the system sends because an event was stored | |
 | Flow | The commands of one operation of a user, submitted together | |
+| Revert (an event) | To take back what an event did, by further commands | `revert`, `reverts` |
 | Snapshot | The state of a stream at a revision, kept to load it sooner | |
 | History (of a body) | The changes of a document, of every text chunk it holds or held, and of the annotations on them, as entries | |
 | Entry (of a history) | Changes that one actor made to a body without a long pause or another actor's change in between | `HistoryEntry` |
@@ -134,6 +135,12 @@ What each term of this project means, and the text it is shown with on screen. A
 | Draft | Text being typed, not yet a command | |
 | Commit (a draft) | To turn a draft into commands | |
 | Hold (a flow) | To keep a flow to the client, which shows it by prediction, until it is sent or dropped | |
+| Prediction | What commands would lead to on what a client holds, without sending them | `Prediction` |
+| Undo, redo | To take back the last operation of a user, or to do again what was taken back last | |
+| Undo stack | The operations done in an outermost body that can be taken back, and those that can be done again | `UndoStack` |
+| Undo plan | Which operations an undo or a redo would take back or do again, and what would be after it, with nothing changed yet | `UndoPlan` |
+| Open plan | The undo plan that a user is looking at, before applying or dropping it | `createOpenPlan` |
+| Interim change | What came into a body while an undo plan of it is open | `interim` |
 
 ## Screen
 
@@ -155,7 +162,7 @@ What each term of this project means, and the text it is shown with on screen. A
 | Roving focus | | A group of controls that is one stop of Tab, in which the arrow keys choose the active one | `RovingFocus` |
 | Key binding | | What a part of the page does on a key, told by its guide | `bindKeys` |
 | Key guide | 操作ガイド | What a key, or a press where the pointer is, does right now, in a few words | `KeyGuide`, `KeyGuideList` |
-| Key hint | | A key shown on the page while Ctrl is held by itself, at the place it leads to or acts on | `StyleKeyHint` |
+| Key hint | | A key shown on the page while Ctrl is held by itself or an undo plan is open, at the place it leads to or acts on | `StyleKeyHint` |
 | Annotate panel | | The choices for annotating a selection | |
 | Detail view | | All there is of one referent | `ReferentDetail` |
 | Relation map | 関係性マップ | The relation edges of a workspace as a graph | |

@@ -38,7 +38,7 @@ export const FocusProvider = (p: ParentProps) => {
 };
 
 /**
- * In the scope around it. `element` is left out for a group. The scopes of the children go under it by
+ * In the scope around it. `element` may be left out for a group. The scopes of the children go under it by
  * `<FocusScopeProvider scope={scope}>`.
  */
 export const createFocusScope = (kind: FocusScopeKind, element?: Accessor<HTMLElement | undefined>): FocusScope => {

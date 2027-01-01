@@ -48,6 +48,10 @@ export const takeOutIcon = "lucide:unlink";
 
 export const restoreIcon = "mdi:undo";
 
+export const undoIcon = "lucide:undo-2";
+
+export const redoIcon = "lucide:redo-2";
+
 export const hideIcon = "mdi:eye-off-outline";
 
 export const showOlderIcon = "mdi:chevron-down";

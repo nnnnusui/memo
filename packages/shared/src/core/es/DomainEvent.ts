@@ -29,5 +29,7 @@ export type DomainEventMetadata = {
   causationId?: string;
   correlationId?: string;
   idempotencyKey?: string;
+  /** That of the command. */
+  reverts?: string;
   actor?: Actor;
 };

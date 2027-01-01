@@ -34,6 +34,7 @@ import { accessIcon, addMemoIcon, closeLeftIcon, openLeftIcon, relationMapIcon }
 import { Scroll } from "../scroll";
 import { useAggregates, useWatch } from "../subscription";
 import { useRejectionToasts } from "../toast/RejectionToasts";
+import { UndoButtons, UndoScope } from "../undo";
 import { MemoEditor } from "./MemoEditor";
 import { ReferentKind } from "@/core/domain/model/Vocabulary";
 
@@ -98,6 +99,7 @@ export function NotebookView(props: { session: ClientSession; workspace: Workspa
             </div>
             <EditToggle class="p-1 text-base/none" />
             <div class="flex items-center gap-1">
+              <UndoButtons body={memo()} />
               <IconButton as={[StyleIconButton, Button]}
                 icon={relationMapIcon}
                 label="関係性マップ"
@@ -167,7 +169,7 @@ export function NotebookView(props: { session: ClientSession; workspace: Workspa
                 {(current) => (
                   <HistorySplit session={props.session} memo={current()} scope={history}>
                     <Show when={current()} keyed>
-                      {(id) => <MemoEditor session={props.session} memo={id} onOpen={open} />}
+                      {(id) => <UndoScope session={props.session} body={id}><MemoEditor session={props.session} memo={id} onOpen={open} /></UndoScope>}
                     </Show>
                   </HistorySplit>
                 )}

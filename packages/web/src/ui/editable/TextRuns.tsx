@@ -6,7 +6,7 @@ import { StyleRef } from "@/core/domain/model/Vocabulary";
 import { cn } from "@/web/fn/cn";
 import type { AnnotationChange, TextMark } from "@/web/notes/Referents";
 import type { CharStatus, EditStatus, RejectedEdit, StatusOnly } from "@/web/text/EditStatus";
-import type { AddedChar, GoneChar, RemovedText, TextDiff } from "@/web/text/TextDiff";
+import type { AddedChar, ArrivedChar, GoneChar, RemovedText, TextDiff } from "@/web/text/TextDiff";
 import { LineMarks, type LineMark } from "@/web/text/LineMarks";
 import type { VisibleChar } from "@/web/text/VisibleText";
 import { RejectionActions, type StatusActions } from "@/web/ui/RejectionActions";
@@ -15,7 +15,7 @@ import { TextTip } from "@/web/ui/TextTip";
 import { levelClass } from "../levelColumns";
 import { statusOnlyAttribute } from "./domText";
 
-type RunStatus = CharStatus | AddedChar | GoneChar;
+type RunStatus = CharStatus | AddedChar | ArrivedChar | GoneChar;
 
 /** The `key` of a run is its first character, its marks and its status, so that it keeps its element as its text grows. */
 type Item
@@ -29,7 +29,7 @@ const statusKeyOf = (status: RunStatus | undefined): string => {
 };
 
 const keyOf = (marks: readonly TextMark[], status: RunStatus | undefined): string =>
-  `${marks.map((mark) => `${mark.link.id}:${mark.change ?? ""}`).join("\n")}|${statusKeyOf(status)}`;
+  `${marks.map((mark) => `${mark.link.id}:${mark.change ?? ""}:${mark.interim ? "interim" : ""}`).join("\n")}|${statusKeyOf(status)}`;
 
 /** A mark whose ends are not both visible, or are out of order after a move, is left out. With `levelOf`, a run ends with its line. */
 const itemsOf = ({ chars, marks, status, lineStyles, levelOf }: Shown): Item[] => {
@@ -64,9 +64,10 @@ const itemsOf = ({ chars, marks, status, lineStyles, levelOf }: Shown): Item[] =
   return items;
 };
 
-const markStateOf = (marks: readonly TextMark[]): "rejected" | "pending" | AnnotationChange | undefined => {
+const markStateOf = (marks: readonly TextMark[]): "rejected" | "pending" | "interim" | AnnotationChange | undefined => {
   if (marks.some((mark) => mark.status?.kind === "rejected")) return "rejected";
   if (marks.some((mark) => mark.status?.kind === "pending")) return "pending";
+  if (marks.some((mark) => mark.interim)) return "interim";
   return (["removed", "added", "changed"] as const).find((change) => marks.some((mark) => mark.change === change));
 };
 
@@ -107,6 +108,12 @@ const RunText = (p: { text: string; status: RunStatus | undefined; level: string
           data-level-key={p.level}
         >{changed()}</ins>
       </Match>
+      <Match when={p.status?.kind === "arrived"}>
+        <ins class={cn(levelClass, "bg-interim/30 rounded-sm no-underline")}
+          data-level-key={p.level}
+          data-interim=""
+        >{changed()}</ins>
+      </Match>
       <Match when={p.status?.kind === "gone"}>
         <del class={cn(levelClass, "bg-accent/25 rounded-sm no-underline")}
           data-level-key={p.level}
@@ -134,8 +141,15 @@ export type RemovedActions = { offered: (removed: RemovedText) => boolean; conte
 const StatusOnlyView = (p: { item: StatusOnly | RemovedText; actions: StatusActions; removedActions: RemovedActions | undefined }) => {
   const attributes = { [statusOnlyAttribute]: "", contenteditable: "false" } as const;
   const item = () => p.item;
+  const interim = () => {
+    const shown = item();
+    return shown.kind === "removed" && shown.interim ? "" : undefined;
+  };
   const text = () => (
-    <del {...attributes} class="bg-accent/25 rounded-sm no-underline">{withLineBreaks(item().text)}</del>
+    <del {...attributes}
+      class="bg-accent/25 data-[interim]:bg-interim/30 rounded-sm no-underline data-[interim]:line-through"
+      data-interim={interim()}
+    >{withLineBreaks(item().text)}</del>
   );
   const removed = () => (
     <Show when={p.removedActions?.offered(item() as RemovedText) ? p.removedActions : undefined} fallback={text()}>
@@ -257,12 +271,14 @@ export const TextRuns = (p: {
                     <TextTip
                       class={cn(
                         "bg-link/20 data-[state=added]:bg-added/25 data-[state=changed]:bg-added/25",
-                        "data-[state=pending]:bg-link/10 data-[state=rejected]:bg-accent/15 data-[state=removed]:bg-accent/15",
-                        "rounded-sm data-[summoned]:ring-1 data-[summoned]:ring-link",
+                        "data-[state=interim]:bg-interim/30 data-[state=pending]:bg-link/10",
+                        "data-[state=rejected]:bg-accent/15 data-[state=removed]:bg-accent/15 rounded-sm",
+                        "data-[summoned]:ring-1 data-[summoned]:ring-link",
                         "underline data-[state=changed]:decoration-dashed data-[state=pending]:decoration-dotted",
                         "data-[state=rejected]:decoration-wavy data-[state=removed]:decoration-dashed decoration-link",
                         "data-[state=added]:decoration-added data-[state=changed]:decoration-added",
-                        "data-[state=rejected]:decoration-accent data-[state=removed]:decoration-accent underline-offset-4",
+                        "data-[state=interim]:decoration-interim data-[state=rejected]:decoration-accent",
+                        "data-[state=removed]:decoration-accent underline-offset-4",
                       )}
                       state={markStateOf(run().marks)}
                       tip={p.tip(() => run().marks)}

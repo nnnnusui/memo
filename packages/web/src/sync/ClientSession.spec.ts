@@ -158,15 +158,46 @@ describe("client sessions on a local server", () => {
     expect(b.pendingCount()).toBe(0);
   });
 
+  it("keep what others typed in a text that is removed at the same time, and tell nobody that it was removed twice", async () => {
+    const { chunk, a, b } = await setup();
+    const before = textOf(a, chunk);
+    edit(a, chunk, "");
+    edit(b, chunk, `${before.slice(0, 5)}XY${before.slice(5)}`);
+    await settle();
+    expect([textOf(a, chunk), textOf(b, chunk)]).toEqual(["XY", "XY"]);
+
+    for (const each of [a, b]) edit(each, chunk, "");
+    await settle();
+    for (const each of [a, b]) {
+      expect(textOf(each, chunk)).toBe("");
+      expect(each.rejections()).toEqual([]);
+      expect(each.pendingCount()).toBe(0);
+    }
+  });
+
   it("drop and record a command the server rejects", async () => {
     const { chunk, a } = await setup();
-    a.submit({ kind: "textChunk", id: chunk }, "removeRange", {
-      from: { piece: PieceId.generate(), offset: 0 },
-      to: { piece: PieceId.generate(), offset: 0 },
-    });
+    a.submit({ kind: "textChunk", id: chunk }, "removeRange", { spans: [{ piece: PieceId.generate(), start: 0, end: 1 }] });
     await settle();
     expect(a.pendingCount()).toBe(0);
     expect(a.rejections()).toHaveLength(1);
+  });
+
+  it("tell of a rejected operation alone, and not of what took it back or did it again meanwhile", async () => {
+    const { server, chunk } = await setup();
+    const c = connectClient(server, Actor.user("C"), { latency: 10, grace: 0 });
+    const target = { kind: "textChunk", id: chunk };
+    const spans = [{ piece: PieceId.generate(), start: 0, end: 1 }];
+    const told: string[] = [];
+    c.onRejected(({ command }) => told.push(command.kind));
+    const write = c.submitFlow([{ target, kind: "writeText", payload: { piece: { id: spans[0]!.piece, text: "C" }, after: null } }]);
+    const undo = c.submitFlow([{ target, kind: "removeRange", payload: { spans } }], { reverts: write });
+    c.submitFlow([{ target, kind: "restoreRange", payload: { spans } }], { reverts: undo });
+    await settle(200);
+    expect(told).toEqual(["writeText"]);
+    expect([c.rejections().length, c.pendingCount()]).toEqual([1, 0]);
+    c.discard(c.rejections()[0]!.id);
+    expect(c.layers(target).every(({ source }) => source === undefined)).toBe(true);
   });
 
   it("send a rejected command again once it is allowed, or discard it", async () => {

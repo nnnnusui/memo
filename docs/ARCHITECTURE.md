@@ -209,6 +209,9 @@ A command is validated, authorized, checked and handled, in that order, and its 
 - **A command is answered after its effects were sent once,** so the sender's next command finds what this one led to, such as the assignment of what it created.
 - **Effects are commands of the system,** allowed because the command that started them was checked. The steps of processes and derived names are open to the system alone, so no client can take the place of one.
 - **Commands do not name a revision** unless they ask to, as text commands refer to characters and stay valid when others are accepted first.
+- **Each entity defines, beside itself, the commands that take each of its events back,** and not events, so that what takes one back is authorized, checked and handled against the present as anything else. An event tells what happened where a command only asked for it. A command that sets a value back is refused once the value is another than it set.
+- **An event tells which flow its command takes back,** as the client says, so that the operations of a user can be drawn as a tree. Nothing is decided by it.
+- **A section goes and comes back by a process that answers the events of its embed,** as a client may not have been told yet that it is gone when it asks for it back.
 
 ## Query Side
 
@@ -252,6 +255,11 @@ A client session holds a replica of each stream it shows. A replica is layers: w
 - **What shows a part of a session follows that part alone,** by having read it, so that a change costs what shows it and not everything on the screen.
 - **The commands of one operation are a flow,** which is sent again or discarded as a whole.
 - **A text just added is held until the focus first leaves it,** so that the history gets one flow with the place it was left at, and none of those it passed through. Anything else that the user does sends it first, as the first characters in it do, so that commands arrive in the order they build on each other.
+- **An undo is a flow of ordinary commands,** whether or not the server has answered the operation, so there is one way for all and every undo leaves its trace. A redo takes the undo back.
+- **What can still be taken back is told by the prediction,** by the rules of the aggregates, for an undo as for what the history offers. An operation of which nothing can be, such as a rejected one, is passed over for the one before it.
+- **An undo is planned, then applied,** and applying plans again from the present, up to the same operation rather than for the same count, as one more would be taken back in place of one that is passed over by then.
+- **A referent made by an operation is deleted by its undo only while untouched,** as far as the client knows, so that nobody loses what was written in it since.
+- **The undo stacks outlive a reload of the page, and not the tab.** They hold the reverting commands, so nothing of the past is read, and no text that was typed.
 - **A client finds what it missed by itself:** events carry revisions, and a gap has it read the stream again.
 - **Failures are told twice,** in the place they concern and in a toast, with the means to try again or to dismiss them. This holds for rejected operations and for reads that keep failing alike, and what the client holds stays shown and queued meanwhile. A history and a past body, which nothing else waits for, tell it in their place alone.
 
@@ -261,11 +269,16 @@ The build of `@/web` is a static shell that chooses its page in the browser: the
 
 - **Typing becomes a command only when it is committed,** on a pause, on blur or as the caret moves, and never during IME composition. The browser edits freely until then, and changes from elsewhere wait.
 - **What only shows a status is in the text but not part of it,** so an edit can be shown where it is without being edited or read as text.
+- **There is one undo stack for each outermost body, by where the user did it** and not by what it changed: an annotation made in a memo belongs to the memo, and what was written in the details of a topic does not, as memos share topics. The caret goes to what changed.
+- **An undo is confirmed before it is applied,** as it may change what is out of view, and several are looked at and applied as one. The body gives way to what it would be, with the differences marked as in the history and its sections open, as all that would change is to be seen. Nothing is typed while it is open, as the text that would take it is not the one that shows.
+- **An interim change is marked where it is, by a color of its own alone,** while the bar above tells in words that there is any. It needs no consent, as what others do can only have less taken back. Nobody is named, as a rejected command of the user's own comes in by the same way.
+- **An outermost body shows one thing at a time:** an open plan, an entry of the history beside the present or in its place, or the present. All but the last have a bar above it that stays in view.
 - **Annotating and removing an annotation change links, not text,** so they are offered while the text is only read.
 - **A past body takes the place of the body whose history it is chosen from,** and nothing around it changes. A section in it is masked, as its changes are not in that history and its text would seem to be what an entry led to, until its own history is put in the list too. Every body whose history is there shows as of the time of the entry chosen, but only the one that the entry is of has its changes marked. What a tooltip in it tells of a referent is that of the present.
 - **A comparison shows a past body beside the present instead, and scrolls as one,** with the past on the left and the present, which can be edited as ever, on the right. Space is added above whichever of two blocks or lines is higher up, so that what is level stays level wherever one looks, which two columns that follow each other would not give. A line here goes up to a line break, and is the same as another when they share a character. The marks tell the two columns apart, not what the entry changed.
 - **The space of a comparison is no element,** but a margin or a box that CSS generates, as the caret and the reading of an edited text would meet an element.
 - **A diff compares characters by their IDs,** and shows what was removed where its placement still has it, so it tells what was done, and no algorithm guesses it from two texts. The client makes it of the bodies it has read.
+- **All in a section that came or went is marked with it,** though its own history has no such change, as it is all that comes into or leaves the body around.
 - **What a diff shows as removed is restored as itself,** not as a copy, so its annotations show again and the history goes on telling of the same characters. Restoring is an edit of the present like any other: it is offered at the removal, takes back nothing else that the entry changed, and only while what was removed is still gone and has a place in the present.
 - **Being read-only is a context,** which a part inside may replace by its own: the means of editing are not drawn, rather than disabled.
 - **A body is laid out while it is edited as while it is read.** The toolbars of the block in focus float above and below it, where the place of each tells whether it adds before or after, and no body ends with buttons of its own, as those of nested sections would pile up. Only a body without a block has some, as nothing in it can have the focus.
@@ -279,8 +292,8 @@ The build of `@/web` is a static shell that chooses its page in the browser: the
 - **The tooltip at the caret opens only while Ctrl is down, or by Ctrl+.,** since one that followed the caret would cover the text being written.
 - **A text that is only read is a stop of Tab as one that is edited is, and the left and right arrow keys choose an annotation in it,** as it has no caret. Stops at the annotations themselves would jump far in a text with few.
 - **What the keys do is found by asking the page.** An event of our own takes the way of each key from where the focus is, and the bindings on it tell their guides, so that nesting and `stopPropagation` decide what is told as they decide what is done. A binding acts and tells under one condition. A handler that stops a key without being such a binding is not seen, as only a real key would find it, and would have it act.
-- **The list of guides always shows, at a place of its own,** while the key hints show only as Ctrl is held by itself, since beside the text they would be too noisy all the time.
-- **The rails tell which sections the focus is in,** the nearest by its own color. Each is left of the one around it, so that the outermost line up beside the text. A rail is selected by a press but is no stop of Tab, as Ctrl+. leads to what it offers.
+- **The list of guides always shows, at a place of its own,** while the key hints show only as Ctrl is held by itself, since beside the text they would be too noisy all the time. That of an open plan shows as long as it is open, at what going one operation further would change.
+- **The rails tell which sections the focus is in,** the nearest by its own color. Each is left of the one around it, so that the outermost line up beside the text. What a diff tells of a text is drawn on the rail of its section, as a rail further left would pass for a section in it. A rail is selected by a press but is no stop of Tab, as Ctrl+. leads to what it offers.
 - **What a tooltip or a panel needs is read while it is open.** What the client kept shows at once, and is marked while it is refreshed.
 - **The map is laid out in a worker, and drawn over several frames,** as both grow beyond what the page can do without a stutter. It keeps the last layout until the next is made.
 - **The parts in `ui` that know nothing of the project** carry no style but placement, and are composed through `as`.

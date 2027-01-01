@@ -20,6 +20,7 @@ import { OperationNote, useOperation } from "./operation";
 import { ReadFailureNote } from "./ReadFailure";
 import type { StatusActions } from "./RejectionActions";
 import { useAggregate } from "./subscription";
+import { useFlows } from "./undo/UndoContext";
 import { useTextMarks } from "./useTextMarks";
 import { useEditMode } from "./EditScope";
 import { ReadOnly, useReadOnly } from "@/web/fn/context/ReadOnly";
@@ -91,9 +92,10 @@ export function TextChunkView(props: {
     describe: describeRejection,
   };
 
+  const flows = useFlows(props.session);
   const edit = (base: readonly VisibleChar[], next: string) => {
     const commands = VisibleText.diff(base, next, PieceId.generate);
-    for (const command of commands) props.session.submit({ kind: "textChunk", id: props.chunk }, command.kind, command.payload);
+    if (commands.length > 0) flows.submitFlow(commands.map((command) => ({ target: { kind: "textChunk", id: props.chunk }, ...command })));
     return VisibleText.edited(base, commands);
   };
 

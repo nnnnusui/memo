@@ -26,10 +26,10 @@ const chunks: Record<string, unknown> = {
 const load = async (target: Target) =>
   ({ state: target.kind === "textChunk" ? chunks[target.id] : undefined, facts: Facts.empty });
 
-const addBlock = (block: Record<string, string>) =>
+const addBlock = (block: Record<string, string>, kind = "addBlock") =>
   Checks.document({
     target: { kind: "document", id: "d" },
-    command: Command.create("addBlock", { block: { id: "b", ...block }, after: null }),
+    command: Command.create(kind, { block: { id: "b", ...block }, after: null }),
     facts: Facts.empty,
     load,
   });
@@ -50,6 +50,7 @@ describe("Checks.document", () => {
   it("lets a text block name a text chunk of its document only", async () => {
     expect(await addBlock({ kind: "text", chunk: "s" })).toEqual({ ok: true });
     expect(await addBlock({ kind: "text", chunk: "x" })).toEqual({ ok: false, error: { kind: "notInDocument", chunk: "x" } });
+    expect(await addBlock({ kind: "text", chunk: "x" }, "restoreBlock")).toEqual({ ok: false, error: { kind: "notInDocument", chunk: "x" } });
     expect(await addBlock({ kind: "text", chunk: "missing" })).toMatchObject({ error: { kind: "notInDocument" } });
   });
 

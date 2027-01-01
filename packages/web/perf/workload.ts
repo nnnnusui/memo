@@ -121,8 +121,7 @@ export const writing = (p: { random: Random; chunk: TextChunkId; commits: number
     pieces.push(piece);
     steps.push({ target, kind: "writeText", payload: { piece, after } });
     if (index % 4 === 3) {
-      const range = { from: { piece: piece.id, offset: 0 }, to: { piece: piece.id, offset: removedLength - 1 } };
-      steps.push({ target, kind: "removeRange", payload: range });
+      steps.push({ target, kind: "removeRange", payload: { spans: [{ piece: piece.id, start: 0, end: removedLength }] } });
     }
   }
   return { pieces, steps };
@@ -156,7 +155,7 @@ export const agentRewrite = (p: {
       { target, kind: "writeText", payload: { piece: inserted, after: { piece: near.id, offset: 3 } } },
       {
         target, kind: "removeRange",
-        payload: { from: { piece: removed.id, offset: 4 }, to: { piece: removed.id, offset: 4 } },
+        payload: { spans: [{ piece: removed.id, start: 4, end: 5 }] },
       },
       ...block.steps,
       { target: { kind: "textChunk", id: block.chunk }, kind: "writeText", payload: { piece: written, after: null } },

@@ -45,14 +45,23 @@ type CreatePayload
     | (Creation & { kind: "comment"; parent: InDocument })
     | (Creation & { kind: "section"; parent: InDocument });
 
-/** `notPart`: the section does not belong to the document. */
+/** `notPart`: the section does not belong to the document. `changedSince`: the label is not the `from` that the command names. */
 export type ReferentError
   = | { kind: "emptyLabel" }
     | { kind: "aliasNotFound"; alias: AliasId }
-    | { kind: "notPart" };
+    | { kind: "notPart" }
+    | { kind: "changedSince" };
 
 type Emits<Kind extends string, Payload> = HandleResult<[DomainEventInput<Kind, Payload>], ReferentError>;
 type Empty = Record<string, never>;
+
+/** With `from`, only while that is the label, `null` for none. */
+type RenamePayload = { label: string; from?: string | null };
+type UnlabelPayload = { from?: string };
+
+const refused = (kind: "emptyLabel" | "changedSince"): { ok: false; error: ReferentError } => ({ ok: false, error: { kind } });
+
+const isLabeled = ({ label }: ReferentState, from: string | null | undefined): boolean => from === undefined || from === (label ?? null);
 
 const emit = <Kind extends string, Payload>(kind: Kind, payload: Payload): Emits<Kind, Payload> =>
   ({ ok: true, events: [{ kind, payload }] });
@@ -80,9 +89,13 @@ const common = <State extends ReferentState>() => ({
     deleted: (state: State, _event: DomainEvent<string, Empty>): State => ({ ...state, deleted: true }),
   },
   handle: {
-    rename: (_state: State, command: DomainCommand<string, { label: string }>): Emits<"renamed", { label: string }> =>
-      (command.payload.label.trim() === "" ? { ok: false, error: { kind: "emptyLabel" } } : emit("renamed", command.payload)),
-    unlabel: (_state: State, _command: DomainCommand<string, Empty>): Emits<"unlabeled", Empty> => emit("unlabeled", {}),
+    rename: (state: State, command: DomainCommand<string, RenamePayload>): Emits<"renamed", { label: string }> => {
+      const { label, from } = command.payload;
+      if (!isLabeled(state, from)) return refused("changedSince");
+      return label.trim() === "" ? refused("emptyLabel") : emit("renamed", { label });
+    },
+    unlabel: (state: State, command: DomainCommand<string, UnlabelPayload>): Emits<"unlabeled", Empty> =>
+      (isLabeled(state, command.payload.from) ? emit("unlabeled", {}) : refused("changedSince")),
     /** `null` clears it. */
     deriveName: (_state: State, command: DomainCommand<string, { name: string | null }>): Emits<"nameDerived", { name: string | null }> =>
       emit("nameDerived", command.payload),
@@ -149,9 +162,13 @@ const Deleted = DomainEntity.on<ReferentState>()(({ apply }) => ({
   restored: apply<Empty>(({ state }) => ({ ...state, deleted: false })),
 }))((define) => ({
   restore: define.handle<Empty, ["restored"]>()<ReferentError>(() => emit("restored", {})),
+  restoreAsPartOf: define.handle<{ document: DocumentId }, ["restored"]>()<ReferentError>(({ state, command }) =>
+    (state.kind === "section" && state.parent.id === command.payload.document
+      ? emit("restored", {})
+      : { ok: false, error: { kind: "notPart" } })),
 }));
 
-export const Referent = DomainEntity.combine({
+const Combined = DomainEntity.combine({
   parts: { absent: Absent, topic: Topic, relation: RelationPart, comment: Comment, memo: Memo, section: Section, deleted: Deleted },
   getKind: (state: ReferentState | undefined) => {
     if (state === undefined) return "absent";
@@ -159,6 +176,29 @@ export const Referent = DomainEntity.combine({
     if (state.kind === "topic") return state.asRelation ? "relation" : "topic";
     return state.kind;
   },
+});
+
+const remove = { kind: "delete", payload: {} } as const;
+
+export const Referent = DomainEntity.revertible(Combined, {
+  // A section goes with its embed, which `EmbeddedSection` sees to.
+  created: ({ event: { payload } }) => (payload.kind === "memo" ? undefined : payload.kind === "section" ? [] : [remove]),
+  deleted: () => [{ kind: "restore", payload: {} }],
+  restored: () => [remove],
+  renamed: ({ state, event }) => {
+    const from = event.payload.label;
+    return [state.label === undefined ? { kind: "unlabel", payload: { from } } : { kind: "rename", payload: { label: state.label, from } }];
+  },
+  unlabeled: ({ state }) => (state.label === undefined ? [] : [{ kind: "rename", payload: { label: state.label, from: null } }]),
+  nameDerived: () => undefined,
+  aliasAdded: ({ event }) => [{ kind: "removeAlias", payload: { alias: event.payload.alias } }],
+  aliasRemoved: ({ state, event: { payload: { alias } } }) => {
+    const text = state.aliases[alias];
+    return text === undefined ? [] : [{ kind: "addAlias", payload: { alias, text } }];
+  },
+  promoted: () => undefined,
+  markedAsRelation: () => [{ kind: "unmarkAsRelation", payload: {} }],
+  unmarkedAsRelation: () => [{ kind: "markAsRelation", payload: {} }],
 });
 
 export type { ReferentKind };

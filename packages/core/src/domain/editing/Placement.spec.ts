@@ -43,7 +43,7 @@ describe("Placement", () => {
   });
 
   it("keeps removed characters as tombstones that inserts can still refer to", () => {
-    const removed = unwrap(Placement.remove(base, at(hello, 5), at(hello, 10)));
+    const removed = Placement.remove(base, [{ piece: hello.id, start: 5, end: 11 }]);
     expect(render(removed)).toBe("Hello");
     const next = unwrap(Placement.insertAfter(removed, at(hello, 7), [Piece.span(piece("!"))]));
     expect(render(next)).toBe("Hello!");
@@ -51,7 +51,7 @@ describe("Placement", () => {
 
   it("restores only what is removed of the ranges, in its place", () => {
     const target = TextChunkId.generate();
-    const removed = unwrap(Placement.remove(base, at(hello, 2), at(hello, 6)));
+    const removed = Placement.remove(base, [{ piece: hello.id, start: 2, end: 7 }]);
     const written = unwrap(Placement.insertAfter(removed, at(hello, 4), [Piece.span(piece("!"))]));
     const movedOut = Placement.setState(written, [{ piece: hello.id, start: 9, end: 11 }], { kind: "movedOut", to: target });
     const restored = Placement.restore(movedOut, [{ piece: hello.id, start: 3, end: 11 }]);
@@ -61,8 +61,8 @@ describe("Placement", () => {
   });
 
   it("merges neighboring ranges of the same piece in the same state", () => {
-    const removed = unwrap(Placement.remove(base, at(hello, 2), at(hello, 3)));
-    const again = unwrap(Placement.remove(removed, at(hello, 4), at(hello, 4)));
+    const removed = Placement.remove(base, [{ piece: hello.id, start: 2, end: 4 }]);
+    const again = Placement.remove(removed, [{ piece: hello.id, start: 4, end: 5 }]);
     expect(again.map((entry) => entry.state.kind)).toEqual(["visible", "removed", "visible"]);
   });
 
@@ -78,7 +78,7 @@ describe("Placement", () => {
       ok: false,
       error: { kind: "targetInsideRange" },
     });
-    expect(Placement.remove(base, at(hello, 4), at(hello, 0))).toMatchObject({
+    expect(Placement.move(base, at(hello, 4), at(hello, 0), null)).toMatchObject({
       ok: false,
       error: { kind: "invalidRange" },
     });

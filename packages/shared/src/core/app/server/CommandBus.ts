@@ -109,6 +109,7 @@ export const createCommandBus = (p: {
         return { ok: false, error: { kind: "unsupportedCommand", command: command.kind, message } };
       }
       if (!result.ok) return { ok: false, error: { kind: "rejected", error: result.error } };
+      if (result.events.length === 0) return { ok: true, events: [] };
 
       const events: AnyEvent[] = result.events.map((input) => ({
         ...input,
@@ -118,6 +119,7 @@ export const createCommandBus = (p: {
           causationId: command.metadata.id,
           correlationId: command.metadata.correlationId ?? command.metadata.id,
           ...(command.metadata.idempotencyKey === undefined ? {} : { idempotencyKey: command.metadata.idempotencyKey }),
+          ...(command.metadata.reverts === undefined ? {} : { reverts: command.metadata.reverts }),
           actor,
         },
       }));

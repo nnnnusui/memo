@@ -38,6 +38,7 @@ export const followSession = (session: ClientSession): ClientSession => {
   return {
     ...session,
     view: following(session.view, (target) => [streamOf(target)]),
+    known: following(session.known, (target) => [streamOf(target)]),
     confirmed: following(session.confirmed, (target) => [streamOf(target)]),
     read: following(session.read, (target) => [streamOf(target)]),
     layers: following(session.layers, (target) => [streamOf(target)]),

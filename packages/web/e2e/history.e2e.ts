@@ -179,7 +179,7 @@ test("a section in the present shows alone as it was while only its history is o
   await entries.first().getByRole("button").click();
   await expect(section.getByTestId("past-text")).toHaveText(["卵"]);
   await expect(memo.getByTestId("editable-text")).toHaveCount(1);
-  await section.getByRole("button", { name: "最新に戻る" }).click();
+  await memo.getByRole("button", { name: "最新に戻る" }).click();
   await expect(section.getByTestId("editable-text")).toHaveCount(1);
 });
 
@@ -222,9 +222,10 @@ test("a section in a past memo is masked until it is pressed, which adds its his
   await expect(memo.getByTestId("past-text")).toHaveText([/買い物$/]);
 
   await section.getByRole("button", { expanded: false }).click();
-  await expect(section.getByTestId("past-text")).toHaveText(["卵"]);
+  await expect(section.getByTestId("past-text")).toHaveText([/卵$/]);
   await expect(entries).toHaveCount(2);
-  await expect(memo.locator("ins")).toHaveText(["買い物"]);
+  // The entry of the memo added the section too.
+  await expect(memo.locator("ins")).toHaveText(["買い物", "卵"]);
   await ofSection.getByRole("button").click();
   await expect(memo.locator("ins")).toHaveText(["卵"]);
   await expect(memo.getByRole("status")).toHaveCount(1);
@@ -333,6 +334,47 @@ test("an entry marks what it added, removed and changed, until the marks are tur
   await entries.nth(0).getByRole("button").click();
   await expect(memo.getByText("この編集の前後で本文に違いはありません")).toBeVisible();
   await expect(memo.locator("ins, del")).toHaveCount(0);
+});
+
+test("a section that came or went as a whole has all in it marked, also beside the present", async ({ page }) => {
+  const memo = await newMemo(page);
+  await write(page, memo.getByTestId("editable-text").first(), "買い物");
+  const start = await momentBetween(page);
+  await addAtEnd(page, memo, "セクション");
+  const section = memo.getByTestId("embed-block");
+  await write(page, section.getByTestId("editable-text").first(), "卵");
+  const added = await momentBetween(page);
+  const { toggle, entries } = historyOf(page);
+  const past = memo.getByTestId("past-section");
+
+  // Beside the present, the section added since is marked there.
+  await tellEntries(page, [[start - 1, start]]);
+  await toggle.click();
+  await entries.first().getByRole("button").click();
+  await page.getByRole("button", { name: "現在と並べて表示" }).click();
+  await expect(section.locator("ins")).toHaveText(["卵"]);
+  await page.getByRole("button", { name: "現在と並べて表示" }).click();
+  await toggle.click();
+
+  await section.click({ position: { x: 3, y: 3 } });
+  await page.getByRole("toolbar", { name: "セクションの操作" }).getByRole("button", { name: "セクションを外す" }).click();
+  await expect(section).toHaveCount(0);
+  const removed = await momentBetween(page);
+  await tellEntries(page, [[added, removed], [start, added]]);
+  await toggle.click();
+  const ofMemo = entries.and(page.locator(":not([data-section])"));
+  await ofMemo.nth(1).getByRole("button").click();
+  await past.getByRole("button", { expanded: false }).click();
+  await expect(past.locator("ins")).toHaveText(["卵"]);
+  await ofMemo.nth(0).getByRole("button").click();
+  await expect(past.locator("del")).toHaveText(["卵"]);
+  await past.getByTestId("past-text").click();
+  await expect(page.getByRole("button", { name: "ブロックを元に戻す" })).toHaveCount(0);
+
+  // Beside the present, the section gone since is marked in the past.
+  await ofMemo.nth(1).getByRole("button").click();
+  await page.getByRole("button", { name: "現在と並べて表示" }).click();
+  await expect(past.locator("del")).toHaveText(["卵"]);
 });
 
 /** Annotates `text` as a new topic of its name. */
@@ -510,6 +552,25 @@ const compared = async (page: Page) => {
   await expect(past.getByTestId("past-text")).toHaveCount(2);
   return { memo, past, present, text: present.getByTestId("editable-text").first() };
 };
+
+test("what time a past body is of stays in view at its end, alone and beside the present", async ({ page }) => {
+  const memo = await newMemo(page);
+  await write(page, memo.getByTestId("editable-text").first(), Array.from({ length: 80 }, (_, index) => `${index} 行目`).join("\n"));
+  await tellEntries(page, [await momentBetween(page)]);
+  const { toggle, entries } = historyOf(page);
+  await toggle.click();
+  await entries.first().getByRole("button").click();
+  const bar = memo.getByRole("status");
+  const seenAtEnd = async () => {
+    await expect(memo.getByTestId("past-text")).toContainText("79 行目");
+    await memo.getByTestId("past-text").evaluate((element) => element.scrollIntoView({ block: "end" }));
+    await expect(bar).toBeInViewport({ ratio: 1 });
+    await expect(bar).toContainText("時点の本文");
+  };
+  await seenAtEnd();
+  await page.getByRole("button", { name: "現在と並べて表示" }).click();
+  await seenAtEnd();
+});
 
 /** Where the characters of `text` are drawn. */
 const topOf = (column: Locator, text: string) => column.evaluate((element, wanted) => {

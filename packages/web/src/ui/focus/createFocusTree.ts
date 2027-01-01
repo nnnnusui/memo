@@ -4,7 +4,7 @@ import { createSignal } from "solid-js";
  * - `region`: a part of the page that has popovers of its own, such as a block.
  * - `container`: a region that holds regions, such as a section.
  * - `popover`: what opens beside a part of the page.
- * - `group`: has no element, and holds the focus while a scope in it does.
+ * - `group`: has no popovers of its own, and holds the focus while a scope in it, or its element if it has one, does.
  */
 export type FocusScopeKind = "region" | "container" | "popover" | "group";
 
@@ -45,6 +45,8 @@ export const createFocusTree = <E extends Node<E>>() => {
   // Beside the signal, as a signal gives a value just written only after the next flush.
   let now: FocusScope | undefined;
   const [current, setCurrent] = createSignal<FocusScope | undefined>(undefined, { ownedWrite: true });
+  /** Where the focus is or was last. */
+  const [latest, setLatest] = createSignal<FocusScope | undefined>(undefined, { ownedWrite: true });
   /** Changes with `elements`. */
   const [attached, setAttached] = createSignal(0, { ownedWrite: true });
   let origin: E | undefined;
@@ -124,6 +126,7 @@ export const createFocusTree = <E extends Node<E>>() => {
       if (element && !popover) origin = element;
       if (!popover || (region && !pathOf(homeNow).includes(region))) goHome(region);
       set(scope);
+      if (element) setLatest(() => scope);
     },
     /**
      * Whether the focus is in the region, or came from there into a popover of it or of a region around it: moving from
@@ -136,6 +139,8 @@ export const createFocusTree = <E extends Node<E>>() => {
     container: () => pathOf(current()).find(({ kind }) => kind === "container"),
     /** Whether the focus is in `scope`, or in what belongs to it. */
     within: (scope: FocusScope) => pathOf(current()).includes(scope),
+    /** As `within`, or while nothing has the focus, whether it was there last, such as in what an action took away. */
+    lastWithin: (scope: FocusScope) => pathOf(latest()).includes(scope),
     /** The popover that has the focus now. */
     popover: () => {
       const scope = popoverNow();

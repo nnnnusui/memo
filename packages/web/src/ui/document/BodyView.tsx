@@ -1,4 +1,4 @@
-import { createMemo, For, Match, onSettled, Show, Switch, untrack } from "solid-js";
+import { createContext, createMemo, For, Match, onSettled, Show, Switch, untrack, useContext } from "solid-js";
 
 import type { Block, DocumentState } from "@/core/domain/model/Document";
 import { Details, type BlockId, type DocumentId, type ReferentId } from "@/core/domain/id";
@@ -10,10 +10,12 @@ import type { ClientSession } from "@/web/sync/ClientSession";
 
 import { ButtonMutation } from "../ButtonMutation";
 import { OperationNote, useOperation, type Operation } from "../operation";
+import { blockAttribute, chunkAttribute } from "../undo/showPlace";
 import { ReadFailureNote } from "../ReadFailure";
 import { useAggregate, useDetails } from "../subscription";
 import { TextChunkView } from "../TextChunkView";
 import { useComparison } from "../history/Comparison";
+import { noBody } from "../diff/BodyDiff";
 import { useHistoryScope } from "../history/HistoryScope";
 import { PastBodyView } from "../history/PastBodyView";
 import { blockLevelKey } from "../levelColumns";
@@ -107,10 +109,18 @@ const onceKey = (p: Pick<KeyBinding, "trigger" | "guide" | "blocks"> & { run: ()
   },
 });
 
+/** Whether a section around was added as a whole since the past of a comparison, which marks all in it. */
+const AddedContext = createContext<() => boolean>(() => false);
+
 /** What a comparison tells of a block of the present. */
 const useCompared = (props: Pick<BlockProps, "document" | "block">) => {
   const comparison = useComparison();
-  const since = () => (comparison?.side === "present" && comparison.marked() ? comparison.pastOf(props.document) : undefined);
+  const history = useHistoryScope();
+  const added = useContext(AddedContext);
+  const since = () => {
+    if (comparison?.side !== "present" || !history.marked()) return undefined;
+    return added() ? noBody : comparison.pastOf(props.document);
+  };
   return {
     leveled: comparison !== null,
     /** The body that it is compared with, while the differences are marked. */
@@ -209,6 +219,7 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
   return (
     <BlockToolbars as={StyleTextBlock}
       keys={keys}
+      {...{ [chunkAttribute]: props.block.chunk }}
       data-level-key={compared.level()}
       enabled={!readOnly()}
       onLeave={() => held.send(chunk)}
@@ -253,7 +264,7 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
       )}
       below={addAfter}
     >
-      <Railed shown={compared.change() !== undefined} change={compared.change()}>
+      <Railed over shown={compared.change() !== undefined} change={compared.change()}>
         <div class="col-start-2 flex flex-col"
           ref={(element: HTMLElement) => (content = element)}
         >
@@ -318,6 +329,7 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
     <BlockToolbars class="cursor-pointer"
       keys={keys}
       as={StyleRailed}
+      {...{ [blockAttribute]: props.block.id }}
       data-level-key={compared.level()}
       enabled
       focusable="press"
@@ -338,13 +350,15 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
               <p class="col-start-2 text-sm text-dim">削除されたセクション</p>
             </Match>
             <Match when={state()}>
-              <BodyInHistory session={props.session}
-                referent={props.block.referent}
-                depth={props.depth + 1}
-                ancestors={props.ancestors}
-                section={atOf(props)}
-                onOpen={props.onOpen}
-              />
+              <AddedContext value={() => compared.change() === "added"}>
+                <BodyInHistory session={props.session}
+                  referent={props.block.referent}
+                  depth={props.depth + 1}
+                  ancestors={props.ancestors}
+                  section={atOf(props)}
+                  onOpen={props.onOpen}
+                />
+              </AddedContext>
             </Match>
             <Match when={true}>
               <div class="col-start-2 flex flex-col gap-1">
