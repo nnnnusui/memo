@@ -9,7 +9,7 @@ import { StyleActionButton } from "../style/StyleActionButton";
 
 /** `small` is for beside a note in a tooltip. */
 export const RestoreButton = (props: { steps: readonly Step[]; operation: Operation; label: string; small?: boolean }) => (
-  <RovingFocus.Item class="rounded-md text-base/none data-[small]:text-xs/none text-main"
+  <RovingFocus.Item class="text-base/none data-[small]:text-xs/none text-main"
     value="restore"
     data-small={props.small}
     as={[StyleActionButton, IconButton, ButtonMutation]}

@@ -11,7 +11,7 @@ export const StyleActionButton = <As extends PolymorphicAs = "button">(p: Polymo
       as={p.as ?? "button"}
       class={cn(
         "p-1.5 data-[small]:p-0.5 data-[active]:bg-main/15 focus-visible:bg-main/15 hover:bg-main/15",
-        "disabled:opacity-40 data-[small]:rounded",
+        "disabled:opacity-40 rounded-md data-[small]:rounded",
         p.class,
       )}
     />

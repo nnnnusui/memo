@@ -1,9 +1,10 @@
-import { createContext, createEffect, createSignal, omit, type ParentProps } from "solid-js";
+import { createContext, createEffect, createMemo, createSignal, omit, type ParentProps } from "solid-js";
 
 import { chainDomEventHandler } from "@/web/fn/chainDomEventHandler";
-import { bindKeys } from "@/web/ui/keyGuide";
+import { bindKeys, useKeyGuide } from "@/web/ui/keyGuide";
 import { Polymorphic, type PolymorphicAs, type PolymorphicProps } from "@/web/ui/render/Polymorphic";
 
+import { ItemKeyHints, type ItemKeyHint } from "./ItemKeyHints";
 import { nextItem } from "./nextItem";
 
 type RovingItem = { value: string; element: HTMLElement };
@@ -68,6 +69,21 @@ export const Root = <const As extends PolymorphicAs = "div">(p: PolymorphicProps
     },
   ]));
 
+  const keyGuide = useKeyGuide();
+  const hints = createMemo((): readonly ItemKeyHint[] => {
+    const current = active();
+    if (!keyGuide?.ctrlHeld() || !focused() || !current || orientation() !== "horizontal") return [];
+    const all = usable();
+    const at = all.indexOf(current);
+    if (at === -1) return [];
+    // None for a key that goes around an end, as the item it leads to is not on that side.
+    const [previous, next] = [all[at - 1], all[at + 1]];
+    return [
+      ...previous ? [{ key: "←", item: previous.element } as const] : [],
+      ...next ? [{ key: "→", item: next.element } as const] : [],
+    ];
+  });
+
   return (
     <RovingFocusContext
       value={{
@@ -91,7 +107,10 @@ export const Root = <const As extends PolymorphicAs = "div">(p: PolymorphicProps
         aria-activedescendant={focused() ? active()?.element.id : undefined}
         onFocus={onFocus}
         onBlur={onBlur}
-      />
+      >
+        {p.children}
+        <ItemKeyHints hints={hints()} />
+      </Polymorphic>
     </RovingFocusContext>
   );
 };

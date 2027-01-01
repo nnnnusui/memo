@@ -46,7 +46,7 @@ const createHeldText = (session: ClientSession) => {
       hold(operation, placed);
     },
     /** Of the text `chunk` at `at`. `undefined` where it cannot move. */
-    moveOf: (chunk: TextChunkId, at: BlockAt, by: "deeper" | "shallower" | "leave"): NestingMove | undefined =>
+    moveOf: (chunk: TextChunkId, at: BlockAt, by: "deeper" | "shallower"): NestingMove | undefined =>
       Nesting[by](session, heldOf(chunk)?.placed ?? Nesting.placeOf(session, at)),
     move: (operation: Operation, chunk: TextChunkId, at: BlockAt, { placed }: NestingMove) => {
       const held = heldOf(chunk);

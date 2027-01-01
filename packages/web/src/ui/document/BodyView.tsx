@@ -20,6 +20,7 @@ import { blockLevelKey } from "../levelColumns";
 import { BlockToolbars } from "./BlockToolbars";
 import { headingDepth, repeatedSection } from "./BodyLayout";
 import { InsertionHint } from "./InsertionHint";
+import { NestingKeyHints } from "./NestingKeyHints";
 import { ProvideHeldText, useHeldText } from "./HeldText";
 import { BodyGrid, Railed } from "./Rails";
 import { StyleRef } from "@/core/domain/model/Vocabulary";
@@ -89,7 +90,7 @@ const AddButtons = (p: BodyPlace & { previous: BlockId | null; operation: Operat
 
 /** For a body without a block, in which nothing can have the focus. */
 const AddFirst = (p: BodyPlace & { operation: Operation }) => (
-  <RovingFocus class="justify-self-start col-start-2 rounded flex gap-1"
+  <RovingFocus class="justify-self-start col-start-2 relative rounded flex gap-1"
     as={StyleFocusedGroup}
     role="toolbar"
     aria-label="最初のブロックを追加"
@@ -99,9 +100,8 @@ const AddFirst = (p: BodyPlace & { operation: Operation }) => (
 );
 
 /** A held key acts once, as what it does moves the focus to a block that it would act on again. */
-const onceKey = (p: { trigger: KeyBinding["trigger"]; guide: () => string | undefined; run: () => void }): KeyBinding => ({
-  trigger: p.trigger,
-  guide: p.guide,
+const onceKey = (p: Pick<KeyBinding, "trigger" | "guide" | "blocks"> & { run: () => void }): KeyBinding => ({
+  ...p,
   run: (event) => {
     if (!event.repeat) p.run();
   },
@@ -177,8 +177,8 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
     const text = textElement();
     return text !== undefined && DomText.readText(text) === "";
   };
-  const moveOf = (by: "deeper" | "shallower" | "leave") => held.moveOf(props.block.chunk, atOf(props), by);
-  const move = (by: "deeper" | "shallower" | "leave") => {
+  const moveOf = (by: "deeper" | "shallower") => held.moveOf(props.block.chunk, atOf(props), by);
+  const move = (by: "deeper" | "shallower") => {
     leave();
     const moved = empty() ? moveOf(by) : undefined;
     if (moved) held.move(props.operation, props.block.chunk, atOf(props), moved);
@@ -189,7 +189,6 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
   };
   /** With the caret in it, rather than the focus in a toolbar, where the arrow keys choose an item. */
   const nestable = () => held.has(props.block.chunk) && !readOnly() && document.activeElement === textElement() && emptyNow();
-  const leaves = () => !props.first && emptyNow() && moveOf("leave") !== undefined;
   const keys = [onceKey({
     trigger: "→",
     guide: () => (nestable() ? guideOf("deeper") : undefined),
@@ -200,14 +199,9 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
     run: () => move("shallower"),
   }), onceKey({
     trigger: "Ctrl+Enter",
-    guide: () => {
-      if (readOnly()) return undefined;
-      return leaves() ? describeMove.leave : "直後にテキストを追加";
-    },
-    run: () => {
-      if (leaves()) move("leave");
-      else held.add(props.operation, Nesting.place(props, props.block.id, false));
-    },
+    guide: () => (readOnly() || emptyNow() ? undefined : "直後にテキストを追加"),
+    blocks: () => !readOnly(),
+    run: () => held.add(props.operation, Nesting.place(props, props.block.id, false)),
   })];
   const addAfter = () => (
     <AddButtons document={props.document} previous={props.block.id} section={props.section} operation={props.operation} side="直後に" />
@@ -274,6 +268,7 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
         </div>
       </Railed>
       <InsertionHint />
+      <NestingKeyHints />
     </BlockToolbars>
   );
 }

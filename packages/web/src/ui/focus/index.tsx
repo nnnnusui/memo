@@ -57,10 +57,10 @@ export const useNextPopover = (): Accessor<FocusScope | undefined> => {
   });
 };
 
-/** The popovers that Ctrl+. leads into next, and that it came from, from the one that has the focus. */
-export const usePopoversBeside = (): Accessor<readonly FocusScope[]> => {
+/** Whether Ctrl+. leads into a popover of `region` next, or came from one, from the popover that has the focus. */
+export const useBeside = (region: FocusScope | null): Accessor<boolean> => {
   const tree = useFocusTree();
-  return createMemo(() => [tree.nextPopover(canEnter), tree.previousPopover(canEnter)].flatMap((each) => (each ? [each.scope] : [])));
+  return createMemo(() => [tree.nextPopover(canEnter), tree.previousPopover(canEnter)].some((each) => each && each.scope.parent === region));
 };
 
 /** Where in the window Ctrl+. leads back to, while the last popover has the focus. */

@@ -35,6 +35,10 @@ const cases = [
     name: "one that does nothing now is passed",
     bindings: [acting("outer"), acting("inner", { guide: () => undefined })], told: ["outer"], runs: ["outer"],
   },
+  {
+    name: "one that does nothing now but blocks hides those around it",
+    bindings: [acting("outer"), acting("inner", { guide: () => undefined, blocks: () => true })], told: [], runs: [],
+  },
   { name: "one that captures comes first", bindings: [acting("outer"), acting("inner")], capture: true, told: ["outer"], runs: ["outer"] },
 ];
 

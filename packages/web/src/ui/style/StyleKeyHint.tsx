@@ -3,10 +3,10 @@ import { omit, type ParentProps } from "solid-js";
 import { cn } from "@/web/fn/cn";
 import { Polymorphic, type PolymorphicAs, type PolymorphicProps } from "@/web/ui/render/Polymorphic";
 
-import styles from "./StyleNextKey.module.css";
+import styles from "./StyleKeyHint.module.css";
 
 /** Drawn as a balloon, whose tail is 14px from its left. */
-export const StyleNextKey = <As extends PolymorphicAs = "kbd">(p: PolymorphicProps<As, ParentProps<{ class?: string }>>) => {
+export const StyleKeyHint = <As extends PolymorphicAs = "kbd">(p: PolymorphicProps<As, ParentProps<{ class?: string }>>) => {
   const wrappedProps = omit(p, "as", "class");
   return (
     <Polymorphic {...wrappedProps}

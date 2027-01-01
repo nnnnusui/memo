@@ -47,18 +47,10 @@ const remove = (views: Views, at: BlockAt): Step[] => {
   return first && last && at.section ? remove(views, at.section) : [Annotate.removeBlock(at.document, at.block)];
 };
 
-/** Into the place right after its section. */
-const leave = (views: Views, { at, alone }: TextPlace): NestingMove | undefined => {
+/** Out of the section into a new one after it, and from there, the only block of a section, out of that. */
+const shallower = (views: Views, { at, alone }: TextPlace): NestingMove | undefined => {
   const { previous, last } = aroundOf(views, at);
   if (alone) return { kind: "leave", placed: place(at, previous?.id ?? null, false) };
-  return at.section && previous && last ? { kind: "leave", placed: place(at.section, at.section.block, false) } : undefined;
-};
-
-/** Out of the section into a new one after it, and from there, the only block of a section, out of that. */
-const shallower = (views: Views, text: TextPlace): NestingMove | undefined => {
-  const { at, alone } = text;
-  const { previous, last } = aroundOf(views, at);
-  if (alone) return leave(views, text);
   return at.section && previous && last ? { kind: "split", placed: place(at.section, at.section.block, true) } : undefined;
 };
 
@@ -76,4 +68,4 @@ const deeper = (views: Views, { at, alone }: TextPlace): NestingMove | undefined
  * How an empty text goes one step in or out at the end of sections, `undefined` where it cannot. What was at the old
  * place is still to be removed.
  */
-export const Nesting = { place, placeOf, deeper, shallower, leave, remove };
+export const Nesting = { place, placeOf, deeper, shallower, remove };

@@ -73,6 +73,15 @@ export const Railed = (p: ParentProps<{ shown: boolean; change?: "added" | "remo
   );
 };
 
+/**
+ * How far left of the text the line of the nearest rail around starts, as a length of CSS, for what is laid out from the
+ * text. `undefined` without a rail around.
+ */
+export const useRailAround = () => {
+  const stack = useContext(RailStackContext);
+  return () => (stack && stack.depth() > 0 ? `${stack.depth() * railWidth}rem` : undefined);
+};
+
 /** Where the line of the rail of `part` ends, in the coordinates of the viewport. */
 export const railEndOf = (part: HTMLElement): number | undefined => {
   const rail = part.querySelector(":scope > [data-rail]");

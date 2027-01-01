@@ -6,6 +6,8 @@ export type KeyBinding = {
   guide: () => string | undefined;
   /** The keys of the trigger that it acts on. Every one when left out. */
   keys?: readonly string[];
+  /** Whether the key, while it does nothing, goes no further either, such as where a binding around would act on it. */
+  blocks?: () => boolean;
   /** Left out for what the browser does by itself. */
   run?: (event: KeyboardEvent) => void;
 };
@@ -42,17 +44,21 @@ export const bindKeys = (target: EventTarget, bindings: readonly KeyBinding[], {
   };
   const onKeyDown = (event: Event) => {
     if (!(event instanceof KeyboardEvent) || event.isComposing) return;
-    const binding = bindings.find(({ trigger, guide, keys, run }) =>
-      run && matches(trigger, event) && (keys?.includes(event.key) ?? true) && guide() !== undefined);
+    const binding = bindings.find(({ trigger, guide, keys, run, blocks }) =>
+      run && matches(trigger, event) && (keys?.includes(event.key) ?? true) && (guide() !== undefined || blocks?.()));
     if (!binding) return;
     stop(event);
-    binding.run?.(event);
+    if (binding.guide() !== undefined) binding.run?.(event);
   };
   const onAsk = (event: Event) => {
     if (!(event instanceof AskEvent)) return;
-    for (const { trigger, guide, run } of bindings) {
-      const text = trigger === event.trigger ? guide() : undefined;
-      if (text === undefined) continue;
+    for (const { trigger, guide, run, blocks } of bindings) {
+      if (trigger !== event.trigger) continue;
+      const text = guide();
+      if (text === undefined) {
+        if (run && blocks?.()) return stop(event);
+        continue;
+      }
       event.found.push({ trigger, text });
       if (run) return stop(event);
     }

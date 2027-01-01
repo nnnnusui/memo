@@ -19,7 +19,7 @@ export type StatusActions = {
  * note.
  */
 export const RejectionActions = (p: { rejection: RejectedEdit; actions: StatusActions; label?: string; small?: boolean }) => (
-  <RovingFocus class="rounded flex data-[small]:gap-0.5 text-base/none data-[small]:text-xs/none"
+  <RovingFocus class="relative rounded flex data-[small]:gap-0.5 text-base/none data-[small]:text-xs/none"
     as={[StyleFocusedGroup, "span"]}
     role="toolbar"
     data-small={p.small}

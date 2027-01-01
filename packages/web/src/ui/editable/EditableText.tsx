@@ -332,6 +332,8 @@ export function EditableText(props: {
           "flex items-center gap-0.5",
           "text-[var(--color-base)]",
           "data-[side=bottom]:[--pop-in-from:-4px]",
+          "data-[faint]:opacity-15 data-[faint]:hover:opacity-100 data-[outer]:opacity-0 transition-opacity",
+          "data-[outer]:pointer-events-none",
         )}
         as={StyleFocusedGroup}
         aria-label="選択範囲の操作"

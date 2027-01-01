@@ -56,7 +56,7 @@ const bodyOf = (tree: Tree) => {
   return { views, at: (name: string) => places.get(name)!, apply };
 };
 
-type Move = "deeper" | "shallower" | "leave";
+type Move = "deeper" | "shallower";
 
 /** Of moving `_`. */
 const moved = (move: Move, tree: Tree) => {
@@ -101,7 +101,7 @@ describe("Nesting", () => {
     expect(walked(["shallower"])).toEqual({ read: ["a", ["b"], ["_"], "z"], in: "outermost", alone: true });
     expect(walked(["shallower", "shallower"])).toEqual({ read: ["a", ["b"], "_", "z"], in: "outermost", alone: false });
     expect(walked(["shallower", "shallower", "deeper", "deeper"])).toEqual({ read: ["a", ["b", "_"], "z"], in: "section", alone: false });
-    expect(walked(["deeper", "shallower", "leave"])).toEqual({ read: ["a", ["b"], "_", "z"], in: "outermost", alone: false });
+    expect(walked(["deeper", "shallower", "shallower", "shallower"])).toEqual({ read: ["a", ["b"], "_", "z"], in: "outermost", alone: false });
     expect(walked(["deeper", "deeper"])).toBeUndefined();
   });
 
@@ -114,10 +114,6 @@ describe("Nesting", () => {
   it("does not go out from before other blocks of its section, whose order it would change", () => {
     expect(moved("shallower", [["a", "_", "b"]])).toBeUndefined();
     expect(moved("shallower", [["_", "b"]])).toBeUndefined();
-  });
-
-  it("leaves its section at once", () => {
-    expect(moved("leave", [["a", ["b", "_"]]])).toEqual([["a", ["b"], "_"]]);
   });
 
   it("removes the sections that are left without a block, but not the last block's outermost body", () => {
