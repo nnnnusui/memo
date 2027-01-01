@@ -17,7 +17,7 @@ Made with the user. A first version, with one bar on the right that followed the
 - **A section does not start with a section,** neither this way nor by the buttons that add one, so that no level is skipped.
 - **A text before others in its section does not go out,** as their order would change.
 - **A section goes with its last block,** and so does one around it that has nothing else, however the block is removed.
-- **The toolbars are faint** until they have the focus or the pointer, and solid from the moment that Ctrl goes down, as they are over the text.
+- **The toolbars are faint,** as they are over the text. Both of a block are solid while either has the focus, while a section itself has it by a press on its rail, and from the moment that Ctrl goes down. One under the pointer is solid too.
 - **From the toolbars of a section, those that Ctrl+. came from and leads to next show too.**
 - **Holding Ctrl tells of the up and down keys only from within the toolbars,** as from the text they move the caret. They work while Ctrl is still held from Ctrl+..
 
@@ -52,7 +52,7 @@ Made with the user. A first version, with one bar on the right that followed the
 | T9 | In the browser, remove the only block of a memo | Buttons that add the first show, until there is one | Pass (step 4, `notebook.e2e.ts`) |
 | T6 | Move an empty text out of nested sections and back, and from where it cannot go | One step at a time, by the same way back, and no level skipped | Pass (step 5, `Nesting.spec.ts`, `notebook.e2e.ts`) |
 | T10 | Remove the only block of a section, also of one that is alone in another | The sections left without a block go, and the outermost body stays | Pass (step 6, `Nesting.spec.ts`, `notebook.e2e.ts`) |
-| T11 | In the browser, focus a text, press Ctrl, and go into a toolbar | Faint, solid at once, and then only the one with the focus | Pass (step 7, `notebook.e2e.ts`) |
+| T11 | In the browser, focus a text, press Ctrl, go into a toolbar, and press a rail | Faint, solid at once, then both of the block, and both of the section | Pass (step 7, `notebook.e2e.ts`) |
 | T12 | In the browser, go by Ctrl+. through the toolbars of three nested sections | Those right before and after the ones with the focus show | Pass (step 8, `createFocusTree.spec.ts`, `notebook.e2e.ts`) |
 | T13 | In the browser, hold Ctrl in a text and then in each of its toolbars | The arrow key shows at the other toolbar, only from within them | Pass (step 9, `notebook.e2e.ts`) |
 | T8 | `pnpm lint`, `pnpm test`, `pnpm test:storybook`, `pnpm test:e2e` | All pass | Pass (step 4, 559 specs, 4 stories, 102 browser tests in two shards, as their data outgrows `/dev/shm` in one run) |

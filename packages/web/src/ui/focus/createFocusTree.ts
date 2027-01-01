@@ -130,6 +130,8 @@ export const createFocusTree = <E extends Node<E>>() => {
      * a text into the toolbar of its section leaves the text holding it.
      */
     holds: (region: FocusScope) => pathOf(home()).includes(region),
+    /** Whether the focus is in `region` itself or in a popover of it, rather than in a region inside it. */
+    at: (region: FocusScope) => regionOf(current()) === region,
     /** The innermost container that the focus is in, or in a popover of. */
     container: () => pathOf(current()).find(({ kind }) => kind === "container"),
     /** Whether the focus is in `scope`, or in what belongs to it. */

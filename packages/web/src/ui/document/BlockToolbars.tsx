@@ -60,8 +60,8 @@ export const BlockToolbars = (p: ParentProps<{
   const keyGuide = useKeyGuide();
   const beside = usePopoversBeside();
   const outer = () => p.section && focus.container() !== scope && !beside().some(({ parent }) => parent === scope);
-  /** From the moment that Ctrl goes down. */
-  const solid = () => (keyGuide?.ctrlDown() || keyGuide?.ctrlHeld() ? "" : undefined);
+  /** With the focus in either toolbar or on the block itself, as by a press on a rail, and from the moment that Ctrl goes down. */
+  const solid = () => (focus.at(scope) || keyGuide?.ctrlDown() || keyGuide?.ctrlHeld() ? "" : undefined);
   const name = () => (p.section ? "セクションの操作" : "ブロックの操作");
   const dataProps = () => Object.fromEntries(Object.entries(p).filter(([key]) => key.startsWith("data-")));
 

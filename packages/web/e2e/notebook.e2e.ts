@@ -555,8 +555,19 @@ test("the toolbars are faint until used, and holding Ctrl tells the keys that le
   await expect(arrow).toHaveCount(1);
   await page.keyboard.up("Control");
   await expect(arrow).toHaveCount(0);
-  await expect(below).toHaveCSS("opacity", "1");
-  await expect(above).toHaveCSS("opacity", "0.15");
+  for (const bar of [above, below]) await expect(bar).toHaveCSS("opacity", "1");
+  await page.keyboard.press("Escape");
+  for (const bar of [above, below]) await expect(bar).toHaveCSS("opacity", "0.15");
+
+  // Those of a section are solid once the section is pressed at its rail, and faint with the focus in its text.
+  await addAfterOf(page).getByRole("button", { name: "直後にセクションを追加" }).click();
+  const section = n.memo.getByTestId("embed-block");
+  await expect(section.getByTestId("editable-text")).toBeFocused();
+  const ofSection = toolbarsOf(page, "セクション");
+  await page.mouse.move(0, 0);
+  for (const bar of [ofSection.above, ofSection.below]) await expect(bar).toHaveCSS("opacity", "0.15");
+  await section.locator("> [data-testid=rail]").click();
+  for (const bar of [ofSection.above, ofSection.below]) await expect(bar).toHaveCSS("opacity", "1");
 });
 
 test("from the toolbar of a section, those that Ctrl+. came from and leads to next show too", async ({ page }) => {
