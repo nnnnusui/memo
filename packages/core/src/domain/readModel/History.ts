@@ -107,7 +107,7 @@ const readAll = async (read: ReadBefore, stream: string): Promise<StoredEvent[]>
 /** Those that a block of the document holds or ever held. */
 const chunksOf = (events: readonly StoredEvent[]): string[] => {
   const chunks = events.flatMap(({ kind, payload }) => {
-    if (kind !== "blockAdded") return [];
+    if (kind !== "blockAdded" && kind !== "blockRestored") return [];
     const { block } = payload as { block: Block };
     return block.kind === "text" ? [block.chunk] : [];
   });

@@ -142,7 +142,7 @@ describe("what follows from events", () => {
     await eventually(async () => expect(await state(memo)).toMatchObject({ derivedName: "生鮮食品" }));
   });
 
-  it("deletes a section with its embed", async () => {
+  it("deletes a section with its embed, and restores it with that", async () => {
     const { document, accepted } = await newMemo();
     const section = { kind: "referent", id: uuidv7() };
     const block = uuidv7();
@@ -150,6 +150,8 @@ describe("what follows from events", () => {
     await accepted(alice, document, "addBlock", { block: { id: block, kind: "embed", referent: section.id }, after: null });
     await accepted(alice, document, "removeBlock", { block });
     expect(await state(section)).toMatchObject({ deleted: true });
+    await accepted(alice, document, "restoreBlock", { block: { id: block, kind: "embed", referent: section.id }, previous: [] });
+    expect(await state(section)).toMatchObject({ deleted: false });
   });
 });
 

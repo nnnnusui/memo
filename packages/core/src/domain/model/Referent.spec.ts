@@ -113,10 +113,14 @@ describe("Referent", () => {
     expect(undoOf(ReferentKind.memo)).toBeUndefined();
   });
 
-  it("deletes a section as a part of the document it belongs to, and of no other", () => {
+  it("deletes and restores a section as a part of the document it belongs to, and of no other", () => {
     const section = run(undefined, "create", { id: "s", kind: ReferentKind.section, parent: { kind: "document", id: "d" } }).state;
     expect(run(section, "deleteAsPartOf", { document: "d" }).state).toMatchObject({ deleted: true });
     expect(run(section, "deleteAsPartOf", { document: "e" })).toEqual({ error: { kind: "notPart" } });
     expect(run(created(ReferentKind.topic), "deleteAsPartOf", { document: "d" })).toEqual({ unsupported: "deleteAsPartOf" });
+    const deleted = run(section, "delete", {}).state;
+    expect(run(deleted, "restoreAsPartOf", { document: "d" }).state).toEqual(section);
+    expect(run(deleted, "restoreAsPartOf", { document: "e" })).toEqual({ error: { kind: "notPart" } });
+    expect(run(run(created(ReferentKind.topic), "delete", {}).state, "restoreAsPartOf", { document: "d" })).toEqual({ error: { kind: "notPart" } });
   });
 });

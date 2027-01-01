@@ -162,6 +162,10 @@ const Deleted = DomainEntity.on<ReferentState>()(({ apply }) => ({
   restored: apply<Empty>(({ state }) => ({ ...state, deleted: false })),
 }))((define) => ({
   restore: define.handle<Empty, ["restored"]>()<ReferentError>(() => emit("restored", {})),
+  restoreAsPartOf: define.handle<{ document: DocumentId }, ["restored"]>()<ReferentError>(({ state, command }) =>
+    (state.kind === "section" && state.parent.id === command.payload.document
+      ? emit("restored", {})
+      : { ok: false, error: { kind: "notPart" } })),
 }));
 
 const Combined = DomainEntity.combine({
@@ -177,7 +181,7 @@ const Combined = DomainEntity.combine({
 const remove = { kind: "delete", payload: {} } as const;
 
 export const Referent = DomainEntity.revertible(Combined, {
-  // A section goes with its embed, which `SectionRemoval` sees to.
+  // A section goes with its embed, which `EmbeddedSection` sees to.
   created: ({ event: { payload } }) => (payload.kind === "memo" ? undefined : payload.kind === "section" ? [] : [remove]),
   deleted: () => [{ kind: "restore", payload: {} }],
   restored: () => [remove],

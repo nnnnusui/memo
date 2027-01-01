@@ -1,6 +1,6 @@
 import { aggregates } from "@/core/app/common/aggregates";
 import { CrossChunkMove } from "@/core/domain/editing/CrossChunkMove";
-import { SectionRemoval } from "@/core/domain/model/SectionRemoval";
+import { EmbeddedSection } from "@/core/domain/model/EmbeddedSection";
 import { createCommandBus, createLoader, type CommandBus } from "@/shared/core/app/server/CommandBus";
 import { startOutbox } from "@/shared/core/app/server/Outbox";
 import { createProcessRunner } from "@/shared/core/app/server/ProcessRunner";
@@ -29,7 +29,7 @@ export const startCommandSide = (p: { store: EventStore & EventFeed; sink: Event
     { stop: unsubscribe },
     startOutbox({ feed: store, sink: p.sink }),
     createProcessRunner({ feed: store, bus, process: CrossChunkMove }),
-    createProcessRunner({ feed: store, bus, process: SectionRemoval }),
+    createProcessRunner({ feed: store, bus, process: EmbeddedSection }),
     startNameDerivation({ feed: store, bus }),
   ];
   return {

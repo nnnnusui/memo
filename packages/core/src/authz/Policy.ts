@@ -102,6 +102,17 @@ const changeLink: PolicyRule = async (context) => {
   return linkOn(context, target.id);
 };
 
+/** Only a referent that the actor may read is embedded. */
+const placeBlock: PolicyRule = Rule.all(
+  (context) => writesIn(context, context.target.id),
+  (context) => {
+    const block = context.payload.block;
+    if (!isRecord(block)) return malformed;
+    if (block.kind === "embed") return isString(block.referent) ? context.needs("viewer", block.referent) : malformed;
+    return allowed;
+  },
+);
+
 /** The authorizer allows the system before any rule, so this is what no client may take its place in. */
 const systemOnly = () => forbidden({ kind: "systemOnly" } as const);
 
@@ -142,15 +153,8 @@ const rules: Rules<Role, AssignmentAttributes, PolicyReason> = {
       const owner = Details.referentOf(DocumentId.from(context.target.id));
       return owner === undefined ? malformed : writesIn(context, owner);
     },
-    addBlock: Rule.all(
-      (context) => writesIn(context, context.target.id),
-      (context) => {
-        const block = context.payload.block;
-        if (!isRecord(block)) return malformed;
-        if (block.kind === "embed") return isString(block.referent) ? context.needs("viewer", block.referent) : malformed;
-        return allowed;
-      },
-    ),
+    addBlock: placeBlock,
+    restoreBlock: placeBlock,
     "*": (context) => writesIn(context, context.target.id),
   },
   textChunk: {
@@ -173,6 +177,7 @@ const rules: Rules<Role, AssignmentAttributes, PolicyReason> = {
     }),
     deriveName: systemOnly,
     deleteAsPartOf: systemOnly,
+    restoreAsPartOf: systemOnly,
     // A comment becomes a topic of its workspace, which is what creating a topic there needs. It keeps its access, so
     // the role is asked on the comment too, whose readers may be others than the workspace's.
     promote: knownParent(async (context, parent) => {

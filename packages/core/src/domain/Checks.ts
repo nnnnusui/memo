@@ -115,7 +115,7 @@ const after = (rule: (request: CheckRequest) => Promise<CheckResult>, check?: (r
   };
 
 const document = async ({ target, command, load }: CheckRequest): Promise<CheckResult> => {
-  if (command.kind !== "addBlock") return ok;
+  if (command.kind !== "addBlock" && command.kind !== "restoreBlock") return ok;
   const { block } = command.payload as { block: { kind: string; chunk?: string } };
   if (block.kind !== "text" || block.chunk === undefined) return ok;
   const chunk = await chunkOf(load, block.chunk);
