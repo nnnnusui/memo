@@ -20,6 +20,7 @@ Made with the user. A first version, with one bar on the right that followed the
 - **The toolbars are faint,** as they are over the text. Both of a block are solid while either has the focus, while a section itself has it by a press on its rail, and from the moment that Ctrl goes down. One under the pointer is solid too.
 - **From the toolbars of a section, those that Ctrl+. came from and leads to next show too.**
 - **Holding Ctrl tells of the up and down keys only from within the toolbars,** as from the text they move the caret. They work while Ctrl is still held from Ctrl+..
+- **Holding Ctrl marks where Ctrl+Enter adds a text,** by a short green line at that place with the key above it.
 
 ## Out of Scope
 
@@ -38,6 +39,7 @@ Made with the user. A first version, with one bar on the right that followed the
 7. [x] Faint toolbars.
 8. [x] The toolbars beside those with the focus.
 9. [x] The key at the other toolbar.
+10. [x] The mark of where Ctrl+Enter adds a text.
 
 ## Test Cases
 
@@ -55,6 +57,7 @@ Made with the user. A first version, with one bar on the right that followed the
 | T11 | In the browser, focus a text, press Ctrl, go into a toolbar, and press a rail | Faint, solid at once, then both of the block, and both of the section | Pass (step 7, `notebook.e2e.ts`) |
 | T12 | In the browser, go by Ctrl+. through the toolbars of three nested sections | Those right before and after the ones with the focus show | Pass (step 8, `createFocusTree.spec.ts`, `notebook.e2e.ts`) |
 | T13 | In the browser, hold Ctrl in a text and then in each of its toolbars | The arrow key shows at the other toolbar, only from within them | Pass (step 9, `notebook.e2e.ts`) |
+| T14 | In the browser, hold Ctrl in a text, at a section, in its toolbar, and in a tooltip | The line is at the end of the text or the section, and none from the tooltip | Pass (step 10, `notebook.e2e.ts`) |
 | T8 | `pnpm lint`, `pnpm test`, `pnpm test:storybook`, `pnpm test:e2e` | All pass | Pass (step 4, 559 specs, 4 stories, 102 browser tests in two shards, as their data outgrows `/dev/shm` in one run) |
 
 ## Pending Checks

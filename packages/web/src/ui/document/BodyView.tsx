@@ -19,6 +19,7 @@ import { PastBodyView } from "../history/PastBodyView";
 import { blockLevelKey } from "../levelColumns";
 import { BlockToolbars } from "./BlockToolbars";
 import { headingDepth, repeatedSection } from "./BodyLayout";
+import { InsertionHint } from "./InsertionHint";
 import { BodyGrid, Railed } from "./Rails";
 import { StyleRef } from "@/core/domain/model/Vocabulary";
 import { HistoryToggle } from "../history/HistoryList";
@@ -319,6 +320,7 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
           />
         </div>
       </Railed>
+      <InsertionHint />
     </BlockToolbars>
   );
 }
@@ -405,6 +407,7 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
           </Switch>
         </StyleBlockRow>
       </Railed>
+      <InsertionHint />
     </BlockToolbars>
   );
 }

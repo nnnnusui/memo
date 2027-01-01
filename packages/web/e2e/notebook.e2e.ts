@@ -606,6 +606,50 @@ test("from the toolbar of a section, those that Ctrl+. came from and leads to ne
   await page.keyboard.up("Control");
 });
 
+test("holding Ctrl marks where Ctrl+Enter adds a text, at the end of the text or of the section in focus", async ({ page }) => {
+  const n = notebook(page);
+  const hint = page.getByTestId("insertion-hint");
+  const endOf = async (block: ReturnType<Page["locator"]>) => {
+    const { y, height } = (await block.boundingBox())!;
+    return y + height;
+  };
+  const expectAt = async (block: ReturnType<Page["locator"]>) => {
+    await page.keyboard.down("Control");
+    await expect(hint).toHaveText("Ctrl+Enter");
+    const top = (await hint.boundingBox())!.y;
+    expect(top - await endOf(block)).toBeGreaterThanOrEqual(0);
+    expect(top - await endOf(block)).toBeLessThan(8);
+    await page.keyboard.up("Control");
+    await expect(hint).toHaveCount(0);
+  };
+  await n.title.click();
+  await expect(hint).toHaveCount(0);
+  await expectAt(n.memo.getByTestId("text-block").first());
+  await addAfterOf(page).getByRole("button", { name: "直後にセクションを追加" }).click();
+  const section = n.memo.getByTestId("embed-block");
+  await expect(section.getByTestId("editable-text")).toBeFocused();
+  await page.keyboard.type("節");
+  await page.keyboard.press("Control+Enter");
+  await expect(section.getByTestId("text-block")).toHaveCount(2);
+  await section.getByTestId("editable-text").first().click();
+  await expectAt(section.getByTestId("text-block").first());
+  await section.locator("> [data-testid=rail]").click();
+  await expectAt(section);
+  await page.keyboard.press("Control+.");
+  await expectAt(section);
+
+  // Nothing is added from a tooltip.
+  await n.editor.click();
+  await n.memo.getByTestId("editable-text").last().click();
+  await select(n.memo.getByTestId("editable-text").last(), 3);
+  await page.keyboard.press("Control+.");
+  await expect(tipOf(page).locator(":focus")).toHaveCount(1);
+  await page.keyboard.down("Control");
+  await expect(page.getByTestId("next-key-hint")).toBeVisible();
+  await expect(hint).toHaveCount(0);
+  await page.keyboard.up("Control");
+});
+
 test("the lower toolbar adds after a text or a section, at its lower end, and takes no room", async ({ page }) => {
   const n = notebook(page);
   const [ofText, ofSection] = [toolbarsOf(page, "ブロック"), toolbarsOf(page, "セクション")];
