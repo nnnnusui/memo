@@ -985,6 +985,37 @@ test("Ctrl+Enter adds nothing after an empty text, nor after the section that ha
   await expect(blocks).toHaveCount(4);
 });
 
+test("holding Ctrl in an empty text shows the arrow keys that take it in or out of a section now", async ({ page }) => {
+  const n = notebook(page);
+  const sections = n.memo.getByTestId("embed-block");
+  const hints = page.getByTestId("nesting-key-hint");
+  await n.title.click();
+  await page.keyboard.down("Control");
+  await expect(page.getByTestId("next-key-hint")).toBeVisible();
+  await expect(hints).toHaveCount(0);
+  await page.keyboard.up("Control");
+  await page.keyboard.press("Control+Enter");
+  await expect(n.memo.locator("[data-testid=editable-text]:focus")).not.toHaveText(/./);
+  await expect(hints).toHaveCount(0);
+  await page.keyboard.down("Control");
+  await expect(hints).toHaveText(["→"]);
+  // With Ctrl still held.
+  await page.keyboard.press("ArrowRight");
+  await expect(sections).toHaveCount(1);
+  await expect(hints).toHaveText(["←"]);
+  await page.keyboard.up("Control");
+  await page.keyboard.type("節");
+  await page.keyboard.press("Control+Enter");
+  await expect(sections.getByTestId("text-block")).toHaveCount(2);
+  await page.keyboard.down("Control");
+  await expect(hints).toHaveText(["←", "→"]);
+  // In the toolbar the keys choose an item.
+  await page.keyboard.press(".");
+  await expect(toolbarsOf(page, "ブロック").above).toBeFocused();
+  await expect(hints).toHaveCount(0);
+  await page.keyboard.up("Control");
+});
+
 test("Tab goes from text to text, past the rails and the toolbars", async ({ page }) => {
   const n = notebook(page);
   await addAtEnd(page, n.memo, "セクション");

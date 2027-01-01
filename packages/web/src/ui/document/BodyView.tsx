@@ -20,6 +20,7 @@ import { blockLevelKey } from "../levelColumns";
 import { BlockToolbars } from "./BlockToolbars";
 import { headingDepth, repeatedSection } from "./BodyLayout";
 import { InsertionHint } from "./InsertionHint";
+import { NestingKeyHints } from "./NestingKeyHints";
 import { ProvideHeldText, useHeldText } from "./HeldText";
 import { BodyGrid, Railed } from "./Rails";
 import { StyleRef } from "@/core/domain/model/Vocabulary";
@@ -275,6 +276,7 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
         </div>
       </Railed>
       <InsertionHint />
+      <NestingKeyHints />
     </BlockToolbars>
   );
 }
