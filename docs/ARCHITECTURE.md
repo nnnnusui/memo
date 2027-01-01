@@ -186,6 +186,7 @@ classDiagram
 - **A reference is a field or a link.** It is a field when it is single-valued and says what a thing is or where it belongs, such as a parent, which the child holds. Every other relation between referents is a link, many-valued, changed without touching either end, and annotated like any other.
 - **The details of a referent are a document whose ID is derived from the referent's.** Text is followed up to its referent without a query, neither holds the other's ID, and no second document can claim to be the details. A document has no title, as the referent's name stands for it.
 - **The order of a body is held by the document, and the membership by each text chunk.** One aggregate keeps a chunk in one place, and moving it changes that document alone. A part of a document is a section, a referent of its own embedded in it, so nesting comes from embedding and no data is nested.
+- **A block that moves between documents stays the same block,** with the same text chunk or section, as annotations and the history refer to what it holds. What it holds belongs to the new document by a process, and follows that for its access.
 - **The kind of a line is held by the line break that ends it,** in the text chunk, so typing anywhere in the line keeps it, and it is ordered with the text.
 - **A text chunk is a unit of synchronization,** not of the document's structure. The server orders its commands, so no CRDT merge is needed.
 - **A mention and a relation are two links,** also when they are stated in one step: the relations of a pair stay in one place, however many spans mention one from the other. An inverse is derived and never stored, so a relation and its inverse cannot disagree.
@@ -198,7 +199,7 @@ A rule that must hold at every moment lives inside one aggregate. Any other is k
 
 1. **Tolerated:** the state in between is valid, or is noticed as it is read, such as a link to a missing referent.
 2. **Checked as a best effort:** the command side reads the other aggregate before it handles the command, which may change before the events are stored.
-3. **A process manager:** a pure function answers each event with the next commands. A step that could lose something comes last: a move places the text in the target before it takes it out of the source.
+3. **A process manager:** a pure function answers each event with the next commands. A step that could lose something comes last: a move places the text or the block in the target before it takes it out of the source.
 4. **An aggregate for the rule,** when a rule over many items must always hold, such as unique names.
 
 ## Command Side
@@ -222,6 +223,7 @@ It builds copies of the streams from the events it is sent, and answers every re
 - **A history is made of the events as it is asked for,** and nothing is kept for it. It is of a body, whose streams have no common revision, so its entries are ordered by the time that the server gave the events.
 - **An open history grows on the client,** by the rule by which the server joins events into entries, as the events of a body that is shown reach the client anyway. It is read again only when some did not, such as when the state of a text came in place of its events.
 - **An entry joins neighbors in time alone,** so that entries do not overlap, and the body before and after each is well defined. An event of the system belongs to the change before it, as that led to it.
+- **A text chunk is in the history of a body only for the time that it was in it,** so that what was written elsewhere, before it came or after it went, is told by the body that it was in then.
 - **A past body is named by a time,** for the same want of a common revision, and each stream is folded up to it from its start, as only the latest state is kept.
 - **Who may read a body may read its history,** each text chunk and each annotation deciding on its own. What was removed already reaches them with the pieces.
 - **Who may read is decided again whenever a grant or an assignment changes,** not only on subscribing: a reader who lost access is told to forget the stream, and one who regained it is sent it again.
@@ -285,6 +287,10 @@ The build of `@/web` is a static shell that chooses its page in the browser: the
 - **The toolbars above and below a block are one popover,** so that Ctrl+. goes out by one level at a time, and the up and down arrow keys switch between them.
 - **The toolbars of a block are faint until used,** as they are over the text, and solid from the moment that Ctrl goes down, which is how the keys lead into them.
 - **Ctrl+Enter adds a text without asking for a kind,** which would have to be known before the key, so an empty text can go in and out of sections afterwards, one step at a time by way of a new section beside each. A section does not start with a section, so that no level is skipped. In an empty text it does nothing, so that empty texts do not pile up and only the arrow keys change the level. The line that marks the place from the moment that Ctrl goes down branches off the rail of the section that the text goes into, as the text of every level starts at the same edge.
+- **A block moves by dragging, by buttons, and by cutting and pasting it,** all to the same places and by the same steps, as a drag reaches neither far nor by the keyboard. A heading stays, as it names its body.
+- **What is cut is marked in the clipboard and stays until it is pasted,** so that nothing is lost when it never is, and something copied later is pasted in its place. Nothing hooks copying, as no block is in two places.
+- **Where sections end or start at one height, the edge and the gutter tell which place is meant:** beside the text, the nearer edge of the block under the pointer; in the gutter, the rail that the pointer is on, beside whose section it goes. A block dragged straight up or down by its grip thus stays at its level.
+- **What is dragged stays in its place, faint, and a slot opens where it would go,** with only its first words at the pointer, as a section may be longer than the page. The pointer is in the slot as it opens, which keeps the place from changing back.
 - **A button shows an icon where one tells what it does,** with its name as the tooltip. It shows text where an icon would mislead, as one for going back to the present would pass for restoring a past body, or where two choices would look alike.
 - **Only the toolbar on a selection has inverted colors.** Every other popover has the colors of the page, those on a rejected edit and on what a diff shows as removed included. The thinking is in the [design notes](DesignNotes.md#how-much-a-popover-may-stand-out).
 - **Ctrl+. leads into the popovers, and Escape or Tab past their end back to the caret,** since they open beside the text while the focus stays in it, but are at the end of the page. Escape leaves the popover open there, as closing the toolbar of a selection clears the selection.

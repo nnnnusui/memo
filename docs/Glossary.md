@@ -11,6 +11,7 @@ What each term of this project means, and the text it is shown with on screen. A
 | Text block | A text chunk with an optional style | `Block` of kind `text` |
 | Embed | A referent shown in place in a document | `Block` of kind `embed` |
 | Text chunk | The unit that orders text edits | |
+| Moving a block | Putting a block at another place of its document or of another, along with what it holds | `Moving` |
 | Style | What says how a block or a line is shown: one of the system's, or a referent of the user's | `StyleRef`, `SystemStyle` |
 | Line style | The kind of one line, such as a list item or a quote | |
 | Piece | A run of text written by one commit, which never changes | |
@@ -154,9 +155,14 @@ What each term of this project means, and the text it is shown with on screen. A
 | Text mark | | An annotation as shown on the text | |
 | Edit status | | Whether the client's own edit is pending or rejected, shown in the text | |
 | Status-only | | Shown in the text only for a status, and not part of it | |
-| Block toolbars | ブロックの操作、直後に追加 | The toolbar above a block that holds the focus, on how it stands in its body, for adding before it or for restoring it from a diff, and the one below, for adding after it | `BlockToolbars` |
+| Block toolbars | ブロックの操作、直後に追加 | The toolbar above a block that holds the focus, on how it stands in its body, for adding before it, for moving it or for restoring it from a diff, and the one below, for adding after it | `BlockToolbars` |
 | Section toolbars | セクションの操作、直後に追加 | The block toolbars of a section, which holds the focus while anything in it does | `BlockToolbars` |
 | Rail | | The vertical line on the left of a section, or of a block that a diff shows as added or removed | `Rail` |
+| Grip | | What an item is dragged by: of a section its rail, of a text what shows on the left of it under the pointer | `Grip` |
+| Slot | | What opens at the place where the dragged item would go | `Slot` |
+| Ghost | | What follows the pointer in place of the dragged item | `Ghost` |
+| Sortable | | Lists of items that are put in another order, or in another of the lists, by dragging them | `createSortable` |
+| Picked-up block | 移動先を選ぶ | A block that is to be moved to the place chosen next | `picked` |
 | Bubble menu | 選択範囲の操作 | The toolbar over a selection | |
 | Focus tree | | Which part of the page holds the focus, where a popover belongs to the part that opens it | `createFocusTree` |
 | Roving focus | | A group of controls that is one stop of Tab, in which the arrow keys choose the active one | `RovingFocus` |

@@ -28,6 +28,7 @@ This document tells what the product has to do and what is still open. How it do
 | Annotate with a new topic | The same start, then register a new topic labeled with the span |
 | Add a comment | The same start, then write a comment |
 | Write a memo | Add a memo to the notebook and write its text, annotated like any other, with sections in it |
+| Move a block | Drag a text by the grip on its left, or a section by its rail, to any place in the memo, in and out of sections. Or use the buttons on it, which take it one step up, down, in or out, or to where another button is pressed then, or cut it and paste it after another |
 | Remove an annotation | Hover the span and remove it, or remove a mention of a referent in its details. What it refers to stays |
 | Undo and redo | Ctrl+Z takes back what was done last in the memo, or in the details, that holds the focus, and Ctrl+Shift+Z or Ctrl+Y does it again, also after the page is loaded again. Each has a button too. Press on to go further, see what would change, and apply it all with Enter. What others did meanwhile stays |
 | Take back a removal | Choose an entry of the history, see what it removed, and restore a text, a block, a section or an annotation of it |
