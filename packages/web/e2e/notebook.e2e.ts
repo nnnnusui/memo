@@ -960,6 +960,34 @@ test("an empty text that ends a nested section stays in it on Ctrl+Enter, and th
   await expectText(outer.getByTestId("editable-text").last(), /^外の続き$/);
 });
 
+test("the line of where Ctrl+Enter adds a text starts at the rail of the section it goes into", async ({ page }) => {
+  const n = notebook(page);
+  const line = page.getByTestId("insertion-line");
+  const sections = n.memo.getByTestId("embed-block");
+  await n.title.click();
+  for (const [index, name] of ["外", "内"].entries()) {
+    await addAfterOf(page).getByRole("button", { name: "直後にセクションを追加" }).click();
+    await expect(sections).toHaveCount(index + 1);
+    await expect(sections.last().getByTestId("editable-text")).toBeFocused();
+    await page.keyboard.type(name);
+    await expect(sections.last()).toContainText(name);
+  }
+  const railOf = (index: number) => sections.nth(index).locator("> [data-testid=rail]");
+  const startOf = async (part: ReturnType<Page["locator"]>) => (await part.boundingBox())!.x;
+  const expectFrom = async (start: ReturnType<Page["locator"]>) => {
+    await page.keyboard.down("Control");
+    await expect(line).toBeVisible();
+    expect(Math.abs(await startOf(line) - await startOf(start))).toBeLessThan(1);
+    await page.keyboard.up("Control");
+    await expect(line).toHaveCount(0);
+  };
+  await expectFrom(railOf(1));
+  await railOf(1).click();
+  await expectFrom(railOf(0));
+  await railOf(0).click();
+  await expectFrom(n.title);
+});
+
 test("Ctrl+Enter adds nothing after an empty text, nor after the section that has only it, also from its toolbar", async ({ page }) => {
   const n = notebook(page);
   const blocks = n.memo.getByTestId("text-block");
