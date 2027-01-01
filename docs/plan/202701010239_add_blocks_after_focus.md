@@ -25,7 +25,7 @@ The gist was made with the user; the looks are to be judged once it runs.
 
 ## Steps
 
-1. [ ] The bar after the block in focus, in place of the buttons that end each section and of most that add before.
+1. [x] The bar after the block in focus, in place of the buttons that end each section and of most that add before.
 2. [ ] Ctrl+Enter, and making an empty text a section.
 3. [ ] The architecture and the glossary.
 
@@ -33,10 +33,10 @@ The gist was made with the user; the looks are to be judged once it runs.
 
 | ID | Procedure | Expected | Result |
 | --- | --- | --- | --- |
-| T1 | Ask the focus tree whether the focus is at a section, from the section, its toolbar, and a text in it | Only from the first two | |
-| T2 | In the browser, focus a text that another block follows | One bar at its lower end, and no block moves | |
-| T3 | In the browser, focus a text in nested sections, then press the rail of each | One bar at a time, of the text and then of each section, which adds after it | |
-| T4 | In the browser, press Tab from a text, then the arrow keys and Enter | The bar is the next stop, and the block added has the focus | |
+| T1 | Ask the focus tree whether the focus is at a section, from the section, its toolbar, and a text in it | Only from the first two | Pass (step 1, `createFocusTree.spec.ts`) |
+| T2 | In the browser, focus a text that another block follows | One bar at its lower end, and no block moves | Pass (step 1, `notebook.e2e.ts`) |
+| T3 | In the browser, focus a text in nested sections, then press the rail of each | One bar at a time, of the text and then of each section, which adds after it | Pass (step 1, `notebook.e2e.ts`) |
+| T4 | In the browser, press Tab from a text, then the arrow keys and Enter | The bar is the next stop, and the block added has the focus | Pass (step 1, `notebook.e2e.ts`) |
 | T5 | In the browser, press Ctrl+Enter in a text, in its toolbar, and at a section | A text is added right after each, and has the focus | |
 | T6 | In the browser, make an empty text a section | A section is in its place, and its text has the focus | |
 | T7 | In the browser, press Ctrl+Enter in the empty last text of a nested section, until it is out | It goes out one section at a time | |

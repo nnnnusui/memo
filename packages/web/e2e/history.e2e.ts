@@ -56,7 +56,8 @@ test("the open history of a memo and of its section shows each edit, without ano
   await toggleHistoryOf(page, section);
   await expect(history.entries).toHaveCount(2);
   await expect(history.list.locator("[data-section]")).toHaveText([/テキスト 1 か所/]);
-  await section.getByRole("button", { name: "テキストを追加" }).first().click();
+  await section.getByTestId("editable-text").first().click();
+  await section.getByRole("button", { name: "直後にテキストを追加" }).click();
   await write(page, section.getByTestId("editable-text").nth(1), "パン");
   await expect(history.list.locator("[data-section]")).toHaveText([/テキスト 2 か所/]);
 

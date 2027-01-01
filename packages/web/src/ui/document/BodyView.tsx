@@ -23,7 +23,9 @@ import { StyleRef } from "@/core/domain/model/Vocabulary";
 import { HistoryToggle } from "../history/HistoryList";
 import { IconButton } from "../IconButton";
 import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
+import { useFocusScope, useFocusTree } from "../focus";
 import { RovingFocus } from "../rovingFocus";
+import { StyleBlockBar } from "../style/StyleBlockBar";
 import { StyleBlockRow } from "../style/StyleBlockRow";
 import { StyleFocusedGroup } from "../style/StyleFocusedGroup";
 import { StyleRailed } from "../style/StyleRailed";
@@ -34,9 +36,9 @@ type BlockProps = {
   session: ClientSession;
   document: DocumentId;
   block: Block;
-  /** `null` for the first block. */
-  previous: BlockId | null;
   first: boolean;
+  /** Whether the buttons that end the body are right below it. */
+  atEnd: boolean;
   depth: number;
   ancestors: readonly ReferentId[];
   operation: Operation;
@@ -88,7 +90,8 @@ const addBlock = (focus: FocusRequest, operation: Operation, document: DocumentI
   },
 });
 
-const AddBefore = (p: { document: DocumentId; previous: BlockId | null; operation: Operation }) => {
+/** `side` goes before the name of each button, such as 直後に. */
+const AddButtons = (p: { document: DocumentId; previous: BlockId | null; operation: Operation; side?: string }) => {
   const focus = useFocusRequest();
   const add = () => addBlock(focus, p.operation, p.document, p.previous);
   return (
@@ -96,43 +99,48 @@ const AddBefore = (p: { document: DocumentId; previous: BlockId | null; operatio
       <RovingFocus.Item as={[StyleIconButton, IconButton, ButtonMutation]}
         value="addText"
         icon={addTextIcon}
-        label="直前にテキストを追加"
+        label={`${p.side ?? ""}テキストを追加`}
         onApply={() => add().text()}
       />
       <RovingFocus.Item as={[StyleIconButton, IconButton, ButtonMutation]}
         value="addSection"
         icon={addSectionIcon}
-        label="直前にセクションを追加"
+        label={`${p.side ?? ""}セクションを追加`}
         onApply={() => add().section()}
       />
     </>
   );
 };
 
-const AddAtEnd = (p: { document: DocumentId; last: BlockId | null; operation: Operation }) => {
-  const focus = useFocusRequest();
-  const add = () => addBlock(focus, p.operation, p.document, p.last);
+/** In a `BlockToolbar`, whose block has to be `relative`. Takes no room, so that the body is laid out as while it is read. */
+const AddAfterBar = (p: { document: DocumentId; block: BlockId; operation: Operation }) => {
+  const tree = useFocusTree();
+  const scope = useFocusScope();
+  const shown = () => scope !== null && (scope.kind === "container" ? tree.at(scope) : tree.within(scope));
   return (
-    <RovingFocus class="justify-self-start col-start-2 rounded flex gap-1"
-      as={StyleFocusedGroup}
-      role="toolbar"
-      aria-label="末尾に追加"
-    >
-      <RovingFocus.Item as={[StyleIconButton, IconButton, ButtonMutation]}
-        value="addText"
-        icon={addTextIcon}
-        label="テキストを追加"
-        onApply={() => add().text()}
-      />
-      <RovingFocus.Item as={[StyleIconButton, IconButton, ButtonMutation]}
-        value="addSection"
-        icon={addSectionIcon}
-        label="セクションを追加"
-        onApply={() => add().section()}
-      />
-    </RovingFocus>
+    <Show when={shown()}>
+      <RovingFocus class="col-start-2 absolute top-full right-0 z-10"
+        as={[StyleBlockBar, StyleFocusedGroup]}
+        role="toolbar"
+        aria-label="直後に追加"
+        // Pressing a button keeps the focus and the caret in the block until the one added takes them.
+        onMouseDown={(event: MouseEvent) => event.preventDefault()}
+      >
+        <AddButtons document={p.document} previous={p.block} operation={p.operation} side="直後に" />
+      </RovingFocus>
+    </Show>
   );
 };
+
+const AddAtEnd = (p: { document: DocumentId; last: BlockId | null; operation: Operation }) => (
+  <RovingFocus class="justify-self-start col-start-2 rounded flex gap-1"
+    as={StyleFocusedGroup}
+    role="toolbar"
+    aria-label="末尾に追加"
+  >
+    <AddButtons document={p.document} previous={p.last} operation={p.operation} />
+  </RovingFocus>
+);
 
 /** What a comparison tells of a block of the present. */
 const useCompared = (props: Pick<BlockProps, "document" | "block">) => {
@@ -167,8 +175,7 @@ const focusPreviousText = (from: Element) => {
 };
 
 /**
- * No block is added before a heading, as nothing comes before it. Backspace, pressed and not held, in an empty block
- * removes it and moves the focus to the end of the text before it.
+ * Backspace, pressed and not held, in an empty block removes it and moves the focus to the end of the text before it.
  */
 function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }> }) {
   const readOnly = useReadOnly();
@@ -192,25 +199,23 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
   return (
     <BlockToolbar as={StyleTextBlock}
       data-level-key={compared.level()}
-      enabled={!readOnly()}
+      enabled={!readOnly() && (props.first || heading())}
       data-block-style={props.block.style && StyleRef.key(props.block.style)}
       data-heading={heading() ? "" : undefined}
       data-depth={headingDepth(props.depth)}
       data-testid="text-block"
       actions={(
         <>
-          <Show when={props.first || heading()}>
-            <RovingFocus.Item as={[StyleIconButton, IconButton, ButtonMutation]}
-              value="heading"
-              icon={headingIcon}
-              label="見出し"
-              aria-pressed={heading() ? "true" : "false"}
-              onApply={() =>
-                props.operation.send([Annotate.styleBlock(props.document, props.block.id, heading() ? null : StyleRef.system("heading"))])}
-            />
-          </Show>
-          <Show when={!heading()}>
-            <AddBefore document={props.document} previous={props.previous} operation={props.operation} />
+          <RovingFocus.Item as={[StyleIconButton, IconButton, ButtonMutation]}
+            value="heading"
+            icon={headingIcon}
+            label="見出し"
+            aria-pressed={heading() ? "true" : "false"}
+            onApply={() =>
+              props.operation.send([Annotate.styleBlock(props.document, props.block.id, heading() ? null : StyleRef.system("heading"))])}
+          />
+          <Show when={props.first && !heading()}>
+            <AddButtons document={props.document} previous={null} operation={props.operation} side="直前に" />
           </Show>
         </>
       )}
@@ -229,6 +234,9 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
           />
         </div>
       </Railed>
+      <Show when={!readOnly() && !props.atEnd}>
+        <AddAfterBar document={props.document} block={props.block.id} operation={props.operation} />
+      </Show>
     </BlockToolbar>
   );
 }
@@ -246,7 +254,9 @@ const EmbedActions = (props: BlockProps & { history: boolean; onHistory: () => v
           label="セクションを外す"
           onApply={() => props.operation.send([Annotate.removeBlock(props.document, props.block.id)])}
         />
-        <AddBefore document={props.document} previous={props.previous} operation={props.operation} />
+        <Show when={props.first}>
+          <AddButtons document={props.document} previous={null} operation={props.operation} side="直前に" />
+        </Show>
       </Show>
     </>
   );
@@ -257,6 +267,7 @@ const EmbedActions = (props: BlockProps & { history: boolean; onHistory: () => v
  * embeds stops at its first repeat.
  */
 function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" }> }) {
+  const readOnly = useReadOnly();
   const history = useHistoryScope();
   const compared = useCompared(props);
   const cycle = () => props.ancestors.includes(props.block.referent);
@@ -302,6 +313,9 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
           </Switch>
         </StyleBlockRow>
       </Railed>
+      <Show when={!readOnly() && !props.atEnd}>
+        <AddAfterBar document={props.document} block={props.block.id} operation={props.operation} />
+      </Show>
     </BlockToolbar>
   );
 }
@@ -356,11 +370,14 @@ export function BodyView(props: BodyProps) {
   });
   const ancestors = createMemo(() => [...props.ancestors, props.referent]);
   const last = () => blocks().at(-1)?.id ?? null;
+  const outermost = () => props.ancestors.length === 0;
+  // Without a block nothing can have the focus, which the bar that adds after one needs.
+  const ends = () => !readOnly() && (outermost() || blocks().length === 0);
 
   return (
     <ProvideFocusRequest>
-      <BodyGrid nested={props.ancestors.length > 0}
-        {...{ [bodyRootAttribute]: props.ancestors.length === 0 ? "" : undefined }}
+      <BodyGrid nested={!outermost()}
+        {...{ [bodyRootAttribute]: outermost() ? "" : undefined }}
       >
         <ReadFailureNote class="col-start-2"
           session={props.session}
@@ -379,8 +396,8 @@ export function BodyView(props: BodyProps) {
                       <TextBlock session={props.session}
                         document={document()}
                         block={text()}
-                        previous={blocks()[index() - 1]?.id ?? null}
                         first={index() === 0}
+                        atEnd={outermost() && block().id === last()}
                         depth={props.depth}
                         ancestors={ancestors()}
                         operation={operation}
@@ -393,8 +410,8 @@ export function BodyView(props: BodyProps) {
                       <EmbedBlock session={props.session}
                         document={document()}
                         block={embed()}
-                        previous={blocks()[index() - 1]?.id ?? null}
                         first={index() === 0}
+                        atEnd={outermost() && block().id === last()}
                         depth={props.depth}
                         ancestors={ancestors()}
                         operation={operation}
@@ -407,7 +424,7 @@ export function BodyView(props: BodyProps) {
             </Show>
           )}
         </For>
-        <Show when={readOnly() ? undefined : details.document()}>
+        <Show when={ends() ? details.document() : undefined}>
           {(document) => (
             <AddAtEnd document={document()} last={last()} operation={operation} />
           )}
