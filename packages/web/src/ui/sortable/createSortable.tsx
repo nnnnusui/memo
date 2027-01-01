@@ -92,7 +92,7 @@ export const createSortable = <Of, Id extends string = string>() => {
             setElement(() => own);
             p.ref?.(own);
           }}
-          data-dragging={session.dragged()?.item === item ? "" : undefined}
+          data-dragging={session.dragged() === item ? "" : undefined}
         />
       </ItemContext>
     );
@@ -119,7 +119,7 @@ export const createSortable = <Of, Id extends string = string>() => {
         as={p.as ?? "div"}
         ref={(own: HTMLElement) => setElement(() => own)}
         class={cn("touch-none select-none cursor-grab data-[dragging]:cursor-grabbing", p.class)}
-        data-dragging={session.dragged()?.item === item ? "" : undefined}
+        data-dragging={session.dragged() === item ? "" : undefined}
       />
     );
   };
@@ -130,7 +130,7 @@ export const createSortable = <Of, Id extends string = string>() => {
     const session = useSession();
     const list = useContext(ListContext);
     const shown = () => {
-      const place = session.dragged()?.place;
+      const place = session.target();
       return place !== undefined && place.list === list && place.after === p.after;
     };
     return <Show when={shown()}><Polymorphic {...wrappedProps} as={p.as ?? "div"} /></Show>;
@@ -140,11 +140,11 @@ export const createSortable = <Of, Id extends string = string>() => {
   const Ghost = (p: { class?: string; children: (item: Sorted<Of, Id>) => JSX.Element }) => {
     const session = useSession();
     return (
-      <Show when={session.dragged()?.item}>
+      <Show when={session.dragged()}>
         {(item) => (
           <Portal>
             <div class={cn("pointer-events-none fixed top-0 left-0 z-50", p.class)}
-              style={{ translate: `${(session.dragged()?.point.x ?? 0) + 12}px ${(session.dragged()?.point.y ?? 0) + 12}px` }}
+              style={{ translate: `${session.pointer().x + 12}px ${session.pointer().y + 12}px` }}
               aria-hidden="true"
               data-testid="sortable-ghost"
             >
@@ -160,7 +160,7 @@ export const createSortable = <Of, Id extends string = string>() => {
   const useDragged = (): (() => Sorted<Of, Id> | undefined) => {
     const session = useSession();
     return () => {
-      const item = session.dragged()?.item;
+      const item = session.dragged();
       return item && sortedOf(item);
     };
   };

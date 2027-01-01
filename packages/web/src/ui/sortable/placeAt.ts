@@ -9,7 +9,8 @@ export type SortablePlace<Of> = { list: SortableList<Of>; after: string | null }
 /** The item itself, and those around it. */
 const pathOf = <Of>(item: SortableItem<Of> | undefined): SortableItem<Of>[] => (item ? [item, ...pathOf(item.list.within)] : []);
 
-const isSame = <Of>(a: SortablePlace<Of>, b: SortablePlace<Of> | undefined) => a.list === b?.list && a.after === b.after;
+export const isSamePlace = <Of>(a: SortablePlace<Of> | undefined, b: SortablePlace<Of> | undefined): boolean =>
+  a?.list === b?.list && a?.after === b?.after;
 
 /** Whether `item` stays where it is at `place`. `items` are in the order of the page. */
 export const isOwnPlace = <Of>(items: readonly SortableItem<Of>[], item: SortableItem<Of>, place: SortablePlace<Of>): boolean => {
@@ -64,7 +65,7 @@ export const placeAt = <Of>(p: {
   const wanted = () => {
     if (before && p.y <= before.bottom) return 0;
     if (after && p.y >= after.top) return places.length - 1;
-    const current = places.findIndex((place) => isSame(place, p.current));
+    const current = places.findIndex((place) => isSamePlace(place, p.current));
     return current === -1 ? goesOn : current;
   };
   const index = wanted();

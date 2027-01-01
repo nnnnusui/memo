@@ -4,7 +4,7 @@ import { bindKeys } from "@/web/ui/keyGuide";
 
 import { scrollerOf, scrollToward } from "./autoScroll";
 import { bindPress, type Point } from "./bindPress";
-import { isOwnPlace, placeAt, type SortableItem, type SortablePlace } from "./placeAt";
+import { isOwnPlace, isSamePlace, placeAt, type SortableItem, type SortablePlace } from "./placeAt";
 
 export type SessionOptions<Of> = {
   /** Every place that is not its own when left out. */
@@ -14,8 +14,6 @@ export type SessionOptions<Of> = {
   levelAt?: ((point: Point) => number | undefined) | undefined;
 };
 
-type Dragged<Of> = { item: SortableItem<Of>; point: Point; place: SortablePlace<Of> | undefined };
-
 /** Of the items below one root, one of which is dragged at a time. */
 export const createSession = <Of>(options: SessionOptions<Of>) => {
   const elements = new Map<SortableItem<Of>, HTMLElement>();
@@ -23,8 +21,10 @@ export const createSession = <Of>(options: SessionOptions<Of>) => {
   let items: readonly SortableItem<Of>[] = [];
   let cancelDrag: (() => void) | undefined;
   let draggedNow: SortableItem<Of> | undefined;
-  /** `place` is another than its own. */
-  const [dragged, setDragged] = createSignal<Dragged<Of> | undefined>(undefined, { ownedWrite: true });
+  // Apart, as every item follows the first two, and the last changes with each move of the pointer.
+  const [dragged, setDragged] = createSignal<SortableItem<Of> | undefined>(undefined, { ownedWrite: true });
+  const [target, setTarget] = createSignal<SortablePlace<Of> | undefined>(undefined, { ownedWrite: true, equals: isSamePlace });
+  const [pointer, setPointer] = createSignal<Point>({ x: 0, y: 0 }, { ownedWrite: true });
 
   const sorted = () => [...elements]
     .sort(([, a], [, b]) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
@@ -49,7 +49,10 @@ export const createSession = <Of>(options: SessionOptions<Of>) => {
         current: place,
         allows: (to) => options.canPlace?.(item, to) ?? true,
       });
-      setDragged(() => ({ item, point: at, place: place && !isOwnPlace(items, item, place) ? place : undefined }));
+      const other = place && !isOwnPlace(items, item, place) ? place : undefined;
+      setDragged(() => item);
+      setTarget(() => other);
+      setPointer(() => at);
     };
     const onFrame = () => {
       if (point) {
@@ -66,6 +69,7 @@ export const createSession = <Of>(options: SessionOptions<Of>) => {
       cancelDrag = undefined;
       draggedNow = undefined;
       setDragged(undefined);
+      setTarget(undefined);
     };
     const cancel = () => {
       release();
@@ -92,6 +96,9 @@ export const createSession = <Of>(options: SessionOptions<Of>) => {
 
   return {
     dragged,
+    /** Where it would go, which is another place than its own. */
+    target,
+    pointer,
     /** Returns the release, which cancels the drag of the item. */
     register: (item: SortableItem<Of>, element: HTMLElement) => {
       elements.set(item, element);
