@@ -12,7 +12,7 @@ import { Referents, type Views } from "@/web/notes/Referents";
 import type { Direction, UndoOperation, UndoPlan } from "@/web/notes/UndoPlan";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
-import { compare, hasInterim, railOf } from "../diff/BodyDiff";
+import { absenceOf, compare, hasInterim, noBody, railOf } from "../diff/BodyDiff";
 import { DiffRows, diffBlockAttribute } from "../diff/DiffRows";
 import { repeatedSection } from "../document/BodyLayout";
 import { BodyGrid, Railed } from "../document/Rails";
@@ -53,6 +53,8 @@ const bodyOf = (views: Views, document: DocumentId, links: readonly string[]): P
 };
 
 type PlannedProps = { session: ClientSession; referent: ReferentId; plan: UndoPlan; depth: number; ancestors: readonly ReferentId[];
+  /** When the section that it is the body of is not in the one around it. */
+  absent?: ReturnType<typeof absenceOf> | undefined;
   /** Told of a body with an interim change in it. Returns the release. */
   onInterim: () => () => void;
 };
@@ -83,7 +85,13 @@ const PlannedBlocks = (props: PlannedProps) => {
   };
   /** As the plan was opened, or as soon as all of it was known after that. */
   const since = createMemo((held: PastBody | undefined) => held ?? (known() ? present() : undefined));
-  const compared = createMemo(() => compare(bodyOf(props.plan.views, document(), links()), present(), since()));
+  const compared = createMemo(() => {
+    const { absent } = props;
+    const after = absent?.after ? noBody : bodyOf(props.plan.views, document(), links());
+    // Gone by an interim change, it still shows, as it was.
+    if (absent?.before && absent.after) return compare(after, noBody, since() ?? present());
+    return compare(after, absent?.before ? noBody : present(), absent?.since ? noBody : since());
+  });
   createEffect(() => compared().rows.some(hasInterim), (interim) => (interim ? props.onInterim() : undefined));
   const ancestors = () => [...props.ancestors, props.referent];
   return (
@@ -104,7 +112,7 @@ const PlannedBlocks = (props: PlannedProps) => {
                 <Show when={!ancestors().includes(embed().referent)}
                   fallback={<p class="col-start-2 text-sm text-dim">{repeatedSection}</p>}
                 >
-                  <PlannedBlocks {...props} referent={embed().referent} depth={props.depth + 1} ancestors={ancestors()} />
+                  <PlannedBlocks {...props} absent={absenceOf(row())} referent={embed().referent} depth={props.depth + 1} ancestors={ancestors()} />
                 </Show>
               </StyleBlockRow>
             </Railed>

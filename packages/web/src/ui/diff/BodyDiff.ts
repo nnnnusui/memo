@@ -68,6 +68,16 @@ const sameLineStyles = (a: TextChunkState, b: TextChunkState): boolean => {
   return listOf(a) === listOf(b);
 };
 
+/** That of a section where it is not in the body around it, by which all in it is told to come or go with it. */
+export const noBody: PastBody = { blocks: [], chunks: {}, pieces: {}, links: [] };
+
+/** At which of the times that `compare` is given the section of `row` is not in the body. */
+export const absenceOf = ({ change, interim }: Row) => ({
+  after: change === "removed",
+  before: change === "added" || interim === "removed",
+  since: interim === "added" || (change === "added" && interim === undefined),
+});
+
 /** Without `before`, no change is told, and without `since`, no interim one. */
 export const compare = (after: PastBody, before: PastBody | undefined, since?: PastBody) => {
   const present = (before ?? after).blocks;
@@ -86,6 +96,11 @@ type Present = {
   textOf: (chunk: TextChunkId) => TextChunkState | undefined;
   pieceText: (piece: PieceId) => string | undefined;
 };
+
+/** As `noBody`, for a comparison. */
+export const noPresent = (session: ClientSession): Present => ({
+  blocks: [], linkOf: () => null, textOf: () => undefined, pieceText: session.pieceText,
+});
 
 /** `undefined` while the document is not known. */
 export const presentOf = (session: ClientSession, document: DocumentId): Present | undefined => {

@@ -9,7 +9,7 @@ import type { RequestStatus } from "@/web/sync/HistoryFeed";
 import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 
 import { Button } from "../Button";
-import { compare, compareWithPresent, presentOf, type Row } from "../diff/BodyDiff";
+import { compare, compareWithPresent, noBody, noPresent, presentOf, type Row } from "../diff/BodyDiff";
 import { DiffRows, PastBlock } from "../diff/DiffRows";
 import { repeatedSection } from "../document/BodyLayout";
 import { BodyGrid } from "../document/Rails";
@@ -29,6 +29,8 @@ type PastProps = {
   entry: ChosenEntry;
   depth: number;
   ancestors: readonly ReferentId[];
+  /** How the section that it is the body of changed as a whole, which marks all in it. */
+  whole?: "added" | "removed" | undefined;
   onOpen: (referent: ReferentId) => void;
 };
 
@@ -62,7 +64,7 @@ const PastSection = (props: PastProps & { row: Row; operation: Operation; parent
                 aria-expanded="true"
                 onApply={toggle}
               />
-              <PastBodyView {...props} depth={props.depth + 1} />
+              <PastBodyView {...props} depth={props.depth + 1} whole={((change) => (change === "kept" ? undefined : change))(props.row.change)} />
             </StyleBlockRow>
           </Match>
           <Match when={true}>
@@ -120,8 +122,12 @@ export const PastBodyView = (props: PastProps) => {
   createEffect(request, (wanted) => void load(wanted));
   const compared = createMemo(() => {
     const { after, before } = read();
-    if (!after || !comparison) return after && compare(after, before);
-    const present = presentOf(props.session, Details.of(props.referent));
+    if (!after) return undefined;
+    if (!comparison) {
+      if (props.whole === undefined) return compare(after, before);
+      return props.whole === "added" ? compare(after, noBody) : compare(noBody, after);
+    }
+    const present = props.whole === "removed" ? noPresent(props.session) : presentOf(props.session, Details.of(props.referent));
     return present ? compareWithPresent(after, present, history.marked()) : compare(after, undefined);
   });
   const shown = createMemo(() => read().after);

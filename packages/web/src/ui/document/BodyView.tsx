@@ -1,4 +1,4 @@
-import { createMemo, For, Match, onSettled, Show, Switch, untrack } from "solid-js";
+import { createContext, createMemo, For, Match, onSettled, Show, Switch, untrack, useContext } from "solid-js";
 
 import type { Block, DocumentState } from "@/core/domain/model/Document";
 import { Details, type BlockId, type DocumentId, type ReferentId } from "@/core/domain/id";
@@ -15,6 +15,7 @@ import { ReadFailureNote } from "../ReadFailure";
 import { useAggregate, useDetails } from "../subscription";
 import { TextChunkView } from "../TextChunkView";
 import { useComparison } from "../history/Comparison";
+import { noBody } from "../diff/BodyDiff";
 import { useHistoryScope } from "../history/HistoryScope";
 import { PastBodyView } from "../history/PastBodyView";
 import { blockLevelKey } from "../levelColumns";
@@ -108,11 +109,18 @@ const onceKey = (p: Pick<KeyBinding, "trigger" | "guide" | "blocks"> & { run: ()
   },
 });
 
+/** Whether a section around was added as a whole since the past of a comparison, which marks all in it. */
+const AddedContext = createContext<() => boolean>(() => false);
+
 /** What a comparison tells of a block of the present. */
 const useCompared = (props: Pick<BlockProps, "document" | "block">) => {
   const comparison = useComparison();
   const history = useHistoryScope();
-  const since = () => (comparison?.side === "present" && history.marked() ? comparison.pastOf(props.document) : undefined);
+  const added = useContext(AddedContext);
+  const since = () => {
+    if (comparison?.side !== "present" || !history.marked()) return undefined;
+    return added() ? noBody : comparison.pastOf(props.document);
+  };
   return {
     leveled: comparison !== null,
     /** The body that it is compared with, while the differences are marked. */
@@ -342,13 +350,15 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
               <p class="col-start-2 text-sm text-dim">削除されたセクション</p>
             </Match>
             <Match when={state()}>
-              <BodyInHistory session={props.session}
-                referent={props.block.referent}
-                depth={props.depth + 1}
-                ancestors={props.ancestors}
-                section={atOf(props)}
-                onOpen={props.onOpen}
-              />
+              <AddedContext value={() => compared.change() === "added"}>
+                <BodyInHistory session={props.session}
+                  referent={props.block.referent}
+                  depth={props.depth + 1}
+                  ancestors={props.ancestors}
+                  section={atOf(props)}
+                  onOpen={props.onOpen}
+                />
+              </AddedContext>
             </Match>
             <Match when={true}>
               <div class="col-start-2 flex flex-col gap-1">

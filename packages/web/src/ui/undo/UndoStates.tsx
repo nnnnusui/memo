@@ -59,20 +59,22 @@ const otherWrites = async (scene: Scene) => {
 const otherRemoves = (scene: Scene, document: DocumentId, block: BlockId) =>
   other(scene, [{ kind: "document", id: document }], () => [Annotate.removeBlock(document, block)]);
 
+const inSection = ["セクションの最初の段落。", "セクションの次の段落。"] as const;
+
 /** With two texts in it, each an operation of its own after that of the section. */
 const addSection = async ({ memo: { mine, document }, done, undo }: Scene) => {
   const added = Annotate.newSection(document, done.added);
   const own = Details.of(added.section);
-  undo.flows.submitFlow([...added.steps, writing(added.chunk, "セクションの最初の段落。")]);
+  undo.flows.submitFlow([...added.steps, writing(added.chunk, inSection[0])]);
   await until(() => blocksIn(mine, own).length > 0);
   const second = Annotate.newTextBlock(own, blocksIn(mine, own)[0]!.id);
-  undo.flows.submitFlow([...second.steps, writing(second.chunk, "セクションの次の段落。")]);
+  undo.flows.submitFlow([...second.steps, writing(second.chunk, inSection[1])]);
   return { ...added, document: own, second: second.block };
 };
 
-type State = { name: string; told: string | RegExp; arrange: (scene: Scene) => Promise<void> };
+type State = { name: string; told: string | RegExp; marked?: readonly string[]; arrange: (scene: Scene) => Promise<void> };
 
-/** `told` is what the bar has once the state is reached. */
+/** `told` is what the bar has once the state is reached, and `marked` are texts that are then marked whole. */
 export const states: readonly State[] = [
   { name: "undo を 1 件", told: "1 件の操作を取り消す", arrange: (scene) => open(scene, "back", 1) },
   { name: "undo を続けて 3 件", told: "3 件の操作を取り消す", arrange: (scene) => open(scene, "back", 3) },
@@ -109,14 +111,14 @@ export const states: readonly State[] = [
     },
   },
   {
-    name: "セクションの追加を取り消す", told: "2 件の操作を取り消す",
+    name: "セクションの追加を取り消す", told: "2 件の操作を取り消す", marked: inSection,
     arrange: async (scene) => {
       await addSection(scene);
       await open(scene, "back", 2);
     },
   },
   {
-    name: "セクションの削除を取り消す", told: "1 件の操作を取り消す",
+    name: "セクションの削除を取り消す", told: "1 件の操作を取り消す", marked: inSection,
     arrange: async (scene) => {
       const { embed } = await addSection(scene);
       scene.undo.flows.submitFlow([Annotate.removeBlock(scene.memo.document, embed)]);
@@ -133,6 +135,16 @@ export const states: readonly State[] = [
       await otherRemoves(scene, document, second);
       const added = Annotate.newTextBlock(document, null);
       await other(scene, [], () => [...added.steps, writing(added.chunk, "相手が足した段落。")]);
+    },
+  },
+  {
+    name: "確認中にセクションごと消された", told: "確認中に入ったほかの変更があります", marked: inSection,
+    arrange: async (scene) => {
+      const { embed } = await addSection(scene);
+      scene.undo.flows.submitFlow([writing(scene.done.sentence, "先頭に。")]);
+      await open(scene, "back", 1);
+      await until(() => scene.memo.mine.pendingCount() === 0);
+      await otherRemoves(scene, scene.memo.document, embed);
     },
   },
   {

@@ -79,10 +79,12 @@ export const Confirmed: StoryObj = {
 export const States: StoryObj = {
   render: () => <UndoStates />,
   play: async ({ canvas }) => {
-    for (const { name, told } of states) {
+    for (const { name, told, marked } of states) {
       const state = within(await canvas.findByRole("region", { name }, { timeout: 10_000 }));
       await waitFor(() => expect(state.getByRole("status")).toHaveTextContent(told), { timeout: 10_000 });
       await expect(state.queryByTestId("operation-rejected")).toBeNull();
+      await waitFor(() => expect([...state.getByRole("region", { name: "適用前の確認" }).querySelectorAll("ins, del")].map(({ textContent }) => textContent)).toEqual(
+        expect.arrayContaining([...(marked ?? [])])));
     }
   },
 };
