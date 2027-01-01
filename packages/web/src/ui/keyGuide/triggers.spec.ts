@@ -19,9 +19,21 @@ describe("matches", () => {
     expect(matches("Ctrl+.", event("."))).toBe(false);
   });
 
+  it("tells Ctrl+Enter from Enter, and from one with Shift held too", () => {
+    expect(matches("Ctrl+Enter", event("Enter", { ctrlKey: true }))).toBe(true);
+    expect(matches("Ctrl+Enter", event("Enter"))).toBe(false);
+    expect(matches("Ctrl+Enter", event("Enter", { ctrlKey: true, shiftKey: true }))).toBe(false);
+    expect(matches("Enter", event("Enter", { ctrlKey: true }))).toBe(false);
+  });
+
   it("takes any of the keys that do the same", () => {
     expect(["Enter", " "].map((key) => matches("Enter/Space", event(key)))).toEqual([true, true]);
     expect(["ArrowLeft", "ArrowUp"].map((key) => matches("←→", event(key)))).toEqual([true, false]);
+  });
+
+  it("takes the up and down keys also while Ctrl is still held from Ctrl+.", () => {
+    expect(matches("↑↓", event("ArrowDown", { ctrlKey: true }))).toBe(true);
+    expect(matches("←→", event("ArrowRight", { ctrlKey: true }))).toBe(false);
   });
 
   it("takes no key for what only the browser acts on", () => {

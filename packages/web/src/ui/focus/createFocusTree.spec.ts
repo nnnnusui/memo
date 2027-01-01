@@ -44,6 +44,15 @@ describe("createFocusTree", () => {
     expect(held()).toEqual([false, false]);
   });
 
+  it("tells a section that has the focus itself, or in its toolbar, from one with the focus in a block of it", () => {
+    const { tree, section, sectionPart, sectionToolbar, blockToolbar, text, moveTo } = setup();
+    const atSection = [sectionPart, sectionToolbar, text, blockToolbar, null].map((to) => {
+      moveTo(to);
+      return tree.at(section);
+    });
+    expect(atSection).toEqual([true, true, false, false, false]);
+  });
+
   it("does not have a region hold the focus of a popover of another", () => {
     const { tree, block, menu, moveTo } = setup();
     const other = scope("region");
@@ -90,6 +99,15 @@ describe("createFocusTree", () => {
     }
     moveTo(sectionPart);
     expect(next()).toBe("section toolbar");
+  });
+
+  it("leads back the same way from a popover, and nowhere from outside them", () => {
+    const { tree, sectionPart, sectionToolbar, blockToolbar, menu, text, moveTo } = setup();
+    moveTo(text);
+    for (const [to, name] of [[text, undefined], [menu, undefined], [blockToolbar, "menu"], [sectionToolbar, "block toolbar"], [sectionPart, undefined]] as const) {
+      moveTo(to);
+      expect(tree.previousPopover(() => true)?.element.name).toBe(name);
+    }
   });
 
   it("tells what the innermost region with something to open offers, and nothing from a popover", () => {

@@ -40,3 +40,19 @@ export const annotate = async (page: Page, editor: Locator, text: string) => {
   await selectText(editor, text);
   await menuOf(page).getByRole("button", { name: "注釈を付ける" }).click();
 };
+
+/** The toolbars of the text or of the section in focus, without those of a section that is not the nearest. */
+export const toolbarsOf = (page: Page, of: "ブロック" | "セクション") => {
+  const group = page.locator(`[data-popover][aria-label=${of}の操作]:not([data-outer])`);
+  return { group, above: group.getByRole("toolbar", { name: `${of}の操作` }), below: group.getByRole("toolbar", { name: "直後に追加" }) };
+};
+
+/** After the last block of the outermost body in `within`. */
+export const addAtEnd = async (page: Page, within: Locator, what: "テキスト" | "セクション") => {
+  const last = within.locator("[data-body-root] > :is([data-testid=text-block], [data-testid=embed-block])").last();
+  const section = await last.getAttribute("data-testid") === "embed-block";
+  // A section is pressed at its rail, as pressing its text would focus the text.
+  if (section) await last.click({ position: { x: 3, y: 3 } });
+  else await last.getByTestId("editable-text").click();
+  await toolbarsOf(page, section ? "セクション" : "ブロック").below.getByRole("button", { name: `直後に${what}を追加` }).click();
+};

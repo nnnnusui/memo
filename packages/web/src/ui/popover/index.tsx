@@ -1,9 +1,10 @@
 import { Arrow } from "./Arrow";
 import { Content } from "./Content";
+import { Group, Placed } from "./Group";
 import { Root } from "./Root";
 
 export { usePopoverContext } from "./Root";
-export type { Placer, PopoverAnchor } from "./Content";
+export type { Placer, PopoverAnchor } from "./createPlacement";
 
 /**
  * The anchor need not be an element (`PopoverAnchor`), so that a menu can be placed next to a text selection.
@@ -15,5 +16,10 @@ export type { Placer, PopoverAnchor } from "./Content";
  *       The details.
  *     </Popover.Content>
  *   </Popover>
+ * @example
+ *   <Popover.Group anchor={anchor()} takeFocus={false}>
+ *     <Popover.Placed place={placeAboveStart}>Above it</Popover.Placed>
+ *     <Popover.Placed place={placeBelowStart}>Below it</Popover.Placed>
+ *   </Popover.Group>
  */
-export const Popover = Object.assign(Root, { Content, Arrow });
+export const Popover = Object.assign(Root, { Content, Arrow, Group, Placed });

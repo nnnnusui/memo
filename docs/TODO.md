@@ -17,6 +17,9 @@ Each has a plan and a pull request of its own. None is chosen yet.
 - Qualifiers on aliases (language, abbreviation, full name) and on relations, such as a period of validity, with a link as a link end.
 - Saving a relation map's choices as a view of its own.
 - The draft layer of the client: ephemeral sync of text being typed to other viewers. The web prototype commits a draft on idle, on blur and when the caret is moved; the final commit rules are open.
+- When a text just added is sent. Each step of it in or out of sections is a flow of its own now, so the history fills with sections made and given up. The idea is to keep where it is as a draft of the client, and to send it in one flow as the focus first leaves it. To decide with it:
+  - Whether the first characters send it too, as waiting for the focus to leave would keep a long text from being stored, and the arrow keys stop moving it by then anyway.
+  - Whether one left empty is sent or dropped.
 - Web UI beyond the prototype: tags, and moving text.
 - Documents: embedding an existing section elsewhere, moving blocks, and setting the kind of a line from the UI; editing across blocks, as recorded in the requirements' open questions.
 - Read models: backlinks, the tag hierarchy, search.

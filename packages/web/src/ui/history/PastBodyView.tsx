@@ -19,7 +19,7 @@ import { SameLines } from "@/web/text/SameLines";
 import { TextDiff, type RemovedText } from "@/web/text/TextDiff";
 import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 
-import { BlockToolbar } from "../document/BlockToolbar";
+import { BlockToolbars } from "../document/BlockToolbars";
 import { blockLevelKey } from "../levelColumns";
 import { headingDepth, repeatedSection } from "../document/BodyLayout";
 import type { PolymorphicAs } from "../render/Polymorphic";
@@ -195,7 +195,7 @@ const PastBlock = (props: ParentProps<{ part: PartProps; as: PolymorphicAs }> & 
   });
   const restorable = () => steps().length > 0;
   return (
-    <BlockToolbar {...omit(props, "part", "children")}
+    <BlockToolbars {...omit(props, "part", "children")}
       data-level-key={comparison ? blockLevelKey(props.part.row.block.id) : undefined}
       class={cn(
         "data-[restorable]:cursor-pointer",
@@ -205,7 +205,7 @@ const PastBlock = (props: ParentProps<{ part: PartProps; as: PolymorphicAs }> & 
       enabled={restorable()}
       focusable={restorable() ? "tab" : undefined}
       section={props.part.row.block.kind === "embed"}
-      actions={(
+      above={() => (
         <RestoreButton steps={steps()}
           operation={props.part.operation}
           label={props.part.row.block.kind === "embed" ? "セクションを元に戻す" : "ブロックを元に戻す"}
@@ -218,7 +218,7 @@ const PastBlock = (props: ParentProps<{ part: PartProps; as: PolymorphicAs }> & 
       >
         {props.children}
       </Railed>
-    </BlockToolbar>
+    </BlockToolbars>
   );
 };
 

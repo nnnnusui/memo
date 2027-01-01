@@ -3,7 +3,7 @@ import { For, onSettled } from "solid-js";
 import { expect, fireEvent, screen, waitFor } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 
-import { BlockToolbar } from "./document/BlockToolbar";
+import { BlockToolbars } from "./document/BlockToolbars";
 import { EditableText } from "./editable/EditableText";
 import { sampleShown } from "./editable/sampleShown";
 import { TextRuns } from "./editable/TextRuns";
@@ -48,13 +48,13 @@ const popovers: readonly { name: string; view: () => JSX.Element }[] = [
   {
     name: "差分で削除されたブロック",
     view: () => (
-      <BlockToolbar class="pl-2 border-l-2 border-accent outline-none"
+      <BlockToolbars class="pl-2 border-l-2 border-accent outline-none"
         enabled
         focusable="tab"
-        actions={<RestoreButton steps={[]} operation={noOperation} label="ブロックを元に戻す" />}
+        above={() => <RestoreButton steps={[]} operation={noOperation} label="ブロックを元に戻す" />}
       >
         <StyleTextBox as="p">{sentence}</StyleTextBox>
-      </BlockToolbar>
+      </BlockToolbars>
     ),
   },
   {
@@ -64,9 +64,9 @@ const popovers: readonly { name: string; view: () => JSX.Element }[] = [
   {
     name: "ブロックの構造",
     view: () => (
-      <BlockToolbar class="outline-none"
+      <BlockToolbars class="outline-none"
         enabled
-        actions={(
+        above={() => (
           <>
             <RovingFocus.Item as={[StyleIconButton, IconButton]}
               value="heading"
@@ -88,9 +88,17 @@ const popovers: readonly { name: string; view: () => JSX.Element }[] = [
             />
           </>
         )}
+        below={() => (
+          <RovingFocus.Item as={[StyleIconButton, IconButton]}
+            value="addText"
+            icon={addTextIcon}
+            label="直後にテキストを追加"
+            onApply={() => {}}
+          />
+        )}
       >
         <StyleTextBox as="p">{sentence}</StyleTextBox>
-      </BlockToolbar>
+      </BlockToolbars>
     ),
   },
   {
@@ -145,7 +153,7 @@ export const AllOpen: StoryObj = {
     range.selectNodeContents(text);
     document.getSelection()?.removeAllRanges();
     document.getSelection()?.addRange(range);
-    await waitFor(() => expect(screen.getAllByRole("toolbar")).toHaveLength(4));
+    await waitFor(() => expect(screen.getAllByRole("toolbar")).toHaveLength(5));
     await expect(screen.getAllByRole("tooltip")).toHaveLength(3);
   },
 };
@@ -155,12 +163,12 @@ export const NextKey: StoryObj = {
     <div class="p-12">
       <KeyGuideContext value={{ ctrlDown: () => true, ctrlHeld: () => true, atFocus: () => [], atPointer: () => [] }}>
       <Focused>
-        <BlockToolbar class="outline-none"
+        <BlockToolbars class="outline-none"
           enabled
-          actions={<RestoreButton steps={[]} operation={noOperation} label="ブロックを元に戻す" />}
+          above={() => <RestoreButton steps={[]} operation={noOperation} label="ブロックを元に戻す" />}
         >
           <StyleTextBox as="p">{sentence}</StyleTextBox>
-        </BlockToolbar>
+        </BlockToolbars>
       </Focused>
       </KeyGuideContext>
     </div>
