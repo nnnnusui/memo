@@ -183,6 +183,23 @@ describe("client sessions on a local server", () => {
     expect(a.rejections()).toHaveLength(1);
   });
 
+  it("tell of a rejected operation alone, and not of what took it back or did it again meanwhile", async () => {
+    const { server, chunk } = await setup();
+    const c = connectClient(server, Actor.user("C"), { latency: 10, grace: 0 });
+    const target = { kind: "textChunk", id: chunk };
+    const spans = [{ piece: PieceId.generate(), start: 0, end: 1 }];
+    const told: string[] = [];
+    c.onRejected(({ command }) => told.push(command.kind));
+    const write = c.submitFlow([{ target, kind: "writeText", payload: { piece: { id: spans[0]!.piece, text: "C" }, after: null } }]);
+    const undo = c.submitFlow([{ target, kind: "removeRange", payload: { spans } }], { reverts: write });
+    c.submitFlow([{ target, kind: "restoreRange", payload: { spans } }], { reverts: undo });
+    await settle(200);
+    expect(told).toEqual(["writeText"]);
+    expect([c.rejections().length, c.pendingCount()]).toEqual([1, 0]);
+    c.discard(c.rejections()[0]!.id);
+    expect(c.layers(target).every(({ source }) => source === undefined)).toBe(true);
+  });
+
   it("send a rejected command again once it is allowed, or discard it", async () => {
     const { server, workspace, chunk, a } = await setup();
     const c = connectClient(server, Actor.user("C"), { latency: 0, grace: 0 });

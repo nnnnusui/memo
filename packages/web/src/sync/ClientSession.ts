@@ -90,8 +90,11 @@ export type ClientSession = {
   subscribed: () => readonly string[];
   /** Returns the ID of the command. */
   submit: (target: Target, kind: string, payload: unknown) => string;
-  /** In order. Returns the ID of the flow. */
-  submitFlow: (steps: readonly FlowStep[]) => string;
+  /**
+   * In order. Returns the ID of the flow. `reverts` is the flow that it takes back: once a command of that one was
+   * rejected, a rejection of this one is told nowhere, as it only follows from it.
+   */
+  submitFlow: (steps: readonly FlowStep[], options?: { reverts?: string }) => string;
   /**
    * As `submitFlow`, but the flow is only predicted until `send`, or until anything else is submitted or held, which
    * sends it first.
@@ -176,6 +179,8 @@ export const connectClient = (
   // The accepted commands whose events have not arrived, by ID, with the revision of the last.
   const accepted = new Map<string, { stream: string; revision: number }>();
   let rejections: readonly Rejection[] = [];
+  // Those a command of which was ever rejected, also once it was discarded or sent again.
+  const rejectedFlows = new Set<string>();
   const listeners = new Set<(changed: ReadonlySet<Part>) => void>();
   const arrivalListeners = new Set<(arrival: Arrival) => void>();
   const rejectionListeners = new Set<(rejection: Rejection) => void>();
@@ -394,9 +399,16 @@ export const connectClient = (
           settledPending(stream);
           changedSoon();
         }
-        if (!result.ok) {
+        const { correlationId: flow, reverts } = next.command.metadata;
+        const follows = !result.ok && reverts !== undefined && rejectedFlows.has(reverts);
+        if (!result.ok && flow !== undefined) rejectedFlows.add(flow);
+        if (follows) {
+          setReplica(stream, Replica.confirm(replicas.get(stream) ?? Replica.empty, next.command.metadata.id));
+          settledPending(stream);
+          changedSoon();
+        }
+        if (!result.ok && !follows) {
           setReplica(stream, Replica.reject(replicas.get(stream) ?? Replica.empty, next.command.metadata.id));
-          const flow = next.command.metadata.correlationId;
           const rejection = { id: next.command.metadata.id, target: next.target, command: next.command, error: result.error };
           const recorded: Rejection = flow === undefined ? rejection : { ...rejection, flow };
           rejections = [...rejections, recorded];
@@ -481,8 +493,11 @@ export const connectClient = (
     return found.flow === undefined ? [found] : rejections.filter((rejection) => rejection.flow === found.flow);
   };
 
-  const predict = (target: Target, kind: string, payload: unknown, flow?: string): Outgoing => {
-    const command = Command.create(kind, payload, flow === undefined ? {} : { correlationId: flow });
+  const predict = (target: Target, kind: string, payload: unknown, flow?: string, reverts?: string): Outgoing => {
+    const command = Command.create(kind, payload, {
+      ...(flow === undefined ? {} : { correlationId: flow }),
+      ...(reverts === undefined ? {} : { reverts }),
+    });
     const stream = streamOf(target);
     if (kind === "writeText") {
       const { piece } = payload as { piece: Piece };
@@ -507,9 +522,9 @@ export const connectClient = (
     enqueue(commands);
   };
 
-  const submit = (target: Target, kind: string, payload: unknown, flow?: string) => {
+  const submit = (target: Target, kind: string, payload: unknown, flow?: string, reverts?: string) => {
     sendHeld();
-    const outgoing = predict(target, kind, payload, flow);
+    const outgoing = predict(target, kind, payload, flow, reverts);
     enqueue([outgoing]);
     return outgoing.command.metadata.id;
   };
@@ -608,9 +623,9 @@ export const connectClient = (
     },
     subscribed: () => [...subscribed],
     submit: (target, kind, payload) => submit(target, kind, payload),
-    submitFlow: (steps) => {
+    submitFlow: (steps, { reverts } = {}) => {
       const flow = crypto.randomUUID();
-      for (const step of steps) submit(step.target, step.kind, step.payload, flow);
+      for (const step of steps) submit(step.target, step.kind, step.payload, flow, reverts);
       return flow;
     },
     hold: (steps) => {
@@ -638,7 +653,7 @@ export const connectClient = (
     },
     resend: (id) => {
       const group = dropRejected(id);
-      for (const rejection of group) submit(rejection.target, rejection.command.kind, rejection.command.payload, rejection.flow);
+      for (const { target, command, flow } of group) submit(target, command.kind, command.payload, flow, command.metadata.reverts);
       if (group.length > 0) changed();
     },
     discard: (id) => {
