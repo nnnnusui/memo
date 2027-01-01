@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { BlockId, PieceId } from "@/core/domain/id";
+import { BlockId, type DocumentId, PieceId } from "@/core/domain/id";
 import { Actor } from "@/shared/core/es/Actor";
 import { Command } from "@/shared/core/es/runtime/Command";
 import { Annotate, type Step } from "@/web/notes/Annotate";
@@ -42,6 +42,28 @@ describe("a local server", () => {
 
     await run([Annotate.removeBlock(document, embed)]);
     await vi.waitFor(() => expect(deleted(section)).toBe(true));
+  });
+
+  it("keeps a section that moves to another document, which it goes with from then on", async () => {
+    const { run, deleted, server, document } = await setup();
+    const [moving, into] = [Annotate.newSection(document, null), Annotate.newSection(document, null)];
+    await run([...moving.steps, ...into.steps]);
+    const block = { id: moving.embed, kind: "embed", referent: moving.section };
+    const moveIn = (to: DocumentId, from: DocumentId): Step =>
+      ({ target: { kind: "document", id: to }, kind: "moveBlockIn", payload: { block, previous: [], from } });
+    const moveOut = (from: DocumentId, to: DocumentId): Step =>
+      ({ target: { kind: "document", id: from }, kind: "moveBlockOut", payload: { block: block.id, to } });
+    const parents = () => server.log().filter(({ stream, kind }) => stream === `referent:${moving.section}` && kind === "movedAsPart")
+      .map(({ payload }) => (payload as { document: DocumentId }).document);
+    await run([moveIn(into.body, document), moveOut(document, into.body)]);
+    await vi.waitFor(() => expect(parents()).toEqual([into.body]));
+    await expect(run([moveIn(document, document)])).rejects.toThrow("notMovable");
+    // As an undo does.
+    await run([moveIn(document, into.body), moveOut(into.body, document)]);
+    await vi.waitFor(() => expect(parents()).toEqual([into.body, document]));
+    expect(deleted(moving.section)).toBe(false);
+    await run([Annotate.removeBlock(document, moving.embed)]);
+    await vi.waitFor(() => expect(deleted(moving.section)).toBe(true));
   });
 
   it("derives the name of a section from the first line of its body, and keeps it while the text further in changes", async () => {

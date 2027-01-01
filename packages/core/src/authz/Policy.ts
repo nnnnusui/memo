@@ -113,6 +113,13 @@ const placeBlock: PolicyRule = Rule.all(
   },
 );
 
+/** What the block holds leaves the document that it was in, so that it takes what writing in it does. */
+const moveBlockIn: PolicyRule = Rule.all(placeBlock, (context) => {
+  const block = context.payload.block as Readonly<Record<string, unknown>>;
+  const held = block.kind === "text" ? block.chunk : block.referent;
+  return isString(held) ? writesIn(context, held) : malformed;
+});
+
 /** The authorizer allows the system before any rule, so this is what no client may take its place in. */
 const systemOnly = () => forbidden({ kind: "systemOnly" } as const);
 
@@ -155,12 +162,14 @@ const rules: Rules<Role, AssignmentAttributes, PolicyReason> = {
     },
     addBlock: placeBlock,
     restoreBlock: placeBlock,
+    moveBlockIn,
     "*": (context) => writesIn(context, context.target.id),
   },
   textChunk: {
     create: (context) => (isString(context.payload.document) ? writesIn(context, context.payload.document) : malformed),
     placeRange: systemOnly,
     completeMoveOut: systemOnly,
+    moveAsPartOf: systemOnly,
     beginMoveOut: Rule.all(
       (context) => writesIn(context, context.target.id),
       (context) => (isString(context.payload.target) ? writesIn(context, context.payload.target) : malformed),
@@ -178,6 +187,7 @@ const rules: Rules<Role, AssignmentAttributes, PolicyReason> = {
     deriveName: systemOnly,
     deleteAsPartOf: systemOnly,
     restoreAsPartOf: systemOnly,
+    moveAsPartOf: systemOnly,
     // A comment becomes a topic of its workspace, which is what creating a topic there needs. It keeps its access, so
     // the role is asked on the comment too, whose readers may be others than the workspace's.
     promote: knownParent(async (context, parent) => {

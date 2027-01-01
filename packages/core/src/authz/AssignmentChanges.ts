@@ -67,6 +67,17 @@ export const assignmentChangesOf = async (event: StoredEvent, reader: Assignment
     return now === undefined || now === access ? [] : [{ target, kind: "assign", payload: { access: now, from: access } }];
   };
 
+  /** Gives up the access of the document `from`, but not one of its own, for that of `to`. */
+  const moved = async (to: string, from: string): Promise<AssignmentChange[]> => {
+    const [own, before, now] = await Promise.all([id, from, to].map((each) => reader.assignment(each)));
+    if (!own || !now) return [];
+    const attributes = kind === "referent" ? ofReferent(ReferentKind.section, now.attributes) : ofPart(now.attributes);
+    const followed = follow(to, { ...attributes, inComment: attributes.inComment === true });
+    return own.access === now.access || own.access !== before?.access
+      ? [followed]
+      : [followed, { target, kind: "assign", payload: { access: now.access, from: own.access } }];
+  };
+
   switch (`${kind}.${event.kind}`) {
     case "workspace.created": {
       const creator = event.metadata.actor;
@@ -86,6 +97,9 @@ export const assignmentChangesOf = async (event: StoredEvent, reader: Assignment
       return copy((payload.parent as ReferentParent).id, (parent) => ofReferent(payload.kind as ReferentKind, parent));
     case "referent.promoted":
       return [follow((payload.parent as ReferentParent).id, { writes: "annotator", referentKind: ReferentKind.topic, inComment: false })];
+    case "textChunk.movedAsPart":
+    case "referent.movedAsPart":
+      return moved(payload.document as string, payload.from as string);
     case "link.created":
       return copy(idOfEnd(payload.source as LinkEnd), ofPart);
     case "link.resourced":

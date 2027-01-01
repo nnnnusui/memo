@@ -60,6 +60,24 @@ describe("assignmentChangesOf", () => {
     ]);
   });
 
+  it("has what moved to another document follow that, and take its access over but for one of its own", async () => {
+    const moved = async (...more: Parameters<typeof event>[]) => {
+      const { assignment } = await accessesOf([
+        ...sampleEvents(),
+        event("access:own", "created", { workspace: "w", owner: "alice" }),
+        event("access:next", "created", { workspace: "w", owner: "alice" }),
+        event("assignment:c", "reassigned", { access: "next", from: "wa" }),
+        ...more.map((each) => event(...each)),
+        event("textChunk:s", "movedAsPart", { document: "cd", from: "d" }),
+      ]);
+      return ["s", "l"].map((name) => assignment.get(id(name)));
+    };
+    const [chunk, link] = await moved();
+    expect(chunk).toMatchObject({ follows: id("cd"), access: "next", attributes: { writes: "annotator", inComment: true } });
+    expect(link).toMatchObject({ follows: "s", access: "next" });
+    expect((await moved(["assignment:s", "reassigned", { access: "own", from: "wa" }]))[0]).toMatchObject({ follows: id("cd"), access: "own" });
+  });
+
   it("reassigns what follows an ID with it, down to the last follower, and stops at one given another access", async () => {
     const { assignment } = await accessesOf([
       ...sampleEvents(),
