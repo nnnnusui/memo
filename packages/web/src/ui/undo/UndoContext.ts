@@ -8,6 +8,8 @@ import type { Undo } from "./createUndoStacks";
 
 export const undoGuide = { back: "元に戻す", forward: "やり直す" } as const satisfies Record<Direction, string>;
 
+export const applyGuide = (direction: Direction, count: number): string => `${count} 件の ${direction === "back" ? "undo" : "redo"} を適用`;
+
 type UndoContextValue = {
   flows: Undo;
   allowed: () => boolean;

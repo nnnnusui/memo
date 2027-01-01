@@ -25,7 +25,7 @@ import { StyleDimButton } from "../style/StyleDimButton";
 import { SubscriptionProvider } from "../subscription";
 import { useRejectionToasts } from "../toast/RejectionToasts";
 import { ToastProvider } from "../toast/Toasts";
-import { UndoScope, UndoStacksProvider } from ".";
+import { UndoButtons, UndoScope, UndoStacksProvider } from ".";
 import { useFlows } from "./UndoContext";
 
 export const [me, other] = ["自分", "相手"] as const;
@@ -194,6 +194,7 @@ const Trying = (props: { memo: Memo }) => {
         <SubscriptionProvider session={mine}>
           <UndoStacksProvider session={mine}>
             <Pane session={mine} memo={props.memo} label={me}>
+              <div class="flex gap-1"><UndoButtons body={memo} /></div>
               <UndoScope session={mine} body={memo}>
                 <Doing memo={props.memo} onDone={(next) => setDone(next)} />
                 <MemoEditor session={mine} memo={memo} onOpen={() => {}} />

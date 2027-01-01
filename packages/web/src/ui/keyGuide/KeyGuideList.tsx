@@ -2,6 +2,7 @@ import { For, Show } from "solid-js";
 
 import { cn } from "@/web/fn/cn";
 
+import { StyleKey } from "../style/StyleKey";
 import { useKeyGuide } from ".";
 import type { Guide } from "./bindKeys";
 import { drawn } from "./triggers";
@@ -16,13 +17,7 @@ const Guides = (p: { guides: readonly Guide[] }) => (
             <span class="flex justify-end gap-0.5 whitespace-nowrap">
               <For each={drawn(guide().trigger).split(/\+|(?=\/)|(?<=\/)/)}>
                 {(key) => (key === "/" ? "/" : (
-                  <kbd class={cn(
-                    "min-w-5",
-                    "px-1 border border-b-2 border-main/30 rounded",
-                    "text-center text-[0.6875rem]/4 font-mono text-main",
-                  )}>
-                    {key}
-                  </kbd>
+                  <StyleKey>{key}</StyleKey>
                 ))}
               </For>
             </span>

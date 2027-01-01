@@ -58,4 +58,12 @@ const of = (before: Views, after: Views, steps: readonly Step[]): ChangedPlace |
     ?? first("link", (id) => ofLink(after, id));
 };
 
-export const ChangedPlace = { of };
+/** The blocks that `steps` had come or go, in the order of the documents that they changed. */
+const blocksOf = (before: Views, after: Views, steps: readonly Step[]): BlockId[] =>
+  [...new Set(steps.flatMap(({ target }) => (target.kind === "document" ? [target.id as DocumentId] : [])))].flatMap((document) => {
+    const [old, now] = [before, after].map((views) =>
+      ((views.view({ kind: "document", id: document }) as DocumentState | undefined)?.blocks ?? []).map(({ id }) => id)) as [BlockId[], BlockId[]];
+    return [...now.filter((id) => !old.includes(id)), ...old.filter((id) => !now.includes(id))];
+  });
+
+export const ChangedPlace = { of, blocksOf };

@@ -1,4 +1,4 @@
-import { createMemo, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 
 import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 import { Placement } from "@/core/domain/editing/Placement";
@@ -13,15 +13,20 @@ import type { Direction, UndoPlan } from "@/web/notes/UndoPlan";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
 import { compare, railOf } from "../diff/BodyDiff";
-import { DiffRows } from "../diff/DiffRows";
+import { DiffRows, diffBlockAttribute } from "../diff/DiffRows";
 import { repeatedSection } from "../document/BodyLayout";
 import { BodyGrid, Railed } from "../document/Rails";
+import { describeOperation } from "../describeOperation";
+import { drawn } from "../keyGuide/triggers";
 import { useOperation } from "../operation";
 import { StyleBodyBar } from "../style/StyleBodyBar";
 import { StyleBlockRow } from "../style/StyleBlockRow";
 import { StyleDimButton } from "../style/StyleDimButton";
+import { StyleKey } from "../style/StyleKey";
 import { StyleRailed } from "../style/StyleRailed";
 import { useAggregates, useWatches } from "../subscription";
+import { NextHints, undoKeys, type Next } from "./NextHints";
+import { applyGuide } from "./UndoContext";
 
 const blocksIn = (views: Views, document: DocumentId): readonly Block[] =>
   (views.view({ kind: "document", id: document }) as DocumentState | undefined)?.blocks ?? [];
@@ -85,7 +90,9 @@ const PlannedBlocks = (props: PlannedProps) => {
         operation={operation}
         rows={compared().rows}
         section={(row, embed) => (
-          <StyleRailed data-testid="planned-section">
+          <StyleRailed data-testid="planned-section"
+            {...{ [diffBlockAttribute]: embed().id }}
+          >
             <Railed shown change={railOf(row())}>
               <StyleBlockRow as="section"
                 aria-label={Referents.nameOfId(props.session, embed().referent) ?? "セクション"}
@@ -112,11 +119,19 @@ export const PlannedBody = (props: {
   depth: number;
   direction: Direction;
   plan: UndoPlan;
+  next: Next;
   allowed: boolean;
   onApply: () => void;
   onDrop: () => void;
 }) => {
+  const [missing, setMissing] = createSignal<readonly Direction[]>([], { ownedWrite: true });
   const count = () => props.plan.operations.length;
+  const describe = ({ operation: { steps, before } }: NonNullable<Next[Direction]>) => {
+    const [step] = steps;
+    if (!step) return "";
+    const link = step.target.kind === "link" ? before.view(step.target) as LinkState | undefined : undefined;
+    return describeOperation({ target: step.target, command: step }, link);
+  };
   const told = () => {
     const what = props.direction === "back" ? "元に戻す" : "やり直す";
     return count() === 0 ? `${what}操作がなくなりました` : `${count()} 件の操作を${what}と、こうなります`;
@@ -127,25 +142,39 @@ export const PlannedBody = (props: {
     >
       <StyleBodyBar role="status">
         {told()}
-        <StyleDimButton class="text-xs"
+        <StyleDimButton class="disabled:opacity-40 flex items-center gap-1.5 text-xs"
           type="button"
           disabled={!props.allowed || count() === 0}
           onClick={() => props.onApply()}
         >
-          適用 (Enter)
+          <StyleKey>Enter</StyleKey>{" "}{applyGuide(props.direction, count())}
         </StyleDimButton>
-        <StyleDimButton class="text-xs"
+        <StyleDimButton class="flex items-center gap-1.5 text-xs"
           type="button"
           onClick={() => props.onDrop()}
         >
-          やめる (Esc)
+          <StyleKey>Esc</StyleKey>{" "}やめる
         </StyleDimButton>
+        <For each={missing()}>
+          {(direction) => (
+            <Show when={props.next[direction]}>
+              {(next) => (
+                <p class="basis-full flex items-center gap-1.5 text-xs text-dim">
+                  <StyleKey>{drawn(undoKeys[direction])}</StyleKey>
+                  {" "}本文の外: {describe(next())}{next().done ? "を適用から外す" : ""}
+                </p>
+              )}
+            </Show>
+          )}
+        </For>
         <Show when={!props.allowed}>
           <p class="basis-full text-xs text-accent">編集する権限がなくなったため、適用できません</p>
         </Show>
       </StyleBodyBar>
       <ReadOnly value={() => true}>
-        <PlannedBlocks session={props.session} referent={props.referent} plan={props.plan} depth={props.depth} ancestors={[]} />
+        <NextHints next={props.next} onMissing={setMissing}>
+          <PlannedBlocks session={props.session} referent={props.referent} plan={props.plan} depth={props.depth} ancestors={[]} />
+        </NextHints>
       </ReadOnly>
     </section>
   );

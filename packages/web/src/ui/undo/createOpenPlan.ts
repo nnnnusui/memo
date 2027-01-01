@@ -1,8 +1,9 @@
 import { createMemo, createSignal } from "solid-js";
 
-import type { Direction, UndoOperation, UndoPlan } from "@/web/notes/UndoPlan";
+import type { Direction, UndoPlan } from "@/web/notes/UndoPlan";
 
 import type { Undo } from "./createUndoStacks";
+import type { Next } from "./NextHints";
 
 type Open = { direction: Direction; through: string };
 
@@ -34,11 +35,14 @@ export const createOpenPlan = (undo: Undo) => {
     plan,
     further,
     /** What one more undo and one more redo would change: an operation that the plan does not have yet, or its last one. */
-    next: createMemo((): Partial<Record<Direction, UndoOperation | undefined>> => {
+    next: createMemo((): Next => {
       const [open, operations] = [current(), plan()?.operations ?? []];
       if (!open) return {};
       const [longer, last] = [further()?.operations[operations.length], operations.at(-1)];
-      return open.direction === "back" ? { back: longer, forward: last } : { back: last, forward: longer };
+      return {
+        ...(longer ? { [open.direction]: { operation: longer, done: false } } : {}),
+        ...(last ? { [open.direction === "back" ? "forward" : "back"]: { operation: last, done: true } } : {}),
+      };
     }),
     /** Opens it, or has it go one operation further in its direction, and one less in the other. */
     press: (direction: Direction) => {

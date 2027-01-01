@@ -15,7 +15,7 @@ import { createKeptCaret } from "./createKeptCaret";
 import { createOpenPlan } from "./createOpenPlan";
 import type { Undo } from "./createUndoStacks";
 import { showPlace } from "./showPlace";
-import { UndoContext, undoGuide } from "./UndoContext";
+import { applyGuide, UndoContext, undoGuide } from "./UndoContext";
 import { UndoStacksContext } from "./UndoStacksProvider";
 
 const isEdit = ({ key, ctrlKey, metaKey, altKey }: KeyboardEvent) =>
@@ -83,18 +83,29 @@ const WithUndo = (p: ScopeProps & { undo: Undo }) => {
   const guideOf = (direction: Direction) => () => {
     if (!reached() || !allowed()) return undefined;
     const now = open.now();
-    if (now) return direction === now.direction ? "もう 1 つ先まで" : "1 つ手前まで";
+    if (now) return open.next()[direction] && (direction === now.direction ? `もう 1 件${undoGuide[direction]}` : "1 件減らす");
     return offered()[direction].operations.length > 0 ? undoGuide[direction] : undefined;
   };
-  // A button of the bar has Enter press it.
-  const mayConfirm = () => open.now() !== undefined && reached() && allowed() && !(document.activeElement instanceof HTMLButtonElement);
+  const guideConfirm = () => {
+    const now = open.now();
+    // A button of the bar has Enter press it.
+    if (!now || !reached() || !allowed() || document.activeElement instanceof HTMLButtonElement) return undefined;
+    return applyGuide(now.direction, open.plan()?.operations.length ?? 0);
+  };
+  // The browser would undo in a text that is not shown.
+  const blocks = () => open.now() !== undefined && reached();
   // On the page, as the popovers of the body are at its end.
   onSettled(() => bindKeys(document, [
-    { trigger: "Ctrl+Z", guide: guideOf("back"), run: () => go("back") },
-    { trigger: "Ctrl+Shift+Z", guide: guideOf("forward"), run: () => go("forward") },
-    { trigger: "Enter", guide: () => (mayConfirm() ? "適用する" : undefined), run: confirm },
+    { trigger: "Ctrl+Z", guide: guideOf("back"), blocks, run: () => go("back") },
+    { trigger: "Ctrl+Shift+Z", guide: guideOf("forward"), blocks, run: () => go("forward") },
+    { trigger: "Enter", guide: guideConfirm, run: confirm },
     { trigger: "Esc", guide: () => (open.now() && reached() ? "やめる" : undefined), run: close },
   ]));
+
+  const offeredNow = (direction: Direction) =>
+    allowed() && (open.now() ? open.next()[direction] !== undefined : offered()[direction].operations.length > 0);
+  const controls = useContext(UndoStacksContext)?.controls;
+  onSettled(() => controls?.show(untrack(() => p.body), { offered: offeredNow, go }));
 
   return (
     <UndoContext value={{ flows: undo, allowed, open, go, confirm, drop: close }}>
@@ -116,8 +127,8 @@ const WithUndo = (p: ScopeProps & { undo: Undo }) => {
 
 /** What is done in it, its popovers included, goes on the stack of `body`, which is read once. */
 export const UndoScope = (p: ScopeProps) => {
-  const stacks = useContext(UndoStacksContext);
-  return stacks
-    ? <WithUndo {...p} undo={stacks.of(untrack(() => p.body))}>{p.children}</WithUndo>
+  const context = useContext(UndoStacksContext);
+  return context
+    ? <WithUndo {...p} undo={context.stacks.of(untrack(() => p.body))}>{p.children}</WithUndo>
     : <>{p.children}</>;
 };

@@ -20,12 +20,17 @@ export const Confirmed: StoryObj = {
     await waitFor(() => expect(theirs.getByText(/青いもの/)).toBeVisible(), { timeout: 5000 });
     const text = await mine.findByText(/青いもの/);
 
+    const hints = () => canvas.queryAllByTestId("next-hint").map((hint) => hint.textContent);
+    const enter = () => within(planned()!).getByRole("button", { name: /Enter/ });
+
     // Longer, shorter, then dropped.
     await userEvent.click(text);
     await undo();
     await waitFor(() => expect(planned()).toHaveTextContent("1 件の操作を元に戻す"));
     await undo();
     await waitFor(() => expect(planned()).toHaveTextContent("2 件の操作を元に戻す"));
+    await expect(enter()).toHaveTextContent("2 件の undo を適用");
+    await waitFor(() => expect(hints()).toEqual(["Ctrl+Z", "Ctrl+Shift+Z"]));
     await userEvent.keyboard("{Control>}{Shift>}z{/Shift}{/Control}");
     await waitFor(() => expect(planned()).toHaveTextContent("1 件の操作を元に戻す"));
     await userEvent.keyboard("{Escape}");

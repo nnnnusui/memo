@@ -251,3 +251,46 @@ test("a plan gives way to an entry of the history, and an edit goes on in the te
   await expect(planOf(page)).toHaveCount(0);
   await expect(memo.getByTestId("past-text")).toBeVisible();
 });
+
+test("the buttons do in each body what the keys do, with the focus left in it", async ({ page }) => {
+  const { first, panel, topics, detail } = partsOf(page);
+  const header = page.getByRole("banner");
+  const button = (of: typeof header, name: string) => of.getByRole("button", { name, exact: true });
+  await expect(button(header, "元に戻す")).toBeDisabled();
+  await type(page, "one");
+  await expect(button(header, "やり直す")).toBeDisabled();
+  // From a draft.
+  await page.keyboard.type(" two");
+  await button(header, "元に戻す").click();
+  await expect(planOf(page).getByRole("button", { name: "1 件の undo を適用" })).toBeVisible();
+  await expect(planOf(page).getByTestId("next-hint")).toHaveCount(2);
+  await button(header, "元に戻す").click();
+  await expect(planOf(page).getByRole("button", { name: "2 件の undo を適用" })).toBeVisible();
+  await expect(button(header, "元に戻す")).toBeDisabled();
+  await button(header, "やり直す").click();
+  await page.keyboard.press("Enter");
+  await expectText(first, /^one$/);
+  await expect.poll(() => caretOf(page)).toBe("one");
+  await button(header, "やり直す").click();
+  await planOf(page).getByRole("button", { name: "1 件の redo を適用" }).click();
+  await expectText(first, /^one two$/);
+
+  await annotate(page, first, "one");
+  await panel.getByRole("button", { name: "「one」を登録" }).click();
+  await topics.getByRole("button", { name: "one", exact: true }).click();
+  await detail.getByRole("button", { name: "参照先を編集" }).click();
+  await detail.getByTestId("editable-text").first().click();
+  await type(page, "a number");
+  await button(detail, "元に戻す").click();
+  await expect(detail.getByRole("heading", { name: "言及されている箇所" })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expectText(detail.getByTestId("editable-text").first(), /^$/);
+  await expectText(first, /^one two$/);
+
+  // What is not in the body is told in words.
+  await detail.getByRole("button", { name: "注釈を削除" }).click();
+  await button(detail, "元に戻す").click();
+  await expect(planOf(page).getByRole("status")).toContainText("本文の外: 注釈の復元を適用から外す");
+  await page.keyboard.press("Enter");
+  await expect(detail.getByRole("button", { name: "注釈を削除" })).toBeVisible();
+});

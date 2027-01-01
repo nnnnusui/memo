@@ -27,7 +27,7 @@ import { ShownBody } from "./document/ShownBody";
 import { HistoryList, HistoryToggle } from "./history/HistoryList";
 import { createHistoryScope, HistoryScopeContext, useHistoryScope } from "./history/HistoryScope";
 import { useAggregate, useAggregates, useDetails, useWatch } from "./subscription";
-import { UndoScope } from "./undo";
+import { UndoButtons, UndoScope } from "./undo";
 import { LinkKind, ReferentKind } from "@/core/domain/model/Vocabulary";
 import { IconButton } from "./IconButton";
 import { Button } from "@/web/ui/Button";
@@ -273,6 +273,8 @@ function DetailBody(props: {
             <header class="flex flex-wrap items-center gap-2">
               <h3 class="font-bold">{Referents.nameOf(current())}</h3>
               <EditToggle />
+              {/* Not beside the history, where the toolbar of the first block would cover them. */}
+              <UndoButtons body={props.referent} />
               <span class="text-xs text-dim"
                 data-testid="referent-kind"
               >{kindLabel(current())}</span>

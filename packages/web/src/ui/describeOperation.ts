@@ -48,13 +48,12 @@ const byLinkKind: Readonly<Record<LinkKind, { create: string; delete: string }>>
 };
 
 /**
- * `link` is the state of the rejection's link, when it is on one, by whose kind creating and deleting it are named. An
+ * `link` is the state of the link that it is on, if any, by whose kind creating and deleting it are named. An
  * unknown command is named `aggregate.kind`.
  * @example
  *   describeOperation(rejection); // "関係として使う"
  */
-export const describeOperation = (rejection: Rejection, link?: LinkState): string => {
-  const { target, command } = rejection;
+export const describeOperation = ({ target, command }: Pick<Rejection, "target"> & { command: Pick<Rejection["command"], "kind" | "payload"> }, link?: LinkState): string => {
   const key = `${target.kind}.${command.kind}`;
   if (key === "referent.create") {
     const kind = (command.payload as { kind?: string }).kind;

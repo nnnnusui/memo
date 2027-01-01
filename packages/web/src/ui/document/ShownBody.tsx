@@ -22,6 +22,7 @@ export const ShownBody = (props: BodyProps) => {
             depth={props.depth}
             direction={undo?.open.now()?.direction ?? "back"}
             plan={planned()}
+            next={undo?.open.next() ?? {}}
             allowed={undo?.allowed() === true}
             onApply={() => undo?.confirm()}
             onDrop={() => undo?.drop()}

@@ -47,6 +47,12 @@ type DiffProps = {
 
 type PartProps = DiffProps & { row: Row };
 
+/** On the element of each row, with the ID of its block. */
+export const diffBlockAttribute = "data-diff-block";
+
+/** On the element of the text of a row, with the ID of its text chunk. */
+export const diffChunkAttribute = "data-diff-chunk";
+
 /** What can be restored offers it while the block is selected, as a section does its own actions. */
 export const PastBlock = (props: ParentProps<{ part: PartProps; as: PolymorphicAs }> & Record<`data-${string}`, string | number | undefined>) => {
   const readOnly = useReadOnly();
@@ -60,6 +66,7 @@ export const PastBlock = (props: ParentProps<{ part: PartProps; as: PolymorphicA
   return (
     <BlockToolbars {...omit(props, "part", "children")}
       data-level-key={comparison ? blockLevelKey(props.part.row.block.id) : undefined}
+      {...{ [diffBlockAttribute]: props.part.row.block.id }}
       class={cn(
         "data-[restorable]:cursor-pointer",
         "data-[restorable]:focus:bg-accent/10 data-[restorable]:hover:bg-accent/5 outline-none",
@@ -126,7 +133,9 @@ const PastText = (props: PartProps & { block: Extract<Block, { kind: "text" }> }
     >
       <Show when={props.row.text} fallback={<p class="col-start-2 text-sm text-dim">このテキストは表示できません</p>}>
         {(text) => (
-          <StyleTextBox class="col-start-2">
+          <StyleTextBox class="col-start-2"
+            {...{ [diffChunkAttribute]: props.block.chunk }}
+          >
             <TextRuns
               shown={{ chars: props.row.chars, marks: props.row.marks, status: props.row.diff ?? noStatus, lineStyles: text().lineStyles, levelOf: comparison ? (line) => props.row.lines?.get(line) : undefined }}
               tip={(own) => <ReferentTip session={props.session} chunk={props.block.chunk} marks={own()} note={noteOf} onOpen={props.onOpen} />}
