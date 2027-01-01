@@ -77,6 +77,13 @@ describe("interim changes", () => {
     });
   });
 
+  it("are told of a style by the rail", () => {
+    const styled = { ...block, style: { kind: "system", name: "heading" } } as unknown as typeof block;
+    const now = bodyOf([[styled, text]]);
+    const { rows: [row] } = compare(now, now, since);
+    expect([railOf(row!), hasInterim(row!)]).toEqual(["interim", true]);
+  });
+
   it("are not told without the body before them", () => {
     const { rows: [row] } = compare(bodyOf([[block, written(x, text, 0)]]), since);
     expect([told(row!), hasInterim(row!)]).toEqual([["a", "+x", "b"], false]);

@@ -30,6 +30,7 @@ export const Confirmed: StoryObj = {
     await undo();
     await waitFor(() => expect(planned()).toHaveTextContent("2 件の操作を元に戻す"));
     await expect(enter()).toHaveTextContent("2 件の undo を適用");
+    await expect(planned()).not.toHaveTextContent("ほかの変更");
     await waitFor(() => expect(hints()).toEqual(["Ctrl+Z", "Ctrl+Shift+Z"]));
     await userEvent.keyboard("{Control>}{Shift>}z{/Shift}{/Control}");
     await waitFor(() => expect(planned()).toHaveTextContent("1 件の操作を元に戻す"));
@@ -45,6 +46,8 @@ export const Confirmed: StoryObj = {
     await act("新しいトピックに書き込む");
     await act("文の途中に入力する");
     await waitFor(() => expect(planned()!.querySelector("[data-interim]")).toHaveTextContent("【相手】"), { timeout: 5000 });
+    await expect(within(planned()!).getAllByText("確認中に入ったほかの変更があります")).toHaveLength(1);
+    await expect(within(planned()!).getByRole("status")).toHaveTextContent("確認中に入ったほかの変更があります");
     await act("追加されたブロックを消す");
     await waitFor(() => expect(planned()!.querySelector("del[data-interim]")).toHaveTextContent("赤いものも青いものもある。"), { timeout: 5000 });
     await waitFor(() => expect(planned()).toHaveTextContent("2 件の操作を元に戻す"), { timeout: 5000 });

@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 
 import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 import { Placement } from "@/core/domain/editing/Placement";
@@ -12,7 +12,7 @@ import { Referents, type Views } from "@/web/notes/Referents";
 import type { Direction, UndoPlan } from "@/web/notes/UndoPlan";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
-import { compare, railOf } from "../diff/BodyDiff";
+import { compare, hasInterim, railOf } from "../diff/BodyDiff";
 import { DiffRows, diffBlockAttribute } from "../diff/DiffRows";
 import { repeatedSection } from "../document/BodyLayout";
 import { BodyGrid, Railed } from "../document/Rails";
@@ -52,7 +52,10 @@ const bodyOf = (views: Views, document: DocumentId, links: readonly string[]): P
   };
 };
 
-type PlannedProps = { session: ClientSession; referent: ReferentId; plan: UndoPlan; depth: number; ancestors: readonly ReferentId[] };
+type PlannedProps = { session: ClientSession; referent: ReferentId; plan: UndoPlan; depth: number; ancestors: readonly ReferentId[];
+  /** Told of a body with an interim change in it. Returns the release. */
+  onInterim: () => () => void;
+};
 
 /** As an entry of the history is shown, but with its sections open, as all that would change is to be seen. */
 const PlannedBlocks = (props: PlannedProps) => {
@@ -81,6 +84,7 @@ const PlannedBlocks = (props: PlannedProps) => {
   /** As the plan was opened, or as soon as all of it was known after that. */
   const since = createMemo((held: PastBody | undefined) => held ?? (known() ? present() : undefined));
   const compared = createMemo(() => compare(bodyOf(props.plan.views, document(), links()), present(), since()));
+  createEffect(() => compared().rows.some(hasInterim), (interim) => (interim ? props.onInterim() : undefined));
   const ancestors = () => [...props.ancestors, props.referent];
   return (
     <BodyGrid nested={props.ancestors.length > 0}>
@@ -125,6 +129,11 @@ export const PlannedBody = (props: {
   onDrop: () => void;
 }) => {
   const [missing, setMissing] = createSignal<readonly Direction[]>([], { ownedWrite: true });
+  const [interims, setInterims] = createSignal(0, { ownedWrite: true });
+  const onInterim = () => {
+    setInterims((bodies) => bodies + 1);
+    return () => setInterims((bodies) => bodies - 1);
+  };
   const count = () => props.plan.operations.length;
   const describe = ({ operation: { steps, before } }: NonNullable<Next[Direction]>) => {
     const [step] = steps;
@@ -155,6 +164,9 @@ export const PlannedBody = (props: {
         >
           <StyleKey>Esc</StyleKey>{" "}やめる
         </StyleDimButton>
+        <Show when={interims() > 0}>
+          <span class="text-xs text-interim">確認中に入ったほかの変更があります</span>
+        </Show>
         <For each={missing()}>
           {(direction) => (
             <Show when={props.next[direction]}>
@@ -173,7 +185,7 @@ export const PlannedBody = (props: {
       </StyleBodyBar>
       <ReadOnly value={() => true}>
         <NextHints next={props.next} onMissing={setMissing}>
-          <PlannedBlocks session={props.session} referent={props.referent} plan={props.plan} depth={props.depth} ancestors={[]} />
+          <PlannedBlocks session={props.session} referent={props.referent} plan={props.plan} depth={props.depth} ancestors={[]} onInterim={onInterim} />
         </NextHints>
       </ReadOnly>
     </section>

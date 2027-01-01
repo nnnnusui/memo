@@ -24,14 +24,16 @@ import type { PolymorphicAs } from "../render/Polymorphic";
 import { StyleTextBlock } from "../style/StyleTextBlock";
 import { StyleTextBox } from "../style/StyleTextBox";
 import { useAggregates } from "../subscription";
-import { annotationNotes, hasInterim, notesOf, railOf, type Row } from "./BodyDiff";
+import { annotationNotes, notesOf, railOf, type Row } from "./BodyDiff";
+
+const changeNames = { added: "追加", removed: "削除", styled: "変更" } as const;
 
 /** The color of the rail in words, for who does not see it. */
 const RailLabel = (props: { row: Row }) => (
   <Show when={railOf(props.row)}>
     {(change) => (
       <span class="sr-only">
-        {change() === "interim" ? "確認中に" : ""}{props.row.block.kind === "embed" ? "セクション" : "ブロック"}を{props.row.change === "removed" ? "削除" : "追加"}
+        {change() === "interim" ? "確認中に" : ""}{props.row.block.kind === "embed" ? "セクション" : "ブロック"}を{changeNames[props.row.interimStyled ? "styled" : props.row.change === "removed" ? "removed" : "added"]}
       </span>
     )}
   </Show>
@@ -161,9 +163,6 @@ export const DiffRows = (props: DiffProps & {
       <>
         <Show when={notesOf(row())}>
           {(notes) => <p class="col-start-2 text-xs text-dim">{notes()}</p>}
-        </Show>
-        <Show when={hasInterim(row())}>
-          <p class="col-start-2 text-xs text-interim">確認中に入ったほかの変更があります</p>
         </Show>
         <Switch>
           <Match when={row().block.kind === "text" ? row().block as Extract<Block, { kind: "text" }> : undefined}>

@@ -138,12 +138,12 @@ export const annotationNotes: readonly (readonly [AnnotationChange, string])[] =
   ["removed", "注釈を削除"],
 ];
 
-/** What the rail and the marks on the text do not tell, or by color alone. */
+/** What the rail and the marks on the text do not tell, or by color alone. Interim changes are left to their color. */
 export const notesOf = ({ block, styled, diff, restyled, marks }: Row): string => [
   ...(styled ? [block.kind === "text" && StyleRef.is(block.style, "heading") ? "見出しに変更" : "ブロックの形式を変更"] : []),
   ...(restyled ? ["行の形式を変更"] : []),
   ...(diff?.moved ? ["テキストを移動"] : []),
-  ...annotationNotes.flatMap(([change, note]) => (marks.some((mark) => mark.change === change) ? [note] : [])),
+  ...annotationNotes.flatMap(([change, note]) => (marks.some((mark) => mark.change === change && !mark.interim) ? [note] : [])),
 ].join("、");
 
 /** Whether an interim change is in it, a part of the text or a mark on it included. */
@@ -153,8 +153,8 @@ export const hasInterim = ({ interim, interimStyled, diff, marks }: Row): boolea
   || marks.some((mark) => mark.interim)
   || (diff !== undefined && (diff.chars.some((char) => char?.kind === "arrived") || diff.statusOnly.some((removed) => removed.interim)));
 
-/** A text block has a rail too while it was added or removed, in the color of the change. */
-export const railOf = ({ change, interim }: Row) => {
-  if (interim === "removed" || (interim === "added" && change === "kept")) return "interim";
+/** A text block has a rail too while it was added or removed, or an interim change styled it, in the color of the change. */
+export const railOf = ({ change, interim, interimStyled }: Row) => {
+  if (interim === "removed" || (change === "kept" && (interim === "added" || interimStyled))) return "interim";
   return change === "kept" ? undefined : change;
 };
