@@ -11,7 +11,7 @@ import { describeRejection } from "./describeRejection";
 import { Icon } from "./icon";
 import { refreshingIcon } from "./icon/names";
 import { RejectionActions } from "./RejectionActions";
-import { useFlows } from "./undo";
+import { useFlows } from "./undo/UndoContext";
 
 /** The last operation that a group of buttons sent. */
 export type Operation = {

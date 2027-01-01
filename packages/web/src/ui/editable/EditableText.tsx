@@ -19,7 +19,7 @@ import { SummonedTipContext, tipAttribute } from "@/web/ui/SummonedTip";
 import { StyleFocusedGroup } from "@/web/ui/style/StyleFocusedGroup";
 import { StyleTextBox } from "@/web/ui/style/StyleTextBox";
 import { StyleSelectionToolbarButton } from "@/web/ui/style/StyleSelectionToolbarButton";
-import { undoGuide, useUndo } from "@/web/ui/undo";
+import { undoGuide, useUndo } from "@/web/ui/undo/UndoContext";
 
 import { DomText, type TextSelectionOffsets } from "./domText";
 import { tipAtCaret, tipsIn, tipToward } from "./tipsIn";

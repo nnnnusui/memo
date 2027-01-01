@@ -10,7 +10,7 @@ import type { ClientSession } from "@/web/sync/ClientSession";
 
 import { ButtonMutation } from "../ButtonMutation";
 import { OperationNote, useOperation, type Operation } from "../operation";
-import { blockAttribute, chunkAttribute } from "../undo";
+import { blockAttribute, chunkAttribute } from "../undo/showPlace";
 import { ReadFailureNote } from "../ReadFailure";
 import { useAggregate, useDetails } from "../subscription";
 import { TextChunkView } from "../TextChunkView";

@@ -17,7 +17,7 @@ import { IconButton } from "./IconButton";
 import { Button } from "@/web/ui/Button";
 import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 import { closeIcon } from "./icon/names";
-import { useFlows } from "./undo";
+import { useFlows } from "./undo/UndoContext";
 import { StyleLinkButton } from "@/web/ui/style/StyleLinkButton";
 
 

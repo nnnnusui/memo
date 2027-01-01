@@ -13,34 +13,17 @@ import { bindKeys } from "../keyGuide";
 import { useAggregates, useWatches } from "../subscription";
 import { createUndoStacks, type Undo, type UndoStacks } from "./createUndoStacks";
 import { showPlace } from "./showPlace";
+import { UndoContext, undoGuide } from "./UndoContext";
 import type { UndoStorage } from "./undoStorage";
 
-export { blockAttribute, chunkAttribute } from "./showPlace";
 export { clearUndoStorage, createUndoStorage } from "./undoStorage";
 
-export const undoGuide = { back: "元に戻す", forward: "やり直す" } as const satisfies Record<Direction, string>;
-
 const UndoStacksContext = createContext<UndoStacks | null>(null);
-
-type UndoContextValue = {
-  flows: Undo;
-  allowed: () => boolean;
-  /** One operation, with the caret going to what it changed. */
-  go: (direction: Direction) => void;
-};
-
-const UndoContext = createContext<UndoContextValue | null>(null);
 
 /** `session` and `storage` are read once. */
 export const UndoStacksProvider = (p: ParentProps<{ session: ClientSession; storage: UndoStorage }>) => (
   <UndoStacksContext value={untrack(() => createUndoStacks(p.session, p.storage))}>{p.children}</UndoStacksContext>
 );
-
-/** That of the outermost body around. `null` where nothing can be undone. */
-export const useUndo = () => useContext(UndoContext);
-
-/** Where an operation is sent, so that it can be taken back in the outermost body around, if any. */
-export const useFlows = (session: ClientSession): Pick<ClientSession, "submitFlow" | "hold" | "drop"> => useUndo()?.flows ?? session;
 
 /** An input field has the undo of the browser. */
 const inField = () => document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement;
