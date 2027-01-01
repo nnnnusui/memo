@@ -281,4 +281,8 @@ test("the slot of a section has a rail of its own, one deeper than that of a tex
   await drag(page, gripOf(page, "ろろ"), "はは", "lower");
   await page.mouse.up();
   await expectTree(page, ["題題", "いい", ["はは", "ろろ"], ["にに"]]);
+  // Beside its text, the grip is clear of the rails.
+  const grip = (await gripOf(page, "ろろ").boundingBox())!;
+  const ofSection = (await railOf(page, "ろろ").boundingBox())!;
+  expect(grip.x).toBeGreaterThanOrEqual(ofSection.x + ofSection.width);
 });

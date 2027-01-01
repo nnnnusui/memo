@@ -25,6 +25,14 @@ export const RailStackContext = createContext<RailStack | null>(null);
 /** In rem, as `w-2.5`. */
 const railWidth = 0.625;
 
+/** In rem, between the text and the rails, for the grip of a text. */
+const railGap = 0.625;
+
+/** In rem, from the text to the left of as many rails side by side. */
+const railsWidth = (count: number) => railGap + count * railWidth;
+
+const remInPixels = () => Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+
 /** In pixels, as `border-l-2`. */
 const railLine = 2;
 
@@ -41,7 +49,7 @@ const Rail = (p: { as: PolymorphicAs; depth: number; change: string | undefined;
       "data-[focus=nearest]:border-link hover:border-dim/60",
     )}
     as={p.as as "div"}
-    style={{ right: `${p.depth * railWidth}rem` }}
+    style={{ right: `${railsWidth(p.depth)}rem` }}
     aria-hidden="true"
     data-testid="rail"
     data-rail=""
@@ -84,21 +92,22 @@ export const Railed = (p: ParentProps<{ as?: PolymorphicAs; shown: boolean; over
  */
 export const useRailAround = () => {
   const stack = useContext(RailStackContext);
-  return () => (stack && stack.depth() > 0 ? `${stack.depth() * railWidth}rem` : undefined);
+  return () => (stack && stack.depth() > 0 ? `${railsWidth(stack.depth())}rem` : undefined);
 };
 
 /** How far left of the text the line of the rail of a section here starts, as `useRailAround` tells of the one around. */
 export const useRailHere = () => {
   const stack = useContext(RailStackContext);
-  return () => `${((stack?.depth() ?? 0) + 1) * railWidth}rem`;
+  return () => `${railsWidth((stack?.depth() ?? 0) + 1)}rem`;
 };
 
 /** How far left of the text `x` is in the outermost body `root`, in pixels. */
 export const leftOfText = (root: HTMLElement, x: number): number => root.getBoundingClientRect().left + gutterOf(root) - x;
 
-/** Of the rails that may stand there, the one that is `left` of the text, in pixels, from the text outward. `undefined` right of them. */
+/** Of the rails that may stand there, the one that is `left` of the text, in pixels, from the text outward. `undefined` right of them, as between them and the text. */
 export const railAt = (left: number): number | undefined => {
-  return left <= 0 ? undefined : Math.floor(left / (railWidth * Number.parseFloat(getComputedStyle(document.documentElement).fontSize)));
+  const beyond = left / remInPixels() - railGap;
+  return beyond <= 0 ? undefined : Math.floor(beyond / railWidth);
 };
 
 /** Where the line of the rail of `part` ends, in the coordinates of the viewport. */
@@ -110,7 +119,7 @@ export const railEndOf = (part: HTMLElement): number | undefined => {
 /** How wide the gutter that `part` spans is, in pixels. */
 export const gutterOf = (part: HTMLElement): number => {
   const inRem = Number.parseFloat(getComputedStyle(part).getPropertyValue("--gutter")) || 0;
-  return inRem * Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+  return inRem * remInPixels();
 };
 
 /** The grid of a body, with the gutter of its rails when it is not `nested` in another. */
@@ -131,7 +140,7 @@ export const BodyGrid = (p: ParentProps<{
           "grid grid-cols-[var(--gutter)_minmax(0,1fr)] data-[nested]:grid-cols-subgrid gap-y-2",
           p.class,
         )}
-        style={{ "--gutter": p.nested ? undefined : `${stack.count() * railWidth}rem` }}
+        style={{ "--gutter": p.nested ? undefined : `${railsWidth(stack.count())}rem` }}
         data-nested={p.nested ? "" : undefined}
       >
         {p.children}

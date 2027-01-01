@@ -22,8 +22,8 @@ const GhostName = (p: { session: ClientSession; at: BlockAt }) => (
   <>{Referents.summarize(Moving.textOf(p.session, p.at).trim().split("\n")[0] ?? "", 20) || "空のブロック"}</>
 );
 
-/** In pixels from the left edge of the text, where a drag straight up or down from a grip of a text stays. */
-const gripReach = { left: 4, right: 12 };
+/** In pixels into the text, up to where a drag straight up or down from the grip of a text stays at its level. */
+const gripReach = 12;
 
 const SortingContext = createContext(false);
 
@@ -40,7 +40,7 @@ export const ProvideBlockSorting = (p: ParentProps<{ session: ClientSession; roo
           const root = p.root();
           if (!root) return undefined;
           const left = leftOfText(root, x);
-          return left <= gripReach.left && left > -gripReach.right ? own : railAt(left);
+          return railAt(left) ?? (left > -gripReach ? own : undefined);
         }}
       >
         {p.children}
@@ -52,18 +52,14 @@ export const ProvideBlockSorting = (p: ParentProps<{ session: ClientSession; roo
   );
 };
 
-/**
- * Of a text, over its left edge, in a text block. Pressing it focuses the text. As high as the block, as the toolbars of
- * the block beside it cover a part of it.
- */
+/** Of a text, over its left edge and most of it left of that, in a text block. Pressing it focuses the text. */
 export const TextGrip = (p: { onPress: () => void }) => (
   <SortableBlocks.Grip
     class={cn(
-      "col-start-2 absolute inset-y-1 -left-1 w-2.5 z-2",
-      "bg-base opacity-0 data-[dragging]:opacity-100 group-hover/text:opacity-100 pointer-coarse:opacity-60",
-      "border border-dim/40 rounded",
-      "flex justify-center items-center overflow-hidden",
-      "text-dim hover:text-link",
+      "col-start-2 absolute inset-y-0 -left-[9px] w-3 z-2",
+      "opacity-0 data-[dragging]:opacity-100 group-hover/text:opacity-100 pointer-coarse:opacity-60",
+      "flex justify-center items-center",
+      "text-dim",
     )}
     aria-hidden="true"
     data-testid="text-grip"
@@ -73,7 +69,7 @@ export const TextGrip = (p: { onPress: () => void }) => (
       p.onPress();
     }}
   >
-    <Icon class="shrink-0 text-xs"
+    <Icon class="shrink-0 text-sm"
       icon={gripIcon}
     />
   </SortableBlocks.Grip>
