@@ -9,11 +9,12 @@ import { Actor } from "@/shared/core/es/Actor";
 import { Command, streamOf, type Target } from "@/shared/core/es/runtime/Command";
 import { startLocalServer } from "@/server/LocalServer";
 import { connectClient } from "@/web/sync/ClientSession";
+import { settle, useVirtualTime } from "@/web/virtualTime";
 
 import { Annotate, type SelectedSpan, type Step } from "./Annotate";
 import { Referents } from "./Referents";
 
-const settle = (ms = 20) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+useVirtualTime();
 
 const referentOf = (label: string, kind: ReferentKind = "topic", aliases: string[] = []): ReferentState => ({
   id: ReferentId.generate(),

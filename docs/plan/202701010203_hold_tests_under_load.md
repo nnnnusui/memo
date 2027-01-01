@@ -18,19 +18,19 @@ Let the tests tell a fault of the product from a busy computer. Run beside the b
 
 ## Steps
 
-1. [ ] The session specs on virtual time.
+1. [x] The session specs on virtual time.
 2. [ ] The spec of the recovering Projection DO.
 3. [ ] The browser tests of holding Ctrl.
 
 ## Test Cases
 
-"Under load" means confined to two cores by `taskset`, beside eight endless loops on the same two.
+"Under load" means confined to two cores by `taskset`, beside eight endless loops on the same two; for the browser tests, whose servers need more, to six cores beside 24 loops. To repeat a spec in one run, give its `it` or `describe` the option `repeats`.
 
 | ID | Procedure | Expected | Result |
 | --- | --- | --- | --- |
 | T1 | Before the change, repeat the specs of `ClientSession`, `HistoryFeed`, `Referents` and `Relations` under load | Some runs fail | 2 of 3 failed |
 | T2 | Before the change, repeat "gets every event once it recovers" under load | Some runs fail | 1 of 2 failed |
-| T3 | Repeat the specs of T1 and `followSession` under load | Every run passes | |
+| T3 | Repeat the specs of T1 and `followSession` under load | Every run passes | Pass (step 1): `ClientSession` 10 times, where 4 of the former tests failed, and the others once |
 | T4 | Repeat the spec of T2 under load | Every run passes | |
 | T5 | Repeat the browser tests of holding Ctrl under load | Every run passes | |
 | T6 | Have the tooltip wait for the time that the key at a toolbar does | The browser test fails | |
