@@ -283,6 +283,9 @@ test("the slot of a section has a rail of its own, one deeper than that of a tex
   await drag(page, gripOf(page, "ろろ"), "はは", "lower");
   await page.mouse.up();
   await expectTree(page, ["題題", "いい", ["はは", "ろろ"], ["にに"]]);
+  // The grip is pressed up to where its background ends.
+  const [grip, icon] = [(await gripOf(page, "ろろ").boundingBox())!, (await gripOf(page, "ろろ").locator("svg").boundingBox())!];
+  expect(grip.x + grip.width).toBeCloseTo(icon.x + icon.width, 0);
   // The grip beside its text leaves the line of the rail to be pressed.
   await textIn(page, "ろろ").hover();
   const text = (await textIn(page, "ろろ").boundingBox())!;

@@ -23,7 +23,7 @@ const GhostName = (p: { session: ClientSession; at: BlockAt }) => (
 );
 
 /** In pixels from the left edge of the text, where a drag straight up or down from the grip of a text stays at its level. */
-const gripReach = { left: 8, right: 12 };
+const gripReach = { left: 6, right: 12 };
 
 const SortingContext = createContext(false);
 
@@ -56,9 +56,9 @@ export const ProvideBlockSorting = (p: ParentProps<{ session: ClientSession; roo
 export const TextGrip = (p: { onPress: () => void }) => (
   <SortableBlocks.Grip
     class={cn(
-      "col-start-2 absolute inset-y-0 -left-2 w-3 z-2",
+      "col-start-2 absolute inset-y-0 -left-1.5 w-3.5 z-2",
       "opacity-0 data-[dragging]:opacity-100 group-hover/text:opacity-100 pointer-coarse:opacity-60",
-      "flex justify-center items-center",
+      "flex justify-end items-center",
       "text-dim",
     )}
     aria-hidden="true"
