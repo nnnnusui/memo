@@ -158,7 +158,7 @@ What each term of this project means, and the text it is shown with on screen. A
 | Block toolbars | ブロックの操作、直後に追加 | The toolbar above a block that holds the focus, on how it stands in its body, for adding before it, for moving it or for restoring it from a diff, and the one below, for adding after it | `BlockToolbars` |
 | Section toolbars | セクションの操作、直後に追加 | The block toolbars of a section, which holds the focus while anything in it does | `BlockToolbars` |
 | Rail | | The vertical line on the left of a section, or of a block that a diff shows as added or removed | `Rail` |
-| Grip | | What an item is dragged by: of a section its rail, of a text what shows on the left of it under the pointer | `Grip` |
+| Grip | | What an item is dragged by: of a section its rail, of a text what shows over its left edge under the pointer | `Grip` |
 | Slot | | What opens at the place where the dragged item would go | `Slot` |
 | Ghost | | What follows the pointer in place of the dragged item | `Ghost` |
 | Sortable | | Lists of items that are put in another order, or in another of the lists, by dragging them | `createSortable` |

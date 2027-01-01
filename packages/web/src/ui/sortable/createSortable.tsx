@@ -48,13 +48,13 @@ export const createSortable = <Of, Id extends string = string>() => {
     /** Every place that is not its own when left out. */
     canPlace?: (item: Sorted<Of, Id>, place: SortedPlace<Of, Id>) => boolean;
     onPlace: (item: Sorted<Of, Id>, place: SortedPlace<Of, Id>) => void;
-    /** The level of the list that `point` asks for, where several end or start at one height. An outermost one is at 0. */
-    levelAt?: (point: Point) => number | undefined;
+    /** The level of the list that `point` asks for, where several end or start at one height. An outermost one is at 0. `own` is that of the dragged item. */
+    levelAt?: (point: Point, own: number) => number | undefined;
   }>) => {
     const session = createSession<Of>({
       canPlace: (item, place) => p.canPlace?.(sortedOf(item), placeOf(place)) ?? true,
       onPlace: (item, place) => p.onPlace(sortedOf(item), placeOf(place)),
-      levelAt: (point) => p.levelAt?.(point),
+      levelAt: (point, own) => p.levelAt?.(point, own),
     });
     return <SessionContext value={session}>{p.children}</SessionContext>;
   };

@@ -87,10 +87,18 @@ export const useRailAround = () => {
   return () => (stack && stack.depth() > 0 ? `${stack.depth() * railWidth}rem` : undefined);
 };
 
-/** Of the rails that may stand there, the one that `x` is on in the outermost body `root`, from the text outward. `undefined` right of them. */
-export const railAt = (root: HTMLElement, x: number): number | undefined => {
-  const inRoot = root.getBoundingClientRect().left + gutterOf(root) - x;
-  return inRoot <= 0 ? undefined : Math.floor(inRoot / (railWidth * Number.parseFloat(getComputedStyle(document.documentElement).fontSize)));
+/** How far left of the text the line of the rail of a section here starts, as `useRailAround` tells of the one around. */
+export const useRailHere = () => {
+  const stack = useContext(RailStackContext);
+  return () => `${((stack?.depth() ?? 0) + 1) * railWidth}rem`;
+};
+
+/** How far left of the text `x` is in the outermost body `root`, in pixels. */
+export const leftOfText = (root: HTMLElement, x: number): number => root.getBoundingClientRect().left + gutterOf(root) - x;
+
+/** Of the rails that may stand there, the one that is `left` of the text, in pixels, from the text outward. `undefined` right of them. */
+export const railAt = (left: number): number | undefined => {
+  return left <= 0 ? undefined : Math.floor(left / (railWidth * Number.parseFloat(getComputedStyle(document.documentElement).fontSize)));
 };
 
 /** Where the line of the rail of `part` ends, in the coordinates of the viewport. */

@@ -10,8 +10,8 @@ export type SessionOptions<Of> = {
   /** Every place that is not its own when left out. */
   canPlace?: ((item: SortableItem<Of>, place: SortablePlace<Of>) => boolean) | undefined;
   onPlace: (item: SortableItem<Of>, place: SortablePlace<Of>) => void;
-  /** The level of the list that the pointer asks for, where several end or start. `undefined` where it asks for none. */
-  levelAt?: ((point: Point) => number | undefined) | undefined;
+  /** The level of the list that the pointer asks for, where several end or start. `undefined` where it asks for none. `own` is that of the dragged item. */
+  levelAt?: ((point: Point, own: number) => number | undefined) | undefined;
 };
 
 /** Of the items below one root, one of which is dragged at a time. */
@@ -45,7 +45,7 @@ export const createSession = <Of>(options: SessionOptions<Of>) => {
         boxOf: (each) => elements.get(each)?.getBoundingClientRect() ?? { top: 0, bottom: 0 },
         dragged: item,
         y: at.y,
-        level: options.levelAt?.(at),
+        level: options.levelAt?.(at, item.list.level),
         current: place,
         allows: (to) => options.canPlace?.(item, to) ?? true,
       });

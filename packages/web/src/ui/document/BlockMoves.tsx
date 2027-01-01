@@ -3,7 +3,7 @@ import { createContext, createEffect, createSignal, Show, untrack, useContext, t
 import type { BlockId } from "@/core/domain/id";
 import type { Step } from "@/web/notes/Annotate";
 import { Moving } from "@/web/notes/Moving";
-import type { BlockAt, NestingMove, Place } from "@/web/notes/Nesting";
+import { Nesting, type BlockAt, type NestingMove, type Place } from "@/web/notes/Nesting";
 import type { ClientSession } from "@/web/sync/ClientSession";
 import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 
@@ -71,6 +71,7 @@ const createBlockMoves = (p: { session: ClientSession; operation: Operation; roo
     },
     takesPicked,
     movePicked,
+    isSection: ({ document, block }: BlockAt) => Nesting.blocksOf(session, document).some(({ id, kind }) => id === block && kind === "embed"),
     moves: (at: BlockAt) => Moving.moves(session, at),
     isCut,
     cut: (at: BlockAt, clipboard: DataTransfer) => {

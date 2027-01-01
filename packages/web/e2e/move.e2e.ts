@@ -170,10 +170,17 @@ const gripOf = (page: Page, text: string) =>
 /** From `grip` to a height on the text `to`, straight down or up unless `x` is given. The button is still down then. */
 const drag = async (page: Page, grip: Locator, to: string, part: "upper" | "lower", x?: number) => {
   const from = (await grip.boundingBox())!;
-  const start = { x: from.x + from.width / 2, y: from.y + Math.min(from.height / 2, 12) };
+  // Where no toolbar of a block beside covers it.
+  const y = await grip.evaluate((element) => {
+    const { left, top, width, height } = element.getBoundingClientRect();
+    return [0.5, 0.15, 0.85].map((part) => top + height * part)
+      .find((each) => element.contains(document.elementFromPoint(left + width / 2, each)));
+  });
+  if (y === undefined) throw new Error("The grip is covered");
+  const start = { x: from.x + from.width / 2, y };
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
-  await page.mouse.move(start.x, start.y + 8);
+  await page.mouse.move(start.x, start.y + 5);
   await expect(page.getByTestId("sortable-ghost")).toBeVisible();
   // Once more, as a slot that opens on the way moves what is below it.
   for (const _ of [1, 2]) {
@@ -248,4 +255,30 @@ test("the page scrolls while something is dragged near its edge", async ({ page 
   await page.mouse.move(last.x + 20, last.y + last.height + 6);
   await page.mouse.up();
   await expectTree(page, ["題題", ["ろろ", "はは"], "にに", "いい"]);
+});
+
+test("the slot of a section has a rail of its own, one deeper than that of a text there", async ({ page }) => {
+  const slot = page.getByTestId("block-slot");
+  const branch = page.getByTestId("slot-branch");
+  const leftOf = async (locator: Locator) => Math.round((await locator.boundingBox())!.x);
+  // A section of にに, which goes into the one of ろろ.
+  await textIn(page, "にに").click();
+  await press(page, "ブロック", "字下げ");
+  await expectTree(page, ["題題", "いい", ["ろろ", "はは"], ["にに"]]);
+  const rail = await leftOf(railOf(page, "ろろ"));
+  const textLeft = (await textIn(page, "いい").boundingBox())!.x + 40;
+  await drag(page, railOf(page, "にに"), "ろろ", "lower", textLeft);
+  await expect(slot).toHaveCount(1);
+  expect(await leftOf(branch)).toBe(rail - 10);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await drag(page, railOf(page, "にに"), "いい", "upper");
+  expect(await leftOf(branch)).toBe(rail);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+
+  // Straight down, a text in a section stays at its level.
+  await drag(page, gripOf(page, "ろろ"), "はは", "lower");
+  await page.mouse.up();
+  await expectTree(page, ["題題", "いい", ["はは", "ろろ"], ["にに"]]);
 });

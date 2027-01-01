@@ -11,7 +11,7 @@ import { Icon } from "../icon";
 import { gripIcon } from "../icon/names";
 import { createSortable, type Sorted } from "../sortable";
 import { useBlockMoves } from "./BlockMoves";
-import { railAt, useRailAround } from "./Rails";
+import { leftOfText, railAt, useRailAround, useRailHere } from "./Rails";
 
 /** The blocks of a body, with those of the sections in it. */
 export const SortableBlocks = createSortable<Body, BlockId>();
@@ -21,6 +21,9 @@ const atOf = ({ list, id }: Sorted<Body, BlockId>): BlockAt => ({ document: list
 const GhostName = (p: { session: ClientSession; at: BlockAt }) => (
   <>{Referents.summarize(Moving.textOf(p.session, p.at).trim().split("\n")[0] ?? "", 20) || "空のブロック"}</>
 );
+
+/** In pixels from the left edge of the text, where a drag straight up or down from a grip of a text stays. */
+const gripReach = { left: 4, right: 12 };
 
 const SortingContext = createContext(false);
 
@@ -33,9 +36,11 @@ export const ProvideBlockSorting = (p: ParentProps<{ session: ClientSession; roo
       <SortableBlocks
         canPlace={(block, { list, after }) => Moving.allows(p.session, atOf(block), { ...list, after })}
         onPlace={(block, { list, after }) => moves.to(atOf(block), { ...list, after })}
-        levelAt={({ x }) => {
+        levelAt={({ x }, own) => {
           const root = p.root();
-          return root && railAt(root, x);
+          if (!root) return undefined;
+          const left = leftOfText(root, x);
+          return left <= gripReach.left && left > -gripReach.right ? own : railAt(left);
         }}
       >
         {p.children}
@@ -47,45 +52,61 @@ export const ProvideBlockSorting = (p: ParentProps<{ session: ClientSession; roo
   );
 };
 
-/** Of a text, left of the rails around it. Pressing it focuses the text. */
-export const TextGrip = (p: { onPress: () => void }) => {
-  const rail = useRailAround();
+/**
+ * Of a text, over its left edge, in a text block. Pressing it focuses the text. As high as the block, as the toolbars of
+ * the block beside it cover a part of it.
+ */
+export const TextGrip = (p: { onPress: () => void }) => (
+  <SortableBlocks.Grip
+    class={cn(
+      "col-start-2 absolute inset-y-1 -left-1 w-2.5 z-2",
+      "bg-base opacity-0 data-[dragging]:opacity-100 group-hover/text:opacity-100 pointer-coarse:opacity-60",
+      "border border-dim/40 rounded",
+      "flex justify-center items-center overflow-hidden",
+      "text-dim hover:text-link",
+    )}
+    aria-hidden="true"
+    data-testid="text-grip"
+    onMouseDown={(event: MouseEvent) => event.preventDefault()}
+    onClick={(event: MouseEvent) => {
+      event.stopPropagation();
+      p.onPress();
+    }}
+  >
+    <Icon class="shrink-0 text-xs"
+      icon={gripIcon}
+    />
+  </SortableBlocks.Grip>
+);
+
+/** What leads to a slot: from the line of the rail around for a text, and for a section a rail of its own, as `├─`. */
+const SlotBranch = () => {
+  const moves = useBlockMoves();
+  const dragged = SortableBlocks.useDragged();
+  const [around, own] = [useRailAround(), useRailHere()];
+  const isSection = () => {
+    const block = dragged();
+    return block !== undefined && moves.isSection(atOf(block));
+  };
   return (
-    <SortableBlocks.Grip
-      class={cn(
-        "col-start-1 col-end-2 absolute inset-y-0 w-3 z-1",
-        "opacity-0 data-[dragging]:opacity-100 hover:opacity-100 pointer-coarse:opacity-60",
-        "flex justify-center items-center",
-        "text-dim",
-      )}
-      style={{ right: rail() ?? "0px" }}
-      aria-hidden="true"
-      data-testid="text-grip"
-      onMouseDown={(event: MouseEvent) => event.preventDefault()}
-      onClick={(event: MouseEvent) => {
-        event.stopPropagation();
-        p.onPress();
-      }}
+    <div class="absolute -inset-y-0.5 right-full data-[rail]:border-l-2 border-link"
+      // The slot is inside its border, which is as wide as the line of a rail.
+      style={{ width: isSection() ? `calc(${own()} + 2px)` : around() ?? "0px" }}
+      data-rail={isSection() ? "" : undefined}
+      data-testid="slot-branch"
     >
-      <Icon class="shrink-0 text-sm"
-        icon={gripIcon}
-      />
-    </SortableBlocks.Grip>
+      <div class="absolute inset-x-0 top-1/2 -translate-y-1/2 border-t-2 border-link" />
+    </div>
   );
 };
 
-/** Where what is dragged would go, with the line of the rail around led to it. */
-export const BlockSlot = (p: { after: BlockId | null }) => {
-  const rail = useRailAround();
-  return (
-    <SortableBlocks.Slot class="col-start-2 relative h-8 bg-link/10 border-2 border-dashed border-link rounded"
-      after={p.after}
-      aria-hidden="true"
-      data-testid="block-slot"
-    >
-      <div class="absolute top-1/2 right-full border-t-2 border-link"
-        style={{ width: rail() ?? "0px" }}
-      />
-    </SortableBlocks.Slot>
-  );
-};
+/** Where what is dragged would go. */
+export const BlockSlot = (p: { after: BlockId | null }) => (
+  <SortableBlocks.Slot class="col-start-2 relative h-8 bg-link/10 border-2 border-dashed border-link rounded"
+    after={p.after}
+    aria-hidden="true"
+    data-testid="block-slot"
+  >
+    <SlotBranch />
+  </SortableBlocks.Slot>
+);
