@@ -5,7 +5,7 @@ import { DomText } from "../editable/domText";
 /** On the element of a text block, with the ID of its text chunk. */
 export const chunkAttribute = "data-chunk";
 
-/** On the element of an embed, with the ID of its block. */
+/** On the element of a block, with its ID. */
 export const blockAttribute = "data-block";
 
 const textLength = (element: HTMLElement) => Array.from(DomText.readText(element)).length;

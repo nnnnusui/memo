@@ -323,7 +323,7 @@ test("Ctrl+. leads from a text into the toolbar of its block, the arrow keys alo
   await page.keyboard.type("追");
   await page.keyboard.press("Control+.");
   await expect(toolbar).toBeFocused();
-  for (const name of ["直前にテキストを追加", "直前にセクションを追加", "直前にテキストを追加"]) {
+  for (const name of ["字下げ", "直前にテキストを追加", "直前にセクションを追加", "移動先を選ぶ", "字下げ"]) {
     await expect(active).toHaveAccessibleName(name);
     await page.keyboard.press("ArrowRight");
   }
@@ -343,6 +343,7 @@ test("Ctrl+. leads from a text into the toolbar of its block, the arrow keys alo
   const blocks = n.memo.getByTestId("text-block");
   const count = await blocks.count();
   await page.keyboard.press("Control+.");
+  await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   await expect(blocks).toHaveCount(count + 1);
   await expect(blocks.nth(count - 1).getByTestId("editable-text")).toBeFocused();
@@ -483,7 +484,7 @@ test("the arrow keys take a text just added out of its sections step by step and
   }
   await expect(blocks).toHaveCount(5);
 
-  // By the buttons, which are there for any empty text.
+  // By the buttons.
   const { above } = toolbarsOf(page, "ブロック");
   await above.getByRole("button", { name: "字上げ" }).click();
   await expect.poll(place).toEqual([2, 3]);
@@ -496,7 +497,6 @@ test("the arrow keys take a text just added out of its sections step by step and
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.type("一");
   await expectText(focused, /^一節$/);
-  await expect(above.getByRole("button", { name: "字下げ" })).toHaveCount(0);
   await expect(sections).toHaveCount(2);
   await expect(page.getByTestId("operation-rejected")).toHaveCount(0);
 });
@@ -685,16 +685,16 @@ test("holding Ctrl in a toolbar shows the left and right keys at the items besid
   await expect(hints).toHaveCount(0);
   await page.keyboard.up("Control");
   await page.keyboard.press("Enter");
-  await expect(above.getByRole("button")).toHaveCount(3);
+  await expect(above.getByRole("button")).toHaveCount(8);
   await expect(hints).toHaveCount(0);
   await page.keyboard.down("Control");
-  await expect.poll(led).toEqual({ "→": "直前にテキストを追加" });
+  await expect.poll(led).toEqual({ "→": "字下げ" });
   // With Ctrl still held.
   await page.keyboard.press("ArrowRight");
-  await expect(activeOf(page)).toHaveAccessibleName("直前にテキストを追加");
-  await expect.poll(led).toEqual({ "←": "見出し", "→": "直前にセクションを追加" });
+  await expect(activeOf(page)).toHaveAccessibleName("字下げ");
+  await expect.poll(led).toEqual({ "←": "見出し", "→": "直前にテキストを追加" });
   await page.keyboard.press("End");
-  await expect.poll(led).toEqual({ "←": "直前にテキストを追加" });
+  await expect.poll(led).toEqual({ "←": "下へ移動" });
   await page.keyboard.press("ArrowDown");
   await expect(below).toBeFocused();
   await expect.poll(led).toEqual({ "→": "直後にセクションを追加" });
@@ -937,7 +937,6 @@ test("Ctrl+Enter adds a text after what has the focus, a text or a section, also
   await expect(blocks).toHaveCount(4);
   await expectText(textOf(2), /^一$/);
   await page.keyboard.type("節");
-  await expect(page.getByRole("button", { name: "字下げ" })).toHaveCount(0);
 
   await page.keyboard.press("Control+.");
   await page.keyboard.press("Control+.");

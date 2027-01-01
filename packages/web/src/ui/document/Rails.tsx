@@ -101,6 +101,7 @@ export const gutterOf = (part: HTMLElement): number => {
 export const BodyGrid = (p: ParentProps<{
   nested: boolean;
   class?: string;
+  ref?: (element: HTMLElement) => void;
   "aria-busy"?: "true" | undefined;
 } & Record<`data-${string}`, string | undefined>>) => {
   const wrappedProps = omit(p, "nested", "class", "children");

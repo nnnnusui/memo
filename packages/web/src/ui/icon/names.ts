@@ -42,6 +42,14 @@ export const deeperIcon = "lucide:list-indent-increase";
 
 export const shallowerIcon = "lucide:list-indent-decrease";
 
+export const moveUpIcon = "lucide:arrow-up";
+
+export const moveDownIcon = "lucide:arrow-down";
+
+export const pickUpIcon = "lucide:move";
+
+export const moveHereIcon = "lucide:clipboard-paste";
+
 export const headingIcon = "lucide:heading";
 
 export const takeOutIcon = "lucide:unlink";
