@@ -1,3 +1,6 @@
+/** On the part of an element that stands for the caret where there is none, as in a text that is only read. */
+export const inPlaceOfCaretAttribute = "data-in-place-of-caret";
+
 type Point = { node: Node; offset: number };
 
 const lengthOf = (node: Node): number => (node instanceof CharacterData ? node.length : node.childNodes.length);
@@ -24,6 +27,25 @@ export const createCaret = () => {
       kept = selectionIn(element) ?? kept;
     },
     /**
+     * The top of where the caret is or was in `element`, in the window, or of the middle of what stands for it. The start
+     * of its text without either.
+     */
+    placeIn: (element: Element): { x: number; y: number } => {
+      const [stand] = element.querySelector(`[${inPlaceOfCaretAttribute}]`)?.getClientRects() ?? [];
+      if (stand) return { x: stand.x + stand.width / 2, y: stand.y };
+      const { focus } = selectionIn(element) ?? kept ?? {};
+      if (focus && element.contains(focus.node)) {
+        const range = document.createRange();
+        range.setStart(...clamped(focus));
+        const { x, y, height } = range.getBoundingClientRect();
+        // The browser gives no box where the caret is beside no character.
+        if (height > 0) return { x, y };
+      }
+      const { x, y } = element.getBoundingClientRect();
+      const { paddingLeft, paddingTop } = getComputedStyle(element);
+      return { x: x + parseFloat(paddingLeft), y: y + parseFloat(paddingTop) };
+    },
+    /**
      * To be taken before `element` is focused, which moves the caret to its start. `undefined` when the selection is
      * still there, or none was kept.
      */
@@ -37,3 +59,5 @@ export const createCaret = () => {
     },
   };
 };
+
+export type Caret = ReturnType<typeof createCaret>;

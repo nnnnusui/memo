@@ -77,19 +77,37 @@ describe("createFocusTree", () => {
     expect(tree.within(group)).toBe(true);
   });
 
-  it("leads from the innermost popover outwards and round again, the latest first, past those that cannot be entered", () => {
+  it("leads from the innermost popover outwards, the latest first, past those that cannot be entered", () => {
     const { tree, sectionPart, sectionToolbar, blockToolbar, menu, text, moveTo } = setup();
     const next = (canEnter: (popover: Part) => boolean = () => true) => tree.nextPopover(canEnter)?.element.name;
     moveTo(text);
     expect(next()).toBe("menu");
     expect(next((popover) => popover !== menu)).toBe("block toolbar");
     expect(next(() => false)).toBeUndefined();
-    for (const [popover, name] of [[menu, "block toolbar"], [blockToolbar, "section toolbar"], [sectionToolbar, "menu"]] as const) {
+    for (const [popover, name] of [[menu, "block toolbar"], [blockToolbar, "section toolbar"], [sectionToolbar, undefined]] as const) {
       moveTo(popover);
       expect(next()).toBe(name);
     }
     moveTo(sectionPart);
     expect(next()).toBe("section toolbar");
+  });
+
+  it("tells what the innermost region with something to open offers, and nothing from a popover", () => {
+    const { tree, section, block, menu, text, sectionPart, moveTo } = setup();
+    const offering = (name: string | undefined) => ({ guide: () => name, open: () => () => {} });
+    const offered = () => tree.offered()?.guide();
+    tree.offer(section, offering("section's"));
+    const withdraw = tree.offer(block, offering("block's"));
+    moveTo(text);
+    expect(offered()).toBe("block's");
+    moveTo(sectionPart);
+    expect(offered()).toBe("section's");
+    moveTo(menu);
+    expect(offered()).toBeUndefined();
+    moveTo(text);
+    withdraw();
+    tree.offer(block, offering(undefined));
+    expect(offered()).toBe("section's");
   });
 
   it("keeps what had the focus before the popovers as the origin", () => {

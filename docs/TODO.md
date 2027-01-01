@@ -25,7 +25,8 @@ Each has a plan and a pull request of its own. None is chosen yet.
 
 ## UX
 
-- Reaching from the keyboard what shows by pointing at a text being edited, such as the details of an annotation or the actions on a rejected edit.
+- Choosing the annotations of a past body by the arrow keys, as those of a text that is only read.
+- Selecting characters from the keyboard while a text is only read, to annotate them.
 - Keeping a place for the focus once a restored text or block takes away what held it.
 - Guiding the rest of the keys: Escape where it closes, and those of the resize handles and the relation map, each once its handler is a [key binding](Glossary.md#screen).
 - The list of guides on the prototype page, which has only the key at the toolbar.

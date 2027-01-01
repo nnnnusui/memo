@@ -4,6 +4,8 @@ export type KeyBinding = {
   trigger: Trigger;
   /** What it does now, in a few words. `undefined` while it does nothing, and the key goes on past it. */
   guide: () => string | undefined;
+  /** The keys of the trigger that it acts on. Every one when left out. */
+  keys?: readonly string[];
   /** Left out for what the browser does by itself. */
   run?: (event: KeyboardEvent) => void;
 };
@@ -40,7 +42,8 @@ export const bindKeys = (target: EventTarget, bindings: readonly KeyBinding[], {
   };
   const onKeyDown = (event: Event) => {
     if (!(event instanceof KeyboardEvent) || event.isComposing) return;
-    const binding = bindings.find(({ trigger, guide, run }) => run && matches(trigger, event) && guide() !== undefined);
+    const binding = bindings.find(({ trigger, guide, keys, run }) =>
+      run && matches(trigger, event) && (keys?.includes(event.key) ?? true) && guide() !== undefined);
     if (!binding) return;
     stop(event);
     binding.run?.(event);

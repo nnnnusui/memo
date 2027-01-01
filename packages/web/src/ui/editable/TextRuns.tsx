@@ -80,6 +80,7 @@ const Rejected = (p: ParentProps<{
 }>) => (
   <TextTip class={p.class}
     tip={<RejectionActions rejection={p.rejection} actions={p.actions} />}
+    label="却下された編集"
     pinnable={false}
     compact
   >
@@ -257,7 +258,7 @@ export const TextRuns = (p: {
                       class={cn(
                         "bg-link/20 data-[state=added]:bg-added/25 data-[state=changed]:bg-added/25",
                         "data-[state=pending]:bg-link/10 data-[state=rejected]:bg-accent/15 data-[state=removed]:bg-accent/15",
-                        "rounded-sm",
+                        "rounded-sm data-[summoned]:ring-1 data-[summoned]:ring-link",
                         "underline data-[state=changed]:decoration-dashed data-[state=pending]:decoration-dotted",
                         "data-[state=rejected]:decoration-wavy data-[state=removed]:decoration-dashed decoration-link",
                         "data-[state=added]:decoration-added data-[state=changed]:decoration-added",
@@ -265,6 +266,8 @@ export const TextRuns = (p: {
                       )}
                       state={markStateOf(run().marks)}
                       tip={p.tip(() => run().marks)}
+                      label="注釈の表示"
+                      of={run().marks.map((mark) => mark.link.id).join(" ")}
                       pinnable={false}
                     >
                       {text()}

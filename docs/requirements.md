@@ -31,7 +31,7 @@ This document tells what the product has to do and what is still open. How it do
 | Remove an annotation | Hover the span and remove it, or remove a mention of a referent in its details. What it refers to stays |
 | Take back a removal | Choose an entry of the history, see what it removed, and restore a text, a block, a section or an annotation of it |
 | Promote a referent | Make a comment a topic, or let a topic be used as a relation too, or no longer: a relation in use lists its uses, to be removed first |
-| Glance at a referent | Hover an annotated span: its label, a summary, and its relations, those with the referent whose details hold the span first, to be changed there |
+| Glance at a referent | Hover an annotated span, or reach it from the keyboard: its label, a summary, and its relations, those with the referent whose details hold the span first, to be changed there |
 | Read and edit a referent | Open it: label, aliases, details, mentions, relations and related referents. The details are edited in place like any text |
 | State a relation | While annotating a span in the details of a referent, pick a relation or name a new one, and see it drawn at once |
 | Define a relation | Pick or name its inverse, make it symmetric, or add a broader relation |

@@ -11,6 +11,12 @@ export type FocusScopeKind = "region" | "container" | "popover" | "group";
 /** `parent` is what it belongs to, wherever its element is on the page. */
 export type FocusScope = { readonly kind: FocusScopeKind; readonly parent: FocusScope | undefined };
 
+/**
+ * A popover that a region opens only as it is asked for. `guide` names it, and is `undefined` while there is none.
+ * `open` has it open once it returns, and gives what lets go of it, for once the focus is in it.
+ */
+export type PopoverOffer = { guide: () => string | undefined; open: () => () => void };
+
 /** Of an element, what the tree reads. */
 type Node<E> = { readonly parentElement: E | null };
 
@@ -35,6 +41,7 @@ const regionOf = (scope: FocusScope | undefined): FocusScope | undefined => path
 export const createFocusTree = <E extends Node<E>>() => {
   /** In the order attached. */
   const elements = new Map<FocusScope, E>();
+  const offers = new Map<FocusScope, PopoverOffer>();
   // Beside the signal, as a signal gives a value just written only after the next flush.
   let now: FocusScope | undefined;
   const [current, setCurrent] = createSignal<FocusScope | undefined>(undefined, { ownedWrite: true });
@@ -77,6 +84,18 @@ export const createFocusTree = <E extends Node<E>>() => {
         if (now === scope) set(undefined);
       };
     },
+    /** Returns the release. */
+    offer: (region: FocusScope, offer: PopoverOffer) => {
+      offers.set(region, offer);
+      return () => {
+        offers.delete(region);
+      };
+    },
+    /** That of the innermost region that has the focus itself, rather than in a popover. */
+    offered: (): PopoverOffer | undefined => {
+      if (popoverNow()) return undefined;
+      return pathOf(now).map((scope) => offers.get(scope)).find((offer) => offer?.guide() !== undefined);
+    },
     /** `null` when nothing has the focus. */
     moveTo: (element: E | null) => {
       const scope = element ? scopeOf(element) : undefined;
@@ -103,7 +122,7 @@ export const createFocusTree = <E extends Node<E>>() => {
     /**
      * The one that comes after the popover that has the focus, or else the first: of the open ones that `canEnter`,
      * those of the innermost region that holds the focus first, then of the one around it; the latest first in each.
-     * After the last is the first again.
+     * `undefined` after the last.
      */
     nextPopover: (canEnter: (popover: E) => boolean): { scope: FocusScope; element: E } | undefined => {
       // What it is made of is not signals, so these have it followed.
@@ -113,7 +132,7 @@ export const createFocusTree = <E extends Node<E>>() => {
       const popovers = [...elements].filter(([{ kind }, element]) => kind === "popover" && canEnter(element)).reverse()
         .sort(([a], [b]) => distance(a) - distance(b));
       const now = popoverNow();
-      const [scope, element] = popovers[(now ? popovers.findIndex(([each]) => each === now) + 1 : 0) % popovers.length] ?? [];
+      const [scope, element] = popovers[now ? popovers.findIndex(([each]) => each === now) + 1 : 0] ?? [];
       return scope && element && { scope, element };
     },
     /** What had the focus last outside every popover. */
