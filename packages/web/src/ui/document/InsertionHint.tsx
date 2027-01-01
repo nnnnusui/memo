@@ -2,7 +2,7 @@ import { Show } from "solid-js";
 
 import { useFocusScope, useFocusTree } from "@/web/ui/focus";
 import { useKeyGuide } from "@/web/ui/keyGuide";
-import { StyleNextKey } from "@/web/ui/style/StyleNextKey";
+import { StyleKeyHint } from "@/web/ui/style/StyleKeyHint";
 import { cn } from "@/web/fn/cn";
 
 /**
@@ -29,7 +29,7 @@ export const InsertionHint = () => {
         aria-hidden="true"
         data-testid="insertion-hint"
       >
-        <StyleNextKey class="left-20 bottom-[calc(100%+5px)]">Ctrl+Enter</StyleNextKey>
+        <StyleKeyHint class="left-20 bottom-[calc(100%+5px)]">Ctrl+Enter</StyleKeyHint>
       </div>
     </Show>
   );

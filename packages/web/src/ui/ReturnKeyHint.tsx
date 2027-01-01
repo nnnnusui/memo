@@ -3,7 +3,7 @@ import { createMemo, Show } from "solid-js";
 
 import { useWayBack } from "./focus";
 import { useKeyGuide } from "./keyGuide";
-import { StyleNextKey } from "./style/StyleNextKey";
+import { StyleKeyHint } from "./style/StyleKeyHint";
 
 /** At the caret, shown while Ctrl is held and Ctrl+. leads back to it from the last popover. */
 export const ReturnKeyHint = () => {
@@ -19,7 +19,7 @@ export const ReturnKeyHint = () => {
             aria-hidden="true"
             data-testid="return-key-hint"
           >
-            <StyleNextKey class="-left-3.5 bottom-1">Ctrl+.</StyleNextKey>
+            <StyleKeyHint class="-left-3.5 bottom-1">Ctrl+.</StyleKeyHint>
           </div>
         </Portal>
       )}

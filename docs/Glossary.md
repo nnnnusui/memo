@@ -155,6 +155,7 @@ What each term of this project means, and the text it is shown with on screen. A
 | Roving focus | | A group of controls that is one stop of Tab, in which the arrow keys choose the active one | `RovingFocus` |
 | Key binding | | What a part of the page does on a key, told by its guide | `bindKeys` |
 | Key guide | 操作ガイド | What a key, or a press where the pointer is, does right now, in a few words | `KeyGuide`, `KeyGuideList` |
+| Key hint | | A key shown on the page while Ctrl is held by itself, at the place it leads to or acts on | `StyleKeyHint` |
 | Annotate panel | | The choices for annotating a selection | |
 | Detail view | | All there is of one referent | `ReferentDetail` |
 | Relation map | 関係性マップ | The relation edges of a workspace as a graph | |
