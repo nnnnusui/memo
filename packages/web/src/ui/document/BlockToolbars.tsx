@@ -3,7 +3,7 @@ import { createEffect, createSignal, Show, untrack, type ParentProps } from "sol
 
 import { placeAboveBefore, placeAboveStart, placeBelowBefore, placeBelowStart, withEdges } from "@/web/fn/place";
 import { createFocusScope, FocusScopeProvider, useFocusTree } from "@/web/ui/focus";
-import { bindKeys, type KeyBinding } from "@/web/ui/keyGuide";
+import { bindKeys, useKeyGuide, type KeyBinding } from "@/web/ui/keyGuide";
 import { NextKeyHint } from "@/web/ui/NextKeyHint";
 import { Popover, type Placer } from "@/web/ui/popover";
 import { Polymorphic, PolymorphicAs } from "@/web/ui/render/Polymorphic";
@@ -56,6 +56,9 @@ export const BlockToolbars = (p: ParentProps<{
   createEffect(focused, (now) => {
     if (!now) setDismissed(false);
   });
+  const keyGuide = useKeyGuide();
+  /** From the moment that Ctrl goes down. */
+  const solid = () => (keyGuide?.ctrlDown() || keyGuide?.ctrlHeld() ? "" : undefined);
   const name = () => (p.section ? "セクションの操作" : "ブロックの操作");
   const dataProps = () => Object.fromEntries(Object.entries(p).filter(([key]) => key.startsWith("data-")));
 
@@ -90,6 +93,7 @@ export const BlockToolbars = (p: ParentProps<{
             place={placerOf("above", anchor(), p.section === true)}
             gap={4}
             aria-label={name()}
+            data-solid={solid()}
           >
             {p.above()}
             <NextKeyHint />
@@ -99,6 +103,7 @@ export const BlockToolbars = (p: ParentProps<{
               place={placerOf("below", anchor(), p.section === true)}
               gap={4}
               aria-label="直後に追加"
+              data-solid={solid()}
             >
               {p.below?.()}
             </Toolbars.Bar>

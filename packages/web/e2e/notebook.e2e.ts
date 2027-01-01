@@ -527,6 +527,29 @@ test("a section goes with its last block, and so does one around it that has not
   await expect(n.memo.getByTestId("text-block")).toHaveCount(2);
 });
 
+test("the toolbars are faint until used, and solid from the moment that Ctrl goes down", async ({ page }) => {
+  const n = notebook(page);
+  const { above, below } = toolbarsOf(page, "ブロック");
+  await n.title.click();
+  for (const bar of [above, below]) await expect(bar).toHaveCSS("opacity", "0.15");
+  // At once, before the keys are told.
+  await stopClock(page);
+  await page.keyboard.down("Control");
+  for (const bar of [above, below]) await expect(bar).toHaveCSS("opacity", "1");
+  await expect(page.getByTestId("next-key-hint")).toHaveCount(0);
+  await page.keyboard.up("Control");
+  await page.clock.resume();
+  for (const bar of [above, below]) await expect(bar).toHaveCSS("opacity", "0.15");
+  await page.keyboard.down("Control");
+  await expect(above.getByTestId("next-key-hint")).toBeVisible();
+  await page.keyboard.press(".");
+  await page.keyboard.up("Control");
+  await page.keyboard.press("ArrowDown");
+  await expect(below).toBeFocused();
+  await expect(below).toHaveCSS("opacity", "1");
+  await expect(above).toHaveCSS("opacity", "0.15");
+});
+
 test("the lower toolbar adds after a text or a section, at its lower end, and takes no room", async ({ page }) => {
   const n = notebook(page);
   const [ofText, ofSection] = [toolbarsOf(page, "ブロック"), toolbarsOf(page, "セクション")];

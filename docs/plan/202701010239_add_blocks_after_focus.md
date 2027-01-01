@@ -17,6 +17,7 @@ Made with the user. A first version, with one bar on the right that followed the
 - **A section does not start with a section,** neither this way nor by the buttons that add one, so that no level is skipped.
 - **A text before others in its section does not go out,** as their order would change.
 - **A section goes with its last block,** and so does one around it that has nothing else, however the block is removed.
+- **The toolbars are faint** until they have the focus or the pointer, and solid from the moment that Ctrl goes down, as they are over the text.
 
 ## Out of Scope
 
@@ -32,6 +33,7 @@ Made with the user. A first version, with one bar on the right that followed the
 4. [x] The toolbars above and below in place of the bar, as a component of their own, and no buttons at the end of the memo.
 5. [x] Going in and out of sections, in place of making an empty text a section.
 6. [x] Removing a section with its last block.
+7. [x] Faint toolbars.
 
 ## Test Cases
 
@@ -46,8 +48,9 @@ Made with the user. A first version, with one bar on the right that followed the
 | T9 | In the browser, remove the only block of a memo | Buttons that add the first show, until there is one | Pass (step 4, `notebook.e2e.ts`) |
 | T6 | Move an empty text out of nested sections and back, and from where it cannot go | One step at a time, by the same way back, and no level skipped | Pass (step 5, `Nesting.spec.ts`, `notebook.e2e.ts`) |
 | T10 | Remove the only block of a section, also of one that is alone in another | The sections left without a block go, and the outermost body stays | Pass (step 6, `Nesting.spec.ts`, `notebook.e2e.ts`) |
+| T11 | In the browser, focus a text, press Ctrl, and go into a toolbar | Faint, solid at once, and then only the one with the focus | Pass (step 7, `notebook.e2e.ts`) |
 | T8 | `pnpm lint`, `pnpm test`, `pnpm test:storybook`, `pnpm test:e2e` | All pass | Pass (step 4, 559 specs, 4 stories, 102 browser tests in two shards, as their data outgrows `/dev/shm` in one run) |
 
 ## Pending Checks
 
-- How the two toolbars look, and whether the lower one over the start of the next text is acceptable.
+None.
