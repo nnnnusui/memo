@@ -5,12 +5,21 @@ type Key = {
   ctrl?: boolean | "either";
   /** Left out where the layout decides whether the key needs Shift. */
   shift?: boolean;
+  /** Whether a Mac has Cmd in place of Ctrl for it. */
+  command?: boolean;
+  /** What does the same but is not drawn. */
+  or?: Key;
 };
 
 /** By how each is drawn, `/` between keys that do the same, in the order drawn. `null` for what only the browser acts on. */
 const triggers = {
   "Ctrl+.": { keys: ["."], ctrl: true },
   "Ctrl+Enter": { keys: ["Enter"], ctrl: true, shift: false },
+  "Ctrl+Z": { keys: ["z", "Z"], ctrl: true, shift: false, command: true },
+  "Ctrl+Shift+Z": {
+    keys: ["z", "Z"], ctrl: true, shift: true, command: true,
+    or: { keys: ["y", "Y"], ctrl: true, shift: false, command: true },
+  },
   "Tab": { keys: ["Tab"], shift: false },
   "Shift+Tab": { keys: ["Tab"], shift: true },
   "Esc": { keys: ["Escape"] },
@@ -32,12 +41,25 @@ export const pointerTriggers: readonly Trigger[] = ["クリック"];
 
 export const keyTriggers: readonly Trigger[] = (Object.keys(triggers) as Trigger[]).filter((each) => !pointerTriggers.includes(each));
 
-export const matches = (trigger: Trigger, event: KeyboardEvent): boolean => {
-  const wanted: Key | null = triggers[trigger];
-  return wanted !== null
-    && wanted.keys.includes(event.key)
-    && (wanted.ctrl === "either" || event.ctrlKey === (wanted.ctrl ?? false))
+const isMac = () => /Mac|iP/.test(navigator.platform);
+
+/** As the keyboard of the user has it. */
+export const drawn = (trigger: Trigger, mac = isMac()): string => {
+  const key: Key | null = triggers[trigger];
+  return mac && key?.command ? trigger.replace("Ctrl", "⌘") : trigger;
+};
+
+const pressed = (wanted: Key, event: KeyboardEvent, mac: boolean): boolean => {
+  const [held, other] = wanted.command && mac ? [event.metaKey, event.ctrlKey] : [event.ctrlKey, event.metaKey];
+  return (wanted.keys.includes(event.key)
+    && (wanted.ctrl === "either" || held === (wanted.ctrl ?? false))
     && !event.altKey
-    && !event.metaKey
-    && (wanted.shift === undefined || event.shiftKey === wanted.shift);
+    && !other
+    && (wanted.shift === undefined || event.shiftKey === wanted.shift))
+    || (wanted.or !== undefined && pressed(wanted.or, event, mac));
+};
+
+export const matches = (trigger: Trigger, event: KeyboardEvent, mac = isMac()): boolean => {
+  const wanted: Key | null = triggers[trigger];
+  return wanted !== null && pressed(wanted, event, mac);
 };

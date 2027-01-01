@@ -19,6 +19,7 @@ import { SummonedTipContext, tipAttribute } from "@/web/ui/SummonedTip";
 import { StyleFocusedGroup } from "@/web/ui/style/StyleFocusedGroup";
 import { StyleTextBox } from "@/web/ui/style/StyleTextBox";
 import { StyleSelectionToolbarButton } from "@/web/ui/style/StyleSelectionToolbarButton";
+import { undoGuide, useUndo } from "@/web/ui/undo";
 
 import { DomText, type TextSelectionOffsets } from "./domText";
 import { tipAtCaret, tipsIn, tipToward } from "./tipsIn";
@@ -55,7 +56,7 @@ const carry = (
  * - `tip` is built once per span and given the marks as they change, so that a tooltip keeps its state while the text
  *   around it updates.
  * - `onEdit` gets the characters that the draft started from and the new text, and returns those of the new text.
- * - The browser's own undo is off, as it would replay edits on rebuilt nodes.
+ * - The browser's own undo is off, as it would replay edits on rebuilt nodes. That of the body around takes its place.
  * - While it is only read it is a stop of Tab, and the arrow keys choose among its tooltips in place of a caret.
  * - The toolbar shows whenever the user of the nearest `EditMode` may write, also while the text is read-only.
  */
@@ -108,6 +109,7 @@ export function EditableText(props: {
   const dismiss = () => setSummoned(undefined);
   const readOnly = useReadOnly();
   const mode = useEditMode();
+  const undo = useUndo();
   // Annotating changes the text's links rather than the text, so it is offered whenever the user may write.
   const mayAnnotate = () => (mode ? mode.writable() : !readOnly());
 
@@ -224,6 +226,17 @@ export function EditableText(props: {
           next?.scrollIntoView({ block: "nearest" });
         },
       },
+      // A draft is not among what can be undone until it is committed.
+      {
+        trigger: "Ctrl+Z",
+        guide: () => (base !== null && undo?.allowed() ? undoGuide.back : undefined),
+        run: () => {
+          commit();
+          undo?.go("back");
+        },
+      },
+      // Committing it leaves nothing to redo.
+      { trigger: "Ctrl+Shift+Z", guide: () => undefined, blocks: () => base !== null, run: () => {} },
       { trigger: "Esc", guide: () => (readOnly() && summoned() ? "注釈の表示を閉じる" : undefined) },
     ]);
   });

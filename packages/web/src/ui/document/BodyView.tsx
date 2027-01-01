@@ -10,6 +10,7 @@ import type { ClientSession } from "@/web/sync/ClientSession";
 
 import { ButtonMutation } from "../ButtonMutation";
 import { OperationNote, useOperation, type Operation } from "../operation";
+import { blockAttribute, chunkAttribute } from "../undo";
 import { ReadFailureNote } from "../ReadFailure";
 import { useAggregate, useDetails } from "../subscription";
 import { TextChunkView } from "../TextChunkView";
@@ -209,6 +210,7 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
   return (
     <BlockToolbars as={StyleTextBlock}
       keys={keys}
+      {...{ [chunkAttribute]: props.block.chunk }}
       data-level-key={compared.level()}
       enabled={!readOnly()}
       onLeave={() => held.send(chunk)}
@@ -318,6 +320,7 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
     <BlockToolbars class="cursor-pointer"
       keys={keys}
       as={StyleRailed}
+      {...{ [blockAttribute]: props.block.id }}
       data-level-key={compared.level()}
       enabled
       focusable="press"

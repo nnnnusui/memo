@@ -4,6 +4,7 @@ import { cn } from "@/web/fn/cn";
 
 import { useKeyGuide } from ".";
 import type { Guide } from "./bindKeys";
+import { drawn } from "./triggers";
 
 const Guides = (p: { guides: readonly Guide[] }) => (
   <Show when={p.guides.length > 0}>
@@ -13,7 +14,7 @@ const Guides = (p: { guides: readonly Guide[] }) => (
         {(guide) => (
           <li class="col-span-full grid items-center grid-cols-subgrid">
             <span class="flex justify-end gap-0.5 whitespace-nowrap">
-              <For each={guide().trigger.split(/\+|(?=\/)|(?<=\/)/)}>
+              <For each={drawn(guide().trigger).split(/\+|(?=\/)|(?<=\/)/)}>
                 {(key) => (key === "/" ? "/" : (
                   <kbd class={cn(
                     "min-w-5",

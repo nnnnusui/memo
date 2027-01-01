@@ -25,7 +25,7 @@ import { useRelationGraph, type RelationGraphReader } from "./relation/useRelati
 import { OperationNote, useOperation, type Operation } from "./operation";
 import { BodyInHistory } from "./document/BodyView";
 import { HistoryList, HistoryToggle } from "./history/HistoryList";
-import { createHistoryScope, HistoryScopeContext } from "./history/HistoryScope";
+import { createHistoryScope, HistoryScopeContext, useHistoryScope } from "./history/HistoryScope";
 import { useAggregate, useAggregates, useDetails, useWatch } from "./subscription";
 import { UndoScope } from "./undo";
 import { LinkKind, ReferentKind } from "@/core/domain/model/Vocabulary";
@@ -212,11 +212,14 @@ export function ReferentDetail(props: {
     const workspace = Referents.workspaceOf(props.session, props.referent);
     return [props.referent, ...above, ...(workspace ? [workspace] : [])];
   });
+  const history = createHistoryScope(() => props.referent);
   return (
     <EditMode label="参照先" writable={mayWrite(role())}>
-      <UndoScope body={props.referent}>
-        <DetailBody {...props} />
-      </UndoScope>
+      <HistoryScopeContext value={history}>
+        <UndoScope session={props.session} body={props.referent}>
+          <DetailBody {...props} />
+        </UndoScope>
+      </HistoryScopeContext>
     </EditMode>
   );
 }
@@ -245,7 +248,7 @@ function DetailBody(props: {
   });
   const graph = useRelationGraph(workspace);
   const readOnly = useReadOnly();
-  const history = createHistoryScope(() => props.referent);
+  const history = useHistoryScope();
   // Changing, removing and adding the referent's relations, which shows below its list.
   const relationOperation = useOperation(props.session);
   // Removing a mention, which shows below their list.
@@ -299,16 +302,14 @@ function DetailBody(props: {
           <h4 class="font-bold text-sm text-dim">詳細</h4>
           <HistoryToggle open={history.has(props.referent)} onToggle={() => history.toggle(props.referent)} />
         </div>
-        <HistoryScopeContext value={history}>
-          <Show when={history.bodies().length > 0}>
-            <HistoryList session={props.session} root={props.referent} />
-          </Show>
-          <Show when={details.known() && details.document() === undefined}
-            fallback={<BodyInHistory session={props.session} referent={props.referent} depth={1} ancestors={[]} onOpen={props.onOpen} />}
-          >
-            <p class="text-sm text-dim">詳細の Document がありません</p>
-          </Show>
-        </HistoryScopeContext>
+        <Show when={history.bodies().length > 0}>
+          <HistoryList session={props.session} root={props.referent} />
+        </Show>
+        <Show when={details.known() && details.document() === undefined}
+          fallback={<BodyInHistory session={props.session} referent={props.referent} depth={1} ancestors={[]} onOpen={props.onOpen} />}
+        >
+          <p class="text-sm text-dim">詳細の Document がありません</p>
+        </Show>
       </section>
 
       <section>

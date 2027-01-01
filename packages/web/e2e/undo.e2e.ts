@@ -1,0 +1,219 @@
+import { expect, type Page } from "@playwright/test";
+
+import { signIn } from "./signIn";
+import { samplesStored, test } from "./test";
+import { addAtEnd, annotate, expectText, select, selectText, textOf, toolbarsOf } from "./text";
+
+test.use({ actionTimeout: 10_000 });
+
+const partsOf = (page: Page) => {
+  const memo = page.getByRole("article", { name: "メモ" });
+  const side = page.getByRole("complementary", { name: "サイド" });
+  return {
+    memos: page.getByRole("region", { name: "メモ" }),
+    topics: page.getByRole("region", { name: "トピック" }),
+    memo,
+    first: memo.getByTestId("editable-text").first(),
+    texts: memo.getByTestId("editable-text"),
+    sections: memo.getByTestId("embed-block"),
+    detail: side.getByRole("article", { name: "参照先の詳細" }),
+    panel: page.getByRole("group", { name: "注釈" }),
+    guides: page.getByRole("region", { name: "操作ガイド" }),
+  };
+};
+
+const undo = (page: Page) => page.keyboard.press("ControlOrMeta+z");
+const redo = (page: Page) => page.keyboard.press("ControlOrMeta+Shift+z");
+
+const caretOf = (page: Page) => page.evaluate(() => {
+  const selection = document.getSelection();
+  const editor = document.activeElement?.closest("[data-testid=editable-text]");
+  if (!editor || !selection?.anchorNode) return undefined;
+  const range = document.createRange();
+  range.setStart(editor, 0);
+  range.setEnd(selection.anchorNode, selection.anchorOffset);
+  return range.toString();
+});
+
+/** In a memo of its own, empty and with the caret in it. */
+test.beforeEach(async ({ page }) => {
+  await signIn(page, crypto.randomUUID());
+  const { memos, memo, first } = partsOf(page);
+  await expect(first).toBeVisible(samplesStored);
+  await expect(first).toBeEditable();
+  await memos.getByRole("button", { name: "新しいメモ" }).click();
+  await expect(memos.getByRole("button", { name: "無題のメモ" })).toHaveAttribute("aria-current", "true");
+  await expect(memo.getByTestId("editable-text")).toHaveCount(1);
+  await first.click();
+});
+
+/** Typed, and committed by the pause after it. */
+const type = async (page: Page, text: string) => {
+  await page.keyboard.type(text);
+  await page.waitForTimeout(900);
+};
+
+test("a draft goes and comes back, with the caret where it changed", async ({ page }) => {
+  const { first, guides } = partsOf(page);
+  await type(page, "one");
+  await page.keyboard.type(" two");
+  await expect(guides).toContainText("元に戻す");
+  await undo(page);
+  await expectText(first, /^one$/);
+  await expect.poll(() => caretOf(page)).toBe("one");
+  await undo(page);
+  await expectText(first, /^$/);
+  await redo(page);
+  await page.keyboard.press("Control+y");
+  await expectText(first, /^one two$/);
+  await expect.poll(() => caretOf(page)).toBe("one two");
+  await select(first, 3, 7);
+  await page.keyboard.type("!");
+  await undo(page);
+  await expectText(first, /^one two$/);
+  await expect(guides).toContainText("やり直す");
+  // A draft leaves nothing to redo.
+  await page.keyboard.type("?");
+  await redo(page);
+  await expectText(first, /^one two\?$/);
+});
+
+test("leaves a composition alone", async ({ page }) => {
+  const { first } = partsOf(page);
+  await type(page, "a");
+  const client = await page.context().newCDPSession(page);
+  await client.send("Input.imeSetComposition", { text: "にほ", selectionStart: 2, selectionEnd: 2 });
+  await first.evaluate((element) => element.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "z", ctrlKey: true, isComposing: true, bubbles: true, cancelable: true }),
+  ));
+  await expect.poll(() => textOf(first)).toBe("aにほ");
+  await client.send("Input.insertText", { text: "日本" });
+  await expectText(first, /^a日本$/);
+  await undo(page);
+  await expectText(first, /^a$/);
+});
+
+test("takes back in the memo what was done in it, and in the details what was done there", async ({ page }) => {
+  const { first, panel, topics, detail } = partsOf(page);
+  await type(page, "apple pie");
+  await annotate(page, first, "apple");
+  await panel.getByRole("button", { name: "「apple」を登録" }).click();
+  await topics.getByRole("button", { name: "apple", exact: true }).click();
+  await detail.getByRole("button", { name: "参照先を編集" }).click();
+  await detail.getByTestId("editable-text").first().click();
+  await type(page, "a fruit");
+  await first.click();
+  await undo(page);
+  // Something was written in the topic, so only the annotation goes.
+  await expect(topics.getByRole("button", { name: "apple", exact: true })).toBeVisible();
+  await expectText(detail.getByTestId("editable-text").first(), /^a fruit$/);
+  await expect(detail.getByText("なし").first()).toBeVisible();
+  await detail.getByTestId("editable-text").first().click();
+  await undo(page);
+  await expectText(detail.getByTestId("editable-text").first(), /^$/);
+  await expectText(first, /^apple pie$/);
+});
+
+test("leaves an input field its own undo", async ({ page }) => {
+  const { first, panel } = partsOf(page);
+  await type(page, "apple pie");
+  await annotate(page, first, "apple");
+  const field = panel.getByRole("textbox").or(panel.getByRole("combobox")).or(panel.getByRole("searchbox")).first();
+  await field.fill("");
+  await field.pressSequentially("xyz");
+  await undo(page);
+  await expect(field).not.toHaveValue("xyz");
+  await expectText(first, /^apple pie$/);
+});
+
+test("takes back and does again what was done before the page was loaded again", async ({ page }) => {
+  const { first, panel, sections, memo, memos } = partsOf(page);
+  await type(page, "apple pie");
+  await annotate(page, first, "apple");
+  await panel.getByRole("button", { name: "「apple」を登録" }).click();
+  await addAtEnd(page, memo, "セクション");
+  await type(page, "in it");
+  await expect(sections).toHaveCount(1);
+  await sections.click({ position: { x: 3, y: 3 } });
+  await toolbarsOf(page, "セクション").above.getByRole("button", { name: "セクションを外す" }).click();
+  await expect(sections).toHaveCount(0);
+  await page.waitForTimeout(500);
+  await page.reload();
+  await memos.getByRole("button", { name: "apple pie" }).click();
+  await expectText(first, /^apple pie$/);
+  await expect(first).toBeEditable();
+  await first.click();
+  const guides = partsOf(page).guides;
+  const step = async (go: typeof undo, guide: string) => {
+    await expect(guides).toContainText(guide);
+    await go(page);
+  };
+  await step(undo, "元に戻す");
+  await expect(sections).toHaveCount(1);
+  await expectText(sections.getByTestId("editable-text"), /^in it$/);
+  await step(undo, "元に戻す");
+  await expectText(sections.getByTestId("editable-text"), /^$/);
+  await step(undo, "元に戻す");
+  await expect(sections).toHaveCount(0);
+  await step(undo, "元に戻す");
+  await step(undo, "元に戻す");
+  await expectText(first, /^$/);
+  await expect(guides).not.toContainText("元に戻す");
+  for (let count = 0; count < 4; count++) await step(redo, "やり直す");
+  await expectText(sections.getByTestId("editable-text"), /^in it$/);
+  await expectText(first, /^apple pie$/);
+  await step(redo, "やり直す");
+  await expect(sections).toHaveCount(0);
+
+  const kept = () => page.evaluate(() => Object.keys(sessionStorage).filter((key) => key.startsWith("memo.undo:")).length);
+  expect(await kept()).toBeGreaterThan(0);
+  await page.getByRole("button", { name: /アカウント/ }).first().click();
+  await page.getByRole("button", { name: "サインアウト" }).click();
+  await expect(page.getByRole("textbox", { name: "名前" })).toBeVisible();
+  await expect.poll(kept).toBe(0);
+});
+
+test("works while the text is only read, and not while a past body is shown", async ({ page }) => {
+  const { first, memo, guides } = partsOf(page);
+  await type(page, "one");
+  await page.getByRole("button", { name: "メモ帳の編集を終える" }).first().click();
+  await selectText(first, "one");
+  await undo(page);
+  await expectText(first, /^$/);
+  await redo(page);
+  await expectText(first, /^one$/);
+
+  await page.getByRole("banner").getByRole("button", { name: "履歴" }).click();
+  const list = page.getByRole("main").getByRole("region", { name: "履歴" });
+  await list.getByRole("button", { name: /自分/ }).first().click();
+  await expect(memo.getByRole("button", { name: "最新に戻る" })).toBeVisible();
+  await memo.locator("xpath=..").focus();
+  await undo(page);
+  await expect(guides).not.toContainText("元に戻す");
+  await list.getByRole("button", { name: "最新の状態" }).click();
+  await expectText(first, /^one$/);
+  await memo.locator("xpath=..").focus();
+  await undo(page);
+  await expectText(first, /^$/);
+});
+
+test("takes back what was done in a tooltip, and leaves a text that is not in focus alone", async ({ page }) => {
+  const { first, panel, memos } = partsOf(page);
+  await type(page, "apple pie");
+  await annotate(page, first, "apple");
+  await panel.getByRole("button", { name: "「apple」を登録" }).click();
+  const mark = first.locator("[data-tip]").first();
+  await mark.hover();
+  const tip = page.getByRole("tooltip", { name: "注釈の表示" });
+  await tip.getByRole("button", { name: "注釈を削除" }).click();
+  await expect(mark).toHaveCount(0);
+  await undo(page);
+  await expect(mark).toHaveCount(1);
+  await memos.getByRole("button", { name: "apple pie" }).focus();
+  await undo(page);
+  await expect(mark).toHaveCount(1);
+  await first.click();
+  await undo(page);
+  await expect(mark).toHaveCount(0);
+  await expectText(first, /^apple pie$/);
+});

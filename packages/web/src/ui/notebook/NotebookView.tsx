@@ -168,7 +168,7 @@ export function NotebookView(props: { session: ClientSession; workspace: Workspa
                 {(current) => (
                   <HistorySplit session={props.session} memo={current()} scope={history}>
                     <Show when={current()} keyed>
-                      {(id) => <UndoScope body={id}><MemoEditor session={props.session} memo={id} onOpen={open} /></UndoScope>}
+                      {(id) => <UndoScope session={props.session} body={id}><MemoEditor session={props.session} memo={id} onOpen={open} /></UndoScope>}
                     </Show>
                   </HistorySplit>
                 )}

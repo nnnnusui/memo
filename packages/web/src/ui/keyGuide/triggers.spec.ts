@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { matches } from "./triggers";
+import { drawn, matches } from "./triggers";
 
 const event = (key: string, held: Partial<Record<"ctrlKey" | "shiftKey" | "altKey" | "metaKey", boolean>> = {}) =>
   ({ key, ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, ...held }) as KeyboardEvent;
@@ -34,6 +34,15 @@ describe("matches", () => {
   it("takes the arrow keys also while Ctrl is still held", () => {
     expect(matches("↑↓", event("ArrowDown", { ctrlKey: true }))).toBe(true);
     expect(matches("←→", event("ArrowRight", { ctrlKey: true }))).toBe(true);
+  });
+
+  it("takes Cmd in place of Ctrl for undoing on a Mac, and Ctrl+Y as Ctrl+Shift+Z", () => {
+    const undoing = [event("z", { ctrlKey: true }), event("z", { metaKey: true })];
+    expect(undoing.map((each) => matches("Ctrl+Z", each, false))).toEqual([true, false]);
+    expect(undoing.map((each) => matches("Ctrl+Z", each, true))).toEqual([false, true]);
+    const redoing = [event("Z", { ctrlKey: true, shiftKey: true }), event("y", { ctrlKey: true }), event("z", { ctrlKey: true })];
+    expect(redoing.map((each) => matches("Ctrl+Shift+Z", each, false))).toEqual([true, true, false]);
+    expect([drawn("Ctrl+Shift+Z", true), drawn("Ctrl+Shift+Z", false), drawn("Ctrl+Enter", true)]).toEqual(["⌘+Shift+Z", "Ctrl+Shift+Z", "Ctrl+Enter"]);
   });
 
   it("takes no key for what only the browser acts on", () => {

@@ -44,6 +44,16 @@ describe("createFocusTree", () => {
     expect(held()).toEqual([false, false]);
   });
 
+  it("tells where the focus was last while nothing has it", () => {
+    const { tree, section, menu, closeMenu, moveTo } = setup();
+    moveTo(menu);
+    closeMenu();
+    moveTo(null);
+    expect([tree.within(section), tree.lastWithin(section)]).toEqual([false, true]);
+    moveTo(part("elsewhere"));
+    expect(tree.lastWithin(section)).toBe(false);
+  });
+
   it("tells a section that has the focus itself, or in its toolbar, from one with the focus in a block of it", () => {
     const { tree, section, sectionPart, sectionToolbar, blockToolbar, text, moveTo } = setup();
     const atSection = [sectionPart, sectionToolbar, text, blockToolbar, null].map((to) => {
