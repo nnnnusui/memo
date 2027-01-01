@@ -22,7 +22,7 @@ A text just added is to reach the server once, where its writer left it. Each st
 1. [x] Hold a flow in the client session: predicted, then sent, or dropped without a trace.
 2. [x] Compute the moves of `Nesting` from where the text is, so that a text that is not sent yet is moved without a removal.
 3. [x] Hold a text just added, a section's first included, and send it as the focus first leaves it.
-4. [ ] Update the glossary, the architecture and the TODO.
+4. [x] Update the glossary, the architecture and the TODO.
 
 ## Test Cases
 
@@ -33,7 +33,7 @@ A text just added is to reach the server once, where its writer left it. Each st
 | T3 | In the browser, add a text, move it by the arrow keys in and out of sections, and watch the requests | No command is sent until the focus leaves the text, then one flow that adds it at its last place | Pass (step 3) |
 | T4 | In the browser, press Backspace in a text just added | It goes, and no command is sent | Pass (step 3) |
 | T5 | In the browser, write in a text just added in a section, then reload | The section and the text are there | Pass (step 3) |
-| T6 | `pnpm lint`, the specs and `pnpm test:e2e` | All pass | |
+| T6 | `pnpm lint`, the specs and `pnpm test:e2e` | All pass | Pass: 569 specs and 108 browser tests, in one run (step 4) |
 
 ## Pending Checks
 
