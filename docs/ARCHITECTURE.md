@@ -251,6 +251,7 @@ A client session holds a replica of each stream it shows. A replica is layers: w
 - **What arrives is told once a frame, and what the user does at once,** so that a burst from an AI agent costs few redraws and typing never waits. A failure is told anew when a retry fails, even within one frame.
 - **What shows a part of a session follows that part alone,** by having read it, so that a change costs what shows it and not everything on the screen.
 - **The commands of one operation are a flow,** which is sent again or discarded as a whole.
+- **A text just added is held until the focus first leaves it,** so that the history gets one flow with the place it was left at, and none of those it passed through. Anything else that the user does sends it first, as the first characters in it do, so that commands arrive in the order they build on each other.
 - **A client finds what it missed by itself:** events carry revisions, and a gap has it read the stream again.
 - **Failures are told twice,** in the place they concern and in a toast, with the means to try again or to dismiss them. This holds for rejected operations and for reads that keep failing alike, and what the client holds stays shown and queued meanwhile. A history and a past body, which nothing else waits for, tell it in their place alone.
 

@@ -16,6 +16,8 @@ import { RejectionActions } from "./RejectionActions";
 export type Operation = {
   /** As one flow, so that the status follows the operation when it is sent again. */
   send: (steps: readonly Step[]) => void;
+  /** As `send`, but the flow is only held. Returns its ID. */
+  hold: (steps: readonly Step[]) => string;
   /** `undefined` before any operation. */
   status: () => OperationStatus | undefined;
 };
@@ -30,7 +32,15 @@ export const useOperation = (session: ClientSession): Operation => {
     const current = id();
     return current === undefined ? undefined : session.statusOf(current);
   });
-  return { send: (steps) => setId(session.submitFlow(steps)), status };
+  return {
+    send: (steps) => setId(session.submitFlow(steps)),
+    hold: (steps) => {
+      const flow = session.hold(steps);
+      setId(flow);
+      return flow;
+    },
+    status,
+  };
 };
 
 /** Tells that the operation is being sent only once that takes long enough to notice. Shows nothing once it is done. */

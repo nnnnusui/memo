@@ -133,6 +133,7 @@ What each term of this project means, and the text it is shown with on screen. A
 | Failed read | What a client keeps failing to read | |
 | Draft | Text being typed, not yet a command | |
 | Commit (a draft) | To turn a draft into commands | |
+| Hold (a flow) | To keep a flow to the client, which shows it by prediction, until it is sent or dropped | |
 
 ## Screen
 
