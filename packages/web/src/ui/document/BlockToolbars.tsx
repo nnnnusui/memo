@@ -2,7 +2,7 @@ import type { JSX } from "@solidjs/web";
 import { createEffect, createSignal, Show, untrack, type ParentProps } from "solid-js";
 
 import { placeAboveBefore, placeAboveStart, placeBelowBefore, placeBelowStart, withEdges } from "@/web/fn/place";
-import { createFocusScope, FocusScopeProvider, useFocusTree } from "@/web/ui/focus";
+import { createFocusScope, FocusScopeProvider, useFocusTree, usePopoversBeside } from "@/web/ui/focus";
 import { bindKeys, useKeyGuide, type KeyBinding } from "@/web/ui/keyGuide";
 import { NextKeyHint } from "@/web/ui/NextKeyHint";
 import { Popover, type Placer } from "@/web/ui/popover";
@@ -25,8 +25,8 @@ const placerOf = (edge: "above" | "below", block: HTMLElement | undefined, secti
 
 /**
  * The toolbars are open while the block holds the focus, which one in a popover of it, or of a section around it, still
- * does. Those of a section are transparent while a section in it is nearer to the focus, so that each
- * level does not add its own over the text. Pressing in a toolbar keeps the focus and the caret where they are.
+ * does. Those of a section are hidden while a section in it is nearer to the focus, so that each level
+ * does not add its own over the text, but for those that Ctrl+. leads to next or came from. Pressing in a toolbar keeps the focus and the caret where they are.
  * @example
  *   <BlockToolbars enabled above={() => <HeadingButton />} below={() => <AddButtons />}><TextChunkView ... /></BlockToolbars>
  */
@@ -57,6 +57,8 @@ export const BlockToolbars = (p: ParentProps<{
     if (!now) setDismissed(false);
   });
   const keyGuide = useKeyGuide();
+  const beside = usePopoversBeside();
+  const outer = () => p.section && focus.container() !== scope && !beside().some(({ parent }) => parent === scope);
   /** From the moment that Ctrl goes down. */
   const solid = () => (keyGuide?.ctrlDown() || keyGuide?.ctrlHeld() ? "" : undefined);
   const name = () => (p.section ? "セクションの操作" : "ブロックの操作");
@@ -80,7 +82,7 @@ export const BlockToolbars = (p: ParentProps<{
         </Polymorphic>
         <Toolbars
           class="data-[outer]:pointer-events-none data-[outer]:opacity-0"
-          data-outer={p.section && focus.container() !== scope ? "" : undefined}
+          data-outer={outer() ? "" : undefined}
           anchor={anchor()}
           takeFocus={false}
           closeOnPress={false}

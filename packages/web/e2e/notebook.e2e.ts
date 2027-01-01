@@ -550,6 +550,42 @@ test("the toolbars are faint until used, and solid from the moment that Ctrl goe
   await expect(above).toHaveCSS("opacity", "0.15");
 });
 
+test("from the toolbar of a section, those that Ctrl+. came from and leads to next show too", async ({ page }) => {
+  const n = notebook(page);
+  await n.title.click();
+  for (const name of ["外", "中", "内"]) {
+    await addAfterOf(page).getByRole("button", { name: "直後にセクションを追加" }).click();
+    await expect(n.memo.locator("[data-testid=editable-text]:focus")).toHaveText("");
+    await expect(n.title).not.toBeFocused();
+    await page.keyboard.type(name);
+    await expect(n.memo.getByTestId("embed-block").last()).toContainText(name);
+  }
+  /** Of the sections from the innermost outwards. */
+  const shown = () => page.locator("[data-popover][aria-label=セクションの操作]").evaluateAll((groups) => {
+    const topOf = (group: Element) => group.querySelector("[role=toolbar]")!.getBoundingClientRect().top;
+    return groups.sort((a, b) => topOf(b) - topOf(a)).map((group) => !group.hasAttribute("data-outer"));
+  });
+  const focused = page.locator("[role=toolbar]:focus");
+  await expect.poll(shown).toEqual([true, false, false]);
+  await page.keyboard.press("Control+.");
+  await expect(focused).toHaveAccessibleName("ブロックの操作");
+  await expect.poll(shown).toEqual([true, false, false]);
+  for (const sections of [[true, true, false], [true, true, true], [false, true, true]]) {
+    await page.keyboard.press("Control+.");
+    await expect(focused).toHaveAccessibleName("セクションの操作");
+    await expect.poll(shown).toEqual(sections);
+  }
+  // The next one is as any other: faint, then solid with Ctrl, then with its key.
+  await page.keyboard.press("Escape");
+  for (let count = 0; count < 2; count++) await page.keyboard.press("Control+.");
+  const next = page.locator("[data-popover][aria-label=セクションの操作]:not([data-outer]):not(:focus-within)").getByRole("toolbar", { name: "セクションの操作" });
+  await expect(next).toHaveCSS("opacity", "0.15");
+  await page.keyboard.down("Control");
+  await expect(next).toHaveCSS("opacity", "1");
+  await expect(next.getByTestId("next-key-hint")).toBeVisible();
+  await page.keyboard.up("Control");
+});
+
 test("the lower toolbar adds after a text or a section, at its lower end, and takes no room", async ({ page }) => {
   const n = notebook(page);
   const [ofText, ofSection] = [toolbarsOf(page, "ブロック"), toolbarsOf(page, "セクション")];

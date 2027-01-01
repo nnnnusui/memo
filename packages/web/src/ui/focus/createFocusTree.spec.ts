@@ -92,6 +92,15 @@ describe("createFocusTree", () => {
     expect(next()).toBe("section toolbar");
   });
 
+  it("leads back the same way from a popover, and nowhere from outside them", () => {
+    const { tree, sectionPart, sectionToolbar, blockToolbar, menu, text, moveTo } = setup();
+    moveTo(text);
+    for (const [to, name] of [[text, undefined], [menu, undefined], [blockToolbar, "menu"], [sectionToolbar, "block toolbar"], [sectionPart, undefined]] as const) {
+      moveTo(to);
+      expect(tree.previousPopover(() => true)?.element.name).toBe(name);
+    }
+  });
+
   it("tells what the innermost region with something to open offers, and nothing from a popover", () => {
     const { tree, section, block, menu, text, sectionPart, moveTo } = setup();
     const offering = (name: string | undefined) => ({ guide: () => name, open: () => () => {} });
