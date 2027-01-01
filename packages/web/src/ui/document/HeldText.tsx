@@ -50,13 +50,13 @@ const createHeldText = (session: ClientSession) => {
       Nesting[by](session, heldOf(chunk)?.placed ?? Nesting.placeOf(session, at)),
     move: (operation: Operation, chunk: TextChunkId, at: BlockAt, { placed }: NestingMove) => {
       const held = heldOf(chunk);
-      if (held) session.drop(held.flow);
+      if (held) operation.drop(held.flow);
       const sent = held ? held.sent : at;
       hold(operation, placed, sent && { at: sent, place: Nesting.placeOf(session, sent) });
     },
     remove: (operation: Operation, chunk: TextChunkId, at: BlockAt) => {
       const held = heldOf(chunk);
-      if (held) session.drop(held.flow);
+      if (held) operation.drop(held.flow);
       const sent = held ? held.sent : at;
       if (sent) operation.send(Nesting.remove(session, sent));
     },

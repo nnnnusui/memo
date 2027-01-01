@@ -27,6 +27,7 @@ import { BodyInHistory } from "./document/BodyView";
 import { HistoryList, HistoryToggle } from "./history/HistoryList";
 import { createHistoryScope, HistoryScopeContext } from "./history/HistoryScope";
 import { useAggregate, useAggregates, useDetails, useWatch } from "./subscription";
+import { UndoScope } from "./undo";
 import { LinkKind, ReferentKind } from "@/core/domain/model/Vocabulary";
 import { IconButton } from "./IconButton";
 import { Button } from "@/web/ui/Button";
@@ -213,7 +214,9 @@ export function ReferentDetail(props: {
   });
   return (
     <EditMode label="参照先" writable={mayWrite(role())}>
-      <DetailBody {...props} />
+      <UndoScope body={props.referent}>
+        <DetailBody {...props} />
+      </UndoScope>
     </EditMode>
   );
 }

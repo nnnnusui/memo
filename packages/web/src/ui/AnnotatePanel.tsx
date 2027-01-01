@@ -17,6 +17,7 @@ import { IconButton } from "./IconButton";
 import { Button } from "@/web/ui/Button";
 import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
 import { closeIcon } from "./icon/names";
+import { useFlows } from "./undo";
 import { StyleLinkButton } from "@/web/ui/style/StyleLinkButton";
 
 
@@ -33,8 +34,9 @@ export function AnnotatePanel(props: { session: ClientSession; span: SelectedSpa
   useAggregates(() => (referentIds() ?? []).map((id): Target => ({ kind: "referent", id })));
   const referents = createMemo(() => Referents.referentsOf(props.session, referentIds() ?? []));
 
+  const flows = useFlows(props.session);
   const submit = (steps: readonly Step[]) => {
-    props.session.submitFlow(steps);
+    flows.submitFlow(steps);
     props.onDone();
   };
 

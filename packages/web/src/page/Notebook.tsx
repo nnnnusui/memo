@@ -20,6 +20,7 @@ import { NotebookView } from "@/web/ui/notebook/NotebookView";
 import { useReadFailureToast } from "@/web/ui/ReadFailure";
 import { SubscriptionProvider, useSubscriptions, useWatch } from "@/web/ui/subscription";
 import { ToastProvider } from "@/web/ui/toast/Toasts";
+import { UndoStacksProvider } from "@/web/ui/undo";
 
 type Shown = { kind: "signedIn"; user: User } | { kind: "signedOut"; logins: Login[]; notice?: string | undefined };
 
@@ -102,7 +103,9 @@ function SignedIn(props: SignedInProps) {
   };
   return (
     <SubscriptionProvider session={session}>
-      <OpenWorkspace {...props} storeSamples={storeSamples} />
+      <UndoStacksProvider session={session}>
+        <OpenWorkspace {...props} storeSamples={storeSamples} />
+      </UndoStacksProvider>
     </SubscriptionProvider>
   );
 }

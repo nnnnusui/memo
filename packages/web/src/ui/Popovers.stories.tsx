@@ -19,7 +19,7 @@ import { KeyGuideContext } from "./keyGuide";
 import { RovingFocus } from "./rovingFocus";
 import { TextTip } from "./TextTip";
 
-const noOperation: Operation = { send: () => {}, hold: () => "", status: () => undefined };
+const noOperation: Operation = { send: () => {}, hold: () => "", drop: () => {}, status: () => undefined };
 const sentence = "朝は晴れていて、昼から雨が降り、夜には星が見えた。";
 
 const popovers: readonly { name: string; view: () => JSX.Element }[] = [

@@ -68,6 +68,8 @@ export type ClientSession = {
   actor: Actor;
   /** `undefined` until its events arrive. */
   view: (target: Target) => unknown;
+  /** Whether `view` tells what there is of it, so that `undefined` means that there is nothing. */
+  known: (target: Target) => boolean;
   /** Without the pending commands. */
   confirmed: (target: Target) => unknown;
   /** For what is only shown, as a command is built on `view`. `undefined` while no layer has a state. */
@@ -553,6 +555,7 @@ export const connectClient = (
       const replica = replicas.get(stream);
       return replica ? Replica.view(aggregateOf(stream), replica) : undefined;
     },
+    known: (target) => replicas.has(streamOf(target)),
     confirmed: (target) => replicas.get(streamOf(target))?.confirmed,
     read: (target) => readOf(target),
     layers: (target) => layersOf(target),
