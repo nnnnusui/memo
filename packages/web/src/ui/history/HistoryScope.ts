@@ -20,6 +20,9 @@ export type HistoryScope = {
   /** Whether an entry shows beside the present rather than in its place. */
   comparing: () => boolean;
   setComparing: (comparing: boolean) => void;
+  /** Whether what the entry changed, or what differs from the present beside it, is marked. */
+  marked: () => boolean;
+  setMarked: (marked: boolean) => void;
 };
 
 export const HistoryScopeContext = createContext<HistoryScope>();
@@ -32,6 +35,7 @@ type Shown = { root: ReferentId; bodies: readonly ReferentId[]; chosen?: ChosenE
 export const createHistoryScope = (root: () => ReferentId | undefined): HistoryScope => {
   const [stored, setStored] = createSignal<Shown>();
   const [comparing, setComparing] = createSignal(false);
+  const [marked, setMarked] = createSignal(true);
   const shown = createMemo((): Shown | undefined => {
     const current = stored();
     const id = root();
@@ -56,5 +60,7 @@ export const createHistoryScope = (root: () => ReferentId | undefined): HistoryS
     choose: (chosen) => show({ bodies: bodies(), chosen }),
     comparing,
     setComparing: (next) => setComparing(next),
+    marked,
+    setMarked: (next) => setMarked(next),
   };
 };

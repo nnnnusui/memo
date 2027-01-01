@@ -1,4 +1,4 @@
-import { createMemo, For, Match, Show, Switch } from "solid-js";
+import { createMemo, Show } from "solid-js";
 
 import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 import { Placement } from "@/core/domain/editing/Placement";
@@ -12,9 +12,10 @@ import { Referents, type Views } from "@/web/notes/Referents";
 import type { Direction, UndoPlan } from "@/web/notes/UndoPlan";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
+import { compare, railOf } from "../diff/BodyDiff";
+import { DiffRows } from "../diff/DiffRows";
 import { repeatedSection } from "../document/BodyLayout";
 import { BodyGrid, Railed } from "../document/Rails";
-import { compare, notesOf, PastText } from "../history/PastBodyView";
 import { useOperation } from "../operation";
 import { StyleBlockRow } from "../style/StyleBlockRow";
 import { StyleDimButton } from "../style/StyleDimButton";
@@ -68,37 +69,28 @@ const PlannedBlocks = (props: PlannedProps) => {
   const ancestors = () => [...props.ancestors, props.referent];
   return (
     <BodyGrid nested={props.ancestors.length > 0}>
-      <For each={compared().rows} keyed={(row) => row.block.id}>
-        {(row) => (
-          <>
-            <Show when={notesOf(row())}>
-              {(notes) => <p class="col-start-2 text-xs text-dim">{notes()}</p>}
-            </Show>
-            <Switch>
-              <Match when={row().block.kind === "text" ? row().block as Extract<Block, { kind: "text" }> : undefined}>
-                {(text) => <PastText {...props} row={row()} block={text()} operation={operation} onOpen={() => {}} />}
-              </Match>
-              <Match when={row().block.kind === "embed" ? row().block as Extract<Block, { kind: "embed" }> : undefined}>
-                {(embed) => (
-                  <StyleRailed data-testid="planned-section">
-                    <Railed shown change={((change) => (change === "kept" ? undefined : change))(row().change)}>
-                      <StyleBlockRow as="section"
-                        aria-label={Referents.nameOfId(props.session, embed().referent) ?? "セクション"}
-                      >
-                        <Show when={!ancestors().includes(embed().referent)}
-                          fallback={<p class="col-start-2 text-sm text-dim">{repeatedSection}</p>}
-                        >
-                          <PlannedBlocks {...props} referent={embed().referent} depth={props.depth + 1} ancestors={ancestors()} />
-                        </Show>
-                      </StyleBlockRow>
-                    </Railed>
-                  </StyleRailed>
-                )}
-              </Match>
-            </Switch>
-          </>
+      <DiffRows session={props.session}
+        referent={props.referent}
+        depth={props.depth}
+        operation={operation}
+        rows={compared().rows}
+        section={(row, embed) => (
+          <StyleRailed data-testid="planned-section">
+            <Railed shown change={railOf(row())}>
+              <StyleBlockRow as="section"
+                aria-label={Referents.nameOfId(props.session, embed().referent) ?? "セクション"}
+              >
+                <Show when={!ancestors().includes(embed().referent)}
+                  fallback={<p class="col-start-2 text-sm text-dim">{repeatedSection}</p>}
+                >
+                  <PlannedBlocks {...props} referent={embed().referent} depth={props.depth + 1} ancestors={ancestors()} />
+                </Show>
+              </StyleBlockRow>
+            </Railed>
+          </StyleRailed>
         )}
-      </For>
+        onOpen={() => {}}
+      />
     </BodyGrid>
   );
 };

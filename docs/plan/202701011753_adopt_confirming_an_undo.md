@@ -24,7 +24,7 @@ Ctrl+Z or a button ─▶ an open plan ─▶ Enter: applied, Esc or an edit: dr
 
 ## Steps
 
-1. [ ] One component for the diff of a body, one place that decides what shows, and a sticky bar for the past.
+1. [x] One component for the diff of a body, one place that decides what shows, and a sticky bar for the past.
 2. [ ] Every undo confirmed, without the way around it, and the state of an open plan apart from the focus and the keys.
 3. [ ] The marks of what came in meanwhile, and one Enter.
 4. [ ] The key hints at what the next keys change, and the count at Enter.
@@ -35,7 +35,7 @@ Ctrl+Z or a button ─▶ an open plan ─▶ Enter: applied, Esc or an edit: dr
 
 | ID | Procedure | Expected | Result |
 | --- | --- | --- | --- |
-| T1 | In the browser, show a past body, alone and in a comparison, and scroll to its end | The bar stays in view | |
+| T1 | In the browser, show a past body, alone and in a comparison, and scroll to its end | The bar stays in view | Pass (step 1, `history.e2e.ts`) |
 | T2 | In the browser, undo and redo in the memo, in a draft, in a tooltip and in the details, each with Enter | As before the change, once applied | |
 | T3 | Have another client write, remove and annotate while a plan is open | Each is marked apart from what the plan does | |
 | T4 | In the story, have the other user change what an open plan takes back, then press Enter once | What is shown is applied | |

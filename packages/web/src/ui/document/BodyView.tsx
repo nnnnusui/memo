@@ -111,7 +111,8 @@ const onceKey = (p: Pick<KeyBinding, "trigger" | "guide" | "blocks"> & { run: ()
 /** What a comparison tells of a block of the present. */
 const useCompared = (props: Pick<BlockProps, "document" | "block">) => {
   const comparison = useComparison();
-  const since = () => (comparison?.side === "present" && comparison.marked() ? comparison.pastOf(props.document) : undefined);
+  const history = useHistoryScope();
+  const since = () => (comparison?.side === "present" && history.marked() ? comparison.pastOf(props.document) : undefined);
   return {
     leveled: comparison !== null,
     /** The body that it is compared with, while the differences are marked. */

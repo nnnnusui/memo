@@ -23,7 +23,7 @@ import { UnmarkRelation } from "./relation/UnmarkRelation";
 import { ReferentSearch } from "./ReferentSearch";
 import { useRelationGraph, type RelationGraphReader } from "./relation/useRelationGraph";
 import { OperationNote, useOperation, type Operation } from "./operation";
-import { BodyInHistory } from "./document/BodyView";
+import { ShownBody } from "./document/ShownBody";
 import { HistoryList, HistoryToggle } from "./history/HistoryList";
 import { createHistoryScope, HistoryScopeContext, useHistoryScope } from "./history/HistoryScope";
 import { useAggregate, useAggregates, useDetails, useWatch } from "./subscription";
@@ -306,7 +306,7 @@ function DetailBody(props: {
           <HistoryList session={props.session} root={props.referent} />
         </Show>
         <Show when={details.known() && details.document() === undefined}
-          fallback={<BodyInHistory session={props.session} referent={props.referent} depth={1} ancestors={[]} onOpen={props.onOpen} />}
+          fallback={<ShownBody session={props.session} referent={props.referent} depth={1} ancestors={[]} onOpen={props.onOpen} />}
         >
           <p class="text-sm text-dim">詳細の Document がありません</p>
         </Show>

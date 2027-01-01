@@ -179,7 +179,7 @@ test("a section in the present shows alone as it was while only its history is o
   await entries.first().getByRole("button").click();
   await expect(section.getByTestId("past-text")).toHaveText(["卵"]);
   await expect(memo.getByTestId("editable-text")).toHaveCount(1);
-  await section.getByRole("button", { name: "最新に戻る" }).click();
+  await memo.getByRole("button", { name: "最新に戻る" }).click();
   await expect(section.getByTestId("editable-text")).toHaveCount(1);
 });
 
@@ -510,6 +510,25 @@ const compared = async (page: Page) => {
   await expect(past.getByTestId("past-text")).toHaveCount(2);
   return { memo, past, present, text: present.getByTestId("editable-text").first() };
 };
+
+test("what time a past body is of stays in view at its end, alone and beside the present", async ({ page }) => {
+  const memo = await newMemo(page);
+  await write(page, memo.getByTestId("editable-text").first(), Array.from({ length: 80 }, (_, index) => `${index} 行目`).join("\n"));
+  await tellEntries(page, [await momentBetween(page)]);
+  const { toggle, entries } = historyOf(page);
+  await toggle.click();
+  await entries.first().getByRole("button").click();
+  const bar = memo.getByRole("status");
+  const seenAtEnd = async () => {
+    await expect(memo.getByTestId("past-text")).toContainText("79 行目");
+    await memo.getByTestId("past-text").evaluate((element) => element.scrollIntoView({ block: "end" }));
+    await expect(bar).toBeInViewport({ ratio: 1 });
+    await expect(bar).toContainText("時点の本文");
+  };
+  await seenAtEnd();
+  await page.getByRole("button", { name: "現在と並べて表示" }).click();
+  await seenAtEnd();
+});
 
 /** Where the characters of `text` are drawn. */
 const topOf = (column: Locator, text: string) => column.evaluate((element, wanted) => {
