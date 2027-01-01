@@ -13,7 +13,7 @@ export const charKey = (char: CharRef): string => `${char.piece}:${char.offset}`
  * `lineStyles` are by the character that ends the line, as `charKey` names it. The state holds no text, so that it
  * stays small, and so that character is not checked to be a line break: one that is not styles no line.
  *
- * `document` is set once. Where in the document the chunk is shown is told by the `blocks` of the document alone.
+ * Where in `document` the chunk is shown is told by the `blocks` of the document alone.
  */
 export type TextChunkState = {
   id: TextChunkId;
@@ -24,7 +24,7 @@ export type TextChunkState = {
 
 /**
  * `notVisible`: a line is styled by a visible character only. `notRemoved`: there is nothing to restore. `changedSince`:
- * the style is not the `from` that the command names.
+ * the style is not the `from` that the command names. `notPart`: the chunk does not belong to the document.
  */
 export type TextChunkError
   = PlacementError
@@ -32,7 +32,8 @@ export type TextChunkError
     | { kind: "notVisible" }
     | { kind: "notStyled" }
     | { kind: "notRemoved" }
-    | { kind: "changedSince" };
+    | { kind: "changedSince" }
+    | { kind: "notPart" };
 
 /** For a change that `handle` has validated, so it cannot fail here. */
 const applied = (state: TextChunkState, result: PlacementResult): TextChunkState => {
@@ -89,7 +90,10 @@ const stylesIn = (lineStyles: Readonly<Record<string, LineStyle>>, spans: readon
   Object.fromEntries(Object.entries(lineStyles).filter(([key]) => inSpans(spans, key) !== keep));
 type CompleteMoveOutPayload = { moveId: MoveId; spans: Span[]; target: TextChunkId };
 
+type MoveAsPartPayload = { document: DocumentId; from: DocumentId };
+
 const Present = DomainEntity.on<TextChunkState>()(({ apply }) => ({
+  movedAsPart: apply<MoveAsPartPayload>(({ state, event }) => ({ ...state, document: event.payload.document })),
   textWritten: apply<WritePayload>(({ state, event }) =>
     applied(state, Placement.insertAfter(state.placement, event.payload.after, [Piece.span(event.payload.piece)]))),
   rangeRemoved: apply<SpansPayload>(({ state, event }) =>
@@ -186,6 +190,11 @@ const Present = DomainEntity.on<TextChunkState>()(({ apply }) => ({
     ok: true,
     events: [{ kind: "rangeMovedOut", payload: command.payload }],
   })),
+
+  moveAsPartOf: define.handle<MoveAsPartPayload, ["movedAsPart"]>()<TextChunkError>(({ state, command }) =>
+    (state.document === command.payload.from
+      ? { ok: true, events: [{ kind: "movedAsPart", payload: command.payload }] }
+      : { ok: false, error: { kind: "notPart" } })),
 }));
 
 const Combined = DomainEntity.combine({
@@ -211,4 +220,6 @@ export const TextChunk = DomainEntity.revertible(Combined, {
   moveOutBegun: () => undefined,
   rangePlaced: () => undefined,
   rangeMovedOut: () => undefined,
+  // Goes back with its block, which `MovedBlock` sees to.
+  movedAsPart: () => [],
 });

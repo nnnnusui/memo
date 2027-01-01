@@ -55,7 +55,8 @@ export const createNameSource = (p: {
       if (target.kind !== "textChunk") return;
       const { document, placement } = (await p.load(target)).state as TextChunkState;
       const line = leadingLine(placement, p.textOf);
-      if (line === (kv.get<string>("sentLine") ?? "")) return;
+      // Another document than the one it was sent to has none yet.
+      if (event.kind !== "movedAsPart" && line === (kv.get<string>("sentLine") ?? "")) return;
       await p.sendLine(document, target.id, line, cause);
       kv.put("sentLine", line);
     },

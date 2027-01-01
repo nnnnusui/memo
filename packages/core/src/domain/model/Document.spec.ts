@@ -76,6 +76,8 @@ describe("Document", () => {
       { kind: "styleBlock", payload: { block: "l", style: null } },
       { kind: "moveBlock", payload: { block: "l", after: null } },
       { kind: "moveBlock", payload: { block: "t", after: "l" } },
+      { kind: "moveBlockIn", payload: { block: heading, previous: ["t"], from: "other" } },
+      { kind: "moveBlockOut", payload: { block: "e", to: "other" } },
     ]) {
       const done = doStep(document, state, [step]);
       const undone = doStep(document, done.state, done.undo);
@@ -83,6 +85,18 @@ describe("Document", () => {
       expect(undone.state).toEqual(state);
       expect(doStep(document, undone.state, undone.undo).state).toEqual(done.state);
     }
+  });
+
+  it("tells where a block that moved in came from, and where one that moved out went", () => {
+    const state = steps(["addBlock", { block: body, after: null }], ["addBlock", { block: embed, after: "t" }]);
+    expect(run(state, "moveBlockIn", { block: heading, previous: ["x", "t"], from: "other" }).events).toEqual([
+      expect.objectContaining({ kind: "blockMovedIn", payload: { block: heading, after: "t", from: "other" } }),
+    ]);
+    expect(run(state, "moveBlockOut", { block: "e", to: "other" }).events).toEqual([
+      expect.objectContaining({ kind: "blockMovedOut", payload: { block: "e", content: { kind: "embed", referent: "s" }, to: "other" } }),
+    ]);
+    expect(run(state, "moveBlockIn", { block: body, previous: [], from: "other" })).toEqual({ error: { kind: "blockAlreadyAdded", block: "t" } });
+    expect(run(state, "moveBlockOut", { block: "x", to: "other" })).toEqual({ error: { kind: "blockNotFound", block: "x" } });
   });
 
   it("refuses to take back a style that was changed since", () => {

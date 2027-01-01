@@ -12,6 +12,7 @@ export const StyleTextBlock = <As extends PolymorphicAs = "div">(p: PolymorphicP
     <StyleBlockRow {...wrappedProps}
       as={p.as ?? "div"}
       class={cn(
+        "group/text",
         "relative",
         "data-[heading]:font-bold data-[heading]:text-lg data-[heading]:data-[depth=0]:text-2xl",
         "data-[heading]:data-[depth=1]:text-xl",

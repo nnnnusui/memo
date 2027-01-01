@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
-import { addAtEnd, annotate, expectText, menuOf, select, selectText, toolbarsOf } from "./text";
+import { addAtEnd, annotate, expectText, menuOf, pressRail, select, selectText, toolbarsOf } from "./text";
 import { samplesStored, test } from "./test";
 import { signIn } from "./signIn";
 
@@ -323,7 +323,7 @@ test("Ctrl+. leads from a text into the toolbar of its block, the arrow keys alo
   await page.keyboard.type("追");
   await page.keyboard.press("Control+.");
   await expect(toolbar).toBeFocused();
-  for (const name of ["直前にテキストを追加", "直前にセクションを追加", "直前にテキストを追加"]) {
+  for (const name of ["字下げ", "直前にテキストを追加", "直前にセクションを追加", "移動先を選ぶ", "字下げ"]) {
     await expect(active).toHaveAccessibleName(name);
     await page.keyboard.press("ArrowRight");
   }
@@ -343,6 +343,7 @@ test("Ctrl+. leads from a text into the toolbar of its block, the arrow keys alo
   const blocks = n.memo.getByTestId("text-block");
   const count = await blocks.count();
   await page.keyboard.press("Control+.");
+  await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   await expect(blocks).toHaveCount(count + 1);
   await expect(blocks.nth(count - 1).getByTestId("editable-text")).toBeFocused();
@@ -428,7 +429,7 @@ test("Ctrl+. goes on from a text to its section and the one around it, whose rai
   await expect(text).toBeFocused();
 
   // A press on the rail of a section selects it, also beside what is nested in it.
-  await railOf(outer).click();
+  await pressRail(railOf(outer));
   await expect(outer).toBeFocused();
   await expect(railOf(inner)).not.toHaveAttribute("data-focus");
 });
@@ -483,7 +484,7 @@ test("the arrow keys take a text just added out of its sections step by step and
   }
   await expect(blocks).toHaveCount(5);
 
-  // By the buttons, which are there for any empty text.
+  // By the buttons.
   const { above } = toolbarsOf(page, "ブロック");
   await above.getByRole("button", { name: "字上げ" }).click();
   await expect.poll(place).toEqual([2, 3]);
@@ -496,7 +497,6 @@ test("the arrow keys take a text just added out of its sections step by step and
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.type("一");
   await expectText(focused, /^一節$/);
-  await expect(above.getByRole("button", { name: "字下げ" })).toHaveCount(0);
   await expect(sections).toHaveCount(2);
   await expect(page.getByTestId("operation-rejected")).toHaveCount(0);
 });
@@ -612,7 +612,7 @@ test("a section goes with its last block, and so does one around it that has not
   await sections.first().getByTestId("editable-text").first().click();
   await page.keyboard.press("Backspace");
   await expect(sections.first().getByTestId("text-block")).toHaveCount(1);
-  await sections.last().locator("> [data-testid=rail]").click();
+  await pressRail(sections.last().locator("> [data-testid=rail]"));
   await toolbarsOf(page, "セクション").above.getByRole("button", { name: "セクションを外す" }).click();
   await expect(sections).toHaveCount(0);
   await expect(n.memo.getByTestId("text-block")).toHaveCount(2);
@@ -657,7 +657,7 @@ test("the toolbars are faint until used, and holding Ctrl tells the keys that le
   const ofSection = toolbarsOf(page, "セクション");
   await page.mouse.move(0, 0);
   for (const bar of [ofSection.above, ofSection.below]) await expect(bar).toHaveCSS("opacity", "0.15");
-  await section.locator("> [data-testid=rail]").click();
+  await pressRail(section.locator("> [data-testid=rail]"));
   for (const bar of [ofSection.above, ofSection.below]) await expect(bar).toHaveCSS("opacity", "1");
 });
 
@@ -685,16 +685,16 @@ test("holding Ctrl in a toolbar shows the left and right keys at the items besid
   await expect(hints).toHaveCount(0);
   await page.keyboard.up("Control");
   await page.keyboard.press("Enter");
-  await expect(above.getByRole("button")).toHaveCount(3);
+  await expect(above.getByRole("button")).toHaveCount(8);
   await expect(hints).toHaveCount(0);
   await page.keyboard.down("Control");
-  await expect.poll(led).toEqual({ "→": "直前にテキストを追加" });
+  await expect.poll(led).toEqual({ "→": "字下げ" });
   // With Ctrl still held.
   await page.keyboard.press("ArrowRight");
-  await expect(activeOf(page)).toHaveAccessibleName("直前にテキストを追加");
-  await expect.poll(led).toEqual({ "←": "見出し", "→": "直前にセクションを追加" });
+  await expect(activeOf(page)).toHaveAccessibleName("字下げ");
+  await expect.poll(led).toEqual({ "←": "見出し", "→": "直前にテキストを追加" });
   await page.keyboard.press("End");
-  await expect.poll(led).toEqual({ "←": "直前にテキストを追加" });
+  await expect.poll(led).toEqual({ "←": "下へ移動" });
   await page.keyboard.press("ArrowDown");
   await expect(below).toBeFocused();
   await expect.poll(led).toEqual({ "→": "直後にセクションを追加" });
@@ -799,7 +799,7 @@ test("holding Ctrl marks where Ctrl+Enter adds a text, at the end of the text or
   await expect(section.getByTestId("text-block")).toHaveCount(2);
   await section.getByTestId("editable-text").first().click();
   await expectAt(section.getByTestId("text-block").first());
-  await section.locator("> [data-testid=rail]").click();
+  await pressRail(section.locator("> [data-testid=rail]"));
   await expectAt(section);
   await page.keyboard.press("Control+.");
   await expectAt(section);
@@ -847,10 +847,10 @@ test("the lower toolbar adds after a text or a section, at its lower end, and ta
   expect((await boxOf(last)).y).toBe(shown);
 
   const railOf = (each: ReturnType<Page["locator"]>) => each.locator("> [data-testid=rail]");
-  await railOf(outer).click();
+  await pressRail(railOf(outer));
   await expect(ofText.group).toHaveCount(0);
   await expectBelow(ofSection.below, outer);
-  await railOf(inner).click();
+  await pressRail(railOf(inner));
   await ofSection.below.getByRole("button", { name: "直後にテキストを追加" }).click();
   await expect(outer.getByTestId("text-block")).toHaveCount(3);
   await expect(inner.getByTestId("text-block")).toHaveCount(1);
@@ -937,7 +937,6 @@ test("Ctrl+Enter adds a text after what has the focus, a text or a section, also
   await expect(blocks).toHaveCount(4);
   await expectText(textOf(2), /^一$/);
   await page.keyboard.type("節");
-  await expect(page.getByRole("button", { name: "字下げ" })).toHaveCount(0);
 
   await page.keyboard.press("Control+.");
   await page.keyboard.press("Control+.");
@@ -1013,9 +1012,9 @@ test("the line of where Ctrl+Enter adds a text starts at the rail of the section
     await expect(line).toHaveCount(0);
   };
   await expectFrom(railOf(1));
-  await railOf(1).click();
+  await pressRail(railOf(1));
   await expectFrom(railOf(0));
-  await railOf(0).click();
+  await pressRail(railOf(0));
   await expectFrom(n.title);
 });
 
@@ -1101,11 +1100,11 @@ test("the guides tell what the keys do at the caret, and follow the focus into a
   const guides = guidesOf(page);
   await n.editor.click();
   await page.keyboard.press("ControlOrMeta+End");
-  await expect(guides).toHaveText(["Ctrl.ブロックの操作へ", "CtrlEnter直後にテキストを追加", "Tab次の項目へ", "ShiftTab前の項目へ", "Enter改行", "Shift←→選択して操作を開く"]);
+  await expect(guides).toHaveText(["Ctrl.ブロックの操作へ", "CtrlEnter直後にテキストを追加", "CtrlXブロックを切り取る", "Tab次の項目へ", "ShiftTab前の項目へ", "Enter改行", "Shift←→選択して操作を開く"]);
 
   // The text is under the pointer, and no longer edited.
   await page.keyboard.press("Control+.");
-  await expect(guides).toHaveText(["Ctrl.元の位置に戻る", "CtrlEnter直後にテキストを追加", "Tab元の位置に戻る", "ShiftTab元の位置に戻る", "Esc元の位置に戻る", "←→項目を選ぶ", "↑↓上下のツールバーを切り替え", "Enter/Space選んだ項目を実行", "クリック編集する"]);
+  await expect(guides).toHaveText(["Ctrl.元の位置に戻る", "CtrlEnter直後にテキストを追加", "CtrlXブロックを切り取る", "Tab元の位置に戻る", "ShiftTab元の位置に戻る", "Esc元の位置に戻る", "←→項目を選ぶ", "↑↓上下のツールバーを切り替え", "Enter/Space選んだ項目を実行", "クリック編集する"]);
 
   await page.keyboard.press("Escape");
   await selectText(n.editor, "Event");

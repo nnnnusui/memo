@@ -153,6 +153,28 @@ describe("what follows from events", () => {
     await accepted(alice, document, "restoreBlock", { block: { id: block, kind: "embed", referent: section.id }, previous: [] });
     expect(await state(section)).toMatchObject({ deleted: false });
   });
+
+  it("has what a block holds belong to the document that the block moves to, and names both by what they have then", async () => {
+    const { memo, document, accepted, write } = await newMemo();
+    const section = { kind: "referent", id: uuidv7() };
+    const body = { kind: "document", id: Details.of(ReferentId.from(section.id)) as string };
+    const [chunk, block, embed] = [{ kind: "textChunk", id: uuidv7() }, uuidv7(), uuidv7()];
+    await accepted(alice, section, "create", { id: section.id, kind: "section", parent: { kind: "document", id: document.id } });
+    await accepted(alice, body, "create", { id: body.id });
+    await accepted(alice, document, "addBlock", { block: { id: embed, kind: "embed", referent: section.id }, after: null });
+    await accepted(alice, chunk, "create", { id: chunk.id, document: document.id });
+    const moving = { id: block, kind: "text", chunk: chunk.id };
+    await accepted(alice, document, "addBlock", { block: moving, after: null });
+    await write(chunk, "食品");
+    await eventually(async () => expect(await state(memo)).toMatchObject({ derivedName: "食品" }));
+
+    await accepted(alice, body, "moveBlockIn", { block: moving, previous: [], from: document.id });
+    await accepted(alice, document, "moveBlockOut", { block, to: body.id });
+    expect(await state(chunk)).toMatchObject({ document: body.id });
+    await eventually(async () => expect(await state(section)).toMatchObject({ derivedName: "食品" }));
+    await eventually(async () => expect(await state(memo)).not.toHaveProperty("derivedName"));
+    expect(await send(alice, body, "moveBlockIn", { block: { ...moving, id: uuidv7() }, previous: [], from: document.id })).toMatchObject({ ok: false });
+  });
 });
 
 describe("Projection DO", () => {

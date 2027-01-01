@@ -61,6 +61,35 @@ describe("Checks.document", () => {
   });
 });
 
+describe("Checks.document, of a block that moves in", () => {
+  // The section `inner` is in the body of `outer`, which is in that of `top`.
+  const [top, outer, inner] = [ReferentId.generate(), ReferentId.generate(), ReferentId.generate()];
+  const section = (parent: ReferentId) => ({ kind: "section", parent: { kind: "document", id: Details.of(parent) } });
+  const referents: Record<string, unknown> = { [outer]: section(top), [inner]: section(outer) };
+  const moveIn = (to: string, held: Record<string, string>, from: string) => Checks.document({
+    target: { kind: "document", id: to },
+    command: Command.create("moveBlockIn", { block: { id: "b", ...held }, previous: [], from }),
+    facts: Facts.empty,
+    load: async (target) => {
+      const states: Record<string, unknown> = { referent: referents[target.id], document: { id: target.id, blocks: [] }, textChunk: chunks[target.id] };
+      return { state: states[target.kind], facts: Facts.empty };
+    },
+  });
+  const notMovable = { ok: false, error: { kind: "notMovable", block: "b" } };
+
+  it("refuses what is not in the document that it comes from any more", async () => {
+    expect(await moveIn("d", { kind: "text", chunk: "x" }, "e")).toEqual({ ok: true });
+    expect(await moveIn("d", { kind: "text", chunk: "x" }, "f")).toEqual(notMovable);
+    expect(await moveIn(Details.of(top), { kind: "embed", referent: inner }, Details.of(outer))).toEqual({ ok: true });
+    expect(await moveIn(Details.of(top), { kind: "embed", referent: inner }, Details.of(top))).toEqual(notMovable);
+  });
+
+  it("refuses a section into itself, however deep", async () => {
+    expect(await moveIn(Details.of(outer), { kind: "embed", referent: outer }, Details.of(top))).toEqual(notMovable);
+    expect(await moveIn(Details.of(inner), { kind: "embed", referent: outer }, Details.of(top))).toEqual(notMovable);
+  });
+});
+
 describe("Checks.link", () => {
   it("lets a text source be set only on characters visible in the chunk it names", async () => {
     expect(await setSource("create", text("s", "p"))).toEqual({ ok: true });
@@ -123,6 +152,14 @@ describe("the rule of commands passed on to the domain", () => {
       .toEqual({ ok: false, error: { kind: "notCreator" } });
     const fromComment = { id: "n", kind: "refersTo", source: { kind: "referent", id: comment }, target: { kind: "referent", id: memo } };
     expect(await ask(Checks.link, { kind: "link", id: "n" }, "create", fromComment, bob)).toEqual({ ok: true });
+  });
+
+  it("lets a block move into a comment of one's own only out of another of one's own", async () => {
+    const moveIn = (chunk: string, from: string, actor: Actor) =>
+      ask(Checks.document, { kind: "document", id: details }, "moveBlockIn", { block: { id: "b", kind: "text", chunk }, previous: [], from }, actor);
+    expect(await moveIn("cs", details, bob)).toEqual({ ok: true });
+    expect(await moveIn("cs", details, carol)).toEqual({ ok: false, error: { kind: "notCreator" } });
+    expect(await moveIn("ms", Details.of(memo), bob)).toEqual({ ok: false, error: { kind: "notCreator" } });
   });
 
   it("leaves a command allowed by a role alone", async () => {

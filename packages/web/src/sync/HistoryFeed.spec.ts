@@ -81,6 +81,34 @@ describe("the feed of a history", () => {
     expect(feed.entries()[0]!.changes.map(({ stream }) => stream)).toContain(`textChunk:${added.chunk}`);
   });
 
+  it("has what is written in a text only for as long as the document has it", async () => {
+    const { document, a, b, open, whole } = await setup();
+    a.retain({ kind: "document", id: document });
+    await settle();
+    const [text, section] = [Annotate.newTextBlock(document, null), Annotate.newSection(document, null)];
+    a.submitFlow([...text.steps, ...section.steps]);
+    a.retain({ kind: "textChunk", id: text.chunk });
+    a.retain({ kind: "document", id: section.body });
+    await settle();
+    const feed = await open();
+    const held = { id: text.block, kind: "text", chunk: text.chunk };
+    const move = (from: DocumentId, to: DocumentId) => a.submitFlow([
+      { target: { kind: "document", id: to }, kind: "moveBlockIn", payload: { block: held, previous: [], from } },
+      { target: { kind: "document", id: from }, kind: "moveBlockOut", payload: { block: text.block, to } },
+    ]);
+    const has = () => feed.entries()[0]!.changes.some(({ stream }) => stream === `textChunk:${text.chunk}`);
+    for (const [from, to] of [[document, section.body], [section.body, document]] as const) {
+      await settle(11 * 60_000);
+      move(from, to);
+      await settle(11 * 60_000);
+      write(b, text.chunk);
+      await settle();
+      expect(has()).toBe(to === document);
+      expect(feed.entries()).toEqual(await whole());
+    }
+    expect(a.rejections()).toEqual([]);
+  });
+
   it("has the annotations that this client and others add and delete, on a text that was there or came later", async () => {
     const { document, chunk, a, b, open, whole } = await setup();
     const piece = PieceId.generate();

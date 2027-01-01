@@ -18,7 +18,7 @@ Each has a plan and a pull request of its own. None is chosen yet.
 - Saving a relation map's choices as a view of its own.
 - The draft layer of the client: ephemeral sync of text being typed to other viewers. The web prototype commits a draft on idle, on blur and when the caret is moved; the final commit rules are open.
 - Web UI beyond the prototype: tags, and moving text.
-- Documents: embedding an existing section elsewhere, moving blocks, and setting the kind of a line from the UI; editing across blocks, as recorded in the requirements' open questions.
+- Documents: embedding an existing section elsewhere, and setting the kind of a line from the UI; editing across blocks, as recorded in the requirements' open questions.
 - Read models: backlinks, the tag hierarchy, search.
 - Readable history: a diff between any two entries, marks on what a diff tells to have moved, and named versions.
 - Crediting the text that a cross-chunk move places to who moved it, before the UI for moving text.

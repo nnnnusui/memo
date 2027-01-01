@@ -11,6 +11,7 @@ import { ReferentKind } from "./model/Vocabulary";
 
 export type CheckError
   = | { kind: "notInDocument"; chunk: string }
+    | { kind: "notMovable"; block: string }
     | { kind: "spanNotVisible"; chunk: string }
     | { kind: "notCreator" };
 
@@ -114,7 +115,34 @@ const after = (rule: (request: CheckRequest) => Promise<CheckResult>, check?: (r
     return check(request);
   };
 
-const document = async ({ target, command, load }: CheckRequest): Promise<CheckResult> => {
+type Held = { kind: "text"; chunk: string } | { kind: "embed"; referent: string };
+
+const isWithin = async (load: CheckRequest["load"], target: Target, section: string): Promise<boolean> => {
+  for (let current: Target | undefined = target, depth = 0; current !== undefined && depth < maxDepth; depth += 1) {
+    if (current.id === section) return true;
+    current = above(current, (await load(current)).state);
+  }
+  return false;
+};
+
+/**
+ * Refused when what the block holds belongs to another document than `from` by now, such as once another user moved it,
+ * and for a section moved into itself. What access control passes on to the domain has to come out of a comment of the
+ * actor's own too.
+ */
+const moveIn = async ({ target, command, load }: CheckRequest): Promise<CheckResult> => {
+  const { block, from } = command.payload as { block: { id: string } & Held; from: string };
+  const held: Target = block.kind === "text" ? { kind: "textChunk", id: block.chunk } : { kind: "referent", id: block.referent };
+  if (command.metadata.authority === "domainDefault" && !isOwnComment(await commentAbove(load, held), command.metadata.actor)) return notCreator;
+  const { state } = await load(held);
+  const refusal = refused({ kind: "notMovable", block: block.id });
+  if (above(held, state)?.id !== from) return refusal;
+  return block.kind === "embed" && await isWithin(load, target, block.referent) ? refusal : ok;
+};
+
+const document = async (request: CheckRequest): Promise<CheckResult> => {
+  const { target, command, load } = request;
+  if (command.kind === "moveBlockIn") return moveIn(request);
   if (command.kind !== "addBlock" && command.kind !== "restoreBlock") return ok;
   const { block } = command.payload as { block: { kind: string; chunk?: string } };
   if (block.kind !== "text" || block.chunk === undefined) return ok;

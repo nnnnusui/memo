@@ -47,6 +47,9 @@ export const toolbarsOf = (page: Page, of: "ブロック" | "セクション") =
   return { group, above: group.getByRole("toolbar", { name: `${of}の操作` }), below: group.getByRole("toolbar", { name: "直後に追加" }) };
 };
 
+/** At its line, as the grips of the texts beside it reach over the rest of it. */
+export const pressRail = (rail: Locator) => rail.click({ position: { x: 2, y: 12 } });
+
 /** After the last block of the outermost body in `within`. */
 export const addAtEnd = async (page: Page, within: Locator, what: "テキスト" | "セクション") => {
   const last = within.locator("[data-body-root] > :is([data-testid=text-block], [data-testid=embed-block])").last();

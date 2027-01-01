@@ -8,7 +8,7 @@ import type { ReferentKind } from "./Vocabulary";
 
 export type InWorkspace = { kind: "workspace"; id: WorkspaceId };
 
-/** The document that a comment annotates, or that a section is first embedded in. */
+/** The document that a comment annotates, or that a section is a part of. */
 export type InDocument = { kind: "document"; id: DocumentId };
 
 export type ReferentParent = InWorkspace | InDocument;
@@ -151,8 +151,15 @@ const Comment = DomainEntity.on<CommentState>()(({ apply }) => ({
 
 const Memo = DomainEntity.on<MemoState>()(() => ({ ...common<MemoState>().apply }))(() => ({ ...common<MemoState>().handle }));
 
-const Section = DomainEntity.on<SectionState>()(() => ({ ...common<SectionState>().apply }))((define) => ({
+type MoveAsPartPayload = { document: DocumentId; from: DocumentId };
+
+const Section = DomainEntity.on<SectionState>()(({ apply }) => ({
+  ...common<SectionState>().apply,
+  movedAsPart: apply<MoveAsPartPayload>(({ state, event }) => ({ ...state, parent: { kind: "document", id: event.payload.document } })),
+}))((define) => ({
   ...common<SectionState>().handle,
+  moveAsPartOf: define.handle<MoveAsPartPayload, ["movedAsPart"]>()<ReferentError>(({ state, command }) =>
+    (state.parent.id === command.payload.from ? emit("movedAsPart", command.payload) : { ok: false, error: { kind: "notPart" } })),
   deleteAsPartOf: define.handle<{ document: DocumentId }, ["deleted"]>()<ReferentError>(({ state, command }) =>
     (state.parent.id === command.payload.document ? emit("deleted", {}) : { ok: false, error: { kind: "notPart" } })),
 }));
@@ -197,6 +204,8 @@ export const Referent = DomainEntity.revertible(Combined, {
     return text === undefined ? [] : [{ kind: "addAlias", payload: { alias, text } }];
   },
   promoted: () => undefined,
+  // Goes back with its embed, which `MovedBlock` sees to.
+  movedAsPart: () => [],
   markedAsRelation: () => [{ kind: "unmarkAsRelation", payload: {} }],
   unmarkedAsRelation: () => [{ kind: "markAsRelation", payload: {} }],
 });

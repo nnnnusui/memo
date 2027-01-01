@@ -30,6 +30,8 @@ const byCommand: Readonly<Record<string, string>> = {
   "document.styleBlock": "ブロックのスタイルの変更",
   "document.moveBlock": "ブロックの移動",
   "document.removeBlock": "ブロックの削除",
+  "document.moveBlockIn": "ブロックの移動",
+  "document.moveBlockOut": "ブロックの移動",
   "workspace.create": "ワークスペースの作成",
   "workspace.rename": "ワークスペース名の変更",
   "access.create": "権限の作成",

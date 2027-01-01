@@ -37,6 +37,12 @@ const setup = () => {
     write: (chunk: string, at: number, actor?: Actor) => add(chunkOf(chunk), "textWritten", {}, at, actor),
     addText: (chunk: string, at: number) =>
       add(document, "blockAdded", { block: { id: uuidOf(`block ${chunk}`), kind: "text", chunk: uuidOf(chunk) }, after: null }, at),
+    moveText: (chunk: string, way: "in" | "out", at: number) => {
+      const [id, held] = [uuidOf(`block ${chunk}`), { kind: "text", chunk: uuidOf(chunk) }];
+      if (way === "out") return add(document, "blockMovedOut", { block: id, content: held, to: uuidOf("other") }, at);
+      add(document, "blockMovedIn", { block: { id, ...held }, after: null, from: uuidOf("other") }, at);
+      add(chunkOf(chunk), "movedAsPart", { document: uuidOf("d"), from: uuidOf("other") }, at, Actor.system);
+    },
     removeText: (chunk: string, at: number) => add(document, "blockRemoved", { block: uuidOf(`block ${chunk}`) }, at),
   };
 };
@@ -62,6 +68,28 @@ describe("the history of a body", () => {
       { stream: document, from: 1, to: 1 },
     ]);
     expect(next).toBeUndefined();
+  });
+
+  it("has a text chunk and its annotations only for as long as the document has it", async () => {
+    const t = setup();
+    t.addText("own", 0);
+    for (const at of [20, 60, 100, 140]) {
+      t.write("a", at);
+      t.annotate("a", `link ${at}`, "created", at);
+      if (at === 20) t.moveText("a", "in", 40);
+      if (at === 60) t.moveText("a", "out", 80);
+      if (at === 100) t.moveText("a", "in", 120);
+    }
+    const changes = (await t.history()).entries.map(({ began, changes: all }) => [began / 60_000, all.map(({ stream }) => stream)]);
+    expect(changes).toEqual([
+      [140, [linkOf("link 140"), chunkOf("a")]],
+      [120, [document]],
+      [80, [document]],
+      [60, [linkOf("link 60"), chunkOf("a")]],
+      [40, [document]],
+      [0, [document]],
+    ].map(([at, streams]) => [at, expect.arrayContaining(streams as string[])]));
+    expect(changes.map(([, streams]) => (streams as string[]).length)).toEqual([2, 1, 1, 2, 1, 1]);
   });
 
   it("gives entries that do not overlap when two actors edit by turns", async () => {

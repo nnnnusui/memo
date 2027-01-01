@@ -1,4 +1,5 @@
 import { AliasId, BlockId, Details, type DocumentId, LinkId, PieceId, ReferentId, TextChunkId, type WorkspaceId } from "@/core/domain/id";
+import type { Block } from "@/core/domain/model/Document";
 import { type ReferentParent } from "@/core/domain/model/Referent";
 import type { CharRef } from "@/core/domain/model/Piece";
 import type { Target } from "@/shared/core/es/runtime/Command";
@@ -156,6 +157,20 @@ const newSection = (document: DocumentId, after: BlockId | null, headedSection =
   };
 };
 
+/** For a block to move into, as a section without one cannot hold the focus. Adds the embed first when `after` is `null`. */
+const newEmptySection = (document: DocumentId, after: BlockId | null) => {
+  const section = ReferentId.generate();
+  const body = Details.of(section);
+  const embed = BlockId.generate();
+  const parent: ReferentParent = { kind: "document", id: document };
+  const steps: Step[] = [
+    { target: { kind: "referent", id: section }, kind: "create", payload: { id: section, kind: ReferentKind.section, parent } },
+    { target: { kind: "document", id: body }, kind: "create", payload: { id: body } },
+    { target: { kind: "document", id: document }, kind: "addBlock", payload: { block: { id: embed, kind: "embed", referent: section }, after } },
+  ];
+  return { section, body, embed, steps };
+};
+
 /** `null` takes the style off. */
 const styleBlock = (document: DocumentId, block: BlockId, style: StyleRef | null): Step =>
   ({ target: { kind: "document", id: document }, kind: "styleBlock", payload: { block, style } });
@@ -165,6 +180,15 @@ const styleBlock = (document: DocumentId, block: BlockId, style: StyleRef | null
  */
 const removeBlock = (document: DocumentId, block: BlockId): Step =>
   ({ target: { kind: "document", id: document }, kind: "removeBlock", payload: { block } });
+
+const moveBlock = (document: DocumentId, block: BlockId, after: BlockId | null): Step =>
+  ({ target: { kind: "document", id: document }, kind: "moveBlock", payload: { block, after } });
+
+/** Between two documents. Placed after the last of `previous` that is there. */
+const moveBlockAcross = (block: Block, from: DocumentId, to: DocumentId, previous: readonly BlockId[]): Step[] => [
+  { target: { kind: "document", id: to }, kind: "moveBlockIn", payload: { block, previous, from } },
+  { target: { kind: "document", id: from }, kind: "moveBlockOut", payload: { block: block.id, to } },
+];
 
 const markAsRelation = (referent: ReferentId): Step =>
   ({ target: { kind: "referent", id: referent }, kind: "markAsRelation", payload: {} });
@@ -215,6 +239,7 @@ const comment = (span: SelectedSpan, document: DocumentId, text: string): Step[]
 
 /** The commands of each operation, in the order they are to be sent. */
 export const Annotate = {
-  toExisting, toNewTopic, comment, unannotate, referentWithDetails, newMemo, newSection, newTextBlock, styleBlock, removeBlock, newRelation, relate, defineInverse, defineBroader, relabel,
+  toExisting, toNewTopic, comment, unannotate, referentWithDetails, newMemo, newSection, newEmptySection, newTextBlock, styleBlock, removeBlock,
+  moveBlock, moveBlockAcross, newRelation, relate, defineInverse, defineBroader, relabel,
   unrelate, markAsRelation, unmarkAsRelation, undefine, promote,
 };
