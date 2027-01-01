@@ -1,9 +1,10 @@
-import { createContext, createMemo, For, Match, onSettled, Show, Switch, useContext, type ParentProps } from "solid-js";
+import { createContext, createEffect, createMemo, createSignal, For, Match, onSettled, Show, Switch, useContext, type ParentProps } from "solid-js";
 
 import type { Block, DocumentState } from "@/core/domain/model/Document";
 import { Details, type BlockId, type DocumentId, type ReferentId, type TextChunkId } from "@/core/domain/id";
 import { ReadOnly, useReadOnly } from "@/web/fn/context/ReadOnly";
 import { Annotate } from "@/web/notes/Annotate";
+import { Nesting, type BlockAt, type NestingMove } from "@/web/notes/Nesting";
 import { Referents } from "@/web/notes/Referents";
 import type { ClientSession } from "@/web/sync/ClientSession";
 
@@ -30,7 +31,7 @@ import { StyleBlockRow } from "../style/StyleBlockRow";
 import { StyleFocusedGroup } from "../style/StyleFocusedGroup";
 import { StyleRailed } from "../style/StyleRailed";
 import { StyleTextBlock } from "../style/StyleTextBlock";
-import { addSectionIcon, addTextIcon, headingIcon, takeOutIcon, toSectionIcon } from "../icon/names";
+import { addSectionIcon, addTextIcon, deeperIcon, headingIcon, shallowerIcon, takeOutIcon } from "../icon/names";
 
 type BlockProps = {
   session: ClientSession;
@@ -39,16 +40,22 @@ type BlockProps = {
   /** `null` for the first block. */
   previous: BlockId | null;
   first: boolean;
-  last: boolean;
   depth: number;
   ancestors: readonly ReferentId[];
   operation: Operation;
   onOpen: (referent: ReferentId) => void;
-  /** What the body is embedded by. `undefined` for the outermost. */
-  embeddedBy: EmbeddedBy | undefined;
+  /** Where the section that has the body is embedded. `undefined` in the outermost. */
+  section: BlockAt | undefined;
 };
 
-type EmbeddedBy = { document: DocumentId; block: BlockId };
+const atOf = (props: BlockProps): BlockAt => ({ document: props.document, block: props.block.id, section: props.section });
+
+const describeMove = {
+  wrap: "新しいセクションにする",
+  join: "前のセクションに入れる",
+  split: "次のセクションにする",
+  leave: "セクションの外へ出す",
+} as const satisfies Record<NestingMove["kind"], string>;
 
 /**
  * The text chunk whose block takes the focus once it is shown, as a block just added does: asked for before the command
@@ -95,8 +102,11 @@ const addBlock = (focus: FocusRequest, operation: Operation, document: DocumentI
   },
 });
 
-/** `side` goes before the name of each button, such as 直後に. */
-const AddButtons = (p: { document: DocumentId; previous: BlockId | null; operation: Operation; side?: string }) => {
+/**
+ * `side` goes before the name of each button, such as 直後に. `nested` is whether the body is that of a section, which
+ * does not start with a section.
+ */
+const AddButtons = (p: { document: DocumentId; previous: BlockId | null; nested: boolean; operation: Operation; side?: string }) => {
   const focus = useFocusRequest();
   const add = () => addBlock(focus, p.operation, p.document, p.previous);
   return (
@@ -107,30 +117,32 @@ const AddButtons = (p: { document: DocumentId; previous: BlockId | null; operati
         label={`${p.side ?? ""}テキストを追加`}
         onApply={() => add().text()}
       />
-      <RovingFocus.Item as={[StyleIconButton, IconButton, ButtonMutation]}
-        value="addSection"
-        icon={addSectionIcon}
-        label={`${p.side ?? ""}セクションを追加`}
-        onApply={() => add().section()}
-      />
+      <Show when={p.previous !== null || !p.nested}>
+        <RovingFocus.Item as={[StyleIconButton, IconButton, ButtonMutation]}
+          value="addSection"
+          icon={addSectionIcon}
+          label={`${p.side ?? ""}セクションを追加`}
+          onApply={() => add().section()}
+        />
+      </Show>
     </>
   );
 };
 
 /** For a body without a block, in which nothing can have the focus. */
-const AddFirst = (p: { document: DocumentId; operation: Operation }) => (
+const AddFirst = (p: { document: DocumentId; nested: boolean; operation: Operation }) => (
   <RovingFocus class="justify-self-start col-start-2 rounded flex gap-1"
     as={StyleFocusedGroup}
     role="toolbar"
     aria-label="最初のブロックを追加"
   >
-    <AddButtons document={p.document} previous={null} operation={p.operation} />
+    <AddButtons document={p.document} previous={null} nested={p.nested} operation={p.operation} />
   </RovingFocus>
 );
 
-/** A held key adds one block. */
-const addTextKey = (p: { guide: () => string | undefined; run: () => void }): KeyBinding => ({
-  trigger: "Ctrl+Enter",
+/** A held key acts once, as what it does moves the focus to a block that it would act on again. */
+const onceKey = (p: { trigger: KeyBinding["trigger"]; guide: () => string | undefined; run: () => void }): KeyBinding => ({
+  trigger: p.trigger,
   guide: p.guide,
   run: (event) => {
     if (!event.repeat) p.run();
@@ -183,6 +195,7 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
   onSettled(() => {
     requestAnimationFrame(() => {
       if (!content?.isConnected || !focus.take(props.block.chunk)) return;
+      setFresh(true);
       content.querySelector<HTMLElement>("[contenteditable=plaintext-only]")?.focus();
     });
   });
@@ -199,37 +212,52 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
     const active = document.activeElement;
     if (active instanceof HTMLElement && content?.contains(active)) active.blur();
   };
-  const toSection = () => {
+  const textElement = () => content?.querySelector<HTMLElement>("[contenteditable=plaintext-only]") ?? undefined;
+  /** As `empty`, but reads the draft being typed too. */
+  const emptyNow = () => {
+    const text = textElement();
+    return text !== undefined && DomText.readText(text) === "";
+  };
+  const move = (by: "deeper" | "shallower" | "leave") => {
     leave();
-    if (!empty()) return;
-    const added = Annotate.newSection(props.document, props.block.id);
-    focus.ask(added.chunk);
-    props.operation.send([...added.steps, Annotate.removeBlock(props.document, props.block.id)]);
+    const moved = empty() ? Nesting[by](props.session, atOf(props)) : undefined;
+    if (!moved) return;
+    focus.ask(moved.chunk);
+    props.operation.send(moved.steps);
   };
-  /** Where an empty text that ends a section goes. Reads the draft being typed too. */
-  const outside = () => {
-    const text = content?.querySelector<HTMLElement>("[contenteditable=plaintext-only]");
-    return props.last && !props.first && text && DomText.readText(text) === "" ? props.embeddedBy : undefined;
+  const guideOf = (by: "deeper" | "shallower"): string | undefined => {
+    const moved = Nesting[by](props.session, atOf(props));
+    return moved && describeMove[moved.kind];
   };
-  const moveOut = (to: EmbeddedBy) => {
-    leave();
-    const added = Annotate.newTextBlock(to.document, to.block);
-    focus.ask(added.chunk);
-    props.operation.send([...added.steps, Annotate.removeBlock(props.document, props.block.id)]);
-  };
-  const keys = [addTextKey({
+  /** From when it is added with the focus until something is written in it. */
+  const [fresh, setFresh] = createSignal(false, { ownedWrite: true });
+  createEffect(() => Referents.chars(props.session, props.block.chunk).length > 0, (written) => {
+    if (written) setFresh(false);
+  });
+  /** With the caret in it, rather than the focus in a toolbar, where the arrow keys choose an item. */
+  const nestable = () => fresh() && !readOnly() && document.activeElement === textElement() && emptyNow();
+  const leaves = () => !props.first && emptyNow() && Nesting.leave(props.session, atOf(props)) !== undefined;
+  const keys = [onceKey({
+    trigger: "→",
+    guide: () => (nestable() ? guideOf("deeper") : undefined),
+    run: () => move("deeper"),
+  }), onceKey({
+    trigger: "←",
+    guide: () => (nestable() ? guideOf("shallower") : undefined),
+    run: () => move("shallower"),
+  }), onceKey({
+    trigger: "Ctrl+Enter",
     guide: () => {
       if (readOnly()) return undefined;
-      return outside() ? "セクションの後へ出す" : "直後にテキストを追加";
+      return leaves() ? describeMove.leave : "直後にテキストを追加";
     },
     run: () => {
-      const to = outside();
-      if (to) moveOut(to);
+      if (leaves()) move("leave");
       else addBlock(focus, props.operation, props.document, props.block.id).text();
     },
   })];
   const addAfter = () => (
-    <AddButtons document={props.document} previous={props.block.id} operation={props.operation} side="直後に" />
+    <AddButtons document={props.document} previous={props.block.id} nested={props.section !== undefined} operation={props.operation} side="直後に" />
   );
   return (
     <BlockToolbars as={StyleTextBlock}
@@ -254,14 +282,24 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
           </Show>
           <Show when={empty() && !heading()}>
             <RovingFocus.Item as={[StyleIconButton, IconButton, ButtonMutation]}
-              value="toSection"
-              icon={toSectionIcon}
-              label="セクションにする"
-              onApply={toSection}
+              value="shallower"
+              icon={shallowerIcon}
+              label="字上げ"
+              title={guideOf("shallower") ?? "字上げ"}
+              disabled={guideOf("shallower") === undefined}
+              onApply={() => move("shallower")}
+            />
+            <RovingFocus.Item as={[StyleIconButton, IconButton, ButtonMutation]}
+              value="deeper"
+              icon={deeperIcon}
+              label="字下げ"
+              title={guideOf("deeper") ?? "字下げ"}
+              disabled={guideOf("deeper") === undefined}
+              onApply={() => move("deeper")}
             />
           </Show>
           <Show when={!heading()}>
-            <AddButtons document={props.document} previous={props.previous} operation={props.operation} side="直前に" />
+            <AddButtons document={props.document} previous={props.previous} nested={props.section !== undefined} operation={props.operation} side="直前に" />
           </Show>
         </>
       )}
@@ -298,7 +336,7 @@ const EmbedActions = (props: BlockProps & { history: boolean; onHistory: () => v
           label="セクションを外す"
           onApply={() => props.operation.send([Annotate.removeBlock(props.document, props.block.id)])}
         />
-        <AddButtons document={props.document} previous={props.previous} operation={props.operation} side="直前に" />
+        <AddButtons document={props.document} previous={props.previous} nested={props.section !== undefined} operation={props.operation} side="直前に" />
       </Show>
     </>
   );
@@ -318,12 +356,13 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
     return props.session.view({ kind: "referent", id: props.block.referent }) as { deleted: boolean } | undefined;
   });
   const focus = useFocusRequest();
-  const keys = [addTextKey({
+  const keys = [onceKey({
+    trigger: "Ctrl+Enter",
     guide: () => (readOnly() ? undefined : "セクションの直後にテキストを追加"),
     run: () => addBlock(focus, props.operation, props.document, props.block.id).text(),
   })];
   const addAfter = () => (
-    <AddButtons document={props.document} previous={props.block.id} operation={props.operation} side="直後に" />
+    <AddButtons document={props.document} previous={props.block.id} nested={props.section !== undefined} operation={props.operation} side="直後に" />
   );
   return (
     <BlockToolbars class="cursor-pointer"
@@ -353,7 +392,7 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
                 referent={props.block.referent}
                 depth={props.depth + 1}
                 ancestors={props.ancestors}
-                embeddedBy={{ document: props.document, block: props.block.id }}
+                section={atOf(props)}
                 onOpen={props.onOpen}
               />
             </Match>
@@ -375,7 +414,7 @@ export type BodyProps = {
   referent: ReferentId;
   depth: number;
   ancestors: readonly ReferentId[];
-  embeddedBy?: EmbeddedBy | undefined;
+  section?: BlockAt | undefined;
   onOpen: (referent: ReferentId) => void;
 };
 
@@ -420,7 +459,6 @@ export function BodyView(props: BodyProps) {
     return id ? (props.session.view({ kind: "document", id }) as DocumentState | undefined)?.blocks ?? [] : [];
   });
   const ancestors = createMemo(() => [...props.ancestors, props.referent]);
-  const last = () => blocks().at(-1)?.id ?? null;
   const outermost = () => props.ancestors.length === 0;
 
   return (
@@ -447,8 +485,7 @@ export function BodyView(props: BodyProps) {
                         block={text()}
                         previous={blocks()[index() - 1]?.id ?? null}
                         first={index() === 0}
-                        last={block().id === last()}
-                        embeddedBy={props.embeddedBy}
+                        section={props.section}
                         depth={props.depth}
                         ancestors={ancestors()}
                         operation={operation}
@@ -463,8 +500,7 @@ export function BodyView(props: BodyProps) {
                         block={embed()}
                         previous={blocks()[index() - 1]?.id ?? null}
                         first={index() === 0}
-                        last={block().id === last()}
-                        embeddedBy={props.embeddedBy}
+                        section={props.section}
                         depth={props.depth}
                         ancestors={ancestors()}
                         operation={operation}
@@ -479,7 +515,7 @@ export function BodyView(props: BodyProps) {
         </For>
         <Show when={!readOnly() && blocks().length === 0 ? details.document() : undefined}>
           {(document) => (
-            <AddFirst document={document()} operation={operation} />
+            <AddFirst document={document()} nested={!outermost()} operation={operation} />
           )}
         </Show>
         <OperationNote class="col-start-2"

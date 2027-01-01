@@ -12,14 +12,16 @@ Made with the user. A first version, with one bar on the right that followed the
 - **The two are one stop of Ctrl+.,** which goes to the upper one. The up and down arrow keys switch between them, and the left and right ones go along each. Tab leads past them, as Ctrl+Enter serves for most of what is added.
 - **No body ends with buttons of its own,** but one without a block, in which nothing can have the focus.
 - **Ctrl+Enter adds a text after the block in focus,** also from its toolbar, without asking which kind. The list of guides tells of it.
-- **An empty text becomes a section from its toolbar,** so that the kind can follow the key.
 - **Ctrl+Enter in an empty text that ends a section moves it out,** to after the section, as Enter in an empty item ends a list. The only block of a section stays.
+- **An empty text goes in and out of sections step by step,** by buttons of its toolbar, and by the left and right arrow keys from when it is added until something is written. Out of a section it comes to a new section beside that one, then to the section around, and the way in is the same way back.
+- **A section does not start with a section,** neither this way nor by the buttons that add one, so that no level is skipped.
+- **A text before others in its section does not go out,** as their order would change.
 
 ## Out of Scope
 
 - Buttons between blocks that show by pointing there.
 - A menu of kinds by typing `/`.
-- Moving blocks.
+- Moving blocks, and so taking a text that is written in or out of a section.
 
 ## Steps
 
@@ -27,6 +29,7 @@ Made with the user. A first version, with one bar on the right that followed the
 2. [x] Ctrl+Enter, and making an empty text a section.
 3. [x] The architecture and the glossary.
 4. [x] The toolbars above and below in place of the bar, as a component of their own, and no buttons at the end of the memo.
+5. [x] Going in and out of sections, in place of making an empty text a section.
 
 ## Test Cases
 
@@ -37,12 +40,11 @@ Made with the user. A first version, with one bar on the right that followed the
 | T3 | In the browser, focus a text in nested sections, then press the rail of each | The lower toolbars are at the lower end of the text and of the nearest section, and add after it | Pass (step 4, `notebook.e2e.ts`) |
 | T4 | In the browser, press Ctrl+. from a text, the arrow keys, then Tab, Escape or Ctrl+. from either toolbar | The up and down keys switch, and the others lead back to the text | Pass (step 4, `notebook.e2e.ts`) |
 | T5 | In the browser, press Ctrl+Enter in a text, in its toolbar, and at a section | A text is added right after each, and has the focus | Pass (step 2, `notebook.e2e.ts`) |
-| T6 | In the browser, make an empty text a section | A section is in its place, and its text has the focus | Pass (step 2, `notebook.e2e.ts`) |
 | T7 | In the browser, press Ctrl+Enter in the empty last text of a nested section, until it is out | It goes out one section at a time | Pass (step 2, `notebook.e2e.ts`) |
 | T9 | In the browser, remove the only block of a memo | Buttons that add the first show, until there is one | Pass (step 4, `notebook.e2e.ts`) |
+| T6 | Move an empty text out of nested sections and back, and from where it cannot go | One step at a time, by the same way back, and no level skipped | Pass (step 5, `Nesting.spec.ts`, `notebook.e2e.ts`) |
 | T8 | `pnpm lint`, `pnpm test`, `pnpm test:storybook`, `pnpm test:e2e` | All pass | Pass (step 4, 559 specs, 4 stories, 102 browser tests in two shards, as their data outgrows `/dev/shm` in one run) |
 
 ## Pending Checks
 
 - How the two toolbars look, and whether the lower one over the start of the next text is acceptable.
-- Whether the icon that makes an empty text a section tells so.

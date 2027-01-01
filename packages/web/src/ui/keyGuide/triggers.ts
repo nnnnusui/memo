@@ -13,6 +13,8 @@ const triggers = {
   "Tab": { keys: ["Tab"], shift: false },
   "Shift+Tab": { keys: ["Tab"], shift: true },
   "Esc": { keys: ["Escape"] },
+  "→": { keys: ["ArrowRight"], shift: false },
+  "←": { keys: ["ArrowLeft"], shift: false },
   "←→": { keys: ["ArrowLeft", "ArrowRight", "Home", "End"] },
   "↑↓": { keys: ["ArrowUp", "ArrowDown", "Home", "End"] },
   "Enter/Space": { keys: ["Enter", " "] },

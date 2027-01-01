@@ -433,6 +433,74 @@ test("Ctrl+. goes on from a text to its section and the one around it, whose rai
   await expect(railOf(inner)).not.toHaveAttribute("data-focus");
 });
 
+test("the arrow keys take a text just added out of its sections step by step and back, until something is written", async ({ page }) => {
+  const n = notebook(page);
+  const sections = n.memo.getByTestId("embed-block");
+  const blocks = n.memo.getByTestId("text-block");
+  const focused = n.memo.locator("[data-testid=editable-text]:focus");
+  const key = (name: string) => guidesOf(page).filter({ hasText: new RegExp(`^${name}(新|前|次|セ)`) });
+  /** How many sections are around the focus, and in the memo. */
+  const place = () => page.evaluate(() => {
+    const around = (each: Element | null | undefined): number => {
+      const section = each?.closest("[data-testid=embed-block]");
+      return section ? 1 + around(section.parentElement) : 0;
+    };
+    const text = document.activeElement;
+    return [text?.matches("[data-testid=editable-text]") ? around(text) : -1, document.querySelectorAll("article[aria-label=メモ] [data-testid=embed-block]").length];
+  });
+  await n.title.click();
+  await page.keyboard.press("Control+Enter");
+  await expect.poll(place).toEqual([0, 0]);
+  await expect(key("←")).toHaveCount(0);
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(place).toEqual([1, 1]);
+  // Nothing comes before it in the section, so it goes no further in.
+  await expect(key("←")).toHaveText("←セクションの外へ出す");
+  await expect(key("→")).toHaveCount(0);
+  await page.keyboard.type("外");
+  await expect(key("←")).toHaveCount(0);
+  await page.keyboard.press("Control+Enter");
+  await expect.poll(place).toEqual([1, 1]);
+  await expect(key("→")).toHaveText("→新しいセクションにする");
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(place).toEqual([2, 2]);
+  await page.keyboard.type("内");
+  await page.keyboard.press("Control+Enter");
+  await expect(blocks).toHaveCount(5);
+
+  const way = [[2, 2], [2, 3], [1, 2], [1, 3], [0, 2]];
+  const guides = ["次のセクションにする", "セクションの外へ出す", "次のセクションにする", "セクションの外へ出す"];
+  for (const [index, guide] of guides.entries()) {
+    await expect.poll(place).toEqual(way[index]);
+    await expect(key("←")).toHaveText(`←${guide}`);
+    await page.keyboard.press("ArrowLeft");
+  }
+  await expect.poll(place).toEqual(way[4]);
+  await expect(key("←")).toHaveCount(0);
+  for (const to of way.slice(0, 4).reverse()) {
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(place).toEqual(to);
+  }
+  await expect(blocks).toHaveCount(5);
+
+  // By the buttons, which are there for any empty text.
+  const { above } = toolbarsOf(page, "ブロック");
+  await above.getByRole("button", { name: "字上げ" }).click();
+  await expect.poll(place).toEqual([2, 3]);
+  await expect(above.getByRole("button", { name: "字下げ" })).toHaveAttribute("title", "前のセクションに入れる");
+  await above.getByRole("button", { name: "字下げ" }).click();
+  await expect.poll(place).toEqual([2, 2]);
+
+  // Written in, the keys move the caret.
+  await page.keyboard.type("節");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.type("一");
+  await expectText(focused, /^一節$/);
+  await expect(above.getByRole("button", { name: "字下げ" })).toHaveCount(0);
+  await expect(sections).toHaveCount(2);
+  await expect(page.getByTestId("operation-rejected")).toHaveCount(0);
+});
+
 test("the lower toolbar adds after a text or a section, at its lower end, and takes no room", async ({ page }) => {
   const n = notebook(page);
   const [ofText, ofSection] = [toolbarsOf(page, "ブロック"), toolbarsOf(page, "セクション")];
@@ -547,14 +615,14 @@ test("Ctrl+Enter adds a text after what has the focus, a text or a section, also
 
   // The empty text becomes a section in its place.
   await page.keyboard.press("Control+.");
-  await expect(activeOf(page)).toHaveAccessibleName("セクションにする");
+  await expect(activeOf(page)).toHaveAccessibleName("字下げ");
   await page.keyboard.press("Enter");
   const section = n.memo.getByTestId("embed-block");
   await expect(section.getByTestId("editable-text")).toBeFocused();
   await expect(blocks).toHaveCount(4);
   await expectText(textOf(2), /^一$/);
   await page.keyboard.type("節");
-  await expect(page.getByRole("button", { name: "セクションにする" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "字下げ" })).toHaveCount(0);
 
   await page.keyboard.press("Control+.");
   await page.keyboard.press("Control+.");
@@ -587,7 +655,7 @@ test("Ctrl+Enter in the empty text that ends a section moves it out, one section
   await page.keyboard.type("字");
   await expect(key).toHaveText("CtrlEnter直後にテキストを追加");
   await page.keyboard.press("Backspace");
-  await expect(key).toHaveText("CtrlEnterセクションの後へ出す");
+  await expect(key).toHaveText("CtrlEnterセクションの外へ出す");
   await page.keyboard.press("Control+Enter");
   await expect.poll(counts).toEqual([1, 3, 5]);
   await expect(outer.getByTestId("editable-text").last()).toBeFocused();

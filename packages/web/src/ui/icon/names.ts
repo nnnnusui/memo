@@ -38,7 +38,9 @@ export const addTextIcon = "andrsrxn:cursor-text";
 
 export const addSectionIcon = "andrsrxn:text-insert-image-up";
 
-export const toSectionIcon = "lucide:panel-left-dashed";
+export const deeperIcon = "lucide:list-indent-increase";
+
+export const shallowerIcon = "lucide:list-indent-decrease";
 
 export const headingIcon = "lucide:heading";
 
