@@ -527,9 +527,10 @@ test("a section goes with its last block, and so does one around it that has not
   await expect(n.memo.getByTestId("text-block")).toHaveCount(2);
 });
 
-test("the toolbars are faint until used, and solid from the moment that Ctrl goes down", async ({ page }) => {
+test("the toolbars are faint until used, and holding Ctrl tells the keys that lead into each", async ({ page }) => {
   const n = notebook(page);
   const { above, below } = toolbarsOf(page, "ブロック");
+  const arrow = page.getByTestId("arrow-key-hint");
   await n.title.click();
   for (const bar of [above, below]) await expect(bar).toHaveCSS("opacity", "0.15");
   // At once, before the keys are told.
@@ -542,10 +543,18 @@ test("the toolbars are faint until used, and solid from the moment that Ctrl goe
   for (const bar of [above, below]) await expect(bar).toHaveCSS("opacity", "0.15");
   await page.keyboard.down("Control");
   await expect(above.getByTestId("next-key-hint")).toBeVisible();
+  // It leads there only from the toolbars.
+  await expect(arrow).toHaveCount(0);
+  // With Ctrl still held.
   await page.keyboard.press(".");
-  await page.keyboard.up("Control");
+  await expect(above).toBeFocused();
+  await expect(below.getByTestId("arrow-key-hint")).toHaveText("↓");
   await page.keyboard.press("ArrowDown");
   await expect(below).toBeFocused();
+  await expect(above.getByTestId("arrow-key-hint")).toHaveText("↑");
+  await expect(arrow).toHaveCount(1);
+  await page.keyboard.up("Control");
+  await expect(arrow).toHaveCount(0);
   await expect(below).toHaveCSS("opacity", "1");
   await expect(above).toHaveCSS("opacity", "0.15");
 });

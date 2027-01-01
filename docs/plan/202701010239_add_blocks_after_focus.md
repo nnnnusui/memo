@@ -19,6 +19,7 @@ Made with the user. A first version, with one bar on the right that followed the
 - **A section goes with its last block,** and so does one around it that has nothing else, however the block is removed.
 - **The toolbars are faint** until they have the focus or the pointer, and solid from the moment that Ctrl goes down, as they are over the text.
 - **From the toolbars of a section, those that Ctrl+. came from and leads to next show too.**
+- **Holding Ctrl tells of the up and down keys only from within the toolbars,** as from the text they move the caret. They work while Ctrl is still held from Ctrl+..
 
 ## Out of Scope
 
@@ -36,6 +37,7 @@ Made with the user. A first version, with one bar on the right that followed the
 6. [x] Removing a section with its last block.
 7. [x] Faint toolbars.
 8. [x] The toolbars beside those with the focus.
+9. [x] The key at the other toolbar.
 
 ## Test Cases
 
@@ -52,6 +54,7 @@ Made with the user. A first version, with one bar on the right that followed the
 | T10 | Remove the only block of a section, also of one that is alone in another | The sections left without a block go, and the outermost body stays | Pass (step 6, `Nesting.spec.ts`, `notebook.e2e.ts`) |
 | T11 | In the browser, focus a text, press Ctrl, and go into a toolbar | Faint, solid at once, and then only the one with the focus | Pass (step 7, `notebook.e2e.ts`) |
 | T12 | In the browser, go by Ctrl+. through the toolbars of three nested sections | Those right before and after the ones with the focus show | Pass (step 8, `createFocusTree.spec.ts`, `notebook.e2e.ts`) |
+| T13 | In the browser, hold Ctrl in a text and then in each of its toolbars | The arrow key shows at the other toolbar, only from within them | Pass (step 9, `notebook.e2e.ts`) |
 | T8 | `pnpm lint`, `pnpm test`, `pnpm test:storybook`, `pnpm test:e2e` | All pass | Pass (step 4, 559 specs, 4 stories, 102 browser tests in two shards, as their data outgrows `/dev/shm` in one run) |
 
 ## Pending Checks

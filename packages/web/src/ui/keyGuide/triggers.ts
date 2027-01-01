@@ -1,7 +1,8 @@
 type Key = {
   /** Any of these, as `KeyboardEvent.key` has them. */
   keys: readonly string[];
-  ctrl?: boolean;
+  /** `either` for what is used right after Ctrl+., with Ctrl maybe still held. */
+  ctrl?: boolean | "either";
   /** Left out where the layout decides whether the key needs Shift. */
   shift?: boolean;
 };
@@ -16,7 +17,7 @@ const triggers = {
   "→": { keys: ["ArrowRight"], shift: false },
   "←": { keys: ["ArrowLeft"], shift: false },
   "←→": { keys: ["ArrowLeft", "ArrowRight", "Home", "End"] },
-  "↑↓": { keys: ["ArrowUp", "ArrowDown", "Home", "End"] },
+  "↑↓": { keys: ["ArrowUp", "ArrowDown", "Home", "End"], ctrl: "either" },
   "Enter/Space": { keys: ["Enter", " "] },
   "Enter": { keys: ["Enter"], shift: false },
   "Backspace": { keys: ["Backspace"] },
@@ -35,7 +36,7 @@ export const matches = (trigger: Trigger, event: KeyboardEvent): boolean => {
   const wanted: Key | null = triggers[trigger];
   return wanted !== null
     && wanted.keys.includes(event.key)
-    && event.ctrlKey === (wanted.ctrl ?? false)
+    && (wanted.ctrl === "either" || event.ctrlKey === (wanted.ctrl ?? false))
     && !event.altKey
     && !event.metaKey
     && (wanted.shift === undefined || event.shiftKey === wanted.shift);

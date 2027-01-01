@@ -6,6 +6,8 @@ import { Popover } from "@/web/ui/popover";
 type ToolbarsContextValue = {
   /** Whether it is the one that Tab and Ctrl+. reach: that with the focus, or else the first. */
   reached: (bar: HTMLElement) => boolean;
+  /** The key that leads to it from the one reached. `undefined` for that one, and for one further away. */
+  arrowTo: (bar: HTMLElement) => "↑" | "↓" | undefined;
   /** Returns the release. */
   register: (bar: HTMLElement) => () => void;
 };
@@ -46,6 +48,12 @@ export const Root = (p: Omit<ComponentProps<typeof Popover.Group>, "onShown"> & 
       <ToolbarsContext
         value={{
           reached: (bar) => (focused() ?? bars()[0] ?? bar) === bar,
+          arrowTo: (bar) => {
+            const from = bars().indexOf(focused() ?? bars()[0] ?? bar);
+            const by = bars().indexOf(bar) - from;
+            if (by === 1) return "↓";
+            return by === -1 ? "↑" : undefined;
+          },
           register: (bar) => {
             setBars((all) => [...all, bar].sort(inPageOrder));
             return () => {

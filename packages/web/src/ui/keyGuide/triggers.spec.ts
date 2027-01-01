@@ -31,6 +31,11 @@ describe("matches", () => {
     expect(["ArrowLeft", "ArrowUp"].map((key) => matches("←→", event(key)))).toEqual([true, false]);
   });
 
+  it("takes the up and down keys also while Ctrl is still held from Ctrl+.", () => {
+    expect(matches("↑↓", event("ArrowDown", { ctrlKey: true }))).toBe(true);
+    expect(matches("←→", event("ArrowRight", { ctrlKey: true }))).toBe(false);
+  });
+
   it("takes no key for what only the browser acts on", () => {
     expect(matches("Shift+←→", event("ArrowLeft", { shiftKey: true }))).toBe(false);
   });

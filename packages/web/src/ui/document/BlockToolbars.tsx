@@ -2,6 +2,7 @@ import type { JSX } from "@solidjs/web";
 import { createEffect, createSignal, Show, untrack, type ParentProps } from "solid-js";
 
 import { placeAboveBefore, placeAboveStart, placeBelowBefore, placeBelowStart, withEdges } from "@/web/fn/place";
+import { ArrowKeyHint } from "@/web/ui/ArrowKeyHint";
 import { createFocusScope, FocusScopeProvider, useFocusTree, usePopoversBeside } from "@/web/ui/focus";
 import { bindKeys, useKeyGuide, type KeyBinding } from "@/web/ui/keyGuide";
 import { NextKeyHint } from "@/web/ui/NextKeyHint";
@@ -99,6 +100,7 @@ export const BlockToolbars = (p: ParentProps<{
           >
             {p.above()}
             <NextKeyHint />
+            <ArrowKeyHint />
           </Toolbars.Bar>
           <Show when={p.below !== undefined}>
             <Toolbars.Bar as={[StyleBlockBar, StyleFocusedGroup]}
@@ -108,6 +110,7 @@ export const BlockToolbars = (p: ParentProps<{
               data-solid={solid()}
             >
               {p.below?.()}
+              <ArrowKeyHint />
             </Toolbars.Bar>
           </Show>
         </Toolbars>

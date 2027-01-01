@@ -1,6 +1,8 @@
 import { Bar } from "./Bar";
 import { Root } from "./Root";
 
+export { useArrowToBar } from "./Bar";
+
 /**
  * Toolbars placed apart around one anchor, in a Popover. They are one popover and one stop of Tab: the up and down arrow
  * keys go from one to the next, and the left and right ones along its items, which are each a `RovingFocus.Item`.
