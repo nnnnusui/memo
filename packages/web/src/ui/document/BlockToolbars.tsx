@@ -42,6 +42,8 @@ export const BlockToolbars = (p: ParentProps<{
   focusable?: "press" | "tab" | undefined;
   /** Whether it is a section, which holds blocks. */
   section?: boolean;
+  /** Once neither the block nor a toolbar of it, or of a section around it, has the focus any more. */
+  onLeave?: () => void;
   /** What keys do in the block, and in its toolbars alike. */
   keys?: readonly KeyBinding[];
   as?: PolymorphicAs;
@@ -54,8 +56,10 @@ export const BlockToolbars = (p: ParentProps<{
   const focused = () => focus.holds(scope);
   /** By Escape, until the focus leaves the block. */
   const [dismissed, setDismissed] = createSignal(false, { ownedWrite: true });
-  createEffect(focused, (now) => {
-    if (!now) setDismissed(false);
+  createEffect(focused, (now, before) => {
+    if (now) return;
+    setDismissed(false);
+    if (before) p.onLeave?.();
   });
   const keyGuide = useKeyGuide();
   const beside = usePopoversBeside();

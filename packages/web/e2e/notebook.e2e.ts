@@ -501,6 +501,58 @@ test("the arrow keys take a text just added out of its sections step by step and
   await expect(page.getByTestId("operation-rejected")).toHaveCount(0);
 });
 
+test("a text just added is sent once the focus leaves it or something is written, and only where it is then", async ({ page }) => {
+  const n = notebook(page);
+  const sections = n.memo.getByTestId("embed-block");
+  const focused = n.memo.locator("[data-testid=editable-text]:focus");
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/command")) sent.push((request.postDataJSON() as { command: { kind: string } }).command.kind);
+  });
+  await n.title.click();
+  await page.keyboard.press("Control+Enter");
+  for (const [key, count] of [["ArrowRight", 1], ["ArrowLeft", 0], ["ArrowRight", 1]] as const) {
+    await expect(focused).not.toHaveText(/./);
+    await page.keyboard.press(key);
+    await expect(sections).toHaveCount(count);
+  }
+  await expect(sections.getByTestId("editable-text")).toBeFocused();
+  // Into its toolbar and back is not leaving it.
+  await page.keyboard.press("Control+.");
+  await expect(toolbarsOf(page, "ブロック").above).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(sections.getByTestId("editable-text")).toBeFocused();
+  // Longer than a command takes to be sent.
+  await page.waitForTimeout(500);
+  expect(sent).toEqual([]);
+  await n.title.click();
+  await expect.poll(() => sent).toEqual(["create", "create", "create", "addBlock", "addBlock"]);
+
+  // Removed before it is left, it is never sent.
+  await page.keyboard.press("Control+Enter");
+  await expect(n.memo.getByTestId("text-block")).toHaveCount(4);
+  await expect(focused).not.toHaveText(/./);
+  await page.keyboard.press("Backspace");
+  await expect(n.memo.getByTestId("text-block")).toHaveCount(3);
+  await expect(n.title).toBeFocused();
+  await page.waitForTimeout(500);
+  expect(sent).toHaveLength(5);
+
+  // Written in, with the focus still in it.
+  await sections.getByTestId("editable-text").click();
+  await page.keyboard.press("Control+Enter");
+  await expect(sections).toHaveCount(1);
+  await expect(n.memo.getByTestId("text-block")).toHaveCount(4);
+  await expect(focused).not.toHaveText(/./);
+  await page.keyboard.type("節");
+  await expect.poll(() => sent.slice(5)).toEqual(["create", "addBlock", "writeText"]);
+  await expect(n.memo.locator('[data-status="pending"]')).toHaveCount(0);
+  await expect(page.getByTestId("operation-rejected")).toHaveCount(0);
+  await page.reload();
+  await expect(sections.getByTestId("editable-text")).toHaveCount(2, samplesStored);
+  await expectText(sections.getByTestId("editable-text").last(), /^節$/);
+});
+
 test("a section goes with its last block, and so does one around it that has nothing else", async ({ page }) => {
   const n = notebook(page);
   const sections = n.memo.getByTestId("embed-block");
