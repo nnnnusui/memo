@@ -20,6 +20,8 @@ const triggers = {
     keys: ["z", "Z"], ctrl: true, shift: true, command: true,
     or: { keys: ["y", "Y"], ctrl: true, shift: false, command: true },
   },
+  "Ctrl+X": { keys: ["x", "X"], ctrl: true, shift: false, command: true },
+  "Ctrl+V": { keys: ["v", "V"], ctrl: true, shift: false, command: true },
   "Tab": { keys: ["Tab"], shift: false },
   "Shift+Tab": { keys: ["Tab"], shift: true },
   "Esc": { keys: ["Escape"] },

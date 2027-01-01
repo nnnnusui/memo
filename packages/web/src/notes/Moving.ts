@@ -5,7 +5,7 @@ import { StyleRef } from "@/core/domain/model/Vocabulary";
 import { Annotate, type Step } from "./Annotate";
 import { Nesting, type BlockAt, type Body, type Place } from "./Nesting";
 import { Prediction } from "./Prediction";
-import type { Views } from "./Referents";
+import { Referents, type Views } from "./Referents";
 
 const blockAt = (views: Views, { document, block }: BlockAt): Block | undefined =>
   Nesting.blocksOf(views, document).find(({ id }) => id === block);
@@ -83,5 +83,16 @@ const next = (views: Views, at: BlockAt, by: "up" | "down"): Place | undefined =
   return ahead.find((place) => allows(views, at, place));
 };
 
+/** Of all in the block, line by line. */
+const textOf = (views: Views, at: BlockAt, around: readonly DocumentId[] = []): string => {
+  const block = blockAt(views, at);
+  if (!block) return "";
+  if (block.kind === "text") return Referents.textOfChunks(views, [block.chunk]);
+  const document = Details.of(block.referent);
+  if (around.includes(document)) return "";
+  return Nesting.blocksOf(views, document)
+    .map(({ id }) => textOf(views, { document, block: id, section: at }, [...around, document])).join("\n");
+};
+
 /** How a block goes to another place of the outermost body that shows it, along with what it holds. */
-export const Moving = { moves, allows, steps, next };
+export const Moving = { moves, allows, steps, next, textOf };

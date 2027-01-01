@@ -1,5 +1,6 @@
-import { createContext, createSignal, Show, untrack, useContext, type ParentProps } from "solid-js";
+import { createContext, createEffect, createSignal, Show, untrack, useContext, type ParentProps } from "solid-js";
 
+import type { BlockId } from "@/core/domain/id";
 import type { Step } from "@/web/notes/Annotate";
 import { Moving } from "@/web/notes/Moving";
 import type { BlockAt, NestingMove, Place } from "@/web/notes/Nesting";
@@ -11,7 +12,10 @@ import { moveDownIcon, moveHereIcon, moveUpIcon, pickUpIcon } from "../icon/name
 import { IconButton } from "../IconButton";
 import type { Operation } from "../operation";
 import { RovingFocus } from "../rovingFocus";
-import { keepFocus } from "./keepFocus";
+import { focusMoved, keepFocus } from "./keepFocus";
+
+/** Of the clipboard, with the ID of the block that was cut. */
+const blockFormat = "application/x-memo-block";
 
 const createBlockMoves = (p: { session: ClientSession; operation: Operation; root: () => HTMLElement | undefined }) => {
   const { session } = p;
@@ -20,9 +24,9 @@ const createBlockMoves = (p: { session: ClientSession; operation: Operation; roo
     const at = pickedAt();
     return at && Moving.moves(session, at) ? at : undefined;
   };
-  const move = (at: BlockAt, stepsOf: () => readonly Step[]) => {
+  const move = (at: BlockAt, stepsOf: () => readonly Step[], follow = false) => {
     const root = p.root();
-    const restoreFocus = root && keepFocus(root, at);
+    const restoreFocus = root && (follow ? () => focusMoved(root, at) : keepFocus(root, at));
     // Has a draft being typed committed first.
     const active = document.activeElement;
     if (active instanceof HTMLElement && active.isContentEditable) active.blur();
@@ -30,7 +34,30 @@ const createBlockMoves = (p: { session: ClientSession; operation: Operation; roo
     if (steps.length > 0) p.operation.send(steps);
     restoreFocus?.();
   };
-  const to = (at: BlockAt, place: Place) => move(at, () => (Moving.allows(session, at, place) ? Moving.steps(session, at, place) : []));
+  const to = (at: BlockAt, place: Place, follow?: boolean) =>
+    move(at, () => (Moving.allows(session, at, place) ? Moving.steps(session, at, place) : []), follow);
+  const takesPicked = (place: Place): boolean => {
+    const at = picked();
+    return at !== undefined && Moving.allows(session, at, place);
+  };
+  const movePicked = (place: Place) => {
+    const at = picked();
+    setPicked(undefined);
+    if (at) to(at, place, true);
+  };
+  const [cutBlock, setCutBlock] = createSignal<BlockId | undefined>(undefined, { ownedWrite: true });
+  const isCut = () => cutBlock() !== undefined && picked()?.block === cutBlock();
+  // What is copied after it takes its place in the clipboard.
+  createEffect(isCut, (cut) => {
+    if (!cut) return undefined;
+    const release = () => setPicked(undefined);
+    document.addEventListener("copy", release, true);
+    document.addEventListener("cut", release, true);
+    return () => {
+      document.removeEventListener("copy", release, true);
+      document.removeEventListener("cut", release, true);
+    };
+  });
   return {
     to,
     nest: (at: BlockAt, { to: place, alone }: NestingMove) => move(at, () => Moving.steps(session, at, place, alone)),
@@ -38,15 +65,26 @@ const createBlockMoves = (p: { session: ClientSession; operation: Operation; roo
     /** The block that is to be moved to a place chosen next, until it is or another is picked. */
     picked,
     isPicked: (at: BlockAt) => picked()?.block === at.block && picked()?.document === at.document,
-    pick: (at: BlockAt | undefined) => setPicked(() => at),
-    takesPicked: (place: Place): boolean => {
-      const at = picked();
-      return at !== undefined && Moving.allows(session, at, place);
+    pick: (at: BlockAt | undefined) => {
+      setPicked(() => at);
+      setCutBlock(undefined);
     },
-    movePicked: (place: Place) => {
+    takesPicked,
+    movePicked,
+    moves: (at: BlockAt) => Moving.moves(session, at),
+    isCut,
+    cut: (at: BlockAt, clipboard: DataTransfer) => {
+      clipboard.setData(blockFormat, at.block);
+      clipboard.setData("text/plain", Moving.textOf(session, at));
+      setPicked(() => at);
+      setCutBlock(() => at.block);
+    },
+    /** Whether the clipboard has the block that is picked up, which then goes to `place` if it may. */
+    paste: (place: Place, clipboard: DataTransfer): boolean => {
       const at = picked();
-      setPicked(undefined);
-      if (at) to(at, place);
+      if (!at || clipboard.getData(blockFormat) !== at.block) return false;
+      if (takesPicked(place)) movePicked(place);
+      return true;
     },
   };
 };

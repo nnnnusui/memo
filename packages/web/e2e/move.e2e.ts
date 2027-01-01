@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 
 import { signIn } from "./signIn";
 import { samplesStored, test } from "./test";
-import { annotate, toolbarsOf } from "./text";
+import { annotate, expectText, selectText, toolbarsOf } from "./text";
 
 test.use({ actionTimeout: 10_000 });
 
@@ -54,6 +54,9 @@ test.beforeEach(async ({ page }) => {
 test.afterEach(async ({ page }) => {
   await expect(page.getByTestId("operation-rejected")).toHaveCount(0);
 });
+
+const guideOf = (page: Page, text: string) =>
+  page.getByRole("region", { name: "操作ガイド" }).getByRole("listitem").filter({ hasText: text });
 
 const markOf = (page: Page, text: string) => textIn(page, text).locator("[aria-expanded]");
 
@@ -123,4 +126,40 @@ test("a picked up block goes to where a button is pressed", async ({ page }) => 
   await textIn(page, "題題").click();
   await press(page, "ブロック", "直後に移動");
   await expectTree(page, ["題題", ["にに", "ろろ", "はは"], "いい"]);
+});
+
+test("a block that is cut moves after the one it is pasted in, unless something was copied since", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await textIn(page, "いい").click();
+  await expect(guideOf(page, "ブロックを切り取る")).toHaveCount(1);
+  await page.keyboard.press("ControlOrMeta+x");
+  await expect(page.locator("[data-picked]")).toHaveCount(1);
+  await textIn(page, "ろろ").click();
+  await expect(guideOf(page, "切り取ったブロックを直後に移動")).toHaveCount(1);
+  await page.keyboard.press("ControlOrMeta+v");
+  await expectTree(page, ["題題", ["ろろ", "いい", "はは"], "にに"]);
+  await expect(textIn(page, "いい")).toBeFocused();
+  await expect(page.locator("[data-picked]")).toHaveCount(0);
+
+  await railOf(page, "ろろ").click();
+  await page.keyboard.press("ControlOrMeta+x");
+  // A section does not go into itself.
+  await textIn(page, "はは").click();
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect(page.locator("[data-picked]")).toHaveCount(1);
+  await textIn(page, "にに").click();
+  await page.keyboard.press("ControlOrMeta+v");
+  await expectTree(page, ["題題", "にに", ["ろろ", "いい", "はは"]]);
+  await expect(sectionOf(page, "ろろ")).toBeFocused();
+
+  await textIn(page, "にに").click();
+  await page.keyboard.press("ControlOrMeta+x");
+  await selectText(textIn(page, "はは"), "は");
+  await page.keyboard.press("ControlOrMeta+c");
+  await expect(page.locator("[data-picked]")).toHaveCount(0);
+  await textIn(page, "題題").click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("ControlOrMeta+v");
+  await expectText(textIn(page, "題題"), /^題題は$/);
+  await expectTree(page, ["題題", "にに", ["ろろ", "いい", "はは"]]);
 });

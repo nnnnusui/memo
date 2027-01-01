@@ -19,6 +19,7 @@ import { noBody } from "../diff/BodyDiff";
 import { useHistoryScope } from "../history/HistoryScope";
 import { PastBodyView } from "../history/PastBodyView";
 import { blockLevelKey } from "../levelColumns";
+import { BlockClipboard, useClipboardKeys } from "./BlockClipboard";
 import { MoveButtons, MoveHereButton, ProvideBlockMoves, useBlockMoves } from "./BlockMoves";
 import { BlockToolbars } from "./BlockToolbars";
 import { headingDepth, repeatedSection } from "./BodyLayout";
@@ -216,7 +217,7 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
     guide: () => (readOnly() || emptyNow() ? undefined : "直後にテキストを追加"),
     blocks: () => !readOnly(),
     run: () => held.add(props.operation, Nesting.place(props, props.block.id, false)),
-  })];
+  }), ...useClipboardKeys(() => atOf(props), () => !readOnly())];
   const addAfter = () => (
     <AddButtons document={props.document} previous={props.block.id} section={props.section} operation={props.operation} side="直後に" />
   );
@@ -284,6 +285,7 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
           />
         </div>
       </Railed>
+      <BlockClipboard at={atOf(props)} enabled={!readOnly()} />
       <InsertionHint />
       <NestingKeyHints />
     </BlockToolbars>
@@ -329,7 +331,7 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
     trigger: "Ctrl+Enter",
     guide: () => (readOnly() ? undefined : "セクションの直後にテキストを追加"),
     run: () => held.add(props.operation, Nesting.place(props, props.block.id, false)),
-  })];
+  }), ...useClipboardKeys(() => atOf(props), () => !readOnly())];
   const addAfter = () => (
     <AddButtons document={props.document} previous={props.block.id} section={props.section} operation={props.operation} side="直後に" />
   );
@@ -378,6 +380,7 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
           </Switch>
         </StyleBlockRow>
       </Railed>
+      <BlockClipboard at={atOf(props)} enabled={!readOnly()} />
       <InsertionHint />
     </BlockToolbars>
   );

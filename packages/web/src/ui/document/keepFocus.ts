@@ -24,6 +24,35 @@ const buttonInFocus = (): (() => HTMLElement | null) => {
   return () => document.querySelector(`[data-popover][aria-label="${toolbars}"]:not([data-outer]) button[aria-label="${button}"]:not(:disabled)`);
 };
 
+const blockIn = (root: HTMLElement, at: BlockAt) => root.querySelector<HTMLElement>(`[${blockAttribute}="${at.block}"]`);
+
+const textOfBlock = (root: HTMLElement, at: BlockAt) =>
+  blockIn(root, at)?.getAttribute(chunkAttribute) as TextChunkId | null | undefined;
+
+/** Calls `step` once a frame until it has found the focus in its place for some. */
+const settle = (root: HTMLElement, step: () => boolean) => {
+  let [frames, still] = [0, 0];
+  const next = () => {
+    if (!root.isConnected) return;
+    still = step() ? still + 1 : 0;
+    frames += 1;
+    if (frames < longest && still < settled) requestAnimationFrame(next);
+  };
+  requestAnimationFrame(next);
+};
+
+const showBlock = (root: HTMLElement, at: BlockAt) => {
+  const text = textOfBlock(root, at);
+  showPlace(root, text ? { kind: "text", chunk: text, offset: undefined } : { kind: "block", block: at.block });
+};
+
+/** Has the block get the focus once it is drawn at its new place. */
+export const focusMoved = (root: HTMLElement, at: BlockAt) => settle(root, () => {
+  if (blockIn(root, at)?.contains(document.activeElement)) return true;
+  showBlock(root, at);
+  return false;
+});
+
 /**
  * Notes what has the focus before the block `at` in `root` moves. Returns what has that get it again once the block is
  * drawn anew, which takes it away: the button, or the text with its caret, or else the block.
@@ -36,22 +65,16 @@ export const keepFocus = (root: HTMLElement, at: BlockAt): (() => void) => {
   const offset = active instanceof HTMLElement && active.isContentEditable ? DomText.selectionOf(active)?.focus : undefined;
   const button = buttonInFocus();
   const isButton = button() !== null;
-  const textOfBlock = () => root.querySelector(`[${blockAttribute}="${at.block}"]`)?.getAttribute(chunkAttribute) as TextChunkId | null | undefined;
 
-  return () => {
-    let [frames, still] = [0, 0];
-    const restore = () => {
-      if (!root.isConnected) return;
-      const own = isButton ? button() : null;
-      if (own && document.activeElement !== own) own.focus();
-      else if (!holdsFocus(root) && !caret.restore()) {
-        const text = chunk ?? textOfBlock();
-        showPlace(root, text ? { kind: "text", chunk: text, offset } : { kind: "block", block: at.block });
-        still = 0;
-      } else still += 1;
-      frames += 1;
-      if (frames < longest && still < settled) requestAnimationFrame(restore);
-    };
-    requestAnimationFrame(restore);
-  };
+  return () => settle(root, () => {
+    const own = isButton ? button() : null;
+    if (own && document.activeElement !== own) {
+      own.focus();
+      return true;
+    }
+    if (holdsFocus(root) || caret.restore()) return true;
+    if (chunk) showPlace(root, { kind: "text", chunk, offset });
+    else showBlock(root, at);
+    return false;
+  });
 };
