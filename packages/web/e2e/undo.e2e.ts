@@ -22,8 +22,21 @@ const partsOf = (page: Page) => {
   };
 };
 
-const undo = (page: Page) => page.keyboard.press("ControlOrMeta+z");
-const redo = (page: Page) => page.keyboard.press("ControlOrMeta+Shift+z");
+const undoKey = "ControlOrMeta+z";
+const redoKey = "ControlOrMeta+Shift+z";
+
+const planOf = (page: Page) => page.getByRole("region", { name: "適用前の確認" });
+
+/** One operation, confirmed. */
+const go = async (page: Page, key: string) => {
+  await page.keyboard.press(key);
+  await expect(planOf(page)).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(planOf(page)).toHaveCount(0);
+};
+
+const undo = (page: Page) => go(page, undoKey);
+const redo = (page: Page) => go(page, redoKey);
 
 const caretOf = (page: Page) => page.evaluate(() => {
   const selection = document.getSelection();
@@ -64,7 +77,7 @@ test("a draft goes and comes back, with the caret where it changed", async ({ pa
   await undo(page);
   await expectText(first, /^$/);
   await redo(page);
-  await page.keyboard.press("Control+y");
+  await go(page, "Control+y");
   await expectText(first, /^one two$/);
   await expect.poll(() => caretOf(page)).toBe("one two");
   await select(first, 3, 7);
@@ -74,7 +87,7 @@ test("a draft goes and comes back, with the caret where it changed", async ({ pa
   await expect(guides).toContainText("やり直す");
   // A draft leaves nothing to redo.
   await page.keyboard.type("?");
-  await redo(page);
+  await page.keyboard.press(redoKey);
   await expectText(first, /^one two\?$/);
 });
 
@@ -121,7 +134,7 @@ test("leaves an input field its own undo", async ({ page }) => {
   const field = panel.getByRole("textbox").or(panel.getByRole("combobox")).or(panel.getByRole("searchbox")).first();
   await field.fill("");
   await field.pressSequentially("xyz");
-  await undo(page);
+  await page.keyboard.press(undoKey);
   await expect(field).not.toHaveValue("xyz");
   await expectText(first, /^apple pie$/);
 });
@@ -144,9 +157,9 @@ test("takes back and does again what was done before the page was loaded again",
   await expect(first).toBeEditable();
   await first.click();
   const guides = partsOf(page).guides;
-  const step = async (go: typeof undo, guide: string) => {
+  const step = async (take: typeof undo, guide: string) => {
     await expect(guides).toContainText(guide);
-    await go(page);
+    await take(page);
   };
   await step(undo, "元に戻す");
   await expect(sections).toHaveCount(1);
@@ -188,7 +201,8 @@ test("works while the text is only read, and not while a past body is shown", as
   await list.getByRole("button", { name: /自分/ }).first().click();
   await expect(memo.getByRole("button", { name: "最新に戻る" })).toBeVisible();
   await memo.locator("xpath=ancestor::*[@tabindex][1]").focus();
-  await undo(page);
+  await page.keyboard.press(undoKey);
+  await expect(planOf(page)).toHaveCount(0);
   await expect(guides).not.toContainText("元に戻す");
   await list.getByRole("button", { name: "最新の状態" }).click();
   await expectText(first, /^one$/);
@@ -210,10 +224,30 @@ test("takes back what was done in a tooltip, and leaves a text that is not in fo
   await undo(page);
   await expect(mark).toHaveCount(1);
   await memos.getByRole("button", { name: "apple pie" }).focus();
-  await undo(page);
+  await page.keyboard.press(undoKey);
+  await expect(planOf(page)).toHaveCount(0);
   await expect(mark).toHaveCount(1);
   await first.click();
   await undo(page);
   await expect(mark).toHaveCount(0);
   await expectText(first, /^apple pie$/);
+});
+
+test("a plan gives way to an entry of the history, and an edit goes on in the text", async ({ page }) => {
+  const { first, memo } = partsOf(page);
+  await type(page, "one");
+  await page.keyboard.type(" two");
+  await page.keyboard.press(undoKey);
+  await expect(planOf(page)).toContainText("1 件の操作を元に戻す");
+  await page.keyboard.press(undoKey);
+  await expect(planOf(page)).toContainText("2 件の操作を元に戻す");
+  await page.keyboard.type("!");
+  await expect(planOf(page)).toHaveCount(0);
+  await expectText(first, /^one two!$/);
+  await page.keyboard.press(undoKey);
+  await expect(planOf(page)).toBeVisible();
+  await page.getByRole("banner").getByRole("button", { name: "履歴" }).click();
+  await page.getByRole("main").getByRole("region", { name: "履歴" }).getByRole("button", { name: /自分/ }).first().click();
+  await expect(planOf(page)).toHaveCount(0);
+  await expect(memo.getByTestId("past-text")).toBeVisible();
 });

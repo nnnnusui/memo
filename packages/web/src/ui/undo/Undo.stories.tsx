@@ -5,7 +5,7 @@ import { me, other, UndoWithAnother } from "./UndoWithAnother";
 
 export default { tags: ["!autodocs"], parameters: { layout: "fullscreen" } } satisfies Meta;
 
-/** To try an undo while another user changes the same memo, with a look at it first or at once. */
+/** To try an undo while another user changes the same memo. */
 export const WithAnother: StoryObj = { render: () => <UndoWithAnother /> };
 
 /** Plays as it opens. */
@@ -32,16 +32,14 @@ export const Confirmed: StoryObj = {
     await waitFor(() => expect(planned()).toBeNull());
     await expect(theirs.getByText(/青いもの/)).toBeVisible();
 
-    // What others change is told, and is applied only once it was seen.
+    // What others change shows at once, and what shows is applied.
     await undo();
     await undo();
     await undo();
     await waitFor(() => expect(planned()).toHaveTextContent("3 件の操作を元に戻す"));
     await act("新しいトピックに書き込む");
     await act("追加されたブロックを消す");
-    await waitFor(() => expect(planned()).toHaveTextContent("内容が変わりました"), { timeout: 5000 });
-    await userEvent.keyboard("{Enter}");
-    await waitFor(() => expect(planned()).not.toHaveTextContent("内容が変わりました"));
+    await waitFor(() => expect(planned()).toHaveTextContent("2 件の操作を元に戻す"), { timeout: 5000 });
     await userEvent.keyboard("{Enter}");
     await waitFor(() => expect(planned()).toBeNull());
     await waitFor(() => expect(theirs.queryByText(/青いもの/)).toBeNull());

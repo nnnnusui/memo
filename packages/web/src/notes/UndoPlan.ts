@@ -35,7 +35,8 @@ export type UndoViews = Views & {
   answer: (query: DiscoveryQuery) => readonly string[] | undefined;
 };
 
-export type UndoOperation = { undoable: Undoable; steps: readonly Step[]; reverting: readonly Step[] | undefined };
+/** `before` and `after` read what is around its `steps`. */
+export type UndoOperation = { undoable: Undoable; steps: readonly Step[]; reverting: readonly Step[] | undefined; before: Views; after: Views };
 
 /**
  * `operations` are in the order to apply them, and `rest` is what then stays on that side of the stack, without those
@@ -130,7 +131,7 @@ const of = (views: UndoViews, stack: UndoStack, direction: Direction, extent: Ex
     rest = rest.slice(0, -1);
     const { steps, reverting, views: after } = Prediction.of(now, stepsNow(now, undoable));
     if (steps.length === 0) continue;
-    operations.push({ undoable, steps, reverting });
+    operations.push({ undoable, steps, reverting, before: now, after });
     now = { ...now, ...after };
   }
   return { operations, rest, needs, queries, views: now };

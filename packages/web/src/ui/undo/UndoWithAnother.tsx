@@ -134,7 +134,7 @@ const actsOf = ({ theirs, document, workspace }: Memo, { sentence, topicDetails,
   ];
 };
 
-const Trying = (props: { memo: Memo; confirming: boolean }) => {
+const Trying = (props: { memo: Memo }) => {
   const { mine, theirs, memo } = props.memo;
   const [done, setDone] = createSignal<Done>();
   const releases = [mine, theirs].map((session) => session.retain({ kind: "access", id: WorkspaceAccess.of(props.memo.workspace) }));
@@ -194,7 +194,7 @@ const Trying = (props: { memo: Memo; confirming: boolean }) => {
         <SubscriptionProvider session={mine}>
           <UndoStacksProvider session={mine}>
             <Pane session={mine} memo={props.memo} label={me}>
-              <UndoScope session={mine} body={memo} confirming={props.confirming}>
+              <UndoScope session={mine} body={memo}>
                 <Doing memo={props.memo} onDone={(next) => setDone(next)} />
                 <MemoEditor session={mine} memo={memo} onOpen={() => {}} />
               </UndoScope>
@@ -214,7 +214,6 @@ const Trying = (props: { memo: Memo; confirming: boolean }) => {
 /** A memo that two users have open, where what the other does comes at the press of a button. The first has done some already. */
 export const UndoWithAnother = () => {
   const [memo, setMemo] = createSignal<Memo>();
-  const [confirming, setConfirming] = createSignal(true);
   let left = false;
   const open = async () => {
     const next = await openMemo();
@@ -235,17 +234,13 @@ export const UndoWithAnother = () => {
       <KeyGuideProvider>
         <main class="min-h-screen p-4 flex flex-col gap-3">
           <div class="flex flex-wrap items-center gap-4 text-sm">
-            <label>
-              <input type="checkbox" checked={confirming()} onChange={(event) => setConfirming(event.currentTarget.checked)} />
-              {" "}確認してから適用する
-            </label>
             <Button class="text-link"
               onApply={() => void open()}
             >最初の状態に戻す</Button>
             <span class="text-dim">「自分」の本文を押してから Ctrl+Z。続けて押すと、さらに前まで戻します</span>
           </div>
           <Show when={memo()} keyed fallback={<p>準備しています</p>}>
-            {(current) => <Trying memo={current} confirming={confirming()} />}
+            {(current) => <Trying memo={current} />}
           </Show>
           <KeyGuideList class="fixed right-4 bottom-16 z-10" />
         </main>

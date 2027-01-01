@@ -17,11 +17,11 @@ import { DiffRows } from "../diff/DiffRows";
 import { repeatedSection } from "../document/BodyLayout";
 import { BodyGrid, Railed } from "../document/Rails";
 import { useOperation } from "../operation";
+import { StyleBodyBar } from "../style/StyleBodyBar";
 import { StyleBlockRow } from "../style/StyleBlockRow";
 import { StyleDimButton } from "../style/StyleDimButton";
 import { StyleRailed } from "../style/StyleRailed";
 import { useAggregates, useWatches } from "../subscription";
-import { cn } from "@/web/fn/cn";
 
 const blocksIn = (views: Views, document: DocumentId): readonly Block[] =>
   (views.view({ kind: "document", id: document }) as DocumentState | undefined)?.blocks ?? [];
@@ -95,14 +95,13 @@ const PlannedBlocks = (props: PlannedProps) => {
   );
 };
 
-/** The body as it would be after `plan`, with what differs from the present marked, and what can be done with it. */
+/** The body as it would be after the open plan, with what differs from the present marked, and what can be done with it. */
 export const PlannedBody = (props: {
   session: ClientSession;
   referent: ReferentId;
+  depth: number;
   direction: Direction;
   plan: UndoPlan;
-  /** Whether others had it do something else than the user has seen. */
-  changed: boolean;
   allowed: boolean;
   onApply: () => void;
   onDrop: () => void;
@@ -116,22 +115,14 @@ export const PlannedBody = (props: {
     <section class="w-full max-w-3xl mx-auto flex flex-col gap-3"
       aria-label="適用前の確認"
     >
-      <div
-        class={cn(
-          "sticky top-0 z-10",
-          "px-2 py-1 bg-base border border-link/40 rounded",
-          "flex flex-wrap items-center gap-2",
-          "text-sm",
-        )}
-        role="status"
-      >
+      <StyleBodyBar role="status">
         {told()}
         <StyleDimButton class="text-xs"
           type="button"
-          disabled={!props.allowed || (count() === 0 && !props.changed)}
+          disabled={!props.allowed || count() === 0}
           onClick={() => props.onApply()}
         >
-          {props.changed ? "変更を確認した (Enter)" : "適用 (Enter)"}
+          適用 (Enter)
         </StyleDimButton>
         <StyleDimButton class="text-xs"
           type="button"
@@ -139,15 +130,12 @@ export const PlannedBody = (props: {
         >
           やめる (Esc)
         </StyleDimButton>
-        <Show when={props.changed}>
-          <p class="basis-full text-xs text-accent">ほかの人の変更で、適用する内容が変わりました</p>
-        </Show>
         <Show when={!props.allowed}>
           <p class="basis-full text-xs text-accent">編集する権限がなくなったため、適用できません</p>
         </Show>
-      </div>
+      </StyleBodyBar>
       <ReadOnly value={() => true}>
-        <PlannedBlocks session={props.session} referent={props.referent} plan={props.plan} depth={0} ancestors={[]} />
+        <PlannedBlocks session={props.session} referent={props.referent} plan={props.plan} depth={props.depth} ancestors={[]} />
       </ReadOnly>
     </section>
   );
