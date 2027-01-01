@@ -197,7 +197,7 @@ export function EditableText(props: {
     const removable = () => props.onBackspaceEmpty && !composing && !readOnly() && DomText.readText(target) === "";
     const mayExtend = () => {
       const selection = document.getSelection();
-      return !readOnly() && mayAnnotate() && shown().chars.length > 0 && selection?.isCollapsed === true && target.contains(selection.anchorNode);
+      return !readOnly() && mayAnnotate() && props.chars.length > 0 && selection?.isCollapsed === true && target.contains(selection.anchorNode);
     };
     // With characters selected the arrow keys are the browser's.
     const mayChoose = () => readOnly() && document.getSelection()?.isCollapsed !== false && tipsIn(target).length > 0;

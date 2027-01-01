@@ -73,6 +73,9 @@ const listenDown = (onChange: (down: boolean) => void): (() => void) => {
   };
 };
 
+const sameGuides = (a: readonly Guide[], b: readonly Guide[]) =>
+  a.length === b.length && a.every(({ trigger, text }, index) => trigger === b[index]?.trigger && text === b[index].text);
+
 /** Collects the guides of the page, at most once a frame as the focus, the selection and the pointer move. */
 export const KeyGuideProvider = (p: ParentProps) => {
   const [ctrlDown, setCtrlDown] = createSignal(false);
@@ -118,11 +121,11 @@ export const KeyGuideProvider = (p: ParentProps) => {
   const atFocus = createMemo((): readonly Guide[] => {
     const target = from()?.focus;
     return !target ? [] : keyTriggers.flatMap((trigger) => askGuides(target, trigger));
-  });
+  }, { equals: sameGuides });
   const atPointer = createMemo((): readonly Guide[] => {
     const target = from()?.pointer;
     return !target ? [] : pointerTriggers.flatMap((trigger) => askGuides(target, trigger));
-  });
+  }, { equals: sameGuides });
 
   return <KeyGuideContext value={{ ctrlDown, ctrlHeld, atFocus, atPointer }}>{p.children}</KeyGuideContext>;
 };

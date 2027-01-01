@@ -504,7 +504,7 @@ test("the arrow keys take a text just added out of its sections step by step and
 test("opening a memo, adding a text and holding Ctrl in it have Solid report no mistake", async ({ page }) => {
   const reports: string[] = [];
   page.on("console", (message) => {
-    if (/STRICT_READ_UNTRACKED|EFFECT_WRITES_OWN_SOURCE/.test(message.text())) reports.push(message.text());
+    if (/STRICT_READ_UNTRACKED|EFFECT_WRITES_OWN_SOURCE|EFFECT_RELAY_TEAR/.test(message.text())) reports.push(message.text());
   });
   const n = notebook(page);
   await page.reload();
@@ -518,6 +518,15 @@ test("opening a memo, adding a text and holding Ctrl in it have Solid report no 
   await page.keyboard.down("Control");
   await expect(toolbarsOf(page, "ブロック").above.getByTestId("next-key-hint")).toBeVisible();
   await page.keyboard.up("Control");
+  // A relay is reported only once it has repeated.
+  for (let count = 4; count <= 7; count++) {
+    await n.title.click();
+    await page.keyboard.press("Control+Enter");
+    await expect(n.memo.getByTestId("text-block")).toHaveCount(count);
+    await expect(n.memo.getByTestId("text-block").nth(1).getByTestId("editable-text")).toBeFocused();
+    await n.title.click();
+    await expect(guidesOf(page).filter({ hasText: "改行" })).toHaveCount(1);
+  }
   expect(reports).toEqual([]);
 });
 
