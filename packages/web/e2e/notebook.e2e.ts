@@ -468,16 +468,25 @@ test("the guides tell what the keys do at the caret, and follow the focus into a
   await expect(guides).toHaveText(["Ctrl.選択範囲の操作へ", "Tab次の項目へ", "ShiftTab前の項目へ", "Enter改行"]);
 });
 
+/** Until `page.clock.resume()`, time passes in the page only as the test lets it. */
+const stopClock = async (page: Page) => {
+  await page.clock.install();
+  // A time ahead of the page's own, as the clock cannot go back.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+};
+
 test("holding Ctrl marks the toolbar that Ctrl+. leads into, and pressing another key right after it does not", async ({ page }) => {
   const n = notebook(page);
   const hint = page.getByTestId("next-key-hint");
   await n.editor.click();
+  await stopClock(page);
   await page.keyboard.down("Control");
   await page.keyboard.press("c");
   // Longer than Ctrl has to be held.
-  await page.waitForTimeout(800);
+  await page.clock.runFor(800);
   await expect(hint).toHaveCount(0);
   await page.keyboard.up("Control");
+  await page.clock.resume();
 
   await page.keyboard.down("Control");
   await expect(page.getByRole("toolbar", { name: "ブロックの操作" }).getByTestId("next-key-hint")).toBeVisible();
@@ -576,26 +585,14 @@ test("holding Ctrl with the caret in or at an end of an annotation shows its too
     await expect(tipOf(page)).toHaveCount(0);
   }
   await select(n.editor, 3);
-  // Timed in the page, as the test itself may be slow.
-  await page.evaluate(() => {
-    const times = { down: 0, shown: 0 };
-    (window as unknown as { times: typeof times }).times = times;
-    window.addEventListener("keydown", () => (times.down ||= performance.now()), { capture: true, once: true });
-    new MutationObserver(() => {
-      if (document.querySelector("[role=tooltip]")) times.shown ||= performance.now();
-    }).observe(document.body, { subtree: true, childList: true });
-  });
+  // No time passes, so it waits for none, unlike the key at a toolbar.
+  await stopClock(page);
   await page.keyboard.down("Control");
   await expect(tipOf(page)).toBeVisible();
-  const waited = await page.evaluate(() => {
-    const { times } = window as unknown as { times: { down: number; shown: number } };
-    return times.shown - times.down;
-  });
-  // Less than the key at a toolbar waits for.
-  expect(waited).toBeLessThan(400);
   await page.keyboard.press("c");
   await expect(tipOf(page)).toHaveCount(0);
   await page.keyboard.up("Control");
+  await page.clock.resume();
 
   await select(n.editor, 15);
   await page.keyboard.down("Control");

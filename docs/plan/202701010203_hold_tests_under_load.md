@@ -20,7 +20,7 @@ Let the tests tell a fault of the product from a busy computer. Run beside the b
 
 1. [x] The session specs on virtual time.
 2. [x] The spec of the recovering Projection DO.
-3. [ ] The browser tests of holding Ctrl.
+3. [x] The browser tests of holding Ctrl.
 
 ## Test Cases
 
@@ -32,9 +32,9 @@ Let the tests tell a fault of the product from a busy computer. Run beside the b
 | T2 | Before the change, repeat "gets every event once it recovers" under load | Some runs fail | 1 of 2 failed |
 | T3 | Repeat the specs of T1 and `followSession` under load | Every run passes | Pass (step 1): `ClientSession` 10 times, where 4 of the former tests failed, and the others once |
 | T4 | Repeat the spec of T2 under load | Every run passes | Pass (step 2): 15 times in one run, where the former failed 6 times |
-| T5 | Repeat the browser tests of holding Ctrl under load | Every run passes | |
-| T6 | Have the tooltip wait for the time that the key at a toolbar does | The browser test fails | |
-| T7 | `pnpm lint`; `pnpm test`, `pnpm test:storybook` and `pnpm test:e2e` at the same time | All pass | |
+| T5 | Repeat the browser tests of holding Ctrl under load | Every run passes | Pass (step 3): 3 times each |
+| T6 | Have the tooltip wait for the time that the key at a toolbar does | The browser test fails | It failed (step 3) |
+| T7 | `pnpm lint`; `pnpm test`, `pnpm test:storybook` and `pnpm test:e2e` at the same time | All pass | Pass (step 3): 555 unit, 4 storybook, 97 browser tests |
 
 ## Pending Checks
 
