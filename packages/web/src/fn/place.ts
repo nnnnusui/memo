@@ -56,8 +56,9 @@ export const placeAboveEnd = (
 export const withEdges = ({ left, top, right, bottom }: PlaceRect, edges: Partial<PlaceRect>): PlaceRect =>
   ({ left, top, right, bottom, ...edges });
 
-/** Over a top corner of a block: above the anchor, or inside it below its top edge when there is no room. */
-const placeAboveCorner = (
+/** At a corner of a block: outside the `edge` of the anchor, or inside it when there is no room. */
+const placeAtCorner = (
+  edge: "top" | "bottom",
   corner: "left" | "right",
   anchor: PlaceRect,
   size: Size,
@@ -66,14 +67,16 @@ const placeAboveCorner = (
 ): Placement & { side: "top" | "bottom" } => {
   const clamp = (value: number, length: number, limit: number) =>
     Math.max(margin, Math.min(value, limit - length - margin));
-  const side = size.height <= anchor.top - gap - margin ? "top" : "bottom";
-  const y = side === "top" ? anchor.top - gap - size.height : anchor.top + gap;
+  const room = edge === "top" ? anchor.top : viewport.height - anchor.bottom;
+  const outside = size.height <= room - gap - margin;
+  const side = outside === (edge === "top") ? "top" : "bottom";
+  const y = side === "top" ? anchor[edge] - gap - size.height : anchor[edge] + gap;
   const x = clamp(corner === "left" ? anchor.left : anchor.right - size.width, size.width, viewport.width);
   const arrowX = Math.max(arrowInset, Math.min(anchor[corner] - x, size.width - arrowInset));
   return { x, y: clamp(y, size.height, viewport.height), side, arrowX };
 };
 
-type PlaceAboveCorner = (
+type PlaceAtCorner = (
   anchor: PlaceRect,
   size: Size,
   viewport: Size,
@@ -84,17 +87,26 @@ type PlaceAboveCorner = (
  * Like a toolbar over the top left corner of a block: above the anchor, or inside it below its top edge when there is
  * no room; aligned to its left edge, where the arrow points, and clamped as by `placeNear`.
  */
-export const placeAboveStart: PlaceAboveCorner = (anchor, size, viewport, options = {}) =>
-  placeAboveCorner("left", anchor, size, viewport, options);
+export const placeAboveStart: PlaceAtCorner = (anchor, size, viewport, options = {}) =>
+  placeAtCorner("top", "left", anchor, size, viewport, options);
+
+/** As `placeAboveStart`, but below the anchor, or inside it above its bottom edge. */
+export const placeBelowStart: PlaceAtCorner = (anchor, size, viewport, options = {}) =>
+  placeAtCorner("bottom", "left", anchor, size, viewport, options);
+
+const placeBefore = (edge: "top" | "bottom") => (x: number, ...[anchor, size, viewport, options = {}]: Parameters<PlaceAtCorner>) => {
+  const fits = x - size.width >= (options.margin ?? 8);
+  return placeAtCorner(edge, "right", fits ? withEdges(anchor, { right: x }) : anchor, size, viewport, options);
+};
 
 /**
  * As `placeAboveStart`, but with its right edge at `x`, so that it is beside what starts there; aligned to the right edge
  * of the anchor when there is no room left of `x`.
  */
-export const placeAboveBefore = (x: number, ...[anchor, size, viewport, options = {}]: Parameters<PlaceAboveCorner>) => {
-  const fits = x - size.width >= (options.margin ?? 8);
-  return placeAboveCorner("right", fits ? withEdges(anchor, { right: x }) : anchor, size, viewport, options);
-};
+export const placeAboveBefore = placeBefore("top");
+
+/** As `placeAboveBefore`, but below the anchor, or inside it above its bottom edge. */
+export const placeBelowBefore = placeBefore("bottom");
 
 /** As `placeNear`, but to the right of the anchor, or to its left, and centered on it vertically. */
 export const placeBeside = (

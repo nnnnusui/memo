@@ -86,7 +86,7 @@ export const Root = <const As extends PolymorphicAs = "div">(p: PolymorphicProps
     >
       <Polymorphic {...wrappedProps}
         as={p.as ?? "div"}
-        tabindex={0}
+        tabindex={wrappedProps.tabindex ?? 0}
         aria-orientation={orientation()}
         aria-activedescendant={focused() ? active()?.element.id : undefined}
         onFocus={onFocus}

@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 import { signIn } from "./signIn";
 import { samplesStored, test } from "./test";
-import { annotate, expectText, select } from "./text";
+import { addAtEnd, annotate, expectText, select, toolbarsOf } from "./text";
 
 /** The column beside the memo, and the button of the header that opens it. `present` is the row before the entries. */
 const historyOf = (page: Page) => {
@@ -45,11 +45,11 @@ test("the open history of a memo and of its section shows each edit, without ano
   await expect(history.present).toHaveAttribute("aria-pressed", "true");
   await write(page, memo.getByTestId("editable-text").first(), "買い物");
   await expect(history.entries).toHaveText([/自分.*テキスト 1 か所、ブロックの構成$/]);
-  await memo.getByRole("button", { name: "テキストを追加" }).click();
+  await addAtEnd(page, memo, "テキスト");
   await write(page, memo.getByTestId("editable-text").nth(1), "牛乳");
   await expect(history.entries).toHaveText([/テキスト 2 か所/]);
 
-  await memo.getByRole("button", { name: "セクションを追加" }).first().click();
+  await addAtEnd(page, memo, "セクション");
   const section = memo.getByTestId("embed-block");
   await write(page, section.getByTestId("editable-text").first(), "卵");
   await expect(history.entries).toHaveCount(1);
@@ -57,7 +57,7 @@ test("the open history of a memo and of its section shows each edit, without ano
   await expect(history.entries).toHaveCount(2);
   await expect(history.list.locator("[data-section]")).toHaveText([/テキスト 1 か所/]);
   await section.getByTestId("editable-text").first().click();
-  await section.getByRole("button", { name: "直後にテキストを追加" }).click();
+  await toolbarsOf(page, "ブロック").below.getByRole("button", { name: "直後にテキストを追加" }).click();
   await write(page, section.getByTestId("editable-text").nth(1), "パン");
   await expect(history.list.locator("[data-section]")).toHaveText([/テキスト 2 か所/]);
 
@@ -132,7 +132,7 @@ test("an entry shows the memo as it was, only to be read, until the present is a
   await write(page, text.first(), "買い物");
   const before = await momentBetween(page);
   await write(page, text.first(), "明日の");
-  await memo.getByRole("button", { name: "テキストを追加" }).click();
+  await addAtEnd(page, memo, "テキスト");
   await write(page, text.nth(1), "牛乳");
   await tellEntries(page, [await momentBetween(page), before]);
   const { toggle, present, entries } = historyOf(page);
@@ -169,7 +169,7 @@ test("an entry shows the memo as it was, only to be read, until the present is a
 
 test("a section in the present shows alone as it was while only its history is open", async ({ page }) => {
   const memo = await newMemo(page);
-  await memo.getByRole("button", { name: "セクションを追加" }).first().click();
+  await addAtEnd(page, memo, "セクション");
   const section = memo.getByTestId("embed-block");
   await write(page, section.getByTestId("editable-text").first(), "卵");
   await tellEntries(page, [await momentBetween(page)]);
@@ -185,7 +185,7 @@ test("a section in the present shows alone as it was while only its history is o
 
 test("a section in a past memo is masked until it is pressed, which adds its history to the list", async ({ page }) => {
   const memo = await newMemo(page);
-  await memo.getByRole("button", { name: "セクションを追加" }).first().click();
+  await addAtEnd(page, memo, "セクション");
   await write(page, memo.getByTestId("embed-block").getByTestId("editable-text").first(), "卵");
   await momentBetween(page);
   await write(page, memo.getByTestId("editable-text").first(), "買い物");
@@ -242,7 +242,7 @@ test("in the detail view, the history of the details and of a section in them sh
   await expect(detail.getByTestId("editable-text").first()).toBeVisible();
 
   await detail.getByRole("button", { name: "参照先を編集" }).click();
-  await detail.getByRole("button", { name: "セクションを追加" }).first().click();
+  await addAtEnd(page, detail, "セクション");
   const section = detail.getByTestId("embed-block");
   await write(page, section.getByTestId("editable-text").first(), "例");
   await page.unroute("**/api/history");
@@ -265,7 +265,7 @@ test("an entry marks what it added, removed and changed, until the marks are tur
   const [text, past] = [memo.getByTestId("editable-text"), memo.getByTestId("past-text")];
   const changed = memo.locator("[data-testid=past-text], [data-testid=past-section]").filter({ has: page.locator(":scope > [data-change]") });
   await write(page, text.first(), "買い物");
-  await memo.getByRole("button", { name: "テキストを追加" }).click();
+  await addAtEnd(page, memo, "テキスト");
   await write(page, text.nth(1), "牛乳");
   const first = await momentBetween(page);
   await write(page, text.first(), "明日の");
@@ -274,9 +274,9 @@ test("an entry marks what it added, removed and changed, until the marks are tur
   await page.keyboard.press("Delete");
   await text.first().blur();
   await expect(memo.locator("s")).toHaveCount(0);
-  await memo.getByRole("button", { name: "テキストを追加", exact: true }).click();
+  await addAtEnd(page, memo, "テキスト");
   await write(page, text.nth(2), "卵");
-  await memo.getByRole("button", { name: "セクションを追加", exact: true }).click();
+  await addAtEnd(page, memo, "セクション");
   await write(page, memo.getByTestId("embed-block").getByTestId("editable-text"), "店");
   const second = await momentBetween(page);
   await tellEntries(page, [second, [first, second], [opened, first]]);
@@ -364,9 +364,9 @@ test("what an entry removed comes back from the diff, and is offered only while 
   const [text, past] = [memo.getByTestId("editable-text"), memo.getByTestId("past-text")];
   await write(page, text.first(), "買い物に行く");
   await annotateAsTopic(page, text.first(), "行く");
-  await memo.getByRole("button", { name: "テキストを追加", exact: true }).click();
+  await addAtEnd(page, memo, "テキスト");
   await write(page, text.nth(1), "牛乳");
-  await memo.getByRole("button", { name: "セクションを追加", exact: true }).click();
+  await addAtEnd(page, memo, "セクション");
   const section = memo.getByTestId("embed-block");
   await write(page, section.getByTestId("editable-text"), "店");
   const written = await momentBetween(page);
@@ -457,9 +457,9 @@ const compared = async (page: Page) => {
   const memo = await newMemo(page);
   const text = memo.getByTestId("editable-text");
   await write(page, text.first(), "朝の光\n昼の雨\n夜の星");
-  await memo.getByRole("button", { name: "テキストを追加", exact: true }).click();
+  await addAtEnd(page, memo, "テキスト");
   await write(page, text.nth(1), "消える段落");
-  await memo.getByRole("button", { name: "セクションを追加", exact: true }).click();
+  await addAtEnd(page, memo, "セクション");
   await write(page, memo.getByTestId("embed-block").getByTestId("editable-text"), "節の本文");
   const then = await momentBetween(page);
 
@@ -563,7 +563,7 @@ test("beside the present, an annotation that came since is marked on it, and the
   const memo = await newMemo(page);
   const text = memo.getByTestId("editable-text");
   await write(page, text.first(), "買い物に行く");
-  await memo.getByRole("button", { name: "セクションを追加", exact: true }).click();
+  await addAtEnd(page, memo, "セクション");
   const section = memo.getByTestId("embed-block");
   await write(page, section.getByTestId("editable-text"), "店");
   const then = await momentBetween(page);

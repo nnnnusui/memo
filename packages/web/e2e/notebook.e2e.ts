@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
-import { annotate, expectText, menuOf, select, selectText } from "./text";
+import { addAtEnd, annotate, expectText, menuOf, select, selectText, toolbarsOf } from "./text";
 import { samplesStored, test } from "./test";
 import { signIn } from "./signIn";
 
@@ -37,18 +37,8 @@ const toolbarOf = async (page: Page, block: ReturnType<Page["locator"]>) => {
   return toolbar;
 };
 
-const addAfterOf = (page: Page) => page.getByRole("toolbar", { name: "直後に追加" });
-
-/** Removes the title, so that the text is the first block, which has a toolbar. */
-const leadWithText = async (page: Page) => {
-  const n = notebook(page);
-  await n.title.click();
-  await page.keyboard.press("ControlOrMeta+A");
-  await page.keyboard.press("Backspace");
-  await expectText(n.title, /^$/);
-  await page.keyboard.press("Backspace");
-  await expect(n.memo.getByTestId("text-block")).toHaveCount(1);
-};
+/** Of the text in focus. */
+const addAfterOf = (page: Page) => toolbarsOf(page, "ブロック").below;
 
 test.beforeEach(async ({ page }) => {
   await signIn(page, crypto.randomUUID());
@@ -220,14 +210,12 @@ test("a section is added to a memo without a heading, named by its first line un
   await expectText(n.editor, seeded);
 });
 
-test("a body ends with buttons that add a block after its last, and a section's text lines up with the text around it", async ({ page }) => {
+test("blocks are added after the last text and after a section that ends the memo, and a section's text lines up with the text around it", async ({ page }) => {
   const n = notebook(page);
-  // The buttons that end the memo come after every block in it.
-  const end = (name: string) => n.memo.getByRole("button", { name }).last();
-  await end("セクションを追加").click();
+  await addAtEnd(page, n.memo, "セクション");
   const section = n.memo.getByTestId("embed-block");
   await expect(section).toHaveCount(1);
-  await end("テキストを追加").click();
+  await addAtEnd(page, n.memo, "テキスト");
   const blocks = n.memo.getByTestId("text-block");
   // The seeded heading and text, the section's text, then the added block.
   await expect(blocks).toHaveCount(4);
@@ -327,7 +315,6 @@ const activeOf = (page: Page) => page.locator("[role=toolbar]:focus [data-active
 
 test("Ctrl+. leads from a text into the toolbar of its block, the arrow keys along it, and Escape or Tab back to the caret", async ({ page }) => {
   const n = notebook(page);
-  await leadWithText(page);
   const toolbar = await toolbarOf(page, n.memo.getByTestId("text-block").last());
   const editor = n.memo.getByTestId("text-block").last().getByTestId("editable-text");
   const active = activeOf(page);
@@ -336,7 +323,7 @@ test("Ctrl+. leads from a text into the toolbar of its block, the arrow keys alo
   await page.keyboard.type("追");
   await page.keyboard.press("Control+.");
   await expect(toolbar).toBeFocused();
-  for (const name of ["見出し", "直前にテキストを追加", "直前にセクションを追加", "見出し"]) {
+  for (const name of ["直前にテキストを追加", "直前にセクションを追加", "直前にテキストを追加"]) {
     await expect(active).toHaveAccessibleName(name);
     await page.keyboard.press("ArrowRight");
   }
@@ -356,7 +343,6 @@ test("Ctrl+. leads from a text into the toolbar of its block, the arrow keys alo
   const blocks = n.memo.getByTestId("text-block");
   const count = await blocks.count();
   await page.keyboard.press("Control+.");
-  await expect(active).toHaveAccessibleName("直前にテキストを追加");
   await page.keyboard.press("Enter");
   await expect(blocks).toHaveCount(count + 1);
   await expect(blocks.nth(count - 1).getByTestId("editable-text")).toBeFocused();
@@ -364,7 +350,6 @@ test("Ctrl+. leads from a text into the toolbar of its block, the arrow keys alo
 
 test("Ctrl+. leads into the toolbar of a selection first, then into that of its block, and Escape keeps the selection", async ({ page }) => {
   const n = notebook(page);
-  await leadWithText(page);
   await n.editor.click();
   await selectText(n.editor, "Event");
   await expect(menuOf(page)).toBeVisible();
@@ -389,14 +374,14 @@ test("Ctrl+. leads into the toolbar of a selection first, then into that of its 
 
 test("Ctrl+. goes on from a text to its section and the one around it, whose rails tell the nearest, each left of the one around it", async ({ page }) => {
   const n = notebook(page);
-  await n.memo.getByRole("button", { name: "セクションを追加", exact: true }).last().click();
+  await addAtEnd(page, n.memo, "セクション");
   const outer = n.memo.getByTestId("embed-block").first();
   await expect(outer.getByTestId("editable-text")).toBeFocused();
   await addAfterOf(page).getByRole("button", { name: "直後にセクションを追加" }).click();
   const inner = outer.getByTestId("embed-block");
   const text = inner.getByTestId("editable-text");
   await expect(text).toBeFocused();
-  await n.memo.getByRole("button", { name: "セクションを追加", exact: true }).last().click();
+  await addAtEnd(page, n.memo, "セクション");
   const alone = n.memo.getByTestId("embed-block").last();
   await expect(alone.getByTestId("editable-text")).toBeFocused();
 
@@ -412,7 +397,7 @@ test("Ctrl+. goes on from a text to its section and the one around it, whose rai
   await expect(railOf(alone)).not.toHaveAttribute("data-focus");
   const toolbars = page.getByRole("toolbar", { name: "セクションの操作" });
   await expect(toolbars).toHaveCount(2);
-  const shownToolbar = page.locator("[aria-label=セクションの操作]:not([data-outer])");
+  const shownToolbar = toolbarsOf(page, "セクション").above;
   await expect(shownToolbar).toHaveCount(1);
   const endOf = async (toolbar: ReturnType<Page["locator"]>) => {
     const box = (await toolbar.boundingBox())!;
@@ -429,11 +414,11 @@ test("Ctrl+. goes on from a text to its section and the one around it, whose rai
   await page.keyboard.press("Control+.");
   await expect(page.getByRole("toolbar", { name: "ブロックの操作" })).toBeFocused();
   await page.keyboard.press("Control+.");
-  await expect(page.locator("[aria-label=セクションの操作]:focus")).toHaveCount(1);
+  await expect(page.locator("[role=toolbar][aria-label=セクションの操作]:focus")).toHaveCount(1);
   await expect(railOf(inner)).toHaveAttribute("data-focus", "nearest");
   await page.keyboard.press("Control+.");
   await expect(railOf(outer)).toHaveAttribute("data-focus", "nearest");
-  const focusedToolbar = page.locator("[aria-label=セクションの操作]:focus");
+  const focusedToolbar = page.locator("[role=toolbar][aria-label=セクションの操作]:focus");
   await expect(focusedToolbar).toHaveCSS("opacity", "1");
   await expect(focusedToolbar).toHaveCSS("outline-style", "solid");
   await expect(focusedToolbar).toHaveCSS("outline-width", "2px");
@@ -448,58 +433,94 @@ test("Ctrl+. goes on from a text to its section and the one around it, whose rai
   await expect(railOf(inner)).not.toHaveAttribute("data-focus");
 });
 
-test("one bar adds after what has the focus, a text or a section, and takes no room", async ({ page }) => {
+test("the lower toolbar adds after a text or a section, at its lower end, and takes no room", async ({ page }) => {
   const n = notebook(page);
-  const bar = addAfterOf(page);
-  const add = (name: string) => bar.getByRole("button", { name }).click();
+  const [ofText, ofSection] = [toolbarsOf(page, "ブロック"), toolbarsOf(page, "セクション")];
   await n.title.click();
-  await add("直後にセクションを追加");
+  await ofText.below.getByRole("button", { name: "直後にセクションを追加" }).click();
   const outer = n.memo.getByTestId("embed-block").first();
   await expect(outer.getByTestId("editable-text")).toBeFocused();
-  await add("直後にセクションを追加");
+  await ofText.below.getByRole("button", { name: "直後にセクションを追加" }).click();
   const inner = outer.getByTestId("embed-block");
   const text = inner.getByTestId("editable-text");
   await expect(text).toBeFocused();
   await page.keyboard.type("内側");
 
+  const boxOf = async (part: ReturnType<Page["locator"]>) => (await part.boundingBox())!;
+  const expectBelow = (bar: ReturnType<Page["locator"]>, block: ReturnType<Page["locator"]>) => expect.poll(async () => {
+    const [of, at] = [await boxOf(block), await boxOf(bar)];
+    return Math.abs(at.y - of.y - of.height);
+  }).toBeLessThan(6);
+  await expectBelow(ofText.below, inner.getByTestId("text-block"));
+  await expectBelow(ofSection.below, inner);
+  // That of the section ends at its rail, and that of the text starts with the text.
+  const [section, block] = [await boxOf(ofSection.below), await boxOf(ofText.below)];
+  expect(section.x + section.width).toBeLessThanOrEqual(block.x);
+
   const last = n.memo.getByTestId("text-block").last();
-  const top = async () => (await last.boundingBox())!.y;
-  /** The bar starts where the block ends. */
-  const expectAt = async (block: ReturnType<Page["locator"]>) => {
-    await expect(bar).toHaveCount(1);
-    await expect.poll(async () => {
-      const [of, at] = [(await block.boundingBox())!, (await bar.boundingBox())!];
-      return Math.abs(of.y + of.height - at.y);
-    }).toBeLessThan(2);
-  };
-  await expectAt(inner.getByTestId("text-block"));
-  const shown = await top();
-  await last.getByTestId("editable-text").click();
-  // The buttons that end the memo are right below its last block.
-  await expect(bar).toHaveCount(0);
-  expect(await top()).toBe(shown);
+  const shown = (await boxOf(last)).y;
+  await n.title.click();
+  await expect(ofSection.group).toHaveCount(0);
+  expect((await boxOf(last)).y).toBe(shown);
 
-  const railOf = (section: ReturnType<Page["locator"]>) => section.locator("> [data-testid=rail]");
-  await railOf(inner).click();
-  await expectAt(inner);
+  const railOf = (each: ReturnType<Page["locator"]>) => each.locator("> [data-testid=rail]");
   await railOf(outer).click();
-  await expectAt(outer);
-  await text.click();
-  await page.keyboard.press("Control+.");
-  await expect(page.locator("[aria-label=ブロックの操作]:focus")).toHaveCount(1);
-  await expectAt(inner.getByTestId("text-block"));
-  await page.keyboard.press("Control+.");
-  await expectAt(inner);
-
+  await expect(ofText.group).toHaveCount(0);
+  await expectBelow(ofSection.below, outer);
   await railOf(inner).click();
-  await add("直後にテキストを追加");
+  await ofSection.below.getByRole("button", { name: "直後にテキストを追加" }).click();
   await expect(outer.getByTestId("text-block")).toHaveCount(3);
   await expect(inner.getByTestId("text-block")).toHaveCount(1);
   await expect(outer.getByTestId("text-block").last().getByTestId("editable-text")).toBeFocused();
 
   await page.getByRole("button", { name: "メモ帳の編集を終える" }).click();
   await outer.click({ position: { x: 3, y: 3 } });
-  await expect(bar).toHaveCount(0);
+  await expect(ofSection.above).toBeVisible();
+  await expect(ofSection.below).toHaveCount(0);
+});
+
+test("the up and down arrow keys switch between the toolbars above and below, which are one stop of Ctrl+. and Tab", async ({ page }) => {
+  const n = notebook(page);
+  const { above, below } = toolbarsOf(page, "ブロック");
+  await n.editor.click();
+  await page.keyboard.press("Control+.");
+  await expect(above).toBeFocused();
+  await expect(guidesOf(page).filter({ hasText: "↑↓" })).toHaveText("↑↓上下のツールバーを切り替え");
+  await page.keyboard.press("ArrowDown");
+  await expect(below).toBeFocused();
+  await expect(activeOf(page)).toHaveAccessibleName("直後にテキストを追加");
+  await page.keyboard.press("ArrowRight");
+  await expect(activeOf(page)).toHaveAccessibleName("直後にセクションを追加");
+  for (const bar of [above, below, above]) {
+    await page.keyboard.press("ArrowUp");
+    await expect(bar).toBeFocused();
+  }
+  // From either, the keys lead back to the text, and into the upper one again.
+  for (const key of ["Tab", "Shift+Tab", "Escape", "Control+."]) {
+    await page.keyboard.press("ArrowDown");
+    await expect(below).toBeFocused();
+    await page.keyboard.press(key);
+    await expect(n.editor).toBeFocused();
+    await page.keyboard.press("Control+.");
+    await expect(above).toBeFocused();
+  }
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(n.memo.getByTestId("text-block")).toHaveCount(3);
+  await expect(n.memo.getByTestId("editable-text").last()).toBeFocused();
+});
+
+test("a memo that lost its last block offers to add its first", async ({ page }) => {
+  const n = notebook(page);
+  await n.memos.getByRole("button", { name: "新しいメモ" }).click();
+  await expect(n.memo.getByTestId("text-block")).toHaveCount(1);
+  const first = n.memo.getByRole("toolbar", { name: "最初のブロックを追加" });
+  await expect(first).toHaveCount(0);
+  await n.first.click();
+  await page.keyboard.press("Backspace");
+  await first.getByRole("button", { name: "テキストを追加" }).click();
+  await expect(n.first).toBeFocused();
+  await expect(first).toHaveCount(0);
 });
 
 test("Ctrl+Enter adds a text after what has the focus, a text or a section, also from its toolbar", async ({ page }) => {
@@ -537,7 +558,7 @@ test("Ctrl+Enter adds a text after what has the focus, a text or a section, also
 
   await page.keyboard.press("Control+.");
   await page.keyboard.press("Control+.");
-  await expect(page.locator("[aria-label=セクションの操作]:focus")).toHaveCount(1);
+  await expect(page.locator("[role=toolbar][aria-label=セクションの操作]:focus")).toHaveCount(1);
   await expect(guidesOf(page).filter({ hasText: "CtrlEnter" })).toHaveText("CtrlEnterセクションの直後にテキストを追加");
   await page.keyboard.press("Control+Enter");
   await expect(blocks).toHaveCount(5);
@@ -582,28 +603,19 @@ test("Ctrl+Enter in the empty text that ends a section moves it out, one section
   await expectText(n.memo.getByTestId("editable-text").nth(3), /^外の後$/);
 });
 
-test("Tab goes past the rail of a section, and stops once at the bar after a text and at the buttons that end the memo", async ({ page }) => {
+test("Tab goes from text to text, past the rails and the toolbars", async ({ page }) => {
   const n = notebook(page);
-  await n.memo.getByRole("button", { name: "セクションを追加", exact: true }).last().click();
-  const section = n.memo.getByTestId("embed-block");
-  await expect(section.getByTestId("editable-text")).toBeFocused();
-  const end = n.memo.getByRole("toolbar", { name: "末尾に追加" });
-  await page.keyboard.press("Tab");
-  await expect(addAfterOf(page)).toBeFocused();
-  await page.keyboard.press("ArrowRight");
-  await expect(activeOf(page)).toHaveAccessibleName("直後にセクションを追加");
-  await page.keyboard.press("Tab");
-  await expect(end).toBeFocused();
-  // The bar is gone with the focus.
-  await page.keyboard.press("Shift+Tab");
-  await expect(section.getByTestId("editable-text")).toBeFocused();
-  await page.keyboard.press("Shift+Tab");
-  await expect(n.editor).toBeFocused();
-  await n.title.focus();
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Enter");
-  await expect(n.editor).toBeFocused();
-  await expectText(n.editor, /^$/);
+  await addAtEnd(page, n.memo, "セクション");
+  const section = n.memo.getByTestId("embed-block").getByTestId("editable-text");
+  await expect(section).toBeFocused();
+  for (const text of [n.editor, n.title]) {
+    await page.keyboard.press("Shift+Tab");
+    await expect(text).toBeFocused();
+  }
+  for (const text of [n.editor, section]) {
+    await page.keyboard.press("Tab");
+    await expect(text).toBeFocused();
+  }
 });
 
 const guidesOf = (page: Page) => page.getByRole("region", { name: "操作ガイド" }).getByRole("listitem");
@@ -611,14 +623,13 @@ const guidesOf = (page: Page) => page.getByRole("region", { name: "操作ガイ�
 test("the guides tell what the keys do at the caret, and follow the focus into a toolbar", async ({ page }) => {
   const n = notebook(page);
   const guides = guidesOf(page);
-  await leadWithText(page);
   await n.editor.click();
   await page.keyboard.press("ControlOrMeta+End");
   await expect(guides).toHaveText(["Ctrl.ブロックの操作へ", "CtrlEnter直後にテキストを追加", "Tab次の項目へ", "ShiftTab前の項目へ", "Enter改行", "Shift←→選択して操作を開く"]);
 
   // The text is under the pointer, and no longer edited.
   await page.keyboard.press("Control+.");
-  await expect(guides).toHaveText(["Ctrl.元の位置に戻る", "CtrlEnter直後にテキストを追加", "Tab元の位置に戻る", "ShiftTab元の位置に戻る", "Esc元の位置に戻る", "←→項目を選ぶ", "Enter/Space選んだ項目を実行", "クリック編集する"]);
+  await expect(guides).toHaveText(["Ctrl.元の位置に戻る", "CtrlEnter直後にテキストを追加", "Tab元の位置に戻る", "ShiftTab元の位置に戻る", "Esc元の位置に戻る", "←→項目を選ぶ", "↑↓上下のツールバーを切り替え", "Enter/Space選んだ項目を実行", "クリック編集する"]);
 
   await page.keyboard.press("Escape");
   await selectText(n.editor, "Event");
@@ -635,7 +646,6 @@ const stopClock = async (page: Page) => {
 test("holding Ctrl marks the toolbar that Ctrl+. leads into, and pressing another key right after it does not", async ({ page }) => {
   const n = notebook(page);
   const hint = page.getByTestId("next-key-hint");
-  await leadWithText(page);
   await n.editor.click();
   await stopClock(page);
   await page.keyboard.down("Control");
@@ -661,7 +671,6 @@ test("holding Ctrl marks the toolbar that Ctrl+. leads into, and pressing anothe
 test("holding Ctrl in the last popover marks the caret that Ctrl+. leads back to", async ({ page }) => {
   const n = notebook(page);
   const [back, next] = [page.getByTestId("return-key-hint"), page.getByTestId("next-key-hint")];
-  await leadWithText(page);
   await n.editor.click();
   await select(n.editor, 20);
   const caret = await page.evaluate(() => {
@@ -731,7 +740,6 @@ const tipOf = (page: Page) => page.getByRole("tooltip", { name: "注釈の表示
 
 test("holding Ctrl with the caret in or at an end of an annotation shows its tooltip until Ctrl is let go", async ({ page }) => {
   const n = notebook(page);
-  await leadWithText(page);
   await n.editor.click();
   // The annotation is 「Event Sourcing」 at the start of the text.
   for (const at of [0, 3, 14]) {
@@ -762,7 +770,6 @@ test("holding Ctrl with the caret in or at an end of an annotation shows its too
 
 test("Ctrl+. leads from an annotated text just typed in into its tooltip, then on to the block, and Escape back to the caret", async ({ page }) => {
   const n = notebook(page);
-  await leadWithText(page);
   await n.editor.click();
   await select(n.editor, 5);
   await expect(guidesOf(page).first()).toHaveText("Ctrl.注釈の表示へ");

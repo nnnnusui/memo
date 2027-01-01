@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { placeAboveBefore, placeAboveEnd, placeAboveStart, placeBeside, placeNear, spotlightClipPath } from "./place";
+import { placeAboveBefore, placeAboveEnd, placeAboveStart, placeBelowBefore, placeBelowStart, placeBeside, placeNear, spotlightClipPath } from "./place";
 
 const viewport = { width: 800, height: 600 };
 const size = { width: 200, height: 100 };
@@ -14,6 +14,23 @@ describe("placeAboveStart", () => {
 
   it("places inside the anchor's top edge when there is no room above, clamped into the viewport", () => {
     expect(placeAboveStart(rect(700, 50), size, viewport)).toEqual({ x: 592, y: 54, side: "bottom", arrowX: 108 });
+  });
+});
+
+describe("placeBelowStart", () => {
+  it("places below the anchor, aligned to its left edge", () => {
+    expect(placeBelowStart(rect(100, 300), size, viewport)).toEqual({ x: 100, y: 324, side: "bottom", arrowX: 12 });
+  });
+
+  it("places inside the anchor's bottom edge when there is no room below, and stays in view under a long one", () => {
+    expect(placeBelowStart(rect(100, 200, 100, 380), size, viewport)).toMatchObject({ y: 476, side: "top" });
+    expect(placeBelowStart(rect(100, 200, 100, 2000), size, viewport)).toMatchObject({ y: 492, side: "top" });
+  });
+});
+
+describe("placeBelowBefore", () => {
+  it("places below the anchor, with its right edge at the given place", () => {
+    expect(placeBelowBefore(310, rect(300, 300, 400), size, viewport)).toEqual({ x: 110, y: 324, side: "bottom", arrowX: 188 });
   });
 });
 
