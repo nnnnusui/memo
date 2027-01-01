@@ -58,7 +58,7 @@ Made with the user. A first version, with one bar on the right that followed the
 | T12 | In the browser, go by Ctrl+. through the toolbars of three nested sections | Those right before and after the ones with the focus show | Pass (step 8, `createFocusTree.spec.ts`, `notebook.e2e.ts`) |
 | T13 | In the browser, hold Ctrl in a text and then in each of its toolbars | The arrow key shows at the other toolbar, only from within them | Pass (step 9, `notebook.e2e.ts`) |
 | T14 | In the browser, hold Ctrl in a text, at a section, in its toolbar, and in a tooltip | The line is at the end of the text or the section, and none from the tooltip | Pass (step 10, `notebook.e2e.ts`) |
-| T8 | `pnpm lint`, `pnpm test`, `pnpm test:storybook`, `pnpm test:e2e` | All pass | Pass (step 4, 559 specs, 4 stories, 102 browser tests in two shards, as their data outgrows `/dev/shm` in one run) |
+| T8 | `pnpm lint`, `pnpm test`, `pnpm test:storybook`, `pnpm test:e2e` | All pass | Pass (step 10, 567 specs, 4 stories, 107 browser tests in two shards, as their data outgrows `/dev/shm` in one run) |
 
 ## Pending Checks
 
