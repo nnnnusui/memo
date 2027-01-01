@@ -3,7 +3,7 @@ import { createContext, createMemo, createSignal, onSettled, useContext, type Pa
 import { askGuides, type Guide } from "./bindKeys";
 import { keyTriggers, pointerTriggers } from "./triggers";
 
-export { bindKeys } from "./bindKeys";
+export { bindKeys, type KeyBinding } from "./bindKeys";
 
 export type KeyGuide = {
   /** Whether Ctrl is down with no other key since but the one of Ctrl+. */

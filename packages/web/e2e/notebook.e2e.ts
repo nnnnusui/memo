@@ -502,6 +502,86 @@ test("one bar adds after what has the focus, a text or a section, and takes no r
   await expect(bar).toHaveCount(0);
 });
 
+test("Ctrl+Enter adds a text after what has the focus, a text or a section, also from its toolbar", async ({ page }) => {
+  const n = notebook(page);
+  const blocks = n.memo.getByTestId("text-block");
+  const textOf = (index: number) => blocks.nth(index).getByTestId("editable-text");
+  await n.title.click();
+  await page.keyboard.press("ControlOrMeta+End");
+  // The draft is kept.
+  await page.keyboard.type("!");
+  await page.keyboard.press("Control+Enter");
+  await expect(blocks).toHaveCount(3);
+  await expect(textOf(1)).toBeFocused();
+  await page.keyboard.type("一");
+  await expectText(n.title, /^Learning notes!$/);
+
+  await n.title.click();
+  await page.keyboard.press("Control+.");
+  await expect(page.getByRole("toolbar", { name: "ブロックの操作" })).toBeFocused();
+  await page.keyboard.press("Control+Enter");
+  await expect(blocks).toHaveCount(4);
+  await expect(textOf(1)).toBeFocused();
+  await expectText(textOf(2), /^一$/);
+
+  // The empty text becomes a section in its place.
+  await page.keyboard.press("Control+.");
+  await expect(activeOf(page)).toHaveAccessibleName("セクションにする");
+  await page.keyboard.press("Enter");
+  const section = n.memo.getByTestId("embed-block");
+  await expect(section.getByTestId("editable-text")).toBeFocused();
+  await expect(blocks).toHaveCount(4);
+  await expectText(textOf(2), /^一$/);
+  await page.keyboard.type("節");
+  await expect(page.getByRole("button", { name: "セクションにする" })).toHaveCount(0);
+
+  await page.keyboard.press("Control+.");
+  await page.keyboard.press("Control+.");
+  await expect(page.locator("[aria-label=セクションの操作]:focus")).toHaveCount(1);
+  await expect(guidesOf(page).filter({ hasText: "CtrlEnter" })).toHaveText("CtrlEnterセクションの直後にテキストを追加");
+  await page.keyboard.press("Control+Enter");
+  await expect(blocks).toHaveCount(5);
+  await expect(textOf(2)).toBeFocused();
+  await expect(section.getByTestId("text-block")).toHaveCount(1);
+});
+
+test("Ctrl+Enter in the empty text that ends a section moves it out, one section at a time", async ({ page }) => {
+  const n = notebook(page);
+  const key = guidesOf(page).filter({ hasText: "CtrlEnter" });
+  await n.title.click();
+  for (const name of ["外", "内"]) {
+    await addAfterOf(page).getByRole("button", { name: "直後にセクションを追加" }).click();
+    await expect(n.memo.getByTestId("embed-block")).toHaveCount(name === "外" ? 1 : 2);
+    await expect(n.memo.getByTestId("embed-block").last().getByTestId("editable-text")).toBeFocused();
+    await expect(key).toHaveText("CtrlEnter直後にテキストを追加");
+    await page.keyboard.type(name);
+  }
+  const outer = n.memo.getByTestId("embed-block").first();
+  const inner = outer.getByTestId("embed-block");
+  const counts = async () => [await inner.getByTestId("text-block").count(), await outer.getByTestId("text-block").count(), await n.memo.getByTestId("text-block").count()];
+  await page.keyboard.press("Control+Enter");
+  await expect.poll(counts).toEqual([2, 3, 5]);
+  await expect(inner.getByTestId("editable-text").last()).toBeFocused();
+  // A draft just cleared counts as empty.
+  await page.keyboard.type("字");
+  await expect(key).toHaveText("CtrlEnter直後にテキストを追加");
+  await page.keyboard.press("Backspace");
+  await expect(key).toHaveText("CtrlEnterセクションの後へ出す");
+  await page.keyboard.press("Control+Enter");
+  await expect.poll(counts).toEqual([1, 3, 5]);
+  await expect(outer.getByTestId("editable-text").last()).toBeFocused();
+  await page.keyboard.press("Control+Enter");
+  await expect.poll(counts).toEqual([1, 2, 5]);
+  await expect(n.memo.getByTestId("editable-text").nth(3)).toBeFocused();
+  await page.keyboard.type("外の後");
+  await n.memo.getByTestId("editable-text").nth(3).blur();
+  await expect(n.memo.locator('[data-status="pending"]')).toHaveCount(0);
+  await expect(page.getByTestId("operation-rejected")).toHaveCount(0);
+  await page.reload();
+  await expect.poll(counts, samplesStored).toEqual([1, 2, 5]);
+  await expectText(n.memo.getByTestId("editable-text").nth(3), /^外の後$/);
+});
+
 test("Tab goes past the rail of a section, and stops once at the bar after a text and at the buttons that end the memo", async ({ page }) => {
   const n = notebook(page);
   await n.memo.getByRole("button", { name: "セクションを追加", exact: true }).last().click();
@@ -534,15 +614,15 @@ test("the guides tell what the keys do at the caret, and follow the focus into a
   await leadWithText(page);
   await n.editor.click();
   await page.keyboard.press("ControlOrMeta+End");
-  await expect(guides).toHaveText(["Ctrl.ブロックの操作へ", "Tab次の項目へ", "ShiftTab前の項目へ", "Enter改行", "Shift←→選択して操作を開く"]);
+  await expect(guides).toHaveText(["Ctrl.ブロックの操作へ", "CtrlEnter直後にテキストを追加", "Tab次の項目へ", "ShiftTab前の項目へ", "Enter改行", "Shift←→選択して操作を開く"]);
 
   // The text is under the pointer, and no longer edited.
   await page.keyboard.press("Control+.");
-  await expect(guides).toHaveText(["Ctrl.元の位置に戻る", "Tab元の位置に戻る", "ShiftTab元の位置に戻る", "Esc元の位置に戻る", "←→項目を選ぶ", "Enter/Space選んだ項目を実行", "クリック編集する"]);
+  await expect(guides).toHaveText(["Ctrl.元の位置に戻る", "CtrlEnter直後にテキストを追加", "Tab元の位置に戻る", "ShiftTab元の位置に戻る", "Esc元の位置に戻る", "←→項目を選ぶ", "Enter/Space選んだ項目を実行", "クリック編集する"]);
 
   await page.keyboard.press("Escape");
   await selectText(n.editor, "Event");
-  await expect(guides).toHaveText(["Ctrl.選択範囲の操作へ", "Tab次の項目へ", "ShiftTab前の項目へ", "Enter改行"]);
+  await expect(guides).toHaveText(["Ctrl.選択範囲の操作へ", "CtrlEnter直後にテキストを追加", "Tab次の項目へ", "ShiftTab前の項目へ", "Enter改行"]);
 });
 
 /** Until `page.clock.resume()`, time passes in the page only as the test lets it. */
@@ -611,7 +691,7 @@ test("the guides tell of a press on the text under the pointer, until it is the 
   const n = notebook(page);
   const press = guidesOf(page).filter({ hasText: "クリック" });
   await n.title.click();
-  await expect(guidesOf(page).filter({ hasText: "Enter" })).toHaveCount(1);
+  await expect(guidesOf(page).filter({ hasText: /^Enter/ })).toHaveCount(1);
   await expect(press).toHaveCount(0);
   await n.editor.hover();
   await expect(press).toHaveText("クリック編集する");

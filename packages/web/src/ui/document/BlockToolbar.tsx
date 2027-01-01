@@ -3,6 +3,7 @@ import { createEffect, createMemo, createSignal, untrack, type ParentProps } fro
 
 import { placeAboveBefore, placeAboveStart, withEdges } from "@/web/fn/place";
 import { createFocusScope, FocusScopeProvider, useFocusTree } from "@/web/ui/focus";
+import { bindKeys, type KeyBinding } from "@/web/ui/keyGuide";
 import { NextKeyHint } from "@/web/ui/NextKeyHint";
 import { Popover, type Placer } from "@/web/ui/popover";
 import { Polymorphic, PolymorphicAs } from "@/web/ui/render/Polymorphic";
@@ -33,10 +34,16 @@ export const BlockToolbar = (p: ParentProps<{
   focusable?: "press" | "tab" | undefined;
   /** Whether it is a section, which holds blocks. */
   section?: boolean;
+  /** What keys do in the block, and in its toolbar alike. */
+  keys?: readonly KeyBinding[];
   as?: PolymorphicAs;
   class?: string;
 }> & Record<`data-${string}`, string | number | undefined>) => {
   const [anchor, setAnchor] = createSignal<HTMLElement | undefined>(undefined, { ownedWrite: true });
+  const [toolbar, setToolbar] = createSignal<HTMLElement | undefined>(undefined, { ownedWrite: true });
+  for (const element of [anchor, toolbar]) {
+    createEffect(() => ({ target: element(), keys: p.keys }), ({ target, keys }) => (target && keys ? bindKeys(target, keys) : undefined));
+  }
   const focus = useFocusTree();
   const scope = createFocusScope(untrack(() => p.section) ? "container" : "region", anchor);
   const focused = () => focus.holds(scope);
@@ -75,6 +82,7 @@ export const BlockToolbar = (p: ParentProps<{
           place={placer()}
           gap={4}
           takeFocus={false}
+          onElement={(element: HTMLElement) => setToolbar(() => element)}
           closeOnPress={false}
           role="toolbar"
           aria-label={p.section ? "セクションの操作" : "ブロックの操作"}

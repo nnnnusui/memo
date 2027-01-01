@@ -23,6 +23,8 @@ import { StyleRef } from "@/core/domain/model/Vocabulary";
 import { HistoryToggle } from "../history/HistoryList";
 import { IconButton } from "../IconButton";
 import { StyleIconButton } from "@/web/ui/style/StyleIconButton";
+import { DomText } from "../editable/domText";
+import type { KeyBinding } from "../keyGuide";
 import { useFocusScope, useFocusTree } from "../focus";
 import { RovingFocus } from "../rovingFocus";
 import { StyleBlockBar } from "../style/StyleBlockBar";
@@ -30,20 +32,25 @@ import { StyleBlockRow } from "../style/StyleBlockRow";
 import { StyleFocusedGroup } from "../style/StyleFocusedGroup";
 import { StyleRailed } from "../style/StyleRailed";
 import { StyleTextBlock } from "../style/StyleTextBlock";
-import { addSectionIcon, addTextIcon, headingIcon, takeOutIcon } from "../icon/names";
+import { addSectionIcon, addTextIcon, headingIcon, takeOutIcon, toSectionIcon } from "../icon/names";
 
 type BlockProps = {
   session: ClientSession;
   document: DocumentId;
   block: Block;
   first: boolean;
+  last: boolean;
   /** Whether the buttons that end the body are right below it. */
   atEnd: boolean;
   depth: number;
   ancestors: readonly ReferentId[];
   operation: Operation;
   onOpen: (referent: ReferentId) => void;
+  /** What the body is embedded by. `undefined` for the outermost. */
+  embeddedBy: EmbeddedBy | undefined;
 };
+
+type EmbeddedBy = { document: DocumentId; block: BlockId };
 
 /**
  * The text chunk whose block takes the focus once it is shown, as a block just added does: asked for before the command
@@ -142,6 +149,15 @@ const AddAtEnd = (p: { document: DocumentId; last: BlockId | null; operation: Op
   </RovingFocus>
 );
 
+/** A held key adds one block. */
+const addTextKey = (p: { guide: () => string | undefined; run: () => void }): KeyBinding => ({
+  trigger: "Ctrl+Enter",
+  guide: p.guide,
+  run: (event) => {
+    if (!event.repeat) p.run();
+  },
+});
+
 /** What a comparison tells of a block of the present. */
 const useCompared = (props: Pick<BlockProps, "document" | "block">) => {
   const comparison = useComparison();
@@ -196,24 +212,72 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
     if (active) focusPreviousText(active);
     props.operation.send([Annotate.removeBlock(props.document, props.block.id)]);
   };
+  const empty = () =>
+    props.session.view({ kind: "textChunk", id: props.block.chunk }) !== undefined
+    && Referents.chars(props.session, props.block.chunk).length === 0;
+  /** Has a draft being typed committed, as the focus leaves it. */
+  const leave = () => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && content?.contains(active)) active.blur();
+  };
+  const toSection = () => {
+    leave();
+    if (!empty()) return;
+    const added = Annotate.newSection(props.document, props.block.id);
+    focus.ask(added.chunk);
+    props.operation.send([...added.steps, Annotate.removeBlock(props.document, props.block.id)]);
+  };
+  /** Where an empty text that ends a section goes. Reads the draft being typed too. */
+  const outside = () => {
+    const text = content?.querySelector<HTMLElement>("[contenteditable=plaintext-only]");
+    return props.last && !props.first && text && DomText.readText(text) === "" ? props.embeddedBy : undefined;
+  };
+  const moveOut = (to: EmbeddedBy) => {
+    leave();
+    const added = Annotate.newTextBlock(to.document, to.block);
+    focus.ask(added.chunk);
+    props.operation.send([...added.steps, Annotate.removeBlock(props.document, props.block.id)]);
+  };
+  const keys = [addTextKey({
+    guide: () => {
+      if (readOnly()) return undefined;
+      return outside() ? "セクションの後へ出す" : "直後にテキストを追加";
+    },
+    run: () => {
+      const to = outside();
+      if (to) moveOut(to);
+      else addBlock(focus, props.operation, props.document, props.block.id).text();
+    },
+  })];
   return (
     <BlockToolbar as={StyleTextBlock}
+      keys={keys}
       data-level-key={compared.level()}
-      enabled={!readOnly() && (props.first || heading())}
+      enabled={!readOnly() && (props.first || heading() || empty())}
       data-block-style={props.block.style && StyleRef.key(props.block.style)}
       data-heading={heading() ? "" : undefined}
       data-depth={headingDepth(props.depth)}
       data-testid="text-block"
       actions={(
         <>
-          <RovingFocus.Item as={[StyleIconButton, IconButton, ButtonMutation]}
-            value="heading"
-            icon={headingIcon}
-            label="見出し"
-            aria-pressed={heading() ? "true" : "false"}
-            onApply={() =>
-              props.operation.send([Annotate.styleBlock(props.document, props.block.id, heading() ? null : StyleRef.system("heading"))])}
-          />
+          <Show when={props.first || heading()}>
+            <RovingFocus.Item as={[StyleIconButton, IconButton, ButtonMutation]}
+              value="heading"
+              icon={headingIcon}
+              label="見出し"
+              aria-pressed={heading() ? "true" : "false"}
+              onApply={() =>
+                props.operation.send([Annotate.styleBlock(props.document, props.block.id, heading() ? null : StyleRef.system("heading"))])}
+            />
+          </Show>
+          <Show when={empty() && !heading()}>
+            <RovingFocus.Item as={[StyleIconButton, IconButton, ButtonMutation]}
+              value="toSection"
+              icon={toSectionIcon}
+              label="セクションにする"
+              onApply={toSection}
+            />
+          </Show>
           <Show when={props.first && !heading()}>
             <AddButtons document={props.document} previous={null} operation={props.operation} side="直前に" />
           </Show>
@@ -275,8 +339,14 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
   const state = createMemo(() => {
     return props.session.view({ kind: "referent", id: props.block.referent }) as { deleted: boolean } | undefined;
   });
+  const focus = useFocusRequest();
+  const keys = [addTextKey({
+    guide: () => (readOnly() ? undefined : "セクションの直後にテキストを追加"),
+    run: () => addBlock(focus, props.operation, props.document, props.block.id).text(),
+  })];
   return (
     <BlockToolbar class="cursor-pointer"
+      keys={keys}
       as={StyleRailed}
       data-level-key={compared.level()}
       enabled
@@ -301,6 +371,7 @@ function EmbedBlock(props: BlockProps & { block: Extract<Block, { kind: "embed" 
                 referent={props.block.referent}
                 depth={props.depth + 1}
                 ancestors={props.ancestors}
+                embeddedBy={{ document: props.document, block: props.block.id }}
                 onOpen={props.onOpen}
               />
             </Match>
@@ -325,6 +396,7 @@ export type BodyProps = {
   referent: ReferentId;
   depth: number;
   ancestors: readonly ReferentId[];
+  embeddedBy?: EmbeddedBy | undefined;
   onOpen: (referent: ReferentId) => void;
 };
 
@@ -397,6 +469,8 @@ export function BodyView(props: BodyProps) {
                         document={document()}
                         block={text()}
                         first={index() === 0}
+                        last={block().id === last()}
+                        embeddedBy={props.embeddedBy}
                         atEnd={outermost() && block().id === last()}
                         depth={props.depth}
                         ancestors={ancestors()}
@@ -411,6 +485,8 @@ export function BodyView(props: BodyProps) {
                         document={document()}
                         block={embed()}
                         first={index() === 0}
+                        last={block().id === last()}
+                        embeddedBy={props.embeddedBy}
                         atEnd={outermost() && block().id === last()}
                         depth={props.depth}
                         ancestors={ancestors()}

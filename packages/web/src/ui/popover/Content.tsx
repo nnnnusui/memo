@@ -33,6 +33,8 @@ type ContentProps = Omit<JSX.IntrinsicElements["dialog"], "children" | "class"> 
   takeFocus?: boolean | undefined;
   /** `false` for what is open by the focus alone, which a press elsewhere moves by itself. */
   closeOnPress?: boolean;
+  /** Called with the element of the content each time it opens. */
+  onElement?: (element: HTMLElement) => void;
 }>;
 
 export type Placer = (anchor: PlaceRect, size: Size, viewport: Size, options: { gap?: number }) => Placement;
@@ -48,7 +50,7 @@ export const usePlacement = () => {
 
 /** Hidden until placed, as the placement needs its size. */
 const Dialog = (p: ContentProps & { anchor: PopoverAnchor }) => {
-  const wrappedProps = omit(p, "class", "anchor", "children", "gap", "axis", "place", "takeFocus", "closeOnPress");
+  const wrappedProps = omit(p, "class", "anchor", "children", "gap", "axis", "place", "takeFocus", "closeOnPress", "onElement");
   const popover = usePopoverContext();
   const [placement, setPlacement] = createSignal<Placement>();
   const [dialog, setDialog] = createSignal<HTMLDialogElement | undefined>(undefined, { ownedWrite: true });
@@ -112,7 +114,10 @@ const Dialog = (p: ContentProps & { anchor: PopoverAnchor }) => {
   return (
     // Not scrolled itself, so that Popover.Arrow can stick out of it.
     <dialog {...wrappedProps}
-      ref={(element) => setDialog(() => element)}
+      ref={(element) => {
+        setDialog(() => element);
+        p.onElement?.(element);
+      }}
       id={popover.contentId}
       class={cn("fixed inset-auto z-[1000] m-0 p-0 overflow-visible", p.class)}
       style={{

@@ -38,6 +38,8 @@ export const addTextIcon = "andrsrxn:cursor-text";
 
 export const addSectionIcon = "andrsrxn:text-insert-image-up";
 
+export const toSectionIcon = "lucide:panel-left-dashed";
+
 export const headingIcon = "lucide:heading";
 
 export const takeOutIcon = "lucide:unlink";

@@ -9,6 +9,7 @@ type Key = {
 /** By how each is drawn, `/` between keys that do the same, in the order drawn. `null` for what only the browser acts on. */
 const triggers = {
   "Ctrl+.": { keys: ["."], ctrl: true },
+  "Ctrl+Enter": { keys: ["Enter"], ctrl: true, shift: false },
   "Tab": { keys: ["Tab"], shift: false },
   "Shift+Tab": { keys: ["Tab"], shift: true },
   "Esc": { keys: ["Escape"] },
