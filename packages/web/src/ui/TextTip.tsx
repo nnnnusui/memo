@@ -104,7 +104,6 @@ export const TextTip = (p: ParentProps<{
             "max-w-80",
             "data-[compact]:p-0 px-2 py-1 bg-base shadow-xl border border-main/30 rounded",
             "data-[compact]:rounded-lg",
-            "data-[compact]:overflow-hidden",
             "text-sm text-main",
           )}
           data-compact={p.compact}

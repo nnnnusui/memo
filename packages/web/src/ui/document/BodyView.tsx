@@ -89,7 +89,7 @@ const AddButtons = (p: BodyPlace & { previous: BlockId | null; operation: Operat
 
 /** For a body without a block, in which nothing can have the focus. */
 const AddFirst = (p: BodyPlace & { operation: Operation }) => (
-  <RovingFocus class="justify-self-start col-start-2 rounded flex gap-1"
+  <RovingFocus class="justify-self-start col-start-2 relative rounded flex gap-1"
     as={StyleFocusedGroup}
     role="toolbar"
     aria-label="最初のブロックを追加"

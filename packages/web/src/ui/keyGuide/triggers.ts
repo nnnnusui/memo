@@ -1,7 +1,7 @@
 type Key = {
   /** Any of these, as `KeyboardEvent.key` has them. */
   keys: readonly string[];
-  /** `either` for what is used right after Ctrl+., with Ctrl maybe still held. */
+  /** `either` for what is used with Ctrl maybe still held, from Ctrl+. or to see the key hints. */
   ctrl?: boolean | "either";
   /** Left out where the layout decides whether the key needs Shift. */
   shift?: boolean;
@@ -16,7 +16,7 @@ const triggers = {
   "Esc": { keys: ["Escape"] },
   "→": { keys: ["ArrowRight"], shift: false },
   "←": { keys: ["ArrowLeft"], shift: false },
-  "←→": { keys: ["ArrowLeft", "ArrowRight", "Home", "End"] },
+  "←→": { keys: ["ArrowLeft", "ArrowRight", "Home", "End"], ctrl: "either" },
   "↑↓": { keys: ["ArrowUp", "ArrowDown", "Home", "End"], ctrl: "either" },
   "Enter/Space": { keys: ["Enter", " "] },
   "Enter": { keys: ["Enter"], shift: false },

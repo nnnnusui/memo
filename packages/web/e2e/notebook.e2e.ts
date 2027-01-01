@@ -661,6 +661,47 @@ test("the toolbars are faint until used, and holding Ctrl tells the keys that le
   for (const bar of [ofSection.above, ofSection.below]) await expect(bar).toHaveCSS("opacity", "1");
 });
 
+test("holding Ctrl in a toolbar shows the left and right keys at the items beside the active one, and none around an end", async ({ page }) => {
+  const n = notebook(page);
+  const { above, below } = toolbarsOf(page, "ブロック");
+  const hints = page.getByTestId("item-key-hint");
+  /** The names of the items that the hints are over, by their keys. */
+  const led = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-testid=item-key-hint]")].map((hint) => {
+    // Without the sway of the hint.
+    const left = hint.parentElement!.getBoundingClientRect().left + hint.parentElement!.clientLeft + Number.parseFloat((hint as HTMLElement).style.left) + 14;
+    const item = [...hint.parentElement!.querySelectorAll("button")].find((each) => {
+      const box = each.getBoundingClientRect();
+      return box.left < left && left < box.right;
+    });
+    return [hint.textContent, item?.ariaLabel];
+  })));
+  await n.title.click();
+  await page.keyboard.press("Control+.");
+  await expect(above).toBeFocused();
+  await expect(activeOf(page)).toHaveAccessibleName("見出し");
+  // The only item of a heading.
+  await page.keyboard.down("Control");
+  await expect(below.getByTestId("arrow-key-hint")).toBeVisible();
+  await expect(hints).toHaveCount(0);
+  await page.keyboard.up("Control");
+  await page.keyboard.press("Enter");
+  await expect(above.getByRole("button")).toHaveCount(3);
+  await expect(hints).toHaveCount(0);
+  await page.keyboard.down("Control");
+  await expect.poll(led).toEqual({ "→": "直前にテキストを追加" });
+  // With Ctrl still held.
+  await page.keyboard.press("ArrowRight");
+  await expect(activeOf(page)).toHaveAccessibleName("直前にテキストを追加");
+  await expect.poll(led).toEqual({ "←": "見出し", "→": "直前にセクションを追加" });
+  await page.keyboard.press("End");
+  await expect.poll(led).toEqual({ "←": "直前にテキストを追加" });
+  await page.keyboard.press("ArrowDown");
+  await expect(below).toBeFocused();
+  await expect.poll(led).toEqual({ "→": "直後にセクションを追加" });
+  await page.keyboard.up("Control");
+  await expect(hints).toHaveCount(0);
+});
+
 test("from the toolbar of a section, those that Ctrl+. came from and leads to next show too", async ({ page }) => {
   const n = notebook(page);
   await n.title.click();
