@@ -4,7 +4,7 @@ import { BlockId, Details, ReferentId, TextChunkId, type DocumentId } from "@/co
 import type { Block } from "@/core/domain/model/Document";
 import { streamOf, type Target } from "@/shared/core/es/runtime/Command";
 
-import type { Step } from "./Annotate";
+import { Annotate, type Step } from "./Annotate";
 import { Nesting, type BlockAt } from "./Nesting";
 
 type Tree = readonly (string | Tree)[];
@@ -56,11 +56,14 @@ const bodyOf = (tree: Tree) => {
   return { views, at: (name: string) => places.get(name)!, apply };
 };
 
+type Move = "deeper" | "shallower" | "leave";
+
 /** Of moving `_`. */
-const moved = (move: "deeper" | "shallower" | "leave", tree: Tree) => {
+const moved = (move: Move, tree: Tree) => {
   const { views, at, apply } = bodyOf(tree);
-  const found = Nesting[move](views, at("_"));
-  return found && apply(found.steps);
+  const from = Nesting.placeOf(views, at("_"));
+  const found = Nesting[move](views, from);
+  return found && apply([...found.placed.steps, Annotate.removeBlock(from.at.document, from.at.block)]);
 };
 
 describe("Nesting", () => {
@@ -76,6 +79,30 @@ describe("Nesting", () => {
       expect(moved("shallower", place)).toEqual(places[index + 1]);
       if (index > 0) expect(moved("deeper", place)).toEqual(places[index - 1]);
     }
+  });
+
+  it("moves a text that only the client has, each time from the body without it", () => {
+    const tree: Tree = ["a", ["b"], "z"];
+    const walked = (moves: readonly Move[]) => {
+      const { views, at, apply } = bodyOf(tree);
+      let text = Nesting.place(at("b"), at("b").block, false);
+      let read = apply(text.steps);
+      for (const move of moves) {
+        const next = Nesting[move](views, text);
+        if (!next) return undefined;
+        // Nothing was sent, so the old place goes as if it had never been.
+        apply([Annotate.removeBlock(text.at.document, text.at.block)]);
+        text = next.placed;
+        read = apply(text.steps);
+      }
+      return { read, in: text.at.document === at("a").document ? "outermost" : "section", alone: text.alone };
+    };
+    expect(walked([])).toEqual({ read: ["a", ["b", "_"], "z"], in: "section", alone: false });
+    expect(walked(["shallower"])).toEqual({ read: ["a", ["b"], ["_"], "z"], in: "outermost", alone: true });
+    expect(walked(["shallower", "shallower"])).toEqual({ read: ["a", ["b"], "_", "z"], in: "outermost", alone: false });
+    expect(walked(["shallower", "shallower", "deeper", "deeper"])).toEqual({ read: ["a", ["b", "_"], "z"], in: "section", alone: false });
+    expect(walked(["deeper", "shallower", "leave"])).toEqual({ read: ["a", ["b"], "_", "z"], in: "outermost", alone: false });
+    expect(walked(["deeper", "deeper"])).toBeUndefined();
   });
 
   it("goes in no further than one level below what comes before it", () => {

@@ -219,15 +219,17 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
     const text = textElement();
     return text !== undefined && DomText.readText(text) === "";
   };
+  const place = () => Nesting.placeOf(props.session, atOf(props));
   const move = (by: "deeper" | "shallower" | "leave") => {
     leave();
-    const moved = empty() ? Nesting[by](props.session, atOf(props)) : undefined;
+    const from = place();
+    const moved = empty() ? Nesting[by](props.session, from) : undefined;
     if (!moved) return;
-    focus.ask(moved.chunk);
-    props.operation.send(moved.steps);
+    focus.ask(moved.placed.chunk);
+    props.operation.send([...moved.placed.steps, Annotate.removeBlock(from.at.document, from.at.block)]);
   };
   const guideOf = (by: "deeper" | "shallower"): string | undefined => {
-    const moved = Nesting[by](props.session, atOf(props));
+    const moved = Nesting[by](props.session, place());
     return moved && describeMove[moved.kind];
   };
   /** From when it is added with the focus until something is written in it. */
@@ -237,7 +239,7 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
   });
   /** With the caret in it, rather than the focus in a toolbar, where the arrow keys choose an item. */
   const nestable = () => fresh() && !readOnly() && document.activeElement === textElement() && emptyNow();
-  const leaves = () => !props.first && emptyNow() && Nesting.leave(props.session, atOf(props)) !== undefined;
+  const leaves = () => !props.first && emptyNow() && Nesting.leave(props.session, place()) !== undefined;
   const keys = [onceKey({
     trigger: "→",
     guide: () => (nestable() ? guideOf("deeper") : undefined),
