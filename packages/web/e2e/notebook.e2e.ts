@@ -521,6 +521,16 @@ test("opening a memo, adding a text and holding Ctrl in it have Solid report no 
   expect(reports).toEqual([]);
 });
 
+test("a text switched to editing and back from the menu on a selection keeps the focus", async ({ page }) => {
+  const n = notebook(page);
+  for (const [name, editable] of [["メモ帳の編集を終える", "false"], ["メモ帳を編集", "plaintext-only"]] as const) {
+    await selectText(n.editor, "イベント");
+    await menuOf(page).getByRole("button", { name }).click();
+    await expect(n.editor).toHaveAttribute("contenteditable", editable);
+    await expect(n.editor).toBeFocused();
+  }
+});
+
 test("a text just added is sent once the focus leaves it or something is written, and only where it is then", async ({ page }) => {
   const n = notebook(page);
   const sections = n.memo.getByTestId("embed-block");

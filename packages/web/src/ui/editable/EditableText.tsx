@@ -272,7 +272,8 @@ export function EditableText(props: {
           element = it;
           setRegion(() => it);
         }}
-        tabindex={readOnly() && props.chars.length > 0 ? 0 : undefined}
+        // While it is edited too, as it would lose the focus if this went before the text is made editable.
+        tabindex={props.chars.length > 0 ? 0 : undefined}
         contenteditable={readOnly() ? "false" : "plaintext-only"}
         data-read-only={readOnly() ? "" : undefined}
         spellcheck={false}
