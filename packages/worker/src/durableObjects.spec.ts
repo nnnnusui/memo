@@ -1,4 +1,4 @@
-import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
+import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { WorkspaceAccess } from "@/core/authz/Access";
@@ -154,8 +154,7 @@ describe("Projection DO", () => {
     const receive = vi.spyOn(ProjectionDO.prototype, "receive").mockRejectedValue(new Error("down"));
     const workspace = await newWorkspace();
     await send(alice, workspace, "rename", { name: "Reading" });
-    await runDurableObjectAlarm(stubOf("AGGREGATE", workspace.id));
-    expect(receive).toHaveBeenCalled();
+    await eventually(async () => expect(receive).toHaveBeenCalled());
     expect(await read(alice, workspace)).toBeUndefined();
 
     await evictDurableObject(stubOf("AGGREGATE", workspace.id));
