@@ -24,14 +24,14 @@ import type { PolymorphicAs } from "../render/Polymorphic";
 import { StyleTextBlock } from "../style/StyleTextBlock";
 import { StyleTextBox } from "../style/StyleTextBox";
 import { useAggregates } from "../subscription";
-import { annotationNotes, notesOf, railOf, type Row } from "./BodyDiff";
+import { annotationNotes, hasInterim, notesOf, railOf, type Row } from "./BodyDiff";
 
 /** The color of the rail in words, for who does not see it. */
 const RailLabel = (props: { row: Row }) => (
   <Show when={railOf(props.row)}>
     {(change) => (
       <span class="sr-only">
-        {props.row.block.kind === "embed" ? "セクション" : "ブロック"}を{change() === "added" ? "追加" : "削除"}
+        {change() === "interim" ? "確認中に" : ""}{props.row.block.kind === "embed" ? "セクション" : "ブロック"}を{props.row.change === "removed" ? "削除" : "追加"}
       </span>
     )}
   </Show>
@@ -106,7 +106,7 @@ const PastText = (props: PartProps & { block: Extract<Block, { kind: "text" }> }
     <Show when={annotationNotes.find(([change]) => change === mark.change)}>
       {(note) => (
         <div class="flex items-center gap-2 text-xs text-dim">
-          {note()[1]}
+          {mark.interim ? "確認中に" : ""}{note()[1]}
           <Show when={!readOnly() && stepsOfMark(mark).length > 0}>
             <span class="ml-auto">
               <RestoreButton steps={stepsOfMark(mark)} operation={props.operation} label="注釈を元に戻す" small />
@@ -152,6 +152,9 @@ export const DiffRows = (props: DiffProps & {
       <>
         <Show when={notesOf(row())}>
           {(notes) => <p class="col-start-2 text-xs text-dim">{notes()}</p>}
+        </Show>
+        <Show when={hasInterim(row())}>
+          <p class="col-start-2 text-xs text-interim">確認中に入ったほかの変更があります</p>
         </Show>
         <Switch>
           <Match when={row().block.kind === "text" ? row().block as Extract<Block, { kind: "text" }> : undefined}>

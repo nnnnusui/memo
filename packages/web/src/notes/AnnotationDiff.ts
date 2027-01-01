@@ -8,14 +8,21 @@ const sameEnds = (a: LinkState, b: LinkState): boolean =>
 
 /**
  * The marks of `after` and of what is gone since `before`, over whichever of `chars`, the text of after, both ends of
- * each show in. Without `before`, no change is told.
+ * each show in. Without `before`, no change is told. What changed from `since` to `before` is told as interim.
  */
 const marksOf = (p: {
   before: readonly LinkState[] | undefined;
   after: readonly LinkState[];
   chars: readonly VisibleChar[];
+  since?: readonly LinkState[] | undefined;
 }): TextMark[] => {
-  const old = new Map(p.before?.map((link) => [link.id, link]));
+  const present = new Map(p.before?.map((link) => [link.id, link]));
+  const earlier = new Map(p.since?.map((link) => [link.id, link]));
+  const isInterim = ({ id }: LinkState): boolean => {
+    const [was, is] = [earlier.get(id), present.get(id)];
+    return p.since !== undefined && (was && is ? !sameEnds(was, is) : was !== is);
+  };
+  const old = new Map([...earlier, ...present]);
   const now = new Set(p.after.map(({ id }) => id));
   const changeOf = (link: LinkState): AnnotationChange | undefined => {
     if (!now.has(link.id)) return "removed";
@@ -23,10 +30,10 @@ const marksOf = (p: {
     if (!p.before || (known && sameEnds(known, link))) return undefined;
     return known ? "changed" : "added";
   };
-  const gone = p.before?.filter(({ id }) => !now.has(id)) ?? [];
+  const gone = [...old.values()].filter(({ id }) => !now.has(id));
   return Referents.marks([...p.after, ...gone], p.chars)
     .filter(({ start, end }) => start >= 0 && end >= start)
-    .map((mark) => ({ ...mark, change: changeOf(mark.link) }));
+    .map((mark) => ({ ...mark, change: changeOf(mark.link), ...(isInterim(mark.link) ? { interim: true } : {}) }));
 };
 
 /**

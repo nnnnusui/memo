@@ -215,6 +215,8 @@ export type TextMark = {
   referent: ReferentId | undefined;
   status?: MarkStatus | undefined;
   change?: AnnotationChange | undefined;
+  /** Whether an interim change made, changed or removed it. */
+  interim?: boolean;
 };
 
 const marks = (

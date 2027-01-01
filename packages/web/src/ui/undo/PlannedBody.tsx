@@ -65,7 +65,17 @@ const PlannedBlocks = (props: PlannedProps) => {
     ...chunks().map((id): Target => ({ kind: "textChunk", id })),
     ...links().map((id): Target => ({ kind: "link", id })),
   ]);
-  const compared = createMemo(() => compare(bodyOf(props.plan.views, document(), links()), bodyOf(props.session, document(), links())));
+  const present = createMemo(() => bodyOf(props.session, document(), links()));
+  const known = () => {
+    const { view, answer } = props.session;
+    const own = Blocks.chunksOf(blocksIn(props.session, document()));
+    return view({ kind: "document", id: document() }) !== undefined
+      && own.every((id) => view({ kind: "textChunk", id }) !== undefined
+        && answer({ kind: "linksOfChunk", chunk: id })?.every((link) => view({ kind: "link", id: link }) !== undefined));
+  };
+  /** As the plan was opened, or as soon as all of it was known after that. */
+  const since = createMemo((held: PastBody | undefined) => held ?? (known() ? present() : undefined));
+  const compared = createMemo(() => compare(bodyOf(props.plan.views, document(), links()), present(), since()));
   const ancestors = () => [...props.ancestors, props.referent];
   return (
     <BodyGrid nested={props.ancestors.length > 0}>

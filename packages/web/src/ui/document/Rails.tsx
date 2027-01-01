@@ -35,8 +35,9 @@ const Rail = (p: { depth: number; change: string | undefined; focus: "nearest" |
   <div
     class={cn(
       "col-start-1 col-end-2 absolute inset-y-0 w-2.5 z-1",
-      "border-l-2 border-dim/30 data-[change=added]:border-added data-[change=removed]:border-accent",
-      "data-[focus=around]:border-dim/60 data-[focus=nearest]:border-link hover:border-dim/60",
+      "border-l-2 border-dim/30 data-[change=added]:border-added data-[change=interim]:border-interim",
+      "data-[change=removed]:border-accent data-[focus=around]:border-dim/60",
+      "data-[focus=nearest]:border-link hover:border-dim/60",
     )}
     style={{ right: `${p.depth * railWidth}rem` }}
     aria-hidden="true"
@@ -51,7 +52,7 @@ const Rail = (p: { depth: number; change: string | undefined; focus: "nearest" |
  * Draws the rail of `children` while `shown`, and makes room for it in the gutter around. `change` is how a diff tells
  * the part to have changed, which its color shows in place of the focus.
  */
-export const Railed = (p: ParentProps<{ shown: boolean; change?: "added" | "removed" | undefined }>) => {
+export const Railed = (p: ParentProps<{ shown: boolean; change?: "added" | "removed" | "interim" | undefined }>) => {
   const tree = useFocusTree();
   const scope = useFocusScope();
   const focus = () => {

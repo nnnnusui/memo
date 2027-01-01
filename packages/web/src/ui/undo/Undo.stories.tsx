@@ -38,16 +38,19 @@ export const Confirmed: StoryObj = {
     await undo();
     await waitFor(() => expect(planned()).toHaveTextContent("3 件の操作を元に戻す"));
     await act("新しいトピックに書き込む");
+    await act("文の途中に入力する");
+    await waitFor(() => expect(planned()!.querySelector("[data-interim]")).toHaveTextContent("【相手】"), { timeout: 5000 });
     await act("追加されたブロックを消す");
+    await waitFor(() => expect(planned()!.querySelector("del[data-interim]")).toHaveTextContent("赤いものも青いものもある。"), { timeout: 5000 });
     await waitFor(() => expect(planned()).toHaveTextContent("2 件の操作を元に戻す"), { timeout: 5000 });
     await userEvent.keyboard("{Enter}");
     await waitFor(() => expect(planned()).toBeNull());
     await waitFor(() => expect(theirs.queryByText(/青いもの/)).toBeNull());
     // The topic was written in, so only its annotation went.
-    await waitFor(() => expect(theirs.getByText(/リンゴは木に/)).toBeVisible());
+    await waitFor(() => expect(theirs.getByText(/リンゴは木/)).toBeVisible());
 
     // An edit goes on where the caret was.
-    const sentence = mine.getByText(/リンゴは木に/).closest<HTMLElement>("[contenteditable]")!;
+    const sentence = mine.getByText(/リンゴは木/).closest<HTMLElement>("[contenteditable]")!;
     await userEvent.click(sentence);
     document.getSelection()!.collapse(sentence.querySelector("span")!.firstChild, 3);
     await userEvent.keyboard("{Control>}{Shift>}z{/Shift}{/Control}");

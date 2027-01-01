@@ -15,6 +15,7 @@ import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
 /**
  * `previous` are the blocks shown before it. `diff` and `restyled`, whether the style of a line changed, are of its text
  * while the changes are marked. `lines` are those of the present that its lines are the same as, in a comparison.
+ * `interim` is how an interim change had the block come or go, and `interimStyled` whether one changed its style.
  */
 export type Row = BlockChange & {
   previous: readonly BlockId[];
@@ -24,22 +25,40 @@ export type Row = BlockChange & {
   diff: TextDiff | undefined;
   restyled: boolean;
   lines?: ReadonlyMap<string, string> | undefined;
+  interim?: "added" | "removed" | undefined;
+  interimStyled?: boolean;
 };
 
-const rowOf = (each: BlockChange, previous: readonly BlockId[], after: PastBody, before: PastBody | undefined): Row => {
-  if (each.block.kind === "embed") return { ...each, previous, chars: [], marks: [], text: undefined, diff: undefined, restyled: false };
+/** `since` is the body before the interim changes, which led to `before`. */
+type Bodies = { after: PastBody; before: PastBody | undefined; since: PastBody | undefined };
+
+const interimOf = (block: Block, { before, since }: Bodies): Pick<Row, "interim" | "interimStyled"> => {
+  if (!before || !since) return {};
+  const [is, was] = [before, since].map(({ blocks }) => blocks.find(({ id }) => id === block.id));
+  if (!is || !was) return is || was ? { interim: is ? "added" : "removed" } : {};
+  if (is.kind === "embed" || was.kind === "embed") return {};
+  const [text, earlier] = [before.chunks[is.chunk], since.chunks[was.chunk]];
+  return { interimStyled: !sameStyle(is.style, was.style) || (text !== undefined && earlier !== undefined && !sameLineStyles(text, earlier)) };
+};
+
+const rowOf = (each: BlockChange, previous: readonly BlockId[], bodies: Bodies): Row => {
+  const { after, before, since } = bodies;
+  const interim = interimOf(each.block, bodies);
+  if (each.block.kind === "embed") return { ...each, ...interim, previous, chars: [], marks: [], text: undefined, diff: undefined, restyled: false };
   const { chunk } = each.block;
   const [old, now] = [each.change === "added" ? undefined : before?.chunks[chunk], each.change === "removed" ? undefined : after.chunks[chunk]];
-  const pieceText = (piece: PieceId) => after.pieces[piece] ?? before?.pieces[piece];
-  const text = now ?? old;
+  const pieceText = (piece: PieceId) => after.pieces[piece] ?? before?.pieces[piece] ?? since?.pieces[piece];
+  const earlier = since?.chunks[chunk];
+  const text = now ?? old ?? earlier;
   const chars = now ? VisibleText.of(now.placement, pieceText) : [];
   return {
     ...each,
+    ...interim,
     previous,
     text,
     chars,
-    marks: AnnotationDiff.marksOf({ before: before?.links, after: after.links, chars }),
-    diff: before && text && TextDiff.of({ before: old?.placement, after: now?.placement, pieceText }),
+    marks: AnnotationDiff.marksOf({ before: before?.links, after: after.links, chars, since: since?.links }),
+    diff: before && text && TextDiff.of({ before: old?.placement, after: now?.placement, since: since && (earlier?.placement ?? []), pieceText }),
     restyled: old !== undefined && now !== undefined && !sameLineStyles(old, now),
   };
 };
@@ -49,10 +68,12 @@ const sameLineStyles = (a: TextChunkState, b: TextChunkState): boolean => {
   return listOf(a) === listOf(b);
 };
 
-/** Without `before`, no change is told. */
-export const compare = (after: PastBody, before: PastBody | undefined) => {
-  const { blocks, reordered } = BlockDiff.of((before ?? after).blocks, after.blocks);
-  const rows = blocks.map((each, index) => rowOf(each, blocks.slice(0, index).map(({ block }) => block.id), after, before));
+/** Without `before`, no change is told, and without `since`, no interim one. */
+export const compare = (after: PastBody, before: PastBody | undefined, since?: PastBody) => {
+  const present = (before ?? after).blocks;
+  const withGone = since ? BlockDiff.of(since.blocks, present).blocks.map(({ block }) => block) : present;
+  const { blocks, reordered } = BlockDiff.of(withGone, after.blocks);
+  const rows = blocks.map((each, index) => rowOf(each, blocks.slice(0, index).map(({ block }) => block.id), { after, before, since }));
   const same = !reordered && rows.every(({ change, styled, diff, restyled, marks }) =>
     change === "kept" && !styled && !restyled && marks.every((mark) => mark.change === undefined) && (!diff || TextDiff.isEmpty(diff)));
   return { rows, reordered, same: before !== undefined && same };
@@ -125,5 +146,15 @@ export const notesOf = ({ block, styled, diff, restyled, marks }: Row): string =
   ...annotationNotes.flatMap(([change, note]) => (marks.some((mark) => mark.change === change) ? [note] : [])),
 ].join("、");
 
+/** Whether an interim change is in it, a part of the text or a mark on it included. */
+export const hasInterim = ({ interim, interimStyled, diff, marks }: Row): boolean =>
+  interim !== undefined
+  || interimStyled === true
+  || marks.some((mark) => mark.interim)
+  || (diff !== undefined && (diff.chars.some((char) => char?.kind === "arrived") || diff.statusOnly.some((removed) => removed.interim)));
+
 /** A text block has a rail too while it was added or removed, in the color of the change. */
-export const railOf = ({ change }: Row) => (change === "kept" ? undefined : change);
+export const railOf = ({ change, interim }: Row) => {
+  if (interim === "removed" || (interim === "added" && change === "kept")) return "interim";
+  return change === "kept" ? undefined : change;
+};
