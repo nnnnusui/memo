@@ -22,8 +22,8 @@ const GhostName = (p: { session: ClientSession; at: BlockAt }) => (
   <>{Referents.summarize(Moving.textOf(p.session, p.at).trim().split("\n")[0] ?? "", 20) || "空のブロック"}</>
 );
 
-/** In pixels into the text, up to where a drag straight up or down from the grip of a text stays at its level. */
-const gripReach = 12;
+/** In pixels from the left edge of the text, where a drag straight up or down from the grip of a text stays at its level. */
+const gripReach = { left: 8, right: 12 };
 
 const SortingContext = createContext(false);
 
@@ -40,7 +40,7 @@ export const ProvideBlockSorting = (p: ParentProps<{ session: ClientSession; roo
           const root = p.root();
           if (!root) return undefined;
           const left = leftOfText(root, x);
-          return railAt(left) ?? (left > -gripReach ? own : undefined);
+          return left <= gripReach.left && left > -gripReach.right ? own : railAt(left);
         }}
       >
         {p.children}
@@ -56,7 +56,7 @@ export const ProvideBlockSorting = (p: ParentProps<{ session: ClientSession; roo
 export const TextGrip = (p: { onPress: () => void }) => (
   <SortableBlocks.Grip
     class={cn(
-      "col-start-2 absolute inset-y-0 -left-[9px] w-3 z-2",
+      "col-start-2 absolute inset-y-0 -left-2 w-3 z-2",
       "opacity-0 data-[dragging]:opacity-100 group-hover/text:opacity-100 pointer-coarse:opacity-60",
       "flex justify-center items-center",
       "text-dim",
@@ -69,7 +69,7 @@ export const TextGrip = (p: { onPress: () => void }) => (
       p.onPress();
     }}
   >
-    <Icon class="shrink-0 text-sm"
+    <Icon class="pointer-events-none shrink-0 bg-linear-to-r from-transparent from-33% to-base to-33% text-xl"
       icon={gripIcon}
     />
   </SortableBlocks.Grip>

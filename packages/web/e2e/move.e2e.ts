@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 import { signIn } from "./signIn";
 import { samplesStored, test } from "./test";
-import { annotate, expectText, selectText, toolbarsOf } from "./text";
+import { annotate, expectText, pressRail, selectText, toolbarsOf } from "./text";
 
 test.use({ actionTimeout: 10_000 });
 
@@ -104,7 +104,7 @@ test("up and down go through each place, with the focus where it was", async ({ 
   await expectTree(page, ["題題", ["ろろ", "はは"], "いい", "にに"]);
   await expect(down).toBeFocused();
 
-  await railOf(page, "ろろ").click();
+  await pressRail(railOf(page, "ろろ"));
   await press(page, "セクション", "下へ移動");
   await expectTree(page, ["題題", "いい", ["ろろ", "はは"], "にに"]);
   await expect(sectionOf(page, "ろろ")).toBeFocused();
@@ -119,7 +119,7 @@ test("a picked up block goes to where a button is pressed", async ({ page }) => 
   await expectTree(page, ["題題", "いい", ["にに", "ろろ", "はは"]]);
   await expect(page.locator("[data-picked]")).toHaveCount(0);
 
-  await railOf(page, "ろろ").click();
+  await pressRail(railOf(page, "ろろ"));
   await press(page, "セクション", "移動先を選ぶ");
   await textIn(page, "はは").click();
   await expect(toolbarsOf(page, "ブロック").group.getByRole("button", { name: "直後に移動" })).toHaveCount(0);
@@ -141,7 +141,7 @@ test("a block that is cut moves after the one it is pasted in, unless something 
   await expect(textIn(page, "いい")).toBeFocused();
   await expect(page.locator("[data-picked]")).toHaveCount(0);
 
-  await railOf(page, "ろろ").click();
+  await pressRail(railOf(page, "ろろ"));
   await page.keyboard.press("ControlOrMeta+x");
   // A section does not go into itself.
   await textIn(page, "はは").click();
@@ -170,14 +170,16 @@ const gripOf = (page: Page, text: string) =>
 /** From `grip` to a height on the text `to`, straight down or up unless `x` is given. The button is still down then. */
 const drag = async (page: Page, grip: Locator, to: string, part: "upper" | "lower", x?: number) => {
   const from = (await grip.boundingBox())!;
+  // Of a rail its line, as the grips of texts reach over the rest of it.
+  const across = await grip.getAttribute("data-rail") === null ? from.width / 2 : 2;
   // Where no toolbar of a block beside covers it.
-  const y = await grip.evaluate((element) => {
-    const { left, top, width, height } = element.getBoundingClientRect();
+  const y = await grip.evaluate((element, across) => {
+    const { left, top, height } = element.getBoundingClientRect();
     return [0.5, 0.15, 0.85].map((part) => top + height * part)
-      .find((each) => element.contains(document.elementFromPoint(left + width / 2, each)));
-  });
+      .find((each) => element.contains(document.elementFromPoint(left + across, each)));
+  }, across);
   if (y === undefined) throw new Error("The grip is covered");
-  const start = { x: from.x + from.width / 2, y };
+  const start = { x: from.x + across, y };
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   await page.mouse.move(start.x, start.y + 5);
@@ -212,7 +214,7 @@ test("texts and sections are dragged into, out of and between sections, and Esca
   await expectTree(page, ["題題", "にに", ["ろろ", "いい", "はは"]]);
   // At the end of the section, left at the rail, it goes after the section.
   const rail = (await railOf(page, "ろろ").boundingBox())!;
-  await drag(page, gripOf(page, "ろろ"), "はは", "lower", rail.x + rail.width / 2);
+  await drag(page, gripOf(page, "ろろ"), "はは", "lower", rail.x + 2);
   await page.mouse.up();
   await expectTree(page, ["題題", "にに", ["いい", "はは"], "ろろ"]);
 
@@ -228,7 +230,7 @@ test("texts and sections are dragged into, out of and between sections, and Esca
   // A press without a drag focuses.
   await gripOf(page, "にに").click();
   await expect(textIn(page, "にに")).toBeFocused();
-  await railOf(page, "いい").click();
+  await pressRail(railOf(page, "いい"));
   await expect(sectionOf(page, "いい")).toBeFocused();
 });
 
@@ -281,8 +283,10 @@ test("the slot of a section has a rail of its own, one deeper than that of a tex
   await drag(page, gripOf(page, "ろろ"), "はは", "lower");
   await page.mouse.up();
   await expectTree(page, ["題題", "いい", ["はは", "ろろ"], ["にに"]]);
-  // Beside its text, the grip is clear of the rails.
-  const grip = (await gripOf(page, "ろろ").boundingBox())!;
-  const ofSection = (await railOf(page, "ろろ").boundingBox())!;
-  expect(grip.x).toBeGreaterThanOrEqual(ofSection.x + ofSection.width);
+  // The grip beside its text leaves the line of the rail to be pressed.
+  await textIn(page, "ろろ").hover();
+  const text = (await textIn(page, "ろろ").boundingBox())!;
+  const line = (await railOf(page, "ろろ").boundingBox())!;
+  await page.mouse.click(line.x + 2, text.y + text.height / 2);
+  await expect(sectionOf(page, "ろろ")).toBeFocused();
 });

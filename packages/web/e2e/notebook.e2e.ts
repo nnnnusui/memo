@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
-import { addAtEnd, annotate, expectText, menuOf, select, selectText, toolbarsOf } from "./text";
+import { addAtEnd, annotate, expectText, menuOf, pressRail, select, selectText, toolbarsOf } from "./text";
 import { samplesStored, test } from "./test";
 import { signIn } from "./signIn";
 
@@ -429,7 +429,7 @@ test("Ctrl+. goes on from a text to its section and the one around it, whose rai
   await expect(text).toBeFocused();
 
   // A press on the rail of a section selects it, also beside what is nested in it.
-  await railOf(outer).click();
+  await pressRail(railOf(outer));
   await expect(outer).toBeFocused();
   await expect(railOf(inner)).not.toHaveAttribute("data-focus");
 });
@@ -612,7 +612,7 @@ test("a section goes with its last block, and so does one around it that has not
   await sections.first().getByTestId("editable-text").first().click();
   await page.keyboard.press("Backspace");
   await expect(sections.first().getByTestId("text-block")).toHaveCount(1);
-  await sections.last().locator("> [data-testid=rail]").click();
+  await pressRail(sections.last().locator("> [data-testid=rail]"));
   await toolbarsOf(page, "セクション").above.getByRole("button", { name: "セクションを外す" }).click();
   await expect(sections).toHaveCount(0);
   await expect(n.memo.getByTestId("text-block")).toHaveCount(2);
@@ -657,7 +657,7 @@ test("the toolbars are faint until used, and holding Ctrl tells the keys that le
   const ofSection = toolbarsOf(page, "セクション");
   await page.mouse.move(0, 0);
   for (const bar of [ofSection.above, ofSection.below]) await expect(bar).toHaveCSS("opacity", "0.15");
-  await section.locator("> [data-testid=rail]").click();
+  await pressRail(section.locator("> [data-testid=rail]"));
   for (const bar of [ofSection.above, ofSection.below]) await expect(bar).toHaveCSS("opacity", "1");
 });
 
@@ -799,7 +799,7 @@ test("holding Ctrl marks where Ctrl+Enter adds a text, at the end of the text or
   await expect(section.getByTestId("text-block")).toHaveCount(2);
   await section.getByTestId("editable-text").first().click();
   await expectAt(section.getByTestId("text-block").first());
-  await section.locator("> [data-testid=rail]").click();
+  await pressRail(section.locator("> [data-testid=rail]"));
   await expectAt(section);
   await page.keyboard.press("Control+.");
   await expectAt(section);
@@ -847,10 +847,10 @@ test("the lower toolbar adds after a text or a section, at its lower end, and ta
   expect((await boxOf(last)).y).toBe(shown);
 
   const railOf = (each: ReturnType<Page["locator"]>) => each.locator("> [data-testid=rail]");
-  await railOf(outer).click();
+  await pressRail(railOf(outer));
   await expect(ofText.group).toHaveCount(0);
   await expectBelow(ofSection.below, outer);
-  await railOf(inner).click();
+  await pressRail(railOf(inner));
   await ofSection.below.getByRole("button", { name: "直後にテキストを追加" }).click();
   await expect(outer.getByTestId("text-block")).toHaveCount(3);
   await expect(inner.getByTestId("text-block")).toHaveCount(1);
@@ -1012,9 +1012,9 @@ test("the line of where Ctrl+Enter adds a text starts at the rail of the section
     await expect(line).toHaveCount(0);
   };
   await expectFrom(railOf(1));
-  await railOf(1).click();
+  await pressRail(railOf(1));
   await expectFrom(railOf(0));
-  await railOf(0).click();
+  await pressRail(railOf(0));
   await expectFrom(n.title);
 });
 

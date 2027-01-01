@@ -26,7 +26,7 @@ export const RailStackContext = createContext<RailStack | null>(null);
 const railWidth = 0.625;
 
 /** In rem, between the text and the rails, for the grip of a text. */
-const railGap = 0.625;
+const railGap = 0.2;
 
 /** In rem, from the text to the left of as many rails side by side. */
 const railsWidth = (count: number) => railGap + count * railWidth;
