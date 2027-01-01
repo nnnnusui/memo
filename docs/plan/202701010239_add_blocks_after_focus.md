@@ -27,7 +27,7 @@ The gist was made with the user; the looks are to be judged once it runs.
 
 1. [x] The bar after the block in focus, in place of the buttons that end each section and of most that add before.
 2. [x] Ctrl+Enter, and making an empty text a section.
-3. [ ] The architecture and the glossary.
+3. [x] The architecture and the glossary.
 
 ## Test Cases
 
@@ -40,7 +40,7 @@ The gist was made with the user; the looks are to be judged once it runs.
 | T5 | In the browser, press Ctrl+Enter in a text, in its toolbar, and at a section | A text is added right after each, and has the focus | Pass (step 2, `notebook.e2e.ts`) |
 | T6 | In the browser, make an empty text a section | A section is in its place, and its text has the focus | Pass (step 2, `notebook.e2e.ts`) |
 | T7 | In the browser, press Ctrl+Enter in the empty last text of a nested section, until it is out | It goes out one section at a time | Pass (step 2, `notebook.e2e.ts`) |
-| T8 | `pnpm lint`, `pnpm test`, `pnpm test:storybook`, `pnpm test:e2e` | All pass | |
+| T8 | `pnpm lint`, `pnpm test`, `pnpm test:storybook`, `pnpm test:e2e` | All pass | Pass (step 3, 557 specs, 4 stories, 100 browser tests) |
 
 ## Pending Checks
 
