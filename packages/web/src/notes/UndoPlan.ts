@@ -27,6 +27,9 @@ export type UndoStack = { back: readonly Undoable[]; forward: readonly Undoable[
 
 export type Direction = keyof UndoStack;
 
+/** So many operations, or those up to the one of the flow `through`, however many of them are passed over. */
+export type Extent = number | { through: string };
+
 export type UndoViews = Views & {
   known: (target: Target) => boolean;
   answer: (query: DiscoveryQuery) => readonly string[] | undefined;
@@ -111,14 +114,15 @@ const stepsNow = (views: UndoViews, undoable: Undoable): Step[] => undoable.reve
   return step.kind !== "unmarkAsRelation" || !isUsed(views, id);
 });
 
-/** `count` operations back or forward from where the stack is. Changes nothing. */
-const of = (views: UndoViews, stack: UndoStack, direction: Direction, count: number): UndoPlan => {
+/** Back or forward from where the stack is. Changes nothing. */
+const of = (views: UndoViews, stack: UndoStack, direction: Direction, extent: Extent): UndoPlan => {
   let now = views;
   let rest = stack[direction];
   const operations: UndoOperation[] = [];
   const needs: Target[] = [];
   const queries: DiscoveryQuery[] = [];
-  for (let undoable = rest.at(-1); undoable && operations.length < count; undoable = rest.at(-1)) {
+  const goesOn = () => (typeof extent === "number" ? operations.length < extent : rest.some(({ flow }) => flow === extent.through));
+  for (let undoable = rest.at(-1); undoable && goesOn(); undoable = rest.at(-1)) {
     const needed = needsOf(now, undoable);
     needs.push(...needed);
     queries.push(...queriesOf(undoable));

@@ -309,6 +309,21 @@ describe("undoing and redoing", () => {
     expect([textOf(a, chunk), blocks().some(({ id }) => id === added.block)]).toEqual(["", false]);
   });
 
+  it("goes no further than the operation it reaches to when one before that is passed over", async () => {
+    const { document, chunk, a, b, undo } = await setup();
+    edit(a, chunk, "a", undo);
+    edit(a, chunk, "ab", undo);
+    const added = Annotate.newTextBlock(document, null);
+    undo.submitFlow(added.steps);
+    await settle();
+    const through = undo.plan("back", 2).operations.at(-1)!.undoable.flow;
+    b.submitFlow([Annotate.removeBlock(document, added.block)]);
+    await settle();
+    undo.apply("back", { through });
+    expect(textOf(a, chunk)).toBe("a");
+    expect(undo.plan("back", { through }).operations).toEqual([]);
+  });
+
   it("takes back what was restored from the history", async () => {
     const { document, chunk, block, a, blocks, undo, workspace } = await setup();
     edit(a, chunk, "abcd");

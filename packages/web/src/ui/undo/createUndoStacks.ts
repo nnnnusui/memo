@@ -1,7 +1,7 @@
 import { createSignal } from "solid-js";
 
 import type { ReferentId } from "@/core/domain/id";
-import { UndoPlan, UndoStack, type Direction, type Undoable } from "@/web/notes/UndoPlan";
+import { UndoPlan, UndoStack, type Direction, type Extent, type Undoable } from "@/web/notes/UndoPlan";
 import { Part, type ClientSession } from "@/web/sync/ClientSession";
 
 import type { UndoStorage } from "./undoStorage";
@@ -28,9 +28,9 @@ const createUndo = (session: ClientSession, rejected: ReadonlySet<string>, saved
     save();
     setChanged((count) => count + 1);
   };
-  const plan = (direction: Direction, count: number): UndoPlan => {
+  const plan = (direction: Direction, extent: Extent): UndoPlan => {
     void changed();
-    return UndoPlan.of(session, stack, direction, count);
+    return UndoPlan.of(session, stack, direction, extent);
   };
   const recorded = (send: ClientSession["hold"]): ClientSession["hold"] => (steps) => {
     const undoable = UndoStack.undoableOf(session, steps);
@@ -48,8 +48,8 @@ const createUndo = (session: ClientSession, rejected: ReadonlySet<string>, saved
     plan,
     save,
     /** As planned from the present. Returns what was applied. */
-    apply: (direction: Direction, count: number): UndoPlan => {
-      const planned = plan(direction, count);
+    apply: (direction: Direction, extent: Extent): UndoPlan => {
+      const planned = plan(direction, extent);
       const flows = planned.operations.map(({ undoable, steps }) => session.submitFlow(steps, { reverts: undoable.flow }));
       set(UndoStack.applied(stack, direction, planned, flows));
       return planned;
