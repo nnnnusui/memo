@@ -738,6 +738,29 @@ test("from the toolbar of a section, those that Ctrl+. came from and leads to ne
   await page.keyboard.up("Control");
 });
 
+test("the toolbar of a selection gives way as Ctrl+. leads on from it, and is back with the focus in the text", async ({ page }) => {
+  const n = notebook(page);
+  const focused = page.locator("[role=toolbar]:focus");
+  await n.title.click();
+  await addAfterOf(page).getByRole("button", { name: "直後にセクションを追加" }).click();
+  const text = n.memo.getByTestId("embed-block").getByTestId("editable-text");
+  await expect(text).toBeFocused();
+  await page.keyboard.type("節の文");
+  await selectText(text, "節の");
+  for (const [name, opacity] of [["選択範囲の操作", "1"], ["ブロックの操作", "0.15"], ["セクションの操作", "0"]] as const) {
+    // With Ctrl still held too.
+    await page.keyboard.down("Control");
+    await page.keyboard.press(".");
+    await expect(focused).toHaveAccessibleName(name);
+    await expect(menuOf(page)).toHaveCSS("opacity", opacity);
+    await page.keyboard.up("Control");
+    await expect(menuOf(page)).toHaveCSS("opacity", opacity);
+  }
+  await page.keyboard.press("Escape");
+  await expect(text).toBeFocused();
+  await expect(menuOf(page)).toHaveCSS("opacity", "1");
+});
+
 test("holding Ctrl marks where Ctrl+Enter adds a text, at the end of the text or of the section in focus", async ({ page }) => {
   const n = notebook(page);
   const hint = page.getByTestId("insertion-hint");

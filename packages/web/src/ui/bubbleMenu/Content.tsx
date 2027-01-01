@@ -2,6 +2,7 @@ import { createMemo, omit, Show, type ParentProps } from "solid-js";
 
 import { cn } from "@/web/fn/cn";
 import { placeAboveEnd } from "@/web/fn/place";
+import { useBeside, useFocusScope, useFocusTree } from "@/web/ui/focus";
 import { NextKeyHint } from "@/web/ui/NextKeyHint";
 import { Popover, type PopoverAnchor } from "@/web/ui/popover";
 import { PolymorphicAs } from "@/web/ui/render/Polymorphic";
@@ -22,11 +23,16 @@ const endingBox = (range: Range): DOMRect => {
 
 /**
  * Placed above the whole selection rather than its last line, so that it never covers selected text. Pressing in it
- * keeps the selection.
+ * keeps the selection. Once Ctrl+. has led on from it, to the toolbars around its text, it has `data-faint`, and
+ * `data-outer` from the ones after the next on.
  */
 export const Content = (p: ParentProps<{ as?: PolymorphicAs; class?: string; "aria-label": string; gap?: number }>) => {
   const wrappedProps = omit(p, "as", "class", "children", "gap");
   const menu = useBubbleMenu();
+  const tree = useFocusTree();
+  const region = useFocusScope();
+  const beside = useBeside(region);
+  const passed = () => region !== null && tree.holds(region) && !tree.at(region);
   const anchor = createMemo((): PopoverAnchor | undefined => {
     const range = menu.selection?.range;
     if (!range) return undefined;
@@ -49,6 +55,8 @@ export const Content = (p: ParentProps<{ as?: PolymorphicAs; class?: string; "ar
         takeFocus={false}
         gap={p.gap ?? 6}
         role="toolbar"
+        data-faint={passed() && beside() ? "" : undefined}
+        data-outer={passed() && !beside() ? "" : undefined}
         // Pressing an item would clear the selection before its click.
         onMouseDown={(event: MouseEvent) => event.preventDefault()}
       >

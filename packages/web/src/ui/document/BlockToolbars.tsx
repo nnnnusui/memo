@@ -3,7 +3,7 @@ import { createEffect, createSignal, Show, untrack, type ParentProps } from "sol
 
 import { placeAboveBefore, placeAboveStart, placeBelowBefore, placeBelowStart, withEdges } from "@/web/fn/place";
 import { ArrowKeyHint } from "@/web/ui/ArrowKeyHint";
-import { createFocusScope, FocusScopeProvider, useFocusTree, usePopoversBeside } from "@/web/ui/focus";
+import { createFocusScope, FocusScopeProvider, useFocusTree, useBeside } from "@/web/ui/focus";
 import { bindKeys, useKeyGuide, type KeyBinding } from "@/web/ui/keyGuide";
 import { NextKeyHint } from "@/web/ui/NextKeyHint";
 import { Popover, type Placer } from "@/web/ui/popover";
@@ -62,8 +62,8 @@ export const BlockToolbars = (p: ParentProps<{
     if (before?.held) onLeave?.();
   });
   const keyGuide = useKeyGuide();
-  const beside = usePopoversBeside();
-  const outer = () => p.section && focus.container() !== scope && !beside().some(({ parent }) => parent === scope);
+  const beside = useBeside(scope);
+  const outer = () => p.section && focus.container() !== scope && !beside();
   /** With the focus in either toolbar or on the block itself, as by a press on a rail, and from the moment that Ctrl goes down. */
   const solid = () => (focus.at(scope) || keyGuide?.ctrlDown() || keyGuide?.ctrlHeld() ? "" : undefined);
   const name = () => (p.section ? "セクションの操作" : "ブロックの操作");
