@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { createEffect, createSignal, flush, onSettled, Show, type Accessor } from "solid-js";
+import { createEffect, createSignal, flush, onSettled, Show, untrack, type Accessor } from "solid-js";
 
 import { cn } from "@/web/fn/cn";
 import { useReadOnly } from "@/web/fn/context/ReadOnly";
@@ -117,11 +117,12 @@ export function EditableText(props: {
     if (from && to) props.onAnnotate(from, to);
   };
 
-  const inTooltip = () => focus.within(scope) && focus.popover()?.getAttribute("role") === "tooltip";
+  /** As of now, since the text is not drawn anew as the focus moves. */
+  const inTooltip = () => untrack(() => focus.within(scope) && focus.popover()?.getAttribute("role") === "tooltip");
 
   /** For Ctrl going down in a text being edited. */
   const summonAtCaret = () => {
-    if (element && !readOnly() && document.activeElement === element) setSummoned(() => element && tipAtCaret(element));
+    if (element?.isContentEditable && document.activeElement === element) setSummoned(() => element && tipAtCaret(element));
   };
 
   createEffect(
@@ -227,9 +228,10 @@ export function EditableText(props: {
     ]);
   });
 
-  createEffect(() => keyGuide?.ctrlDown() === true, (down) => {
+  createEffect(() => ({ down: keyGuide?.ctrlDown() === true, read: readOnly() }), ({ down, read }) => {
+    if (read) return;
     if (down) summonAtCaret();
-    else if (!readOnly()) dismiss();
+    else dismiss();
   });
   createEffect(() => [readOnly(), focus.holds(scope)], dismiss);
 

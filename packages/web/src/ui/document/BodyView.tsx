@@ -1,4 +1,4 @@
-import { createMemo, For, Match, onSettled, Show, Switch } from "solid-js";
+import { createMemo, For, Match, onSettled, Show, Switch, untrack } from "solid-js";
 
 import type { Block, DocumentState } from "@/core/domain/model/Document";
 import { Details, type BlockId, type DocumentId, type ReferentId } from "@/core/domain/id";
@@ -146,6 +146,8 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
   const readOnly = useReadOnly();
   const heading = () => StyleRef.is(props.block.style, "heading");
   const held = useHeldText();
+  // A block keeps its text chunk.
+  const chunk = untrack(() => props.block.chunk);
   const compared = useCompared(props);
   let content: HTMLElement | undefined;
   // Taken after a frame and only by a block on the page, as the body of a section just added is first built while its
@@ -215,7 +217,7 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
       keys={keys}
       data-level-key={compared.level()}
       enabled={!readOnly()}
-      onLeave={() => held.send(props.block.chunk)}
+      onLeave={() => held.send(chunk)}
       data-block-style={props.block.style && StyleRef.key(props.block.style)}
       data-heading={heading() ? "" : undefined}
       data-depth={headingDepth(props.depth)}

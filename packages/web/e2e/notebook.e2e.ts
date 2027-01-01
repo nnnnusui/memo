@@ -501,6 +501,26 @@ test("the arrow keys take a text just added out of its sections step by step and
   await expect(page.getByTestId("operation-rejected")).toHaveCount(0);
 });
 
+test("opening a memo, adding a text and holding Ctrl in it read nothing that is not followed", async ({ page }) => {
+  const reports: string[] = [];
+  page.on("console", (message) => {
+    if (message.text().includes("STRICT_READ_UNTRACKED")) reports.push(message.text());
+  });
+  const n = notebook(page);
+  await page.reload();
+  await expect(n.editor).toBeEditable(samplesStored);
+  await n.title.click();
+  await page.keyboard.press("Control+Enter");
+  await expect(n.memo.getByTestId("text-block")).toHaveCount(3);
+  await expect(n.memo.getByTestId("text-block").nth(1).getByTestId("editable-text")).toBeFocused();
+  await page.keyboard.type("あ");
+  await n.editor.click();
+  await page.keyboard.down("Control");
+  await expect(toolbarsOf(page, "ブロック").above.getByTestId("next-key-hint")).toBeVisible();
+  await page.keyboard.up("Control");
+  expect(reports).toEqual([]);
+});
+
 test("a text just added is sent once the focus leaves it or something is written, and only where it is then", async ({ page }) => {
   const n = notebook(page);
   const sections = n.memo.getByTestId("embed-block");
