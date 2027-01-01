@@ -918,7 +918,7 @@ test("Ctrl+Enter adds a text after what has the focus, a text or a section, also
   await expect(section.getByTestId("text-block")).toHaveCount(1);
 });
 
-test("Ctrl+Enter in the empty text that ends a section moves it out, one section at a time", async ({ page }) => {
+test("an empty text that ends a nested section stays in it on Ctrl+Enter, and the left arrow key takes it out", async ({ page }) => {
   const n = notebook(page);
   const key = guidesOf(page).filter({ hasText: "CtrlEnter" });
   await n.title.click();
@@ -931,7 +931,7 @@ test("Ctrl+Enter in the empty text that ends a section moves it out, one section
     await expect(key).toHaveText("CtrlEnter直後にテキストを追加");
   }
   const outer = n.memo.getByTestId("embed-block").first();
-  const inner = outer.getByTestId("embed-block");
+  const inner = outer.getByTestId("embed-block").first();
   const counts = async () => [await inner.getByTestId("text-block").count(), await outer.getByTestId("text-block").count(), await n.memo.getByTestId("text-block").count()];
   await page.keyboard.press("Control+Enter");
   await expect.poll(counts).toEqual([2, 3, 5]);
@@ -940,20 +940,24 @@ test("Ctrl+Enter in the empty text that ends a section moves it out, one section
   await page.keyboard.type("字");
   await expect(key).toHaveText("CtrlEnter直後にテキストを追加");
   await page.keyboard.press("Backspace");
-  await expect(key).toHaveText("CtrlEnterセクションの外へ出す");
+  await expect(key).toHaveCount(0);
   await page.keyboard.press("Control+Enter");
+  // By way of a new section beside the inner one.
+  await page.keyboard.press("ArrowLeft");
+  await expect(outer.getByTestId("embed-block")).toHaveCount(2);
+  await expect.poll(counts).toEqual([1, 3, 5]);
+  await expect(n.memo.locator("[data-testid=editable-text]:focus")).toHaveCount(1);
+  await page.keyboard.press("ArrowLeft");
+  await expect(outer.getByTestId("embed-block")).toHaveCount(1);
   await expect.poll(counts).toEqual([1, 3, 5]);
   await expect(outer.getByTestId("editable-text").last()).toBeFocused();
-  await page.keyboard.press("Control+Enter");
-  await expect.poll(counts).toEqual([1, 2, 5]);
-  await expect(n.memo.getByTestId("editable-text").nth(3)).toBeFocused();
-  await page.keyboard.type("外の後");
-  await n.memo.getByTestId("editable-text").nth(3).blur();
+  await page.keyboard.type("外の続き");
+  await outer.getByTestId("editable-text").last().blur();
   await expect(n.memo.locator('[data-status="pending"]')).toHaveCount(0);
   await expect(page.getByTestId("operation-rejected")).toHaveCount(0);
   await page.reload();
-  await expect.poll(counts, samplesStored).toEqual([1, 2, 5]);
-  await expectText(n.memo.getByTestId("editable-text").nth(3), /^外の後$/);
+  await expect.poll(counts, samplesStored).toEqual([1, 3, 5]);
+  await expectText(outer.getByTestId("editable-text").last(), /^外の続き$/);
 });
 
 test("Ctrl+Enter adds nothing after an empty text, nor after the section that has only it, also from its toolbar", async ({ page }) => {
