@@ -16,7 +16,7 @@ export const targetOf = (stream: string): Target => {
 const create = (
   kind: string,
   payload: unknown,
-  options: { correlationId?: string; idempotencyKey?: string; expectedRevision?: number; now?: number } = {},
+  options: { correlationId?: string; idempotencyKey?: string; expectedRevision?: number; reverts?: string; now?: number } = {},
 ): AnyCommand => ({
   kind,
   payload,
@@ -25,6 +25,7 @@ const create = (
     timestamp: DomainCommand.Timestamp.from(options.now ?? Date.now()),
     ...(options.correlationId === undefined ? {} : { correlationId: options.correlationId }),
     ...(options.idempotencyKey === undefined ? {} : { idempotencyKey: options.idempotencyKey }),
+    ...(options.reverts === undefined ? {} : { reverts: options.reverts }),
     ...(options.expectedRevision === undefined ? {} : { expectedRevision: options.expectedRevision }),
   },
 });

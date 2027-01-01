@@ -56,6 +56,19 @@ describe("createCommandBus effects", () => {
   });
 });
 
+describe("createCommandBus metadata", () => {
+  it("has the events tell what the command takes back, and nothing where it takes nothing back", async () => {
+    const store = createMemoryEventStore();
+    const bus = createCommandBus({ store, aggregates: { counter } });
+    const target = { kind: "counter", id: c };
+    await bus.dispatch(target, Command.create("add", {}, { correlationId: "flow" }), Actor.user("bob"));
+    await bus.dispatch(target, Command.create("add", {}, { correlationId: "undo", reverts: "flow" }), Actor.user("bob"));
+    const [first, second] = await store.read(`counter:${c}`);
+    expect(first!.metadata).not.toHaveProperty("reverts");
+    expect(second!.metadata).toMatchObject({ correlationId: "undo", reverts: "flow" });
+  });
+});
+
 describe("createCommandBus with a validating aggregate", () => {
   const validate: StandardSchemaV1 = {
     "~standard": {

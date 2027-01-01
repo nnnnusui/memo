@@ -29,6 +29,8 @@ export type DomainCommandMetadata = {
   causationId?: string;
   correlationId?: string;
   idempotencyKey?: string;
+  /** The `correlationId` of the commands that this one takes back. What the sender says, and not checked. */
+  reverts?: string;
   /** Set by the server; a client's own value is replaced. */
   actor?: Actor;
   /** Set by the server, as `actor` is. */

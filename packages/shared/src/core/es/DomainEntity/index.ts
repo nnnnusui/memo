@@ -4,11 +4,13 @@ import { combine } from "./combine";
 import { DomainEntityAtom, InferHandleFromDomainEntity, StateFromDomainEntityAtom } from "./DomainEntity";
 import { AnyHandleParamsByKind } from "./Handle";
 import { on } from "./on";
+import { revertible } from "./revertible";
 import { wrap } from "./wrap";
 
 export const DomainEntity = {
   combine,
   on,
+  revertible,
   wrap,
 };
 

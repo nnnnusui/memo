@@ -118,6 +118,7 @@ export const createCommandBus = (p: {
           causationId: command.metadata.id,
           correlationId: command.metadata.correlationId ?? command.metadata.id,
           ...(command.metadata.idempotencyKey === undefined ? {} : { idempotencyKey: command.metadata.idempotencyKey }),
+          ...(command.metadata.reverts === undefined ? {} : { reverts: command.metadata.reverts }),
           actor,
         },
       }));

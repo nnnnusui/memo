@@ -15,10 +15,14 @@ export type DomainEntityAtom<
    * intersection of functions, which `infer` cannot take apart, so the types that need the commands read them here.
    */
   readonly "~handles"?: HandleParamsByKind;
+  /** As `~handles`, of the events. */
+  readonly "~applies"?: ApplyParamsByKind;
 };
 
 export type AnyDomainEntityAtom = DomainEntityAtom<AnyApplyParamsByKind, AnyHandleParamsByKind>;
 export type InferHandleFromDomainEntity<Base extends AnyDomainEntityAtom> = NonNullable<Base["~handles"]>;
+
+export type InferApplyFromDomainEntity<Base extends AnyDomainEntityAtom> = NonNullable<Base["~applies"]>;
 
 export type StateFromDomainEntityAtom<Base extends AnyDomainEntityAtom>
   = Base extends DomainEntityAtom<infer ApplyParamsByKind, infer HandleParamsByKind>
