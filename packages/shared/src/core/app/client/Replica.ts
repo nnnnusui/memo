@@ -15,16 +15,19 @@ export type LayerSource = { layer: "pending" | "rejected"; command: string };
 /** `source` is `undefined` for the confirmed layer. */
 export type Layer = { state: unknown; source: LayerSource | undefined };
 
-/** A command the server would reject changes nothing. */
-const predict = (aggregate: AnyAggregate, state: unknown, command: AnyCommand): unknown => {
+/** What a command leads to on `state`, as its events with the state before each. `undefined` when it is refused. */
+export type Predicted = { state: unknown; events: readonly { before: unknown; event: AnyEvent }[] };
+
+export const predict = (aggregate: AnyAggregate, state: unknown, command: AnyCommand): Predicted | undefined => {
   let result: ReturnType<AnyAggregate["handle"]>;
   try {
     result = aggregate.handle(state, command);
   } catch {
-    return state;
+    return undefined;
   }
-  if (!result.ok) return state;
-  return result.events.reduce<unknown>((s, input, index) => {
+  if (!result.ok) return undefined;
+  let after = state;
+  const events = result.events.map((input, index) => {
     const event: AnyEvent = {
       ...input,
       metadata: {
@@ -33,8 +36,17 @@ const predict = (aggregate: AnyAggregate, state: unknown, command: AnyCommand): 
         causationId: command.metadata.id,
       },
     };
-    return aggregate.apply(s, event);
-  }, state);
+    const before = after;
+    after = aggregate.apply(before, event);
+    return { before, event };
+  });
+  return { state: after, events };
+};
+
+/** A command the server would reject changes nothing. */
+const stateAfter = (aggregate: AnyAggregate, state: unknown, command: AnyCommand): unknown => {
+  const predicted = predict(aggregate, state, command);
+  return predicted ? predicted.state : state;
 };
 
 export const Replica = {
@@ -43,12 +55,12 @@ export const Replica = {
   submit: (replica: Replica, command: AnyCommand): Replica => ({ ...replica, pending: [...replica.pending, command] }),
 
   view: (aggregate: AnyAggregate, replica: Replica): unknown =>
-    replica.pending.reduce((state, command) => predict(aggregate, state, command), replica.confirmed),
+    replica.pending.reduce((state, command) => stateAfter(aggregate, state, command), replica.confirmed),
 
   layers: (aggregate: AnyAggregate, replica: Replica): Layer[] => {
     const layers: Layer[] = [{ state: replica.confirmed, source: undefined }];
     const add = (layer: LayerSource["layer"]) => (command: AnyCommand) => {
-      const state = predict(aggregate, layers.at(-1)!.state, command);
+      const state = stateAfter(aggregate, layers.at(-1)!.state, command);
       layers.push({ state, source: { layer, command: command.metadata.id } });
     };
     replica.pending.forEach(add("pending"));

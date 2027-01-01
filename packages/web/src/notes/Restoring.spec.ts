@@ -28,11 +28,11 @@ const present = (blocks: readonly Block[], others: readonly (readonly [Target, u
 const textOf = (block: { chunk: TextChunkId }, placement: Placement) => [{ kind: "textChunk", id: block.chunk }, { placement }] as const;
 
 describe("restoring from the present", () => {
-  it("sends only the part of a text that is still removed, and nothing once its block is gone", () => {
+  it("restores a text while a part of it is removed, and not once its block is gone", () => {
     const own = textBlock();
     const removed = { document, chunk: own.chunk, spans: [span(0, 2)] };
     expect(Restoring.text(present([own], [textOf(own, cut)]), removed))
-      .toEqual([{ target: { kind: "textChunk", id: own.chunk }, kind: "restoreRange", payload: { spans: [span(1, 2)] } }]);
+      .toEqual([{ target: { kind: "textChunk", id: own.chunk }, kind: "restoreRange", payload: { spans: [span(0, 2)] } }]);
     expect(Restoring.text(present([own], [textOf(own, written)]), removed)).toEqual([]);
     expect(Restoring.text(present([], [textOf(own, cut)]), removed)).toEqual([]);
   });
@@ -44,21 +44,19 @@ describe("restoring from the present", () => {
     const views = present([first, last], [textOf(own, empty)]);
     expect(Restoring.block(views, removed)).toEqual([
       { target: { kind: "textChunk", id: own.chunk }, kind: "restoreRange", payload: { spans: [span(0, 1), span(3, 4)] } },
-      { target: { kind: "document", id: document }, kind: "addBlock", payload: { block: own, after: first.id } },
+      { target: { kind: "document", id: document }, kind: "restoreBlock", payload: { block: own, previous: [first.id, gone.id] } },
     ]);
-    expect(Restoring.block(present([last], [textOf(own, written)]), removed).map(({ payload }) => payload)).toEqual([{ block: own, after: null }]);
+    expect(Restoring.block(present([last], [textOf(own, written)]), removed).map(({ kind }) => kind)).toEqual(["restoreBlock"]);
     expect(Restoring.block(present([own], [textOf(own, empty)]), removed)).toEqual([]);
     expect(Restoring.block(present([first]), removed)).toEqual([]);
   });
 
-  it("restores a deleted section before its embed, and only embeds one that is there", () => {
+  it("restores the embed of a section, which brings the section back", () => {
     const own: Block = { id: BlockId.generate(), kind: "embed", referent: ReferentId.generate() };
-    const kindsOf = (deleted: boolean) => {
-      const views = present([], [[{ kind: "referent", id: own.referent }, { deleted }]]);
-      return Restoring.block(views, { document, block: own, held: undefined, previous: [] }).map(({ kind }) => kind);
-    };
-    expect(kindsOf(true)).toEqual(["restore", "addBlock"]);
-    expect(kindsOf(false)).toEqual(["addBlock"]);
+    const restoring = (blocks: readonly Block[]) =>
+      Restoring.block(present(blocks), { document, block: own, held: undefined, previous: [] }).map(({ kind }) => kind);
+    expect(restoring([])).toEqual(["restoreBlock"]);
+    expect(restoring([own])).toEqual([]);
   });
 
   it("restores an annotation while it is deleted and its text shows", () => {
