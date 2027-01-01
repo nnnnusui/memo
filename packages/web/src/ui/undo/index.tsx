@@ -5,14 +5,17 @@ import type { ClientSession } from "@/web/sync/ClientSession";
 
 import { useAggregates, useWatches } from "../subscription";
 import { createUndoStacks, type Undo, type UndoStacks } from "./createUndoStacks";
+import type { UndoStorage } from "./undoStorage";
+
+export { clearUndoStorage, createUndoStorage } from "./undoStorage";
 
 const UndoStacksContext = createContext<UndoStacks | null>(null);
 
 const UndoContext = createContext<Undo | null>(null);
 
-/** `session` is read once. */
-export const UndoStacksProvider = (p: ParentProps<{ session: ClientSession }>) => (
-  <UndoStacksContext value={createUndoStacks(untrack(() => p.session))}>{p.children}</UndoStacksContext>
+/** `session` and `storage` are read once. */
+export const UndoStacksProvider = (p: ParentProps<{ session: ClientSession; storage: UndoStorage }>) => (
+  <UndoStacksContext value={untrack(() => createUndoStacks(p.session, p.storage))}>{p.children}</UndoStacksContext>
 );
 
 /** Where an operation is sent, so that it can be taken back in the outermost body around, if any. */

@@ -19,6 +19,7 @@ import { VisibleText } from "@/web/text/VisibleText";
 import { settle, useVirtualTime } from "@/web/virtualTime";
 
 import { createUndoStacks, type Undo } from "./createUndoStacks";
+import { clearUndoStorage, createUndoStorage } from "./undoStorage";
 
 useVirtualTime();
 
@@ -35,6 +36,20 @@ const edit = (session: ClientSession, chunk: TextChunkId, next: string, to: Pick
 const spanOf = (session: ClientSession, chunk: TextChunkId, start: number, end: number) => {
   const chars = charsOf(session, chunk);
   return { chunk, start: chars[start]!.ref, end: chars[end]!.ref, text: chars.slice(start, end + 1).map(({ text }) => text).join("") };
+};
+
+const memoryStorage = () => {
+  const kept = new Map<string, string>();
+  return {
+    kept,
+    get length() {
+      return kept.size;
+    },
+    key: (index: number) => [...kept.keys()][index] ?? null,
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => void kept.set(key, value),
+    removeItem: (key: string) => void kept.delete(key),
+  };
 };
 
 /** A text block of its own for the test, empty and read by both clients. */
@@ -329,5 +344,78 @@ describe("undoing and redoing", () => {
       await settle();
     }
     expect(a.rejections()).toEqual([]);
+  });
+
+  it("goes on after the page is loaded again with what was sent, once its streams are read", async () => {
+    const { connect, memo, chunk, document, a, workspace } = await setup();
+    const storage = memoryStorage();
+    const stored = createUndoStorage(() => storage, "A");
+    const undo = createUndoStacks(a, stored).of(memo);
+    edit(a, chunk, "a secret", undo);
+    const topic = Annotate.toNewTopic(spanOf(a, chunk, 2, 7), workspace);
+    undo.submitFlow(topic);
+    const section = Annotate.newSection(document, null);
+    undo.submitFlow(section.steps);
+    await settle();
+    undo.submitFlow(Nesting.remove(a, { document, block: section.embed, section: undefined }));
+    await settle();
+    back(undo);
+    await settle();
+    a.setOnline(false);
+    edit(a, chunk, "a secret!", undo);
+    a.disconnect();
+    expect([...storage.kept.values()].join()).not.toMatch(/secret/);
+
+    const again = connect("A");
+    const loaded = createUndoStacks(again, stored).of(memo);
+    const readNext = async () => {
+      // What is needed of the details of a topic is known only once their document is read.
+      for (const direction of ["back", "forward", "back"] as const) {
+        for (const target of loaded.plan(direction, 1).needs) again.retain(target);
+        await settle();
+      }
+    };
+    expect([back(loaded), forward(loaded)]).toEqual([0, 0]);
+    await readNext();
+    expect(forward(loaded)).toBe(1);
+    await settle();
+    for (const rest of [1, 1, 1, 1, 0]) {
+      await readNext();
+      expect(back(loaded)).toBe(rest);
+      await settle();
+    }
+    expect([textOf(again, chunk), isDeleted(again, topic[0]!.target)]).toEqual(["", true]);
+    for (const rest of [1, 1, 1, 1, 0]) {
+      await readNext();
+      expect(forward(loaded)).toBe(rest);
+      await settle();
+    }
+    expect([textOf(again, chunk), isDeleted(again, topic[0]!.target), again.rejections()]).toEqual(["a secret", false, []]);
+
+    clearUndoStorage(() => storage, "B");
+    expect(createUndoStorage(() => storage, "B").load(memo)).toBeUndefined();
+    expect(stored.load(memo)?.back).toHaveLength(4);
+    clearUndoStorage(() => storage, "A");
+    expect(storage.kept.size).toBe(0);
+  });
+
+  it("keeps no typed text, nor what would come after an operation that has one", async () => {
+    const { memo, workspace, chunk, a } = await setup();
+    const storage = memoryStorage();
+    const stored = createUndoStorage(() => storage, "A");
+    const undo = createUndoStacks(a, stored).of(memo);
+    const { referent, steps } = Annotate.referentWithDetails("topic", "T", { kind: "workspace", id: workspace });
+    a.submitFlow(steps);
+    edit(a, chunk, "abcd", undo);
+    undo.submitFlow(Annotate.toExisting(spanOf(a, chunk, 0, 1), referent, { add: "secret" }));
+    edit(a, chunk, "abcde", undo);
+    await settle();
+    expect(stored.load(memo)?.back).toHaveLength(3);
+    for (const count of [1, 0, 1]) {
+      back(undo);
+      await settle();
+      expect(stored.load(memo)?.forward).toHaveLength(count);
+    }
+    expect([...storage.kept.values()].join()).not.toMatch(/secret/);
   });
 });

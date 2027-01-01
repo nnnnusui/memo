@@ -20,7 +20,7 @@ import { NotebookView } from "@/web/ui/notebook/NotebookView";
 import { useReadFailureToast } from "@/web/ui/ReadFailure";
 import { SubscriptionProvider, useSubscriptions, useWatch } from "@/web/ui/subscription";
 import { ToastProvider } from "@/web/ui/toast/Toasts";
-import { UndoStacksProvider } from "@/web/ui/undo";
+import { clearUndoStorage, createUndoStorage, UndoStacksProvider } from "@/web/ui/undo";
 
 type Shown = { kind: "signedIn"; user: User } | { kind: "signedOut"; logins: Login[]; notice?: string | undefined };
 
@@ -68,7 +68,10 @@ export function Notebook() {
           {(user) => (
             <SignedIn account={account}
               user={user}
-              onSignOut={() => void account.signOut().then(() => refresh())}
+              onSignOut={() => void account.signOut().then(() => {
+                clearUndoStorage(() => sessionStorage, user.id);
+                return refresh();
+              })}
               onEnded={() => void refresh("サインインが終了しました。")}
             />
           )}
@@ -103,7 +106,7 @@ function SignedIn(props: SignedInProps) {
   };
   return (
     <SubscriptionProvider session={session}>
-      <UndoStacksProvider session={session}>
+      <UndoStacksProvider session={session} storage={createUndoStorage(() => sessionStorage, id)}>
         <OpenWorkspace {...props} storeSamples={storeSamples} />
       </UndoStacksProvider>
     </SubscriptionProvider>
