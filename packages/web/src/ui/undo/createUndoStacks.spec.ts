@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { WorkspaceAccess } from "@/core/authz/Access";
 import type { TextChunkState } from "@/core/domain/editing/TextChunk";
-import { AliasId, PieceId, type ReferentId, type TextChunkId } from "@/core/domain/id";
+import { AliasId, type DocumentId, PieceId, type ReferentId, type TextChunkId } from "@/core/domain/id";
 import type { Block, DocumentState } from "@/core/domain/model/Document";
 import type { LinkState } from "@/core/domain/model/Link";
 import type { ReferentState } from "@/core/domain/model/Referent";
@@ -10,7 +10,8 @@ import { startLocalServer } from "@/server/LocalServer";
 import { Actor } from "@/shared/core/es/Actor";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { Annotate, type Step } from "@/web/notes/Annotate";
-import { Nesting } from "@/web/notes/Nesting";
+import { Moving } from "@/web/notes/Moving";
+import { Nesting, type BlockAt } from "@/web/notes/Nesting";
 import type { Views } from "@/web/notes/Referents";
 import { Restoring } from "@/web/notes/Restoring";
 import { connectClient, type ClientSession } from "@/web/sync/ClientSession";
@@ -322,6 +323,48 @@ describe("undoing and redoing", () => {
     undo.apply("back", { through });
     expect(textOf(a, chunk)).toBe("a");
     expect(undo.plan("back", { through }).operations).toEqual([]);
+  });
+
+  it("takes a move between bodies back and does it again, each of which the server accepts", async () => {
+    const { server, document, chunk, block, a, undo } = await setup();
+    edit(a, chunk, "abcd");
+    const at: BlockAt = { document, block, section: undefined };
+    const wrap = Moving.steps(a, at, { document, section: undefined, after: null }, true);
+    const section = wrap.find(({ target, kind }) => target.kind === "document" && kind === "create")!.target.id as DocumentId;
+    a.retain({ kind: "document", id: section });
+    undo.submitFlow(wrap);
+    await settle();
+    const embed = (a.view({ kind: "document", id: document }) as DocumentState).blocks[0]!;
+    const inSection: BlockAt = { document: section, block, section: { document, block: embed.id, section: undefined } };
+    // Leaves the section without a block, so that it goes.
+    undo.submitFlow(Moving.steps(a, inSection, { document, section: undefined, after: null }));
+    await settle();
+    const places = () => ({
+      outer: (a.view({ kind: "document", id: document }) as DocumentState).blocks.filter(({ id }) => id === block || id === embed.id).map(({ id }) => id),
+      inner: (a.view({ kind: "document", id: section }) as DocumentState).blocks.map(({ id }) => id),
+      of: (a.view({ kind: "textChunk", id: chunk }) as TextChunkState).document,
+      deleted: server.log().filter(({ stream }) => stream === `referent:${(embed as { referent: string }).referent}`)
+        .filter(({ kind }) => kind === "deleted" || kind === "restored").at(-1)?.kind === "deleted",
+    });
+    const first = { outer: [block], inner: [], of: document, deleted: true };
+    const wrapped = { outer: [embed.id], inner: [block], of: section, deleted: false };
+    expect(places()).toEqual({ ...first });
+    for (const _ of [1, 2]) {
+      back(undo);
+      await settle();
+      expect(places()).toEqual(wrapped);
+      back(undo);
+      await settle();
+      expect(places()).toEqual(first);
+      forward(undo);
+      await settle();
+      expect(places()).toEqual(wrapped);
+      forward(undo);
+      await settle();
+      expect(places()).toEqual(first);
+    }
+    expect(a.rejections()).toEqual([]);
+    expect(textOf(a, chunk)).toBe("abcd");
   });
 
   it("takes back what was restored from the history", async () => {

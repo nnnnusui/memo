@@ -15,7 +15,7 @@ export type Prediction = { steps: readonly Step[]; reverting: readonly Step[] | 
 
 /**
  * Each step on what the ones before it leave. Sends nothing, so it may be asked for what is only offered. A stream that
- * the steps begin is taken back as a whole, by what takes its beginning back.
+ * the steps begin is taken back as a whole, by what takes its beginning back, but for what moved into it.
  * @example
  *   const { steps, reverting } = Prediction.of(session, [Annotate.unannotate(link)]); // reverting: restore of the link
  */
@@ -39,7 +39,8 @@ const of = (views: Views, asked: readonly Step[]): Prediction => {
       texts.set(piece.id, piece.text);
     }
     for (const { before, event } of predicted.events) {
-      if (begun.has(stream)) continue;
+      // A block that moved in goes back to where it was.
+      if (begun.has(stream) && event.kind !== "blockMovedIn") continue;
       if (before === undefined) begun.add(stream);
       const inverse = aggregate.revert?.[event.kind]?.({ state: before, event });
       reverting = inverse && reverting && [...inverse.map((each) => ({ target, ...each })), ...reverting];
