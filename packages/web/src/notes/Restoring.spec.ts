@@ -25,7 +25,7 @@ const present = (blocks: readonly Block[], others: readonly (readonly [Target, u
   states.set(`document:${document}`, { id: document, blocks });
   return { view: (target: Target) => states.get(streamOf(target)), pieceText: () => piece.text };
 };
-const textOf = (block: { chunk: TextChunkId }, placement: Placement) => [{ kind: "textChunk", id: block.chunk }, { placement }] as const;
+const textOf = (block: { chunk: TextChunkId }, placement: Placement) => [{ kind: "textChunk", id: block.chunk }, { document, placement }] as const;
 
 describe("restoring from the present", () => {
   it("restores a text while a part of it is removed, and not once its block is gone", () => {
@@ -57,6 +57,19 @@ describe("restoring from the present", () => {
       Restoring.block(present(blocks), { document, block: own, held: undefined, previous: [] }).map(({ kind }) => kind);
     expect(restoring([])).toEqual(["restoreBlock"]);
     expect(restoring([own])).toEqual([]);
+  });
+
+  it("offers nothing for what moved to another document", () => {
+    const own = textBlock();
+    const elsewhere = { document: DocumentId.generate(), placement: written };
+    expect(Restoring.block(present([], [[{ kind: "textChunk", id: own.chunk }, elsewhere]]), { document, block: own, held: written, previous: [] })).toEqual([]);
+    const embed = { id: BlockId.generate(), kind: "embed", referent: ReferentId.generate() } satisfies Block;
+    const restoring = (parent: DocumentId) => Restoring.block(
+      present([], [[{ kind: "referent", id: embed.referent }, { kind: "section", parent: { kind: "document", id: parent } }]]),
+      { document, block: embed, held: undefined, previous: [] },
+    );
+    expect(restoring(document)).toHaveLength(1);
+    expect(restoring(DocumentId.generate())).toEqual([]);
   });
 
   it("restores an annotation while it is deleted and its text shows", () => {

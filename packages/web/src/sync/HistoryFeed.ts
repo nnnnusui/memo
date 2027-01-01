@@ -1,7 +1,9 @@
 import type { DocumentId } from "@/core/domain/id";
+import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 import { Blocks, type DocumentState } from "@/core/domain/model/Document";
+import type { LinkState } from "@/core/domain/model/Link";
 import { History, type HistoryCursor, type HistoryEntry } from "@/core/domain/readModel/History";
-import { streamOf, type Target } from "@/shared/core/es/runtime/Command";
+import { streamOf, targetOf, type Target } from "@/shared/core/es/runtime/Command";
 import { syncLogger } from "@/web/logger";
 
 import type { Arrival, ClientSession } from "./ClientSession";
@@ -64,6 +66,16 @@ export const createHistoryFeed = (p: {
     }
   };
 
+  /** Of a text chunk that went to another document, or a link on one. */
+  const isAway = (stream: string): boolean => {
+    const target = targetOf(stream);
+    if (target.kind === "document") return false;
+    const source = target.kind === "link" ? (session.view(target) as LinkState | undefined)?.source : undefined;
+    const chunk = target.kind === "link" ? source?.kind === "text" && source.chunk : target.id;
+    const state = chunk ? session.view({ kind: "textChunk", id: chunk }) as TextChunkState | undefined : undefined;
+    return state !== undefined && state.document !== p.document;
+  };
+
   const read = async (what: "latest" | "older"): Promise<void> => {
     if (reading || closed) return;
     reading = what;
@@ -98,11 +110,15 @@ export const createHistoryFeed = (p: {
     if (status === "unreadable") return;
     const known = covered.get(stream) ?? 0;
     if (revision <= known) return;
+    if (isAway(stream)) {
+      covered.set(stream, revision);
+      return;
+    }
     let last = known;
     let extended: readonly HistoryEntry[] | undefined = failed === "latest" ? undefined : entries;
     for (const event of events) {
       if (event.revision <= known || !extended) continue;
-      extended = event.revision === last + 1 ? History.extend(extended, event) : undefined;
+      if (History.isOfBody(event)) extended = event.revision === last + 1 ? History.extend(extended, event) : undefined;
       last = event.revision;
     }
     if (!extended || last !== revision) {
