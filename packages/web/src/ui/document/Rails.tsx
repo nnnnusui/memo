@@ -1,4 +1,4 @@
-import { createContext, createEffect, createSignal, omit, Show, untrack, useContext, type ParentProps } from "solid-js";
+import { createContext, createEffect, createMemo, createSignal, omit, Show, untrack, useContext, type ParentProps } from "solid-js";
 
 import { cn } from "@/web/fn/cn";
 import { useFocusScope, useFocusTree } from "@/web/ui/focus";
@@ -60,8 +60,11 @@ export const Railed = (p: ParentProps<{ shown: boolean; change?: "added" | "remo
   };
   const around = useContext(RailStackContext);
   const depth = () => around?.depth() ?? 0;
-  const inside = createRailStack(() => depth() + (p.shown ? 1 : 0));
-  createEffect(() => around, (stack) => stack?.add(() => inside.count() + (p.shown ? 1 : 0)));
+  // Memos, as the count around may be asked for once more while the part goes, when its props can no longer be read.
+  const own = createMemo(() => (p.shown ? 1 : 0));
+  const inside = createRailStack(() => depth() + own());
+  const count = createMemo(() => inside.count() + own());
+  createEffect(() => around, (stack) => stack?.add(count));
   return (
     <RailStackContext value={inside}>
       <Show when={p.shown}><Rail depth={depth()} change={p.change} focus={focus()} /></Show>
