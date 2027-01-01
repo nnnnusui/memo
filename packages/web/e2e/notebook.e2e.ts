@@ -501,6 +501,45 @@ test("the arrow keys take a text just added out of its sections step by step and
   await expect(page.getByTestId("operation-rejected")).toHaveCount(0);
 });
 
+test("opening a memo, adding a text and holding Ctrl in it have Solid report no mistake", async ({ page }) => {
+  const reports: string[] = [];
+  page.on("console", (message) => {
+    if (/STRICT_READ_UNTRACKED|EFFECT_WRITES_OWN_SOURCE|EFFECT_RELAY_TEAR/.test(message.text())) reports.push(message.text());
+  });
+  const n = notebook(page);
+  await page.reload();
+  await expect(n.editor).toBeEditable(samplesStored);
+  await n.title.click();
+  await page.keyboard.press("Control+Enter");
+  await expect(n.memo.getByTestId("text-block")).toHaveCount(3);
+  await expect(n.memo.getByTestId("text-block").nth(1).getByTestId("editable-text")).toBeFocused();
+  await page.keyboard.type("あ");
+  await n.editor.click();
+  await page.keyboard.down("Control");
+  await expect(toolbarsOf(page, "ブロック").above.getByTestId("next-key-hint")).toBeVisible();
+  await page.keyboard.up("Control");
+  // A relay is reported only once it has repeated.
+  for (let count = 4; count <= 7; count++) {
+    await n.title.click();
+    await page.keyboard.press("Control+Enter");
+    await expect(n.memo.getByTestId("text-block")).toHaveCount(count);
+    await expect(n.memo.getByTestId("text-block").nth(1).getByTestId("editable-text")).toBeFocused();
+    await n.title.click();
+    await expect(guidesOf(page).filter({ hasText: "改行" })).toHaveCount(1);
+  }
+  expect(reports).toEqual([]);
+});
+
+test("a text switched to editing and back from the menu on a selection keeps the focus", async ({ page }) => {
+  const n = notebook(page);
+  for (const [name, editable] of [["メモ帳の編集を終える", "false"], ["メモ帳を編集", "plaintext-only"]] as const) {
+    await selectText(n.editor, "イベント");
+    await menuOf(page).getByRole("button", { name }).click();
+    await expect(n.editor).toHaveAttribute("contenteditable", editable);
+    await expect(n.editor).toBeFocused();
+  }
+});
+
 test("a text just added is sent once the focus leaves it or something is written, and only where it is then", async ({ page }) => {
   const n = notebook(page);
   const sections = n.memo.getByTestId("embed-block");

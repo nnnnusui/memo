@@ -56,10 +56,10 @@ export const BlockToolbars = (p: ParentProps<{
   const focused = () => focus.holds(scope);
   /** By Escape, until the focus leaves the block. */
   const [dismissed, setDismissed] = createSignal(false, { ownedWrite: true });
-  createEffect(focused, (now, before) => {
-    if (now) return;
+  createEffect(() => ({ held: focused(), onLeave: p.onLeave }), ({ held, onLeave }, before) => {
+    if (held) return;
     setDismissed(false);
-    if (before) p.onLeave?.();
+    if (before?.held) onLeave?.();
   });
   const keyGuide = useKeyGuide();
   const beside = usePopoversBeside();

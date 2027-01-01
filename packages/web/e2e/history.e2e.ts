@@ -183,6 +183,32 @@ test("a section in the present shows alone as it was while only its history is o
   await expect(section.getByTestId("editable-text")).toHaveCount(1);
 });
 
+for (const way of ["最新に戻る", "閉じる", "履歴"]) {
+  test(`the past of a section with a section in it goes back to the present by ${way}`, async ({ page }) => {
+    const halts: string[] = [];
+    page.on("console", (message) => {
+      if (message.text().includes("REACTIVITY_HALTED")) halts.push(message.text());
+    });
+    const memo = await newMemo(page);
+    await addAtEnd(page, memo, "セクション");
+    const sections = memo.getByTestId("embed-block");
+    await write(page, sections.getByTestId("editable-text"), "外");
+    await sections.getByTestId("editable-text").click();
+    await toolbarsOf(page, "ブロック").below.getByRole("button", { name: "直後にセクションを追加" }).click();
+    await expect(sections).toHaveCount(2);
+    await write(page, sections.last().getByTestId("editable-text"), "内");
+
+    await toggleHistoryOf(page, sections.first());
+    await historyOf(page).entries.first().getByRole("button").click();
+    await expect(memo.getByTestId("past-section")).toHaveCount(1);
+    if (way === "履歴") await toggleHistoryOf(page, sections.first());
+    else await page.getByRole("button", { name: way, exact: true }).click();
+    await expect(memo.getByTestId("past-section")).toHaveCount(0);
+    await expect(sections).toHaveCount(2);
+    expect(halts).toEqual([]);
+  });
+}
+
 test("a section in a past memo is masked until it is pressed, which adds its history to the list", async ({ page }) => {
   const memo = await newMemo(page);
   await addAtEnd(page, memo, "セクション");
