@@ -501,6 +501,32 @@ test("the arrow keys take a text just added out of its sections step by step and
   await expect(page.getByTestId("operation-rejected")).toHaveCount(0);
 });
 
+test("a section goes with its last block, and so does one around it that has nothing else", async ({ page }) => {
+  const n = notebook(page);
+  const sections = n.memo.getByTestId("embed-block");
+  await n.title.click();
+  await addAfterOf(page).getByRole("button", { name: "直後にセクションを追加" }).click();
+  await expect(sections.getByTestId("editable-text")).toBeFocused();
+  // A section does not start with a section.
+  await expect(toolbarsOf(page, "ブロック").above.getByRole("button", { name: "直前にセクションを追加" })).toHaveCount(0);
+  await page.keyboard.press("Backspace");
+  await expect(sections).toHaveCount(0);
+  await expect(n.title).toBeFocused();
+
+  await addAfterOf(page).getByRole("button", { name: "直後にセクションを追加" }).click();
+  await expect(sections.getByTestId("editable-text")).toBeFocused();
+  await addAfterOf(page).getByRole("button", { name: "直後にセクションを追加" }).click();
+  await expect(sections).toHaveCount(2);
+  await expect(sections.last().getByTestId("editable-text")).toBeFocused();
+  await sections.first().getByTestId("editable-text").first().click();
+  await page.keyboard.press("Backspace");
+  await expect(sections.first().getByTestId("text-block")).toHaveCount(1);
+  await sections.last().locator("> [data-testid=rail]").click();
+  await toolbarsOf(page, "セクション").above.getByRole("button", { name: "セクションを外す" }).click();
+  await expect(sections).toHaveCount(0);
+  await expect(n.memo.getByTestId("text-block")).toHaveCount(2);
+});
+
 test("the lower toolbar adds after a text or a section, at its lower end, and takes no room", async ({ page }) => {
   const n = notebook(page);
   const [ofText, ofSection] = [toolbarsOf(page, "ブロック"), toolbarsOf(page, "セクション")];

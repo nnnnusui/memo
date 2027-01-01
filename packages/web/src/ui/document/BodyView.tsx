@@ -202,7 +202,7 @@ function TextBlock(props: BlockProps & { block: Extract<Block, { kind: "text" }>
   const remove = () => {
     const active = document.activeElement;
     if (active) focusPreviousText(active);
-    props.operation.send([Annotate.removeBlock(props.document, props.block.id)]);
+    props.operation.send(Nesting.remove(props.session, atOf(props)));
   };
   const empty = () =>
     props.session.view({ kind: "textChunk", id: props.block.chunk }) !== undefined
@@ -334,7 +334,7 @@ const EmbedActions = (props: BlockProps & { history: boolean; onHistory: () => v
           value="takeOut"
           icon={takeOutIcon}
           label="セクションを外す"
-          onApply={() => props.operation.send([Annotate.removeBlock(props.document, props.block.id)])}
+          onApply={() => props.operation.send(Nesting.remove(props.session, atOf(props)))}
         />
         <AddButtons document={props.document} previous={props.previous} nested={props.section !== undefined} operation={props.operation} side="直前に" />
       </Show>

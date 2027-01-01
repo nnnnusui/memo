@@ -19,6 +19,12 @@ const placeOf = (views: Views, { document, block }: BlockAt) => {
   return { previous: blocks[index - 1], first: index === 0, last: index === blocks.length - 1 };
 };
 
+/** A section goes with its only block, and so do those around it that have nothing else. */
+const remove = (views: Views, at: BlockAt): Step[] => {
+  const { first, last } = placeOf(views, at);
+  return first && last && at.section ? remove(views, at.section) : [Annotate.removeBlock(at.document, at.block)];
+};
+
 /** Into the place right after its section. */
 const leave = (views: Views, at: BlockAt): NestingMove | undefined => {
   const { first, last } = placeOf(views, at);
@@ -52,4 +58,4 @@ const deeper = (views: Views, at: BlockAt): NestingMove | undefined => {
 };
 
 /** How an empty text goes one step in or out at the end of sections. `undefined` where it cannot. */
-export const Nesting = { deeper, shallower, leave };
+export const Nesting = { deeper, shallower, leave, remove };

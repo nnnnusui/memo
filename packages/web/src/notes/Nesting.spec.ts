@@ -92,4 +92,14 @@ describe("Nesting", () => {
   it("leaves its section at once", () => {
     expect(moved("leave", [["a", ["b", "_"]]])).toEqual([["a", ["b"], "_"]]);
   });
+
+  it("removes the sections that are left without a block, but not the last block's outermost body", () => {
+    const removed = (tree: Tree) => {
+      const { views, at, apply } = bodyOf(tree);
+      return apply(Nesting.remove(views, at("_")));
+    };
+    expect(removed(["a", ["b", "_"]])).toEqual(["a", ["b"]]);
+    expect(removed(["a", [["_"]]])).toEqual(["a"]);
+    expect(removed(["_"])).toEqual([]);
+  });
 });
