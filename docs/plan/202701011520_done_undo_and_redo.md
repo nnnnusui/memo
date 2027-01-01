@@ -138,5 +138,4 @@ Whether an undo is to be confirmed first is not decided, such as Ctrl+Z three ti
 
 ## Pending Checks
 
-- How a restored section looks until the server has restored its referent, which the client does not predict.
-- Whether passing over an operation that can no longer be taken back is clear enough without a notice. The plan tells which they are.
+None.

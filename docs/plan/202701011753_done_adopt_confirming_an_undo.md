@@ -46,4 +46,4 @@ Ctrl+Z or a button ─▶ an open plan ─▶ Enter: applied, Esc: dropped
 
 ## Pending Checks
 
-- The look: the color of what came in, and the places of the hints and of the buttons.
+None.
