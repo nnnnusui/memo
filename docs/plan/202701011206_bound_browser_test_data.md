@@ -18,16 +18,16 @@
 
 ## Steps
 
-1. [ ] Start the server of `@/worker` from the tests, and replace it every few tests.
+1. [x] Start the server of `@/worker` from the tests, and replace it every few tests.
 
 ## Test Cases
 
 | ID | Procedure | Expected | Result |
 | --- | --- | --- | --- |
-| T1 | Run `pnpm test:e2e` once, and read the use of `/dev/shm` every second | Every test passes, and the use stays below 1.5 GB | |
-| T2 | After T1, look for processes on the ports 3200–3205 and 3300–3305, and for `memo-e2e-*` in `/dev/shm` | None is left | |
-| T3 | Run `pnpm test:e2e` with a test that fails | The next test of that Playwright worker passes on a new server, and nothing is left as in T2 | |
-| T4 | Start and stop the worker of the measurements (`packages/web/perf/worker.ts`) | It answers, and its data is removed | |
+| T1 | Run `pnpm test:e2e` once, and read the use of `/dev/shm` every second | Every test passes, and the use stays below 1.5 GB | Pass: 107 passed in 1.7 minutes, and the use stayed below 1.2 GB (step 1) |
+| T2 | After T1, look for processes on the ports 3200–3205 and 3300–3305, and for `memo-e2e-*` in `/dev/shm` | None is left | Pass: none (step 1) |
+| T3 | Run `pnpm test:e2e` with a test that fails | The next test of that Playwright worker passes on a new server, and nothing is left as in T2 | Pass (step 1) |
+| T4 | Start and stop the worker of the measurements (`packages/web/perf/worker.ts`) | It answers, and its data is removed | Pass: the measurements of `serverText` ran, and nothing was left in `/dev/shm` (step 1) |
 
 ## Pending Checks
 

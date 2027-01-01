@@ -3,7 +3,7 @@ import type { Step } from "@/web/notes/Annotate";
 import type { Network, Socket } from "@/web/sync/Network";
 import { createWorkerServer, type WorkerServer } from "@/web/sync/WorkerServer";
 
-import { answers, makeDataFolder, removeData, run, stopServer } from "../e2e/startServers";
+import { makeDataFolder, removeData, serveWorker } from "../e2e/startServers";
 
 import { owner } from "./memoryWorker";
 import { percentile } from "./report";
@@ -29,15 +29,14 @@ export type RunningWorker = {
 /** The built worker, on an empty store of its own. */
 export const startWorker = async (port: number): Promise<RunningWorker> => {
   const data = await makeDataFolder();
-  const child = run("@/worker", "serve:e2e", { WORKER_PORT: String(port), TMPDIR: data });
-  const stop = async () => {
-    await stopServer(child);
+  const stopWorker = await serveWorker(port, data).catch(async (error: unknown) => {
     await removeData(data);
-  };
-  await answers(child, port).catch(async (error: unknown) => {
-    await stop();
     throw error;
   });
+  const stop = async () => {
+    await stopWorker();
+    await removeData(data);
+  };
   const network = networkOf(port);
   const server = createWorkerServer(network);
 
