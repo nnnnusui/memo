@@ -5,10 +5,13 @@ import { startLocalServer } from "@/server/LocalServer";
 import { Actor } from "@/shared/core/es/Actor";
 import type { Target } from "@/shared/core/es/runtime/Command";
 import { Annotate } from "@/web/notes/Annotate";
+import { settle, useVirtualTime } from "@/web/virtualTime";
 
 import { connectClient, type ClientSession } from "./ClientSession";
 import { createHistoryFeed, historyPageSize, type HistoryFeed } from "./HistoryFeed";
 import { seedNote } from "./seed";
+
+useVirtualTime();
 
 const annotate = (session: ClientSession, chunk: TextChunkId, piece: PieceId, referent: ReferentId): Target => {
   const place = { piece, offset: 0 };
@@ -16,8 +19,6 @@ const annotate = (session: ClientSession, chunk: TextChunkId, piece: PieceId, re
   session.submitFlow([step]);
   return step.target;
 };
-
-const settle = (ms = 20) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 const write = (session: ClientSession, chunk: TextChunkId) =>
   session.submit({ kind: "textChunk", id: chunk }, "writeText", { piece: { id: PieceId.generate(), text: "ES" }, after: null });

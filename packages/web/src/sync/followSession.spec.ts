@@ -4,11 +4,12 @@ import { describe, expect, it } from "vitest";
 import { startLocalServer } from "@/server/LocalServer";
 import type { ReferentState } from "@/core/domain/model/Referent";
 import { Actor } from "@/shared/core/es/Actor";
+import { settle, useVirtualTime } from "@/web/virtualTime";
 
 import { connectClient } from "./ClientSession";
 import { followSession } from "./followSession";
 
-const settle = (ms = 20) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+useVirtualTime();
 
 const setup = () => {
   const session = followSession(connectClient(startLocalServer(), Actor.user("A"), { grace: 0 }));

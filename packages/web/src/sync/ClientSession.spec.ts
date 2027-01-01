@@ -5,6 +5,7 @@ import { Actor } from "@/shared/core/es/Actor";
 import { PieceId, type TextChunkId } from "@/core/domain/id";
 import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 import { VisibleText } from "@/web/text/VisibleText";
+import { settle, useVirtualTime } from "@/web/virtualTime";
 
 import { memoryGuestToken } from "./GuestToken";
 import { startLocalServer } from "@/server/LocalServer";
@@ -14,8 +15,7 @@ import type { Socket } from "./Network";
 import { signInAsGuest } from "./Server";
 import { createWorkerServer } from "./WorkerServer";
 
-/** Resolves once timers of `ms` and the promises they start have run. */
-const settle = (ms = 20) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+useVirtualTime();
 
 const charsOf = (session: ClientSession, chunk: TextChunkId) => {
   const state = session.view({ kind: "textChunk", id: chunk }) as TextChunkState | undefined;
