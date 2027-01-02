@@ -93,12 +93,12 @@ export function TextChunkView(props: {
   };
 
   const flows = useFlows(props.session);
-  const edit = (base: readonly VisibleChar[], next: string) => {
+  const edit = (base: readonly VisibleChar[], next: string, caret: number | undefined) => {
     const ends = links().flatMap(({ source }) => (source.kind === "text" ? [source.end] : []));
     const placement = Referents.placementOf(props.session, props.chunk);
-    const commands = VisibleText.diff(base, next, PieceId.generate, { placement, ends });
+    const commands = VisibleText.diff(base, next, PieceId.generate, { caret, spans: { placement, ends } });
     if (commands.length > 0) flows.submitFlow(commands.map((command) => ({ target: { kind: "textChunk", id: props.chunk }, ...command })));
-    return VisibleText.edited(base, next, commands);
+    return VisibleText.edited(base, next, commands, { caret });
   };
 
   const select = (from: VisibleChar, to: VisibleChar) => {

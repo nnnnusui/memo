@@ -80,18 +80,28 @@ export type EditCommand
   = | { kind: "removeRange"; payload: { spans: Span[] } }
     | { kind: "writeText"; payload: { piece: Piece; after: CharRef | null } };
 
-/** The lengths of the longest common prefix, and of the longest common suffix of the rest. */
-const commonEnds = (base: readonly VisibleChar[], next: readonly string[]): { prefix: number; suffix: number } => {
+/**
+ * The lengths of the longest common prefix, and of the longest common suffix of the rest. Where the change could as well
+ * be further to the left, such as of a "K" typed before "Kyoto", it is the one that ends at `caret`, or closest to it.
+ */
+const commonEnds = (base: readonly VisibleChar[], next: readonly string[], caret = next.length): { prefix: number; suffix: number } => {
   const maxCommon = Math.min(base.length, next.length);
   let prefix = 0;
   while (prefix < maxCommon && base[prefix]?.text === next[prefix]) prefix++;
   let suffix = 0;
   while (suffix < maxCommon - prefix && base[base.length - 1 - suffix]?.text === next[next.length - 1 - suffix]) suffix++;
+  while (prefix > 0 && next.length - suffix > caret && base[base.length - 1 - suffix]?.text === next[next.length - 1 - suffix]) {
+    prefix--;
+    suffix++;
+  }
   return { prefix, suffix };
 };
 
 /** `ends` are the last characters of spans that text typed after them is not to be in, visible or not. */
 export type SpanEnds = { placement: Placement; ends: readonly CharRef[] };
+
+/** `caret` is where it was in the new text right after the edit. */
+export type EditPlace = { caret?: number | undefined; spans?: SpanEnds | undefined };
 
 /**
  * The changed middle, between the longest common prefix and suffix, is removed and the new middle is written in its
@@ -101,9 +111,9 @@ export type SpanEnds = { placement: Placement; ends: readonly CharRef[] };
  *   // base "Hello world", next "Hello, world": one writeText of "," after the "o" of "Hello"
  *   VisibleText.diff(base, "Hello, world", PieceId.generate);
  */
-const diff = (base: readonly VisibleChar[], next: string, newPieceId: () => PieceId, spans?: SpanEnds): EditCommand[] => {
+const diff = (base: readonly VisibleChar[], next: string, newPieceId: () => PieceId, { caret, spans }: EditPlace = {}): EditCommand[] => {
   const nextChars = Array.from(next);
-  const { prefix, suffix } = commonEnds(base, nextChars);
+  const { prefix, suffix } = commonEnds(base, nextChars, caret);
   const removed = Piece.spansOf(base.slice(prefix, base.length - suffix).map(({ ref }) => ref));
   const inserted = nextChars.slice(prefix, nextChars.length - suffix).join("");
   const before = base[prefix - 1]?.ref ?? null;
@@ -115,9 +125,9 @@ const diff = (base: readonly VisibleChar[], next: string, newPieceId: () => Piec
   ];
 };
 
-/** The characters of `next` after `commands`, which `diff` made of it and `base`, before anything else changes them. */
-const edited = (base: readonly VisibleChar[], next: string, commands: readonly EditCommand[]): VisibleChar[] => {
-  const { prefix, suffix } = commonEnds(base, Array.from(next));
+/** The characters of `next` after `commands`, which `diff` made of it, `base` and the same place, before anything else changes them. */
+const edited = (base: readonly VisibleChar[], next: string, commands: readonly EditCommand[], { caret }: EditPlace = {}): VisibleChar[] => {
+  const { prefix, suffix } = commonEnds(base, Array.from(next), caret);
   const written = commands.flatMap((command) => {
     if (command.kind === "removeRange") return [];
     const { piece } = command.payload;

@@ -283,6 +283,41 @@ test("an annotation shows on what is left of its text, takes in nothing typed at
   await expect(mark).toHaveText("Kyoto");
 });
 
+test("what is typed beside an annotation shows out of it before the draft is committed too, also by an input method", async ({ page }) => {
+  const { first, panel } = partsOf(page);
+  const client = await page.context().newCDPSession(page);
+  await type(page, "Kyoto");
+  await annotate(page, first, "Kyoto");
+  await panel.getByRole("button", { name: "「Kyoto」を登録" }).click();
+  const mark = first.locator("span[aria-expanded]");
+  await expect(mark).toHaveText("Kyoto");
+
+  /** `steps` are seen right after each, and the last one also once the draft is committed. */
+  const draft = async (at: readonly [number, number?], steps: readonly (readonly [() => Promise<unknown>, string, string])[]) => {
+    await select(first, ...at);
+    for (const [step, text, marked] of steps) {
+      await step();
+      expect([await textOf(first), await mark.textContent()]).toEqual([text, marked]);
+    }
+    await page.waitForTimeout(900);
+    const [, text, marked] = steps.at(-1)!;
+    await expectText(first, new RegExp(`^${text}$`));
+    await expect(mark).toHaveText(marked);
+  };
+  const press = (key: string) => () => page.keyboard.press(key);
+  const compose = (text: string) => () =>
+    client.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length });
+  const confirm = (text: string) => () => client.send("Input.insertText", { text });
+
+  await draft([5], [[press("X"), "KyotoX", "Kyoto"], [press("Y"), "KyotoXY", "Kyoto"], [press("Backspace"), "KyotoX", "Kyoto"]]);
+  // The same as the first letter, which tells its place by the caret alone.
+  await draft([0], [[press("K"), "KKyotoX", "Kyoto"]]);
+  await draft([6], [[compose("に"), "KKyotoにX", "Kyoto"], [confirm("日"), "KKyoto日X", "Kyoto"]]);
+  await draft([1], [[compose("に"), "KにKyoto日X", "Kyoto"], [confirm("本"), "K本Kyoto日X", "Kyoto"]]);
+  await draft([6, 7], [[press("O"), "K本KyotO日X", "Kyot"]]);
+  await draft([4], [[press("-"), "K本Ky-otO日X", "Ky-ot"]]);
+});
+
 test("a plan lets nothing be typed, and gives way to an entry of the history", async ({ page }) => {
   const { first, memo } = partsOf(page);
   await type(page, "one");

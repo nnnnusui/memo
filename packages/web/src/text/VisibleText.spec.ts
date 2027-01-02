@@ -90,7 +90,7 @@ describe("VisibleText.diff", () => {
       const charsNow = () => VisibleText.of(placement, (id) => pieces.get(id));
       for (const next of edits) {
         const base = charsNow();
-        const commands = VisibleText.diff(base, next, PieceId.generate, { placement, ends: ends.map(at) });
+        const commands = VisibleText.diff(base, next, PieceId.generate, { spans: { placement, ends: ends.map(at) } });
         for (const command of commands) {
           if (command.kind === "removeRange") {
             placement = Placement.remove(placement, command.payload.spans);
@@ -134,6 +134,21 @@ describe("VisibleText.diff", () => {
       expect(spansAfter("p [Kyoto] q", "p Osaka q")).toEqual([undefined]);
       expect(spansAfter("[Kyoto]", "", "Osaka")).toEqual([undefined]);
     });
+  });
+
+  it("takes a character typed beside one like it to be where the caret is, as far as the text allows", () => {
+    const { chars } = setup("go Kyoto");
+    const typed = (next: string, caret: number) => {
+      const commands = VisibleText.diff(chars, next, PieceId.generate, { caret });
+      const edited = VisibleText.edited(chars, next, commands, { caret });
+      expect(edited.map((char) => char.text).join("")).toBe(next);
+      return edited.findIndex(({ ref }) => ref.piece !== chars[0]!.ref.piece);
+    };
+    expect(typed("go KKyoto", 4)).toBe(3);
+    expect(typed("go KKyoto", 5)).toBe(4);
+    expect(typed("go Kyotoo", 9)).toBe(8);
+    expect(typed("Xgo Kyoto", 9)).toBe(0);
+    expect(typed("go KyXoto", 0)).toBe(5);
   });
 
   it("finds a character by its reference", () => {

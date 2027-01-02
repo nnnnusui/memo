@@ -70,6 +70,8 @@ all removed                    no annotation, and its mention says so
 | T11 | After typing at an edge, go on typing | The caret stays where it was | Passed, in `undo.e2e.ts` |
 | T12 | The large notebook of the measurements | No slower than before, beyond the noise | Passed: three runs each, one after the other, opened it in 219 to 225 ms, and in 229 to 256 ms on `main`. Typing with 1000 annotations took 430 ms, and 441 ms before |
 | T13 | `pnpm lint`, `pnpm test`, `pnpm test:storybook`, `pnpm test:e2e` | All pass | Passed |
+| T14 | Type at either edge, and look before the draft is committed, also with an input method | What is typed shows out of the annotation from the start | Failed at first, as the browser put it into the element of the annotation; passed since, in `undo.e2e.ts` |
+| T15 | Type the first letter of an annotation once more, right before it | It is not in the annotation | Failed at first, as the change was taken to be one letter to the right; passed since, in `undo.e2e.ts` |
 
 ## Out of Scope
 
