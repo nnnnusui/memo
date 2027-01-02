@@ -50,6 +50,31 @@ const indexIn = (chars: readonly VisibleChar[]): ((ref: CharRef) => number) => {
   };
 };
 
+/** The indices of the first and the last character. */
+export type Range = { start: number; end: number };
+
+/**
+ * Where what is left of a span shows in `chars`, those of `placement`. `undefined` when nothing of it does.
+ * @example
+ *   const rangeOf = VisibleText.rangeIn(placement, chars);
+ *   links.map(({ source }) => rangeOf(source));
+ */
+const rangeIn = (placement: Placement, chars: readonly VisibleChar[]): ((ends: { start: CharRef; end: CharRef }) => Range | undefined) => {
+  const at = indexIn(chars);
+  const pieces = new Set(placement.map(({ span }) => span.piece));
+  const between = (ends: { start: CharRef; end: CharRef }): Range | undefined => {
+    const range = { start: at(ends.start), end: at(ends.end) };
+    return range.start === -1 || range.end < range.start ? undefined : range;
+  };
+  return (ends) => {
+    if (!pieces.has(ends.start.piece) || !pieces.has(ends.end.piece)) return undefined;
+    const whole = between(ends);
+    if (whole) return whole;
+    const left = Placement.visibleEndsIn(placement, ends.start, ends.end);
+    return left && between(left);
+  };
+};
+
 /** In the order they are to be sent. */
 export type EditCommand
   = | { kind: "removeRange"; payload: { spans: Span[] } }
@@ -97,4 +122,4 @@ const edited = (base: readonly VisibleChar[], commands: readonly EditCommand[]):
     return [...chars.slice(0, at), ...written, ...chars.slice(at)];
   }, [...base]);
 
-export const VisibleText = { of, indexOf, indexIn, diff, edited };
+export const VisibleText = { of, indexOf, indexIn, rangeIn, diff, edited };

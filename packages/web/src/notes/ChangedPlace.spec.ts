@@ -40,6 +40,8 @@ describe("ChangedPlace", () => {
     const annotating = Annotate.toNewTopic({ chunk, start: at(0), end: at(1), text: "bc" }, workspace);
     const { views, reverting } = placeOf(present, annotating);
     expect(placeOf(views, reverting!).place).toEqual({ kind: "text", chunk, offset: 2 });
+    const cut = placeOf(present, [{ target, kind: "removeRange", payload: { spans: [{ piece: piece.id, start: 1, end: 2 }] } }]);
+    expect(placeOf(cut.views, annotating.slice(-1)).place).toEqual({ kind: "text", chunk, offset: 1 });
     const marking = Annotate.markAsRelation(annotating[0]!.target.id as never);
     expect(placeOf(views, [marking]).place).toBeUndefined();
   });

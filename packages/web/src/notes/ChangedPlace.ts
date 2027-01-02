@@ -1,4 +1,3 @@
-import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 import type { BlockId, DocumentId, TextChunkId } from "@/core/domain/id";
 import type { Block, DocumentState } from "@/core/domain/model/Document";
 import type { LinkState } from "@/core/domain/model/Link";
@@ -6,19 +5,14 @@ import { StyleRef } from "@/core/domain/model/Vocabulary";
 import { VisibleText } from "@/web/text/VisibleText";
 
 import type { Step } from "./Annotate";
-import type { Views } from "./Referents";
+import { Referents, type Views } from "./Referents";
 
 /** `offset` is in code points, and that after the last character when it is `undefined`. */
 export type ChangedPlace = { kind: "text"; chunk: TextChunkId; offset: number | undefined } | { kind: "block"; block: BlockId };
 
-const charsOf = (views: Views, chunk: TextChunkId) => {
-  const state = views.view({ kind: "textChunk", id: chunk }) as TextChunkState | undefined;
-  return state ? VisibleText.of(state.placement, views.pieceText) : [];
-};
-
 /** After what came, or else where what went was. */
 const inText = (before: Views, after: Views, chunk: TextChunkId): ChangedPlace | undefined => {
-  const [old, now] = [charsOf(before, chunk), charsOf(after, chunk)];
+  const [old, now] = [Referents.chars(before, chunk), Referents.chars(after, chunk)];
   const [indexBefore, indexNow] = [VisibleText.indexIn(old), VisibleText.indexIn(now)];
   const came = now.filter(({ ref }) => indexBefore(ref) === -1).at(-1);
   if (came) return { kind: "text", chunk, offset: indexNow(came.ref) + 1 };
@@ -45,8 +39,9 @@ const inDocument = (before: Views, after: Views, document: DocumentId): ChangedP
 const ofLink = (after: Views, id: string): ChangedPlace | undefined => {
   const source = (after.view({ kind: "link", id }) as LinkState | undefined)?.source;
   if (source?.kind !== "text") return undefined;
-  const at = VisibleText.indexOf(charsOf(after, source.chunk), source.end);
-  return at === -1 ? undefined : { kind: "text", chunk: source.chunk, offset: at + 1 };
+  const { chunk } = source;
+  const range = VisibleText.rangeIn(Referents.placementOf(after, chunk), Referents.chars(after, chunk))(source);
+  return range && { kind: "text", chunk, offset: range.end + 1 };
 };
 
 /** Where `steps` changed what a body shows, a block rather than a text in it. `undefined` when they did not. */

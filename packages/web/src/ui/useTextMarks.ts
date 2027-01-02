@@ -26,7 +26,7 @@ const linkViews = (session: ClientSession): Views => ({
   pieceText: session.pieceText,
 });
 
-/** The annotations of `chunk`, over whichever of `chars` they refer to. */
+/** The annotations of `chunk`, over what is left of their text in `chars`. */
 export const useTextMarks = (
   session: ClientSession, chunk: () => TextChunkId, chars: () => readonly VisibleChar[],
 ): Accessor<readonly TextMark[]> => {
@@ -35,7 +35,7 @@ export const useTextMarks = (
   useAggregates(() => (linkIds() ?? []).map((id): Target => ({ kind: "link", id })));
   const links = createMemo(() => Referents.linksOf(linkViews(session), linkIds() ?? []));
   const marks = createMemo(() => {
-    return Referents.marks(links(), chars(), (link) => markStatusOf(session, link));
+    return Referents.marks(links(), Referents.placementOf(session, chunk()), chars(), (link) => markStatusOf(session, link));
   });
   // The referents of the marks are read as the marks show, so that a tooltip opens with its label.
   useAggregates(() => marks().map((mark) => (mark.referent ? { kind: "referent", id: mark.referent } : undefined)));

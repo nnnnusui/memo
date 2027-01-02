@@ -1,3 +1,4 @@
+import { Placement } from "@/core/domain/editing/Placement";
 import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 import type { BlockId, DocumentId, PieceId, TextChunkId } from "@/core/domain/id";
 import type { Block, DocumentState } from "@/core/domain/model/Document";
@@ -57,7 +58,7 @@ const rowOf = (each: BlockChange, previous: readonly BlockId[], bodies: Bodies):
     previous,
     text,
     chars,
-    marks: AnnotationDiff.marksOf({ before: before?.links, after: after.links, chars, since: since?.links }),
+    marks: AnnotationDiff.marksOf({ before: before?.links, after: after.links, placement: now?.placement ?? Placement.empty, chars, since: since?.links }),
     diff: before && text && TextDiff.of({ before: old?.placement, after: now?.placement, since: since && (earlier?.placement ?? []), pieceText }),
     restyled: old !== undefined && now !== undefined && !sameLineStyles(old, now),
   };
@@ -125,7 +126,7 @@ const comparedRowOf = (block: Block, previous: readonly BlockId[], past: PastBod
   const current = now && present.textOf(block.chunk);
   const pieceText = (piece: PieceId) => past.pieces[piece] ?? present.pieceText(piece);
   const chars = text ? VisibleText.of(text.placement, pieceText) : [];
-  const marks = AnnotationDiff.marksOf({ before: undefined, after: past.links, chars });
+  const marks = AnnotationDiff.marksOf({ before: undefined, after: past.links, placement: text?.placement ?? Placement.empty, chars });
   // Known to be gone, or known as it is.
   const comparable = marked && text && (!now || current);
   return {

@@ -72,7 +72,7 @@ describe("a text", () => {
       report.add("fold every event", size, { ms: time(() => events.reduce<unknown>((s, event) => aggregates.textChunk!.apply(s, event), undefined)) });
       report.add("predict one command", size, { ms: time(() => Replica.view(aggregates.textChunk!, Replica.submit(replica, write))) });
       report.add("characters shown", size, { ms: time(() => Referents.chars(views, chunk)) });
-      report.add("marks of the annotations", size, { ms: time(() => Referents.marks(states, chars)) });
+      report.add("marks of the annotations", size, { ms: time(() => Referents.marks(states, placement, chars)) });
       report.add("status of the edits", size, {
         ms: time(() => EditStatus.of({ layers, chars, pieceText: views.pieceText, rejectionOf: () => undefined })),
       });
