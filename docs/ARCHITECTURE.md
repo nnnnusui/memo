@@ -191,6 +191,8 @@ classDiagram
 - **A text chunk is a unit of synchronization,** not of the document's structure. The server orders its commands, so no CRDT merge is needed.
 - **A mention and a relation are two links,** also when they are stated in one step: the relations of a pair stay in one place, however many spans mention one from the other. An inverse is derived and never stored, so a relation and its inverse cannot disagree.
 - **A referent without a label is named by its body.** The name is written to the referent by the system, so lists show it without reading bodies.
+- **An annotation shows on what is left between its ends,** which the link keeps when they are removed, so that taking the removal back, by an undo or from a diff, brings the whole of it back with nothing to repair.
+- **Text typed at an edge of an annotation is not in it,** also where the edge itself was removed, so that an annotation does not grow over what is written on after it. The client places the text among the removed characters, as the text chunk does not know its annotations.
 - **What a link points at may be missing.** It is not checked, and shows as plain text.
 
 ### Rules Across Aggregates

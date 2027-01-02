@@ -137,8 +137,17 @@ describe("Referents over a client session", () => {
 
     const onChunk = await ask({ kind: "linksOfChunk", chunk });
     await retain(...onChunk.map((id) => ({ kind: "link", id })));
-    const marks = Referents.marks(Referents.linksOf(session, onChunk), Referents.chars(session, chunk));
+    const marks = Referents.marks(Referents.linksOf(session, onChunk), Referents.placementOf(session, chunk), Referents.chars(session, chunk));
     expect(marks).toMatchObject([{ start: 0, end: 1, referent: comment }]);
+
+    const remove = async (offset: number) => {
+      const spans = [{ piece: span.start.piece, start: offset, end: offset + 1 }];
+      await run([{ target: { kind: "textChunk", id: chunk }, kind: "removeRange", payload: { spans } }]);
+    };
+    await remove(0);
+    expect(Referents.mentionText(session, mention, [chunk])).toBe("S");
+    await remove(1);
+    expect(Referents.mentionText(session, mention, [chunk])).toBeUndefined();
   });
 
   it("names a referent by its label, else by its derived name, else by what its kind is called", () => {

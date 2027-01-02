@@ -91,6 +91,35 @@ describe("Placement", () => {
     });
   });
 
+  it("finds the visible ends of a range whose own ends are removed, and none where nothing is left", () => {
+    const ends = (placement: Placement, from: number, to: number) => {
+      const found = Placement.visibleEndsIn(placement, at(hello, from), at(hello, to));
+      return found && [found.start.offset, found.end.offset];
+    };
+    const without = (...offsets: number[]) =>
+      Placement.remove(base, offsets.map((start) => ({ piece: hello.id, start, end: start + 1 })));
+    expect(ends(base, 0, 4)).toEqual([0, 4]);
+    expect(ends(without(0), 0, 4)).toEqual([1, 4]);
+    expect(ends(without(4), 0, 4)).toEqual([0, 3]);
+    expect(ends(without(0, 2, 4), 0, 4)).toEqual([1, 3]);
+    expect(ends(without(1, 2), 1, 2)).toBeUndefined();
+    expect(ends(base, 4, 0)).toBeUndefined();
+    expect(ends(base, 0, 99)).toBeUndefined();
+    const moved = Placement.setState(base, [{ piece: hello.id, start: 4, end: 5 }], { kind: "movedOut", to: TextChunkId.generate() });
+    expect(ends(moved, 0, 4)).toBeUndefined();
+    expect(ends(moved, 0, 5)).toEqual([0, 5]);
+  });
+
+  it("finds the last of some characters among those removed at a place", () => {
+    const removed = Placement.remove(base, [{ piece: hello.id, start: 2, end: 5 }]);
+    const last = (after: CharRef | null, ...offsets: number[]) =>
+      Placement.lastRemovedAfter(removed, after, offsets.map((offset) => at(hello, offset)))?.offset;
+    expect(last(at(hello, 1), 4, 2, 8)).toBe(4);
+    expect(last(at(hello, 1), 8)).toBeUndefined();
+    expect(last(at(hello, 0), 4)).toBeUndefined();
+    expect(Placement.lastRemovedAfter(Placement.remove(base, [Piece.span(hello)]), null, [at(hello, 0)])).toEqual(at(hello, 0));
+  });
+
   it("forwards a reference to a moved-out character", () => {
     const target = TextChunkId.generate();
     const movedOut = Placement.setState(base, [{ piece: hello.id, start: 6, end: 11 }], { kind: "movedOut", to: target });

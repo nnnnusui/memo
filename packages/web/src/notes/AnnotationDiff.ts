@@ -1,3 +1,4 @@
+import type { Placement } from "@/core/domain/editing/Placement";
 import type { LinkState } from "@/core/domain/model/Link";
 import type { VisibleChar } from "@/web/text/VisibleText";
 
@@ -7,12 +8,13 @@ const sameEnds = (a: LinkState, b: LinkState): boolean =>
   JSON.stringify([a.source, a.target]) === JSON.stringify([b.source, b.target]);
 
 /**
- * The marks of `after` and of what is gone since `before`, over whichever of `chars`, the text of after, both ends of
- * each show in. Without `before`, no change is told. What changed from `since` to `before` is told as interim.
+ * The marks of `after` and of what is gone since `before`, over what is left of the text of each in `chars`, those of
+ * `placement`, the text of after. Without `before`, no change is told. What changed from `since` to `before` is told as interim.
  */
 const marksOf = (p: {
   before: readonly LinkState[] | undefined;
   after: readonly LinkState[];
+  placement: Placement;
   chars: readonly VisibleChar[];
   since?: readonly LinkState[] | undefined;
 }): TextMark[] => {
@@ -31,8 +33,7 @@ const marksOf = (p: {
     return known ? "changed" : "added";
   };
   const gone = [...old.values()].filter(({ id }) => !now.has(id));
-  return Referents.marks([...p.after, ...gone], p.chars)
-    .filter(({ start, end }) => start >= 0 && end >= start)
+  return Referents.marks([...p.after, ...gone], p.placement, p.chars)
     .map((mark) => ({ ...mark, change: changeOf(mark.link), ...(isInterim(mark.link) ? { interim: true } : {}) }));
 };
 

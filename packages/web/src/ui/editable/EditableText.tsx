@@ -22,6 +22,7 @@ import { StyleSelectionToolbarButton } from "@/web/ui/style/StyleSelectionToolba
 import { undoGuide, useUndo } from "@/web/ui/undo/UndoContext";
 
 import { DomText, type TextSelectionOffsets } from "./domText";
+import { MarkEdge } from "./markEdge";
 import { tipAtCaret, tipsIn, tipToward } from "./tipsIn";
 import { noLineStyles, noStatus, TextRuns, type Shown, type ShownStatus } from "./TextRuns";
 
@@ -55,7 +56,8 @@ const carry = (
  * - What only a status shows, and the mark of a line, are not part of the text.
  * - `tip` is built once per span and given the marks as they change, so that a tooltip keeps its state while the text
  *   around it updates.
- * - `onEdit` gets the characters that the draft started from and the new text, and returns those of the new text.
+ * - `onEdit` gets the characters that the draft started from, the new text and where the caret was after the last
+ *   input, and returns the characters of the new text.
  * - The browser's own undo is off, as it would replay edits on rebuilt nodes. That of the body around takes its place.
  * - While it is only read it is a stop of Tab, and the arrow keys choose among its tooltips in place of a caret.
  * - The toolbar shows whenever the user of the nearest `EditMode` may write, also while the text is read-only.
@@ -70,7 +72,7 @@ export function EditableText(props: {
   lineStyles?: Readonly<Record<string, LineStyle>> | undefined;
   levelOf?: Shown["levelOf"];
   tip: (marks: Accessor<readonly TextMark[]>) => JSX.Element;
-  onEdit: (base: readonly VisibleChar[], next: string) => readonly VisibleChar[];
+  onEdit: (base: readonly VisibleChar[], next: string, caret: number | undefined) => readonly VisibleChar[];
   onAnnotate: (from: VisibleChar, to: VisibleChar) => void;
   /**
    * Called when Backspace is pressed, not held, in the empty text, after the draft is committed. A space or a line
@@ -84,6 +86,8 @@ export function EditableText(props: {
   let drawn: readonly VisibleChar[] | undefined;
   /** The characters that the draft started from; `null` while the draft is clean. */
   let base: readonly VisibleChar[] | null = null;
+  /** As of the last input of the draft. */
+  let caret: number | undefined;
   /** Of a committed draft that the element still holds, which the next sync replaces by the model's text. */
   let committed: readonly VisibleChar[] | undefined;
   /** A selection to annotate once the draft it was made in is committed and the model has its characters. */
@@ -176,7 +180,7 @@ export function EditableText(props: {
     if (!element || base === null || composing) return;
     const from = base;
     base = null;
-    committed = props.onEdit(from, DomText.readText(element));
+    committed = props.onEdit(from, DomText.readText(element), caret);
     setDrafting(false);
     // Rebuilds the element even when this commit changed nothing, and shows what arrived meanwhile.
     setResync((n) => n + 1);
@@ -295,22 +299,29 @@ export function EditableText(props: {
         onBeforeInput={(event: InputEvent) => {
           if (!own(event)) return;
           if (event.inputType === "historyUndo" || event.inputType === "historyRedo") event.preventDefault();
+          else if (element && !composing && MarkEdge.atSelection.has(event.inputType)) MarkEdge.stepOut(element);
         }}
         onInput={(event: Event) => {
           if (!own(event)) return;
           base ??= drawn ?? [];
+          caret = element && DomText.selectionOf(element)?.focus;
           setDrafting(true);
-          if (!composing) scheduleCommit();
+          if (composing) return;
+          if (element) MarkEdge.settle(element);
+          scheduleCommit();
         }}
         onCompositionStart={(event: CompositionEvent) => {
           if (!own(event)) return;
           composing = true;
+          base ??= drawn ?? [];
+          if (element) MarkEdge.stepOut(element);
           setDrafting(true);
           clearTimeout(timer);
         }}
         onCompositionEnd={(event: CompositionEvent) => {
           if (!own(event)) return;
           composing = false;
+          if (element) MarkEdge.settle(element);
           scheduleCommit();
         }}
         onPointerUp={(event: PointerEvent) => {

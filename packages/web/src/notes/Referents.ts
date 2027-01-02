@@ -4,7 +4,7 @@ import { type ReferentParent, type ReferentState } from "@/core/domain/model/Ref
 import { Placement } from "@/core/domain/editing/Placement";
 import type { TextChunkState } from "@/core/domain/editing/TextChunk";
 import type { Target } from "@/shared/core/es/runtime/Command";
-import { VisibleText, type VisibleChar } from "@/web/text/VisibleText";
+import { VisibleText, type Range, type VisibleChar } from "@/web/text/VisibleText";
 
 import type { RejectedEdit } from "@/web/text/EditStatus";
 import { LinkKind, ReferentKind } from "@/core/domain/model/Vocabulary";
@@ -37,10 +37,11 @@ const linksOf = (views: Views, ids: readonly string[]): LinkState[] =>
   ids.map((id) => views.view({ kind: "link", id }) as LinkState | undefined)
     .filter((link): link is LinkState => link !== undefined && !link.deleted);
 
-const chars = (views: Views, chunk: TextChunkId): VisibleChar[] => {
-  const state = views.view({ kind: "textChunk", id: chunk }) as TextChunkState | undefined;
-  return state ? VisibleText.of(state.placement, views.pieceText) : [];
-};
+/** Empty while the chunk is not known. */
+const placementOf = (views: Views, chunk: TextChunkId): Placement =>
+  (views.view({ kind: "textChunk", id: chunk }) as TextChunkState | undefined)?.placement ?? Placement.empty;
+
+const chars = (views: Views, chunk: TextChunkId): VisibleChar[] => VisibleText.of(placementOf(views, chunk), views.pieceText);
 
 /** The workspace is found through any referents in between. */
 export type Place = { document: DocumentId; workspace: WorkspaceId };
@@ -176,19 +177,17 @@ const isMention = (link: LinkState): boolean => link.kind === LinkKind.refersTo 
  */
 const mentionTrail = (views: Views, link: LinkState): readonly TextChunkId[] => {
   if (link.source.kind !== "text") return [];
-  const placementOf = (chunk: TextChunkId) => (views.view({ kind: "textChunk", id: chunk }) as TextChunkState | undefined)?.placement;
-  return Placement.trail(link.source.chunk, link.source.start, placementOf).chunks;
+  const known = (chunk: TextChunkId) => (views.view({ kind: "textChunk", id: chunk }) as TextChunkState | undefined)?.placement;
+  return Placement.trail(link.source.chunk, link.source.start, known).chunks;
 };
 
-/** Read in whichever of `chunks` shows both ends of the span. `undefined` when none does. */
+/** What is left of the span, in whichever of `chunks` shows it. `undefined` when none does. */
 const mentionText = (views: Views, link: LinkState, chunks: readonly TextChunkId[]): string | undefined => {
   if (link.source.kind !== "text") return undefined;
-  const { start, end } = link.source;
   for (const chunk of chunks) {
     const list = chars(views, chunk);
-    const from = VisibleText.indexOf(list, start);
-    const to = VisibleText.indexOf(list, end);
-    if (from !== -1 && to >= from) return textOf(list.slice(from, to + 1));
+    const range = VisibleText.rangeIn(placementOf(views, chunk), list)(link.source);
+    if (range) return textOf(list.slice(range.start, range.end + 1));
   }
   return undefined;
 };
@@ -207,11 +206,9 @@ const related = (id: ReferentId, links: readonly LinkState[]): Relation[] =>
 /** Of an annotation, between two times of its text. */
 export type AnnotationChange = "added" | "changed" | "removed";
 
-/** `start` and `end` are the indices of the first and the last character in the visible text. */
-export type TextMark = {
+/** `start` and `end` are those of what is left of the annotated text. */
+export type TextMark = Range & {
   link: LinkState;
-  start: number;
-  end: number;
   referent: ReferentId | undefined;
   status?: MarkStatus | undefined;
   change?: AnnotationChange | undefined;
@@ -219,23 +216,24 @@ export type TextMark = {
   interim?: boolean;
 };
 
+/** Of those of `links` of which anything shows in `list`, the characters of `placement`. */
 const marks = (
   links: readonly LinkState[],
+  placement: Placement,
   list: readonly VisibleChar[],
   statusOf: (link: LinkState) => MarkStatus | undefined = () => undefined,
 ): TextMark[] => {
-  const indexOf = VisibleText.indexIn(list);
+  const rangeOf = VisibleText.rangeIn(placement, list);
   return links.flatMap((link) => {
     if (link.source.kind !== "text") return [];
-    const start = indexOf(link.source.start);
-    const end = indexOf(link.source.end);
-    if (start === -1 && end === -1) return [];
+    const range = rangeOf(link.source);
+    if (!range) return [];
     const referent = link.target.kind === "referent" ? link.target.id : undefined;
-    return [{ link, start, end, referent, status: statusOf(link) }];
+    return [{ link, ...range, referent, status: statusOf(link) }];
   });
 };
 
 export const Referents = {
-  get, referentsOf, linksOf, chars, placeChain, placeOf, referentChain, workspaceOf, nameOf, nameOfId, textOfChunks, summarize, candidates, search,
+  get, referentsOf, linksOf, placementOf, chars, placeChain, placeOf, referentChain, workspaceOf, nameOf, nameOfId, textOfChunks, summarize, candidates, search,
   isMention, mentionTrail, mentionText, related, marks,
 };

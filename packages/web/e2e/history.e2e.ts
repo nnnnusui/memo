@@ -427,6 +427,40 @@ test("an entry marks the annotations that it added and removed, and tells them i
   await expect(mark).toHaveCount(0);
 });
 
+test("an entry that removed an end of an annotation shows it on what was left, and tells of no change of it, until that is restored", async ({ page }) => {
+  const memo = await newMemo(page);
+  const text = memo.getByTestId("editable-text").first();
+  await write(page, text, "京都タワーに行く");
+  await annotateAsTopic(page, text, "京都タワー");
+  const annotated = await momentBetween(page);
+  await select(text, 5);
+  await page.keyboard.press("Backspace");
+  await text.blur();
+  await expect(text.locator("[aria-expanded]")).toHaveText("京都タワ");
+  await expect(text.locator('[data-status="pending"]')).toHaveCount(0);
+  const removed = await momentBetween(page);
+  await tellEntries(page, [[annotated, removed]]);
+  const { toggle, entries } = historyOf(page);
+  await toggle.click();
+  await entries.first().getByRole("button").click();
+  const mark = memo.getByTestId("past-text").locator('[data-tip="注釈の表示"]');
+  await expect(memo.locator("del")).toHaveText("ー");
+  await expect(mark).toHaveText("京都タワ");
+  await expect(mark).not.toHaveAttribute("data-state", /./);
+  await expect(memo.getByText("注釈を変更", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "現在と並べて表示" }).click();
+  for (const name of ["過去の本文", "現在の本文"]) {
+    const marked = page.getByRole("region", { name }).locator('[data-tip="注釈の表示"]');
+    await expect(marked).toHaveText("京都タワ");
+    await expect(marked).not.toHaveAttribute("data-state", /./);
+  }
+  await page.getByRole("button", { name: "現在と並べて表示" }).click();
+  await memo.locator("del").hover();
+  await page.getByRole("button", { name: "テキストを元に戻す" }).click();
+  await toggle.click();
+  await expect(text.locator("[aria-expanded]")).toHaveText("京都タワー");
+});
+
 test("what an entry removed comes back from the diff, and is offered only while it is gone and the memo is edited", async ({ page }) => {
   const memo = await newMemo(page);
   const [text, past] = [memo.getByTestId("editable-text"), memo.getByTestId("past-text")];
