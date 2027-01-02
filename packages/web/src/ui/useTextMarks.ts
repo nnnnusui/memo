@@ -26,10 +26,10 @@ const linkViews = (session: ClientSession): Views => ({
   pieceText: session.pieceText,
 });
 
-/** The annotations of `chunk`, over what is left of their text in `chars`. */
+/** The annotations of `chunk`, and the marks of those with any of their text left in `chars`. */
 export const useTextMarks = (
   session: ClientSession, chunk: () => TextChunkId, chars: () => readonly VisibleChar[],
-): Accessor<readonly TextMark[]> => {
+): { links: Accessor<readonly LinkState[]>; marks: Accessor<readonly TextMark[]> } => {
   // The answer has the client's own links too, pending or rejected, read through every layer.
   const linkIds = useWatch(() => ({ kind: "linksOfChunk", chunk: chunk() }));
   useAggregates(() => (linkIds() ?? []).map((id): Target => ({ kind: "link", id })));
@@ -39,5 +39,5 @@ export const useTextMarks = (
   });
   // The referents of the marks are read as the marks show, so that a tooltip opens with its label.
   useAggregates(() => marks().map((mark) => (mark.referent ? { kind: "referent", id: mark.referent } : undefined)));
-  return marks;
+  return { links, marks };
 };

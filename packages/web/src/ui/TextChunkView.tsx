@@ -52,7 +52,7 @@ export function TextChunkView(props: {
   const chars = createMemo((): VisibleChar[] => Referents.chars(props.session, props.chunk));
   const lineStyles = createMemo(() =>
     (props.session.view({ kind: "textChunk", id: props.chunk }) as TextChunkState | undefined)?.lineStyles);
-  const marks = useTextMarks(props.session, () => props.chunk, chars);
+  const { links, marks } = useTextMarks(props.session, () => props.chunk, chars);
   const status = createMemo((): EditStatus | undefined => {
     const target = { kind: "textChunk", id: props.chunk };
     const predicted = props.session.view(target) as TextChunkState | undefined;
@@ -94,9 +94,11 @@ export function TextChunkView(props: {
 
   const flows = useFlows(props.session);
   const edit = (base: readonly VisibleChar[], next: string) => {
-    const commands = VisibleText.diff(base, next, PieceId.generate);
+    const ends = links().flatMap(({ source }) => (source.kind === "text" ? [source.end] : []));
+    const placement = Referents.placementOf(props.session, props.chunk);
+    const commands = VisibleText.diff(base, next, PieceId.generate, { placement, ends });
     if (commands.length > 0) flows.submitFlow(commands.map((command) => ({ target: { kind: "textChunk", id: props.chunk }, ...command })));
-    return VisibleText.edited(base, commands);
+    return VisibleText.edited(base, next, commands);
   };
 
   const select = (from: VisibleChar, to: VisibleChar) => {

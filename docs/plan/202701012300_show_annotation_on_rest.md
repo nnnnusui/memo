@@ -49,7 +49,7 @@ all removed                    no annotation, and its mention says so
 
 1. [x] The range that a span shows in, from the placement, in `@/core`, quick where both ends are visible.
 2. [x] Marks, mentions, diffs, comparisons and the caret by it.
-3. [ ] The place of typed text: `VisibleText.diff` is given the placement and the edges of the annotations, and `VisibleText.edited` takes a removed character for `after`, which it now takes for the start of the text.
+3. [x] The place of typed text: `VisibleText.diff` is given the placement and the ends of the annotations, and `VisibleText.edited` the new text, as a removed character for `after` does not tell it the place.
 4. [ ] A browser test, and `pnpm test:perf page` against the numbers before.
 5. [ ] The architecture, and the item in the TODO removed.
 
