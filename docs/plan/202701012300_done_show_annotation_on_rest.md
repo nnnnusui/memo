@@ -50,26 +50,26 @@ all removed                    no annotation, and its mention says so
 1. [x] The range that a span shows in, from the placement, in `@/core`, quick where both ends are visible.
 2. [x] Marks, mentions, diffs, comparisons and the caret by it.
 3. [x] The place of typed text: `VisibleText.diff` is given the placement and the ends of the annotations, and `VisibleText.edited` the new text, as a removed character for `after` does not tell it the place.
-4. [ ] A browser test, and `pnpm test:perf page` against the numbers before.
-5. [ ] The architecture, and the item in the TODO removed.
+4. [x] A browser test, and `pnpm test:perf page` against the numbers before.
+5. [x] The architecture, and the item in the TODO removed.
 
 ## Test Cases
 
 | ID | Procedure | Expected | Result |
 | --- | --- | --- | --- |
-| T1 | Remove the first character of an annotated text, the last, and both | The rest shows the annotation, with its tooltip, and the mention reads the rest | |
-| T2 | Remove all of it | No annotation in the text, and the mention says that it is not shown | |
-| T3 | After T1 and T2, undo; and restore from the history | The whole annotation shows again | |
-| T4 | Remove the last character, and type on without a space, before and after the draft is committed | What is typed is not in the annotation | |
-| T5 | The same at the first character | The same | |
-| T6 | Two annotations next to each other: remove the last character of one and the first of the other, and type there | It is in neither | |
-| T7 | Type in the middle, and replace a letter there | It is in the annotation | |
-| T8 | Two clients, one removing the first character and one the last | Both show the middle | |
-| T9 | Move the last character to another text chunk, by commands | The annotation does not show, as before | |
-| T10 | In the history, an entry that removed an edge, beside the present too | The annotation shows on what was left, and is not told as changed | |
-| T11 | After typing at an edge, go on typing | The caret stays where it was | |
-| T12 | The large notebook of the measurements | No slower than before, beyond the noise | |
-| T13 | `pnpm lint`, `pnpm test`, `pnpm test:storybook`, `pnpm test:e2e` | All pass | |
+| T1 | Remove the first character of an annotated text, the last, and both | The rest shows the annotation, with its tooltip, and the mention reads the rest | Passed, in `undo.e2e.ts`. The two ends are removed in drafts of their own: one draft that changes both is one replacement of all between them, as a draft becomes one change |
+| T2 | Remove all of it | No annotation in the text, and the mention says that it is not shown | Passed, in `undo.e2e.ts` |
+| T3 | After T1 and T2, undo; and restore from the history | The whole annotation shows again | Passed, in `undo.e2e.ts` and `history.e2e.ts` |
+| T4 | Remove the last character, and type on without a space, before and after the draft is committed | What is typed is not in the annotation | Passed, in `undo.e2e.ts` and `VisibleText.spec.ts` |
+| T5 | The same at the first character | The same | Passed, as T4 |
+| T6 | Two annotations next to each other: remove the last character of one and the first of the other, and type there | It is in neither | Passed, in `VisibleText.spec.ts` |
+| T7 | Type in the middle, and replace a letter there | It is in the annotation | Passed for typing, in `undo.e2e.ts`, and for a replaced letter, in `VisibleText.spec.ts` |
+| T8 | Two clients, one removing the first character and one the last | Both show the middle | Passed, in `prototype.e2e.ts` |
+| T9 | Move the last character to another text chunk, by commands | The annotation does not show, as before | Passed for the range alone, in `Placement.spec.ts`; not tried on the screen |
+| T10 | In the history, an entry that removed an edge, beside the present too | The annotation shows on what was left, and is not told as changed | Passed, in `history.e2e.ts` |
+| T11 | After typing at an edge, go on typing | The caret stays where it was | Passed, in `undo.e2e.ts` |
+| T12 | The large notebook of the measurements | No slower than before, beyond the noise | Passed: three runs each, one after the other, opened it in 219 to 225 ms, and in 229 to 256 ms on `main`. Typing with 1000 annotations took 430 ms, and 441 ms before |
+| T13 | `pnpm lint`, `pnpm test`, `pnpm test:storybook`, `pnpm test:e2e` | All pass | Passed |
 
 ## Out of Scope
 
