@@ -233,6 +233,56 @@ test("takes back what was done in a tooltip, and leaves a text that is not in fo
   await expectText(first, /^apple pie$/);
 });
 
+test("an annotation shows on what is left of its text, takes in nothing typed at its edges, and comes back whole", async ({ page }) => {
+  const { first, panel, topics, detail } = partsOf(page);
+  await type(page, "go to Kyoto now");
+  await annotate(page, first, "Kyoto");
+  await panel.getByRole("button", { name: "「Kyoto」を登録" }).click();
+  await topics.getByRole("button", { name: "Kyoto", exact: true }).click();
+  const mark = first.locator("span[aria-expanded]");
+  await expect(mark).toHaveText("Kyoto");
+
+  // The last letter, replaced in one draft, and typed on from after the draft is committed.
+  await select(first, 11);
+  await page.keyboard.press("Backspace");
+  await type(page, "O");
+  await expect(mark).toHaveText("Kyot");
+  await type(page, "XY");
+  await page.keyboard.type("Z");
+  await expect.poll(() => caretOf(page)).toBe("go to KyotOXYZ");
+  await page.waitForTimeout(900);
+  await expectText(first, /^go to KyotOXYZ now$/);
+  await expect(mark).toHaveText("Kyot");
+  await expect.poll(() => caretOf(page)).toBe("go to KyotOXYZ");
+
+  // The first letter, removed in a draft of its own.
+  await select(first, 7);
+  await page.keyboard.press("Backspace");
+  await page.waitForTimeout(900);
+  await expect(mark).toHaveText("yot");
+  await type(page, "k");
+  await expectText(first, /^go to kyotOXYZ now$/);
+  await expect(mark).toHaveText("yot");
+  await expect(detail.getByText("「yot」")).toBeVisible();
+  await mark.hover();
+  await expect(page.getByRole("tooltip", { name: "注釈の表示" })).toContainText("Kyoto");
+
+  // In the middle, it is in.
+  await select(first, 8);
+  await type(page, "--");
+  await expect(mark).toHaveText("y--ot");
+
+  await selectText(first, "y--ot");
+  await page.keyboard.press("Delete");
+  await page.waitForTimeout(900);
+  await expect(mark).toHaveCount(0);
+  await expect(detail.getByText("「(表示されていない範囲)」")).toBeVisible();
+  await undo(page);
+  await expect(mark).toHaveText("y--ot");
+  while (await textOf(first) !== "go to Kyoto now") await undo(page);
+  await expect(mark).toHaveText("Kyoto");
+});
+
 test("a plan lets nothing be typed, and gives way to an entry of the history", async ({ page }) => {
   const { first, memo } = partsOf(page);
   await type(page, "one");

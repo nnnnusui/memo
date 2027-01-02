@@ -122,6 +122,7 @@ describe("VisibleText.diff", () => {
 
     it("keeps what is typed in the middle in", () => {
       expect(spansAfter("p [Kyoto] q", "p KyXto q", "p KyXYto q")).toEqual(["KyXYto"]);
+      expect(spansAfter("p [Kyoto] q", "p KyXto q", "p KyYto q")).toEqual(["KyYto"]);
     });
 
     it("leaves it out of both of two that meet", () => {

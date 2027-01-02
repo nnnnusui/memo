@@ -780,6 +780,21 @@ test("an annotation whose removal is rejected stays, told below the text, and go
   await expect(a.marks).toHaveCount(0, annotationArrives);
 });
 
+test("an annotation of which two users each removed an end shows on the middle for both", async ({ page }) => {
+  const [a, b] = [pane(page, "A"), pane(page, "B")];
+  const remove = async ({ editor }: ReturnType<typeof pane>, end: number) => {
+    await select(editor, end - 1, end);
+    await page.keyboard.press("Delete");
+    await editor.blur();
+  };
+  await withLatency([a.root, b.root], 300, async () => {
+    await remove(a, 1);
+    await remove(b, "Event Sourcing".length);
+    for (const { pending } of [a, b]) await expect(pending).toHaveText("pending 0", annotationArrives);
+  });
+  for (const { marks } of [a, b]) await expect(marks.first()).toHaveText("vent Sourcin");
+});
+
 test("a mention whose text is gone is removed from the detail view, once that is edited", async ({ page }) => {
   const a = pane(page, "A");
   await openReferent(a.root, "Event Sourcing");
