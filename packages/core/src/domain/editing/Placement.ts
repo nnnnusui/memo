@@ -214,6 +214,41 @@ const checkSpans = (placement: Placement, spans: readonly Span[]): PlacementErro
 const visibleSpans = (placement: Placement): Span[] =>
   placement.filter((entry) => entry.state.kind === "visible").map((entry) => entry.span);
 
+/**
+ * The first and the last visible character from `from` to `to`, whether or not these are visible themselves.
+ * `undefined` when none is, or when the placement does not hold both ends, in this order.
+ * @example
+ *   // "Kyoto", of which the last "o" was removed
+ *   Placement.visibleEndsIn(placement, at(kyoto, 0), at(kyoto, 4)); // { start: at(kyoto, 0), end: at(kyoto, 3) }
+ */
+const visibleEndsIn = (placement: Placement, from: CharRef, to: CharRef): { start: CharRef; end: CharRef } | undefined => {
+  const [first, last] = [locateUsable(placement, from), locateUsable(placement, to)];
+  if (!first.ok || !last.ok) return undefined;
+  const [{ index, entry }, { index: lastIndex, entry: lastEntry }] = [first.located, last.located];
+  if (index === lastIndex && to.offset < from.offset) return undefined;
+  const shown = placement.slice(index, lastIndex + 1).filter(({ state }) => state.kind === "visible");
+  const [start, end] = [shown[0], shown.at(-1)];
+  return start && end && {
+    start: start === entry ? from : { piece: start.span.piece, offset: start.span.start },
+    end: end === lastEntry ? to : { piece: end.span.piece, offset: end.span.end - 1 },
+  };
+};
+
+/**
+ * Whichever of `chars` comes last among the removed characters between `after` and the next visible one. `null` is the
+ * start of the text.
+ */
+const lastRemovedAfter = (placement: Placement, after: CharRef | null, chars: readonly CharRef[]): CharRef | undefined => {
+  const boundary = boundaryAfter(placement, after);
+  if (!boundary.ok) return undefined;
+  const following = boundary.placement.slice(boundary.index);
+  const next = following.findIndex(({ state }) => state.kind === "visible");
+  return (next === -1 ? following : following.slice(0, next))
+    .filter(({ state }) => state.kind === "removed")
+    .flatMap(({ span }) => chars.filter((char) => contains(span, char)).sort((a, b) => a.offset - b.offset))
+    .at(-1);
+};
+
 const isVisible = (placement: Placement, char: CharRef): boolean => locate(placement, char)?.entry.state.kind === "visible";
 
 /** A malformed history must not hang `trail`. */
@@ -264,7 +299,9 @@ export const Placement = {
   check,
   checkSpans,
   isVisible,
+  lastRemovedAfter,
   trail,
+  visibleEndsIn,
   visibleSpans,
   visibleSpansIn,
 };
